@@ -70,7 +70,7 @@ export interface GarmentMedia {
   resolve(path: string): Promise<string>;
   /**
    * 저장한 옷 그림을 서버가 받는 꼴(PNG, JPEG)의 바이트로 읽는다. 완성 룩 접수 전에 올릴 때 쓴다.
-   * 아이폰은 고른 사진(HEIC)과 견본 WebP 를 그대로 저장해 두므로 여기서 다시 굽는다.
+   * 아이폰은 고른 사진(HEIC, 위치 정보가 든 JPEG)과 견본 WebP 를 그대로 저장해 두므로 여기서 다시 굽는다.
    */
   readForUpload(path: string): Promise<Uint8Array<ArrayBuffer>>;
   remove(id: string): Promise<void>;

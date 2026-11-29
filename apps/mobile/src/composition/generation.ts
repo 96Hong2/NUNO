@@ -197,6 +197,9 @@ async function sendRequest(
 ): Promise<SubmitOutcome> {
   // 같은 코디로 보냈다가 응답을 받지 못한 요청이 있으면 서버가 받았는지 먼저 묻는다.
   let requestId: string | null = null;
+  // 보낼 입력 목록. 앞 요청 ID 를 다시 쓸 때는 그때 보낸 목록(올리기 ID 포함)을 그대로 보낸다.
+  // 같은 ID 에 다른 목록이 가면 서버가 늦게 받은 앞 요청과 다르다고 거절하고, 새 ID 로 두 번 묶인다.
+  let manifest: GenerationManifest | null = null;
   const leftover = await findUnansweredRequest(db, outfitKey);
   if (leftover && !inFlight.has(leftover.requestId)) {
     hold(leftover.requestId);
@@ -214,15 +217,15 @@ async function sendRequest(
       return { kind: "rejected", next: UNANSWERED_NOTICE };
     }
     requestId = leftover.requestId;
+    manifest = leftover.manifest;
   }
 
-  // 서버에 앞 요청이 없을 때만 옷 그림을 올린다. 올린 뒤의 입력 목록으로 기기 줄을 적고 보낸다.
-  const prepared = await prepare();
-  if (!prepared.ok) return prepared.outcome;
-  const { manifest } = prepared;
-
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    if (!requestId) {
+    if (!requestId || !manifest) {
+      // 새 요청이다. 옷 그림을 올린 뒤의 입력 목록으로 기기 줄을 적고 보낸다.
+      const prepared = await prepare();
+      if (!prepared.ok) return prepared.outcome;
+      manifest = prepared.manifest;
       requestId = hold(uuidGenerator.next());
       await insertGenerationRequest(db, { requestId, outfitKey, manifest }, now());
     }
@@ -237,9 +240,12 @@ async function sendRequest(
     }
     await deleteGenerationRequest(db, requestId);
     if (result.status === 401) await forgetSession();
-    // 같은 ID 에 다른 입력이 남아 있었다(옷 이름을 고친 뒤 등). 새 ID 로 한 번 더 보낸다.
-    if (result.error === "request_mismatch" && attempt === 0) {
+    // 같은 ID 에 다른 입력이 남아 있었거나(옷 이름을 고친 뒤 등), 앞 요청의 올리기가 기한을 넘겼다.
+    // 새 ID 로 그림을 다시 올려 한 번 더 보낸다.
+    const retryable = result.error === "request_mismatch" || result.error === "invalid_upload";
+    if (retryable && attempt === 0) {
       requestId = null;
+      manifest = null;
       continue;
     }
     return { kind: "rejected", next: nextAfterRejection(result.error) };

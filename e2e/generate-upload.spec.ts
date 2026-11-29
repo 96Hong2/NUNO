@@ -274,13 +274,18 @@ test("U6: 옷 그림 올리기가 서버에 닿지 못하면 접수 없이 「�
   const log = watchUploads(page);
   await wearMyKnit(page);
   await signUpAndAgree(page);
-  await page.route(/\/v1\/uploads\/[^/]+$/, (route) =>
-    route.request().method() === "PUT" ? route.abort("failed") : route.continue(),
-  );
+  let aborted = 0;
+  await page.route(/\/v1\/uploads\/[^/]+$/, (route) => {
+    if (route.request().method() !== "PUT") return route.continue();
+    aborted += 1;
+    return route.abort("failed");
+  });
   await makeSheet(page).getByRole("button", { name: "무료로 만들기" }).click();
   await expect(page.getByRole("alert")).toContainText(
     "완성 룩 요청을 보내지 못했어요. 잠시 후 다시 시도해 주세요",
   );
+  expect(log.issued).toBe(1);
+  expect(aborted).toBe(1);
   expect(log.jobs).toHaveLength(0);
   expect(jobsOf(await userIdOf(page))).toBe("0");
 });
