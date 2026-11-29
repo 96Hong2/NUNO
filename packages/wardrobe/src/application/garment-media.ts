@@ -68,6 +68,11 @@ export interface GarmentMedia {
   discardOriginal(photo: PreparedPhoto): void;
   /** 저장한 그림 경로를 화면이 그릴 주소로 바꾼다. */
   resolve(path: string): Promise<string>;
+  /**
+   * 저장한 옷 그림을 서버가 받는 꼴(PNG, JPEG)의 바이트로 읽는다. 완성 룩 접수 전에 올릴 때 쓴다.
+   * 아이폰은 고른 사진(HEIC)과 견본 WebP 를 그대로 저장해 두므로 여기서 다시 굽는다.
+   */
+  readForUpload(path: string): Promise<Uint8Array<ArrayBuffer>>;
   remove(id: string): Promise<void>;
   /** 저장한 그림 파일 하나를 지운다. 없으면 그냥 넘어간다 */
   removeFile(path: string): Promise<void>;

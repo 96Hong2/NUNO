@@ -376,6 +376,15 @@ export const garmentMedia: GarmentMedia = {
     return uri;
   },
 
+  async readForUpload(path) {
+    // 웹 옷 그림은 저장할 때 canvas 로 구운 PNG 라 그대로 보낸다.
+    const parts = path.split("/");
+    const name = parts.pop() ?? "";
+    const directory = await opfsDirectory(parts.join("/"), false);
+    const file = await (await directory.getFileHandle(name)).getFile();
+    return new Uint8Array(await file.arrayBuffer());
+  },
+
   async remove(id) {
     const garments = await opfsDirectory("garments", true);
     await garments.removeEntry(id, { recursive: true }).catch(() => undefined);

@@ -17,6 +17,8 @@ const FEATURE_SDKS = [
   "expo-notifications",
   "expo-secure-store",
   "expo-image-manipulator",
+  // expo/fetch 는 expo 패키지의 build/winter/fetch 로 풀린다
+  "expo/build/winter/fetch",
   "expo-document-picker",
   "expo-auth-session",
   "@react-native-async-storage/async-storage",

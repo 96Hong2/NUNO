@@ -1,4 +1,7 @@
 // NUNO API 서버 부르기. 서버 주소는 빌드 때 EXPO_PUBLIC_API_URL 로 넣는다. 없으면 서버가 없는 빌드다.
+// 바이트 본문(옷 그림 올리기)은 expo/fetch 로 보낸다. 아이폰 기본 fetch 는 Uint8Array 본문을 보내지 못한다.
+
+import { fetch as fetchBytes } from "expo/fetch";
 
 const BASE_URL = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 
@@ -19,9 +22,12 @@ function parseJson(text: string): unknown {
 }
 
 interface ApiRequest {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PUT";
   token?: string | null;
+  /** JSON 으로 보낼 본문 */
   body?: unknown;
+  /** 그대로 보낼 바이트 본문. body 와 함께 쓰지 않는다 */
+  bytes?: Uint8Array<ArrayBuffer>;
 }
 
 export async function apiRequest<T>(path: string, request: ApiRequest = {}): Promise<ApiResult<T>> {
@@ -29,13 +35,17 @@ export async function apiRequest<T>(path: string, request: ApiRequest = {}): Pro
   const headers: Record<string, string> = {};
   if (request.token) headers.Authorization = `Bearer ${request.token}`;
   if (request.body !== undefined) headers["Content-Type"] = "application/json";
-  let response: Response;
+  if (request.bytes) headers["Content-Type"] = "application/octet-stream";
+  const method = request.method ?? "GET";
+  let response: Pick<Response, "ok" | "status" | "text">;
   try {
-    response = await fetch(`${BASE_URL}${path}`, {
-      method: request.method ?? "GET",
-      headers,
-      body: request.body === undefined ? undefined : JSON.stringify(request.body),
-    });
+    response = request.bytes
+      ? await fetchBytes(`${BASE_URL}${path}`, { method, headers, body: request.bytes })
+      : await fetch(`${BASE_URL}${path}`, {
+          method,
+          headers,
+          body: request.body === undefined ? undefined : JSON.stringify(request.body),
+        });
   } catch {
     return { ok: false, status: 0, error: "network" };
   }

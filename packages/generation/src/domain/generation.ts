@@ -263,6 +263,11 @@ export function nextAfterRejection(code: string): SubmitNext {
       return { kind: "notice", message: "오늘은 완성 룩을 무료로 더 만들 수 없어요. 내일 다시 시도해 주세요" };
     case "account_inactive":
       return { kind: "notice", message: "이 계정으로는 지금 완성 룩을 만들 수 없어요" };
+    case "upload_daily_limit":
+      return { kind: "notice", message: "오늘은 옷 사진을 더 보낼 수 없어요. 내일 다시 시도해 주세요" };
+    case "upload_too_large":
+    case "unsupported_format":
+      return { kind: "notice", message: "이 옷 사진으로는 완성 룩을 만들 수 없어요" };
     default:
       return { kind: "notice", message: "완성 룩 요청을 보내지 못했어요. 잠시 후 다시 시도해 주세요" };
   }
@@ -321,8 +326,15 @@ export interface ManifestGarment {
   name: string;
   category: string;
   closet: ManifestCloset;
-  /** 그림 해시. 아직 올리기가 없어 빈 값이다 */
+  /** 올린 그림의 SHA-256(서버가 받은 바이트). 올리지 않는 기본 제공 옷은 빈 값이다 */
   imageHash: string;
+  /** 접수 전에 올린 옷 그림의 올리기 ID. 내 옷(`g:`)만 가진다 */
+  uploadId?: string;
+}
+
+/** 무대 옷 키가 내 옷(`g:<옷 ID>`)이면 옷 ID, 기본 제공 옷이면 null */
+export function garmentIdOf(item: Pick<ManifestGarment, "id">): string | null {
+  return item.id.startsWith("g:") ? item.id.slice(2) : null;
 }
 
 /** 접수 입력 목록. 같은 생성 요청 ID 에는 같은 목록을 보낸다(서버가 해시로 가린다). */
