@@ -71,6 +71,7 @@ test("「프로필 편집」 에서 「바꾸기」 로 「내 해시태그」 �
   await openMy(page);
   await page.getByRole("button", { name: "프로필 편집" }).click();
   const edit = editSheet(page);
+  await expect(edit).toBeVisible();
   await edit.getByRole("textbox", { name: "소개" }).fill("출근룩");
   await edit.getByRole("textbox", { name: "프로필 링크 주소" }).fill("instagram.com/harin");
 

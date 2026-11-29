@@ -155,7 +155,8 @@ export default function MyScreen() {
               {link}
             </Text>
           ))}
-          {details && details.profileLinks.length < PROFILE_LINKS_MAX ? (
+          {/* 읽기 전에도 보여 둔다. 읽은 뒤 줄이 생기면 아래 「프로필 편집」 이 밀려 누르는 자리가 바뀐다. */}
+          {(details?.profileLinks.length ?? 0) < PROFILE_LINKS_MAX ? (
             <Pressable role="button" onPress={() => void openEdit()} style={styles.linkAdd}>
               <Text style={styles.linkAddLabel}>링크 추가</Text>
             </Pressable>
