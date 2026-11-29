@@ -5,6 +5,7 @@ export {
   consentNeeded,
   CONSENT_TEXT_VERSION,
   freeLooksNow,
+  garmentIdOf,
   goldAmountLabel,
   goldWonLabel,
   isFinishedStatus,

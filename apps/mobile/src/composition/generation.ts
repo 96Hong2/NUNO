@@ -5,6 +5,7 @@ import {
   deleteGenerationRequest,
   deleteGenerationRequestByJob,
   findUnansweredRequest,
+  garmentIdOf,
   insertGenerationRequest,
   latestUnsavedJobId,
   isFinishedStatus,
@@ -23,8 +24,9 @@ import {
   type SubmitNext,
 } from "@nuno/generation";
 import type { SqlExecutor } from "@nuno/device-db";
-import { listGarmentsWithPerson } from "@nuno/wardrobe";
+import { listGarmentsWithPerson, readGarment } from "@nuno/wardrobe";
 import { apiRequest, type ApiResult } from "../adapters/api-client";
+import { garmentMedia } from "../adapters/garment-media";
 import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
 import { forgetSession, sessionToken } from "./account";
@@ -32,6 +34,7 @@ import { getDeviceDb } from "./device-db";
 
 // 「이대로 입히기」: 접수, 작업 조회, 결과 저장과 「나가기」, 작업 감시.
 // 요청 ID 는 보내기 전에 기기 표 generation_requests 에 적어, 응답 전에 앱이 꺼져도 같은 ID 로 다시 묻는다.
+// 접수를 새로 보낼 때마다 무대의 내 옷 그림을 올리고 입력 목록에 올리기 ID 와 서버가 받은 해시를 적는다.
 
 export interface JobView {
   jobId: string;
@@ -55,10 +58,6 @@ const now = () => systemClock.now().toISOString();
 /** 이 세션에서 접수 응답을 기다리는 요청. 작업 감시가 이 요청을 따로 묻지 않는다. */
 const inFlight = new Set<string>();
 
-function garmentIdOf(item: ManifestGarment): string | null {
-  return item.id.startsWith("g:") ? item.id.slice(2) : null;
-}
-
 async function byRequest(token: string, requestId: string): Promise<ApiResult<JobView>> {
   return apiRequest<JobView>(`/v1/generation-jobs/by-request/${encodeURIComponent(requestId)}`, {
     token,
@@ -76,6 +75,77 @@ async function post(
     token,
     body: { requestId, manifest, consentVersion: CONSENT_TEXT_VERSION, payWith },
   });
+}
+
+interface IssuedUpload {
+  uploadId: string;
+  maxBytes: number;
+}
+
+interface ConfirmedUpload {
+  uploadId: string;
+  sha256: string;
+}
+
+type Uploaded =
+  { ok: true; items: ManifestGarment[] } | { ok: false; status: number; error: string };
+
+/** 내 옷 그림을 한 벌씩 발급받아 올린다. 한 벌이라도 못 올리면 그 응답의 상태와 오류 코드를 준다 */
+async function uploadGarments(
+  db: SqlExecutor,
+  token: string,
+  items: readonly ManifestGarment[],
+): Promise<Uploaded> {
+  const uploaded: ManifestGarment[] = [];
+  for (const item of items) {
+    const garmentId = garmentIdOf(item);
+    if (!garmentId) {
+      uploaded.push({ ...item });
+      continue;
+    }
+    const garment = await readGarment(db, garmentId);
+    if (!garment) return { ok: false, status: 0, error: "garment_missing" };
+    const bytes = await garmentMedia.readForUpload(garment.cutoutPath);
+    const issued = await apiRequest<IssuedUpload>("/v1/uploads", { method: "POST", token });
+    if (!issued.ok) return issued;
+    // 상한을 넘는 그림은 보내지 않는다. 서버도 413 으로 막는다.
+    if (bytes.length > issued.data.maxBytes) {
+      return { ok: false, status: 413, error: "upload_too_large" };
+    }
+    const put = await apiRequest<ConfirmedUpload>(
+      `/v1/uploads/${encodeURIComponent(issued.data.uploadId)}`,
+      { method: "PUT", token, bytes },
+    );
+    if (!put.ok) return put;
+    uploaded.push({ ...item, uploadId: put.data.uploadId, imageHash: put.data.sha256 });
+  }
+  return { ok: true, items: uploaded };
+}
+
+type Prepared = { ok: true; manifest: GenerationManifest } | { ok: false; outcome: SubmitOutcome };
+
+/**
+ * 접수 본문을 만든다. 올리기는 접수 전이라 실패해도 서버에 작업이 없다(mayHaveBeenAccepted 를 쓰지 않는다).
+ * 그림 읽기나 다시 굽기에서 난 예외도 알림으로 바꿔, 시트가 반응 없이 남지 않게 한다.
+ */
+async function prepareManifest(
+  db: SqlExecutor,
+  token: string,
+  twinKey: string,
+  items: readonly ManifestGarment[],
+): Promise<Prepared> {
+  let uploaded: Uploaded;
+  try {
+    uploaded = await uploadGarments(db, token, items);
+  } catch {
+    uploaded = { ok: false, status: 0, error: "upload_failed" };
+  }
+  if (uploaded.ok) return { ok: true, manifest: buildManifest(twinKey, uploaded.items) };
+  if (uploaded.status === 401) {
+    await forgetSession();
+    return { ok: false, outcome: { kind: "rejected", next: nextAfterRejection("unauthorized") } };
+  }
+  return { ok: false, outcome: { kind: "rejected", next: nextAfterRejection(uploaded.error) } };
 }
 
 /** 무대에 사람이 함께 찍힌 사진으로 넣은 옷이 있는지. 그런 옷은 완성 룩으로 보내지 않는다 */
@@ -101,8 +171,8 @@ export async function submitGeneration(
   const token = await sessionToken();
   if (!token) return { kind: "rejected", next: nextAfterRejection("unauthorized") };
 
-  const manifest = buildManifest(twinKey, items);
-  const outfitKey = outfitKeyOf(manifest);
+  const outfitKey = outfitKeyOf(buildManifest(twinKey, items));
+  const prepare = () => prepareManifest(db, token, twinKey, items);
   // 이 접수가 다루는 요청 ID 는 끝날 때까지 작업 감시가 건드리지 않는다(적은 줄을 지우지 않게).
   const mine: string[] = [];
   const hold = (id: string) => {
@@ -111,7 +181,7 @@ export async function submitGeneration(
     return id;
   };
   try {
-    return await sendRequest(db, token, manifest, outfitKey, payWith, hold);
+    return await sendRequest(db, token, prepare, outfitKey, payWith, hold);
   } finally {
     for (const id of mine) inFlight.delete(id);
   }
@@ -120,13 +190,16 @@ export async function submitGeneration(
 async function sendRequest(
   db: SqlExecutor,
   token: string,
-  manifest: GenerationManifest,
+  prepare: () => Promise<Prepared>,
   outfitKey: string,
   payWith: PaymentKind,
   hold: (id: string) => string,
 ): Promise<SubmitOutcome> {
   // 같은 코디로 보냈다가 응답을 받지 못한 요청이 있으면 서버가 받았는지 먼저 묻는다.
   let requestId: string | null = null;
+  // 보낼 입력 목록. 앞 요청 ID 를 다시 쓸 때는 그때 보낸 목록(올리기 ID 포함)을 그대로 보낸다.
+  // 같은 ID 에 다른 목록이 가면 서버가 늦게 받은 앞 요청과 다르다고 거절하고, 새 ID 로 두 번 묶인다.
+  let manifest: GenerationManifest | null = null;
   const leftover = await findUnansweredRequest(db, outfitKey);
   if (leftover && !inFlight.has(leftover.requestId)) {
     hold(leftover.requestId);
@@ -144,10 +217,15 @@ async function sendRequest(
       return { kind: "rejected", next: UNANSWERED_NOTICE };
     }
     requestId = leftover.requestId;
+    manifest = leftover.manifest;
   }
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    if (!requestId) {
+    if (!requestId || !manifest) {
+      // 새 요청이다. 옷 그림을 올린 뒤의 입력 목록으로 기기 줄을 적고 보낸다.
+      const prepared = await prepare();
+      if (!prepared.ok) return prepared.outcome;
+      manifest = prepared.manifest;
       requestId = hold(uuidGenerator.next());
       await insertGenerationRequest(db, { requestId, outfitKey, manifest }, now());
     }
@@ -162,9 +240,12 @@ async function sendRequest(
     }
     await deleteGenerationRequest(db, requestId);
     if (result.status === 401) await forgetSession();
-    // 같은 ID 에 다른 입력이 남아 있었다(옷 이름을 고친 뒤 등). 새 ID 로 한 번 더 보낸다.
-    if (result.error === "request_mismatch" && attempt === 0) {
+    // 같은 ID 에 다른 입력이 남아 있었거나(옷 이름을 고친 뒤 등), 앞 요청의 올리기가 기한을 넘겼다.
+    // 새 ID 로 그림을 다시 올려 한 번 더 보낸다.
+    const retryable = result.error === "request_mismatch" || result.error === "invalid_upload";
+    if (retryable && attempt === 0) {
       requestId = null;
+      manifest = null;
       continue;
     }
     return { kind: "rejected", next: nextAfterRejection(result.error) };
