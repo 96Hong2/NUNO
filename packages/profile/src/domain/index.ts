@@ -5,3 +5,12 @@ export { nextOnboardingStep } from "./onboarding";
 export { DISPLAY_NAME_MAX, normalizeDisplayName } from "./display-name";
 export type { StyleTagToggle } from "./style-tags";
 export { STYLE_TAGS, STYLE_TAGS_MAX, toggleStyleTag } from "./style-tags";
+export type { BioCheck, ProfileDetails, ProfileLinkAdd } from "./profile-details";
+export {
+  addProfileLink,
+  BIO_MAX,
+  isValidProfileLinks,
+  normalizeBio,
+  PROFILE_LINKS_MAX,
+  profileLinkHost,
+} from "./profile-details";

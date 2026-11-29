@@ -3,9 +3,12 @@ import {
   finishOnboarding,
   markTourSeen,
   readProfile,
+  readProfileDetails,
   saveBirthDate,
-  saveDisplayName,
+  saveProfileEdit,
   saveStyleTags,
+  type ProfileDetails,
+  type ProfileEdit,
   type ProfileState,
 } from "@nuno/profile";
 import { systemClock } from "../adapters/system-clock";
@@ -32,19 +35,26 @@ export async function finishStyleStep(): Promise<void> {
   await finishOnboarding(db);
 }
 
-/** 스타일 단계 「다음」: 태그만 저장하고 3단계로 간다. 온보딩은 3단계에서 끝난다. */
+/** 스타일 단계 「다음」 과 마이 「내 해시태그」 의 「저장」: 태그만 저장한다. 온보딩은 3단계에서 끝난다. */
 export async function saveStyleChoice(tags: readonly string[]): Promise<void> {
   const { db } = await getDeviceDb();
   await saveStyleTags(db, tags);
-}
-
-export async function submitDisplayName(value: string): Promise<void> {
-  const { db } = await getDeviceDb();
-  await saveDisplayName(db, value);
 }
 
 /** 처음 둘러보기를 끝까지 넘기거나 닫았을 때. */
 export async function completeTour(): Promise<void> {
   const { db } = await getDeviceDb();
   await markTourSeen(db);
+}
+
+/** 「프로필 편집」 시트가 여는 소개와 프로필 링크. */
+export async function loadProfileDetails(): Promise<ProfileDetails> {
+  const { db } = await getDeviceDb();
+  return readProfileDetails(db);
+}
+
+/** 「프로필 편집」 의 「저장」. */
+export async function submitProfileEdit(edit: ProfileEdit): Promise<void> {
+  const { db } = await getDeviceDb();
+  await saveProfileEdit(db, edit);
 }

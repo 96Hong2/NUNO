@@ -1,0 +1,273 @@
+import {
+  addProfileLink,
+  BIO_MAX,
+  DISPLAY_NAME_MAX,
+  PROFILE_LINKS_MAX,
+  STYLE_TAGS_MAX,
+  toggleStyleTag,
+  type ProfileEdit,
+} from "@nuno/profile";
+import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useAppToast } from "./app-toast";
+import { OverlaySheet } from "./overlay-sheet";
+import { StyleTagChips } from "./style-tag-chips";
+
+const INK = "#151314";
+const SUB = "#5F5C56";
+const LINE = "#E4E1DC";
+const PLACEHOLDER = "#A8A49D";
+
+const LINK_REFUSALS = {
+  empty: "넣을 주소를 적어 주세요",
+  invalid: "주소가 맞는지 확인해 주세요",
+  max: `링크는 ${PROFILE_LINKS_MAX}개까지 넣을 수 있어요`,
+  duplicate: "이미 넣은 링크예요",
+} as const;
+
+/** 「프로필 편집」 시트에서 고치는 값. 시트를 닫았다 다시 열어도 마이 화면이 이 값을 들고 있다. */
+export interface ProfileDraft {
+  displayName: string;
+  bio: string;
+  profileLinks: string[];
+}
+
+/** 「프로필 편집」: 이름, 소개, 해시태그(「바꾸기」 는 「내 해시태그」 시트), 프로필 링크. */
+export function ProfileEditSheet({
+  visible,
+  draft,
+  styleTags,
+  busy,
+  onChange,
+  onPickTags,
+  onSave,
+  onClose,
+}: {
+  visible: boolean;
+  draft: ProfileDraft;
+  styleTags: readonly string[];
+  busy: boolean;
+  onChange: (draft: ProfileDraft) => void;
+  onPickTags: () => void;
+  onSave: (edit: ProfileEdit) => void;
+  onClose: () => void;
+}) {
+  const toast = useAppToast();
+  const [linkInput, setLinkInput] = useState("");
+
+  const addLink = () => {
+    const result = addProfileLink(draft.profileLinks, linkInput);
+    if (!result.ok) {
+      toast.show(LINK_REFUSALS[result.reason]);
+      return;
+    }
+    onChange({ ...draft, profileLinks: result.links });
+    setLinkInput("");
+    toast.show("링크를 넣었어요");
+  };
+
+  const removeLink = (index: number) => {
+    onChange({ ...draft, profileLinks: draft.profileLinks.filter((_, i) => i !== index) });
+    toast.show("링크를 뺐어요");
+  };
+
+  return (
+    <OverlaySheet visible={visible} title="프로필 편집" onClose={onClose}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.body}>
+        <View style={styles.field}>
+          <Text style={styles.label}>이름</Text>
+          <TextInput
+            aria-label="이름"
+            value={draft.displayName}
+            onChangeText={(displayName) => onChange({ ...draft, displayName })}
+            placeholder={`${DISPLAY_NAME_MAX}자까지 쓸 수 있어요`}
+            placeholderTextColor={PLACEHOLDER}
+            style={styles.input}
+          />
+        </View>
+
+        <View style={styles.field}>
+          <Text style={styles.label}>소개</Text>
+          <TextInput
+            aria-label="소개"
+            value={draft.bio}
+            onChangeText={(bio) => onChange({ ...draft, bio })}
+            placeholder={`${BIO_MAX}자까지 쓸 수 있어요`}
+            placeholderTextColor={PLACEHOLDER}
+            multiline
+            style={[styles.input, styles.bio]}
+          />
+        </View>
+
+        <View style={styles.field}>
+          <View style={styles.labelRow}>
+            <Text style={styles.label}>해시태그</Text>
+            <Pressable role="button" aria-label="해시태그 바꾸기" hitSlop={8} onPress={onPickTags}>
+              <Text style={styles.action}>바꾸기</Text>
+            </Pressable>
+          </View>
+          <Text style={styleTags.length ? styles.value : styles.placeholder}>
+            {styleTags.length
+              ? styleTags.map((tag) => `#${tag}`).join(" ")
+              : "아직 고른 해시태그가 없어요"}
+          </Text>
+        </View>
+
+        <View style={styles.field}>
+          <View style={styles.labelRow}>
+            <Text style={styles.label}>프로필 링크</Text>
+            <Text style={styles.count}>
+              {draft.profileLinks.length} / {PROFILE_LINKS_MAX}
+            </Text>
+          </View>
+          {draft.profileLinks.map((link, index) => (
+            <View key={link} style={styles.linkRow}>
+              <Text style={styles.value} numberOfLines={1}>
+                {link}
+              </Text>
+              <Pressable
+                role="button"
+                aria-label={`${link} 빼기`}
+                hitSlop={8}
+                onPress={() => removeLink(index)}
+              >
+                <Text style={styles.action}>빼기</Text>
+              </Pressable>
+            </View>
+          ))}
+          {draft.profileLinks.length < PROFILE_LINKS_MAX ? (
+            <View style={styles.linkAdd}>
+              <TextInput
+                aria-label="프로필 링크 주소"
+                value={linkInput}
+                onChangeText={setLinkInput}
+                onSubmitEditing={addLink}
+                placeholder="instagram.com/아이디"
+                placeholderTextColor={PLACEHOLDER}
+                autoCapitalize="none"
+                autoCorrect={false}
+                inputMode="url"
+                style={[styles.input, styles.linkInput]}
+              />
+              <Pressable role="button" onPress={addLink} style={styles.addButton}>
+                <Text style={styles.addLabel}>추가</Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+
+      <Pressable
+        role="button"
+        disabled={busy}
+        onPress={() => onSave(draft)}
+        style={StyleSheet.flatten([styles.primary, busy && styles.busy])}
+      >
+        <Text style={styles.primaryLabel}>저장</Text>
+      </Pressable>
+    </OverlaySheet>
+  );
+}
+
+/** 「내 해시태그」: 18개 가운데 다섯 개까지 고른다. 하나도 고르지 않으면 「저장」 이 회색이다. */
+export function StyleTagsSheet({
+  visible,
+  initial,
+  busy,
+  onSave,
+  onClose,
+}: {
+  visible: boolean;
+  initial: readonly string[];
+  busy: boolean;
+  onSave: (tags: string[]) => void;
+  onClose: () => void;
+}) {
+  const toast = useAppToast();
+  // 부르는 쪽이 열 때마다 key 를 바꿔 저장된 태그에서 다시 시작한다. 고르다 닫으면 고른 것을 버린다.
+  const [selected, setSelected] = useState<string[]>([...initial]);
+
+  const toggle = (tag: string) => {
+    const result = toggleStyleTag(selected, tag);
+    if (result.ok) setSelected(result.selected);
+    else if (result.reason === "max") toast.show(`해시태그는 ${STYLE_TAGS_MAX}개까지 고를 수 있어요`);
+  };
+
+  const empty = selected.length === 0;
+  return (
+    <OverlaySheet
+      visible={visible}
+      title="내 해시태그"
+      onClose={onClose}
+      headerAction={
+        <Text style={styles.count}>
+          {selected.length}/{STYLE_TAGS_MAX}
+        </Text>
+      }
+    >
+      <Text style={styles.note}>고른 해시태그는 마이 프로필에 보여요</Text>
+      <StyleTagChips selected={selected} onToggle={toggle} />
+      <Pressable
+        role="button"
+        disabled={empty || busy}
+        aria-disabled={empty || busy}
+        onPress={() => onSave(selected)}
+        style={StyleSheet.flatten([styles.primary, empty && styles.idle, busy && styles.busy])}
+      >
+        <Text style={[styles.primaryLabel, empty && styles.idleLabel]}>저장</Text>
+      </Pressable>
+    </OverlaySheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: { maxHeight: 460 },
+  body: { gap: 18, paddingBottom: 4 },
+  field: { gap: 8 },
+  labelRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  label: { fontSize: 14, fontWeight: "600", color: INK },
+  count: { fontSize: 13, color: SUB },
+  action: { fontSize: 14, fontWeight: "600", color: INK, textDecorationLine: "underline" },
+  value: { flexShrink: 1, fontSize: 15, color: INK },
+  placeholder: { fontSize: 15, color: SUB },
+  note: { fontSize: 14, lineHeight: 20, color: SUB, marginTop: -4 },
+  input: {
+    fontSize: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: LINE,
+    color: INK,
+  },
+  bio: { minHeight: 72, textAlignVertical: "top" },
+  linkRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 32,
+  },
+  linkAdd: { flexDirection: "row", gap: 8, alignItems: "center" },
+  linkInput: { flex: 1 },
+  addButton: {
+    height: 46,
+    paddingHorizontal: 16,
+    justifyContent: "center",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: LINE,
+  },
+  addLabel: { fontSize: 15, fontWeight: "600", color: INK },
+  primary: {
+    alignItems: "center",
+    justifyContent: "center",
+    height: 52,
+    borderRadius: 12,
+    backgroundColor: INK,
+  },
+  idle: { backgroundColor: LINE },
+  busy: { opacity: 0.6 },
+  primaryLabel: { color: "#fff", fontSize: 16, fontWeight: "600" },
+  idleLabel: { color: SUB },
+});

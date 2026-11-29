@@ -8,3 +8,5 @@ export {
   saveDisplayName,
   saveStyleTags,
 } from "./profile-store";
+export type { ProfileEdit } from "./profile-details-store";
+export { addProfileDetails, readProfileDetails, saveProfileEdit } from "./profile-details-store";
