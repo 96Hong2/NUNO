@@ -111,7 +111,7 @@ test("가입 시트, 무료 상태 시트, 만드는 중, 무대 단추 상태�
   await expect(page.getByRole("button", { name: "닫기" })).toBeVisible();
   await expectNone(page.locator("body"), GONE);
 
-  // 「코디로 돌아가기」 → 무대 단추가 「완성 룩 만드는 중」, 다 되면 알림과 「다 된 완성 룩 보기」
+  // 「코디로 돌아가기」 → 무대 단추가 「완성 룩 만드는 중」, 다 되면 알림과 「완성된 룩 보기」
   await page.getByRole("button", { name: "코디로 돌아가기" }).click();
   await expect(page).toHaveURL(/\/fitting\/coordi/);
   await expect(page.getByRole("button", { name: "완성 룩 만드는 중" })).toBeVisible();
@@ -119,7 +119,7 @@ test("가입 시트, 무료 상태 시트, 만드는 중, 무대 단추 상태�
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("완성 룩이 나왔어요", { timeout: 20_000 });
   await expect(alert.getByRole("button", { name: "보기" })).toBeVisible();
-  const done = page.getByRole("button", { name: "다 된 완성 룩 보기" });
+  const done = page.getByRole("button", { name: "완성된 룩 보기" });
   await expect(done).toBeVisible();
   await expect(done).toHaveCSS("background-color", "rgb(21, 19, 20)");
 

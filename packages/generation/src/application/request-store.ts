@@ -115,7 +115,7 @@ export async function deleteGenerationRequest(db: SqlExecutor, requestId: string
   await db.run("DELETE FROM generation_requests WHERE request_id = ?", [requestId]);
 }
 
-/** 「나가기」: 저장하지 않고 나간 결과라고 적는다. 「다 된 완성 룩 보기」 가 이 결과를 다시 열지 않는다. */
+/** 「나가기」: 저장하지 않고 나간 결과라고 적는다. 「완성된 룩 보기」 가 이 결과를 다시 열지 않는다. */
 export async function markGenerationLeft(db: SqlExecutor, jobId: string): Promise<void> {
   await db.run("UPDATE generation_requests SET left_result = 1 WHERE job_id = ?", [jobId]);
 }

@@ -280,7 +280,7 @@ export async function loadJobItems(
 
 const finishedListeners = new Set<() => void>();
 
-/** 끝난 작업을 봤다고 적은 뒤 부른다. 무대가 「다 된 완성 룩 보기」 를 다시 읽는다 */
+/** 끝난 작업을 봤다고 적은 뒤 부른다. 무대가 「완성된 룩 보기」 를 다시 읽는다 */
 export function onGenerationFinished(listener: () => void): () => void {
   finishedListeners.add(listener);
   return () => finishedListeners.delete(listener);
@@ -295,7 +295,7 @@ export async function markJobSeen(jobId: string): Promise<void> {
 
 /**
  * 「나가기」: 서버 결과는 지우지 않는다. 저장하지 않은 결과는 서버가 30일 뒤 지운다.
- * 기기 줄은 남겨 다시 열 때 입은 옷을 보이고, 무대의 「다 된 완성 룩 보기」 대상에서만 뺀다.
+ * 기기 줄은 남겨 다시 열 때 입은 옷을 보이고, 무대의 「완성된 룩 보기」 대상에서만 뺀다.
  */
 export async function leaveJob(jobId: string): Promise<void> {
   const { db } = await getDeviceDb();
@@ -346,7 +346,7 @@ export async function dropUnviewableJob(jobId: string): Promise<void> {
   for (const listener of finishedListeners) listener();
 }
 
-/** 다 만들었지만 저장도 「나가기」 도 하지 않은 결과. 무대의 「다 된 완성 룩 보기」 가 연다 */
+/** 다 만들었지만 저장도 「나가기」 도 하지 않은 결과. 무대의 「완성된 룩 보기」 가 연다 */
 export async function findUnsavedJob(): Promise<string | null> {
   if (!(await sessionToken())) return null;
   const { db } = await getDeviceDb();

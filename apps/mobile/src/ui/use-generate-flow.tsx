@@ -269,12 +269,12 @@ function StageGenerateButton({
     return (
       <Pressable
         role="button"
-        aria-label="다 된 완성 룩 보기"
+        aria-label="완성된 룩 보기"
         hitSlop={hitSlop}
         onPress={() => onOpen(state.jobId)}
         style={[...frame, styles.done]}
       >
-        <Text style={styles.statusLabelLight}>다 된 완성 룩 보기</Text>
+        <Text style={styles.statusLabelLight}>완성된 룩 보기</Text>
       </Pressable>
     );
   }

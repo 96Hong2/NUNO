@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { API_URL } from "./server-looks";
 
 // 계정 바꾸기. 기대값은 로드맵 DoD 문장: 로그아웃한 뒤 다른 계정으로 로그인하면 앞 계정의 완성 룩과 알림이
-// 보이지 않고, 옷장과 「내 코디」 는 그대로 보인다. 알림은 지금 있는 작업 감시 알림과 「다 된 완성 룩 보기」 로 본다.
+// 보이지 않고, 옷장과 「내 코디」 는 그대로 보인다. 알림은 지금 있는 작업 감시 알림과 「완성된 룩 보기」 로 본다.
 // 무대는 작업 하나씩만 접수하므로, 로그아웃 때 돌던 작업의 끝남 알림은 계정을 한 번 더 바꿔 본다.
 
 const COAT = "그레이 더블 울 하프코트";
@@ -21,7 +21,7 @@ async function dev(page: Page, path: string, body: object) {
 const toast = (page: Page) => page.getByRole("alert");
 const stageButton = (page: Page) => page.getByRole("button", { name: "이대로 입히기" });
 const makeSheet = (page: Page) => page.getByRole("dialog", { name: "완성 룩 만들기" });
-const doneChip = (page: Page) => page.getByRole("button", { name: "다 된 완성 룩 보기" });
+const doneChip = (page: Page) => page.getByRole("button", { name: "완성된 룩 보기" });
 const runningChip = (page: Page) => page.getByRole("button", { name: "완성 룩 만드는 중" });
 const bookButton = (page: Page, name: string) =>
   page.getByTestId("lookbook-book").getByRole("button", { name, exact: true });
@@ -102,7 +102,7 @@ test("로그아웃한 뒤 다른 계정으로 로그인하면 앞 계정의 완�
   await mine.getByRole("button", { name: "닫기" }).last().click();
   await expect(mine).toHaveCount(0);
 
-  // 끝난 결과 하나를 저장하지 않고 남긴다. 무대에 「다 된 완성 룩 보기」 가 뜬다.
+  // 끝난 결과 하나를 저장하지 않고 남긴다. 무대에 「완성된 룩 보기」 가 뜬다.
   await stageButton(page).click();
   await makeSheet(page).getByRole("button", { name: "무료로 만들기" }).click();
   await expect(page.getByRole("progressbar", { name: "만드는 중" })).toBeVisible();
@@ -196,7 +196,7 @@ test("로그아웃한 뒤 다른 계정으로 로그인하면 앞 계정의 완�
   await expect(runningChip(page)).toHaveCount(0);
 
   // 앞 계정 작업이 서버에서 끝날 때까지 기다린다. 작업 감시는 2초마다 묻는다.
-  // 끝난 뒤 두 번 넘게 물을 시간을 더 두고, 끝남 알림과 「다 된 완성 룩 보기」 가 없는지 본다.
+  // 끝난 뒤 두 번 넘게 물을 시간을 더 두고, 끝남 알림과 「완성된 룩 보기」 가 없는지 본다.
   await expect.poll(jobStatus, { timeout: 60_000, intervals: [1_000] }).toBe("succeeded");
   await page.waitForTimeout(5_000);
   await expect(stageButton(page)).toBeVisible();

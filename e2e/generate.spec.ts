@@ -211,8 +211,8 @@ test("D9: 「나가기」 를 누른 뒤에도 결과는 남고, 작업 상태�
     .getByRole("button", { name: "나가기" })
     .click();
   await expect(stageButton(page)).toBeVisible();
-  // 나간 결과는 무대의 「다 된 완성 룩 보기」 로 다시 열지 않는다.
-  await expect(page.getByRole("button", { name: "다 된 완성 룩 보기" })).toHaveCount(0);
+  // 나간 결과는 무대의 「완성된 룩 보기」 로 다시 열지 않는다.
+  await expect(page.getByRole("button", { name: "완성된 룩 보기" })).toHaveCount(0);
 
   const job = await page.request.get(`${API_URL}/v1/generation-jobs/${jobId}`, {
     headers: { Authorization: `Bearer ${await tokenOf(page)}` },

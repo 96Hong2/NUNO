@@ -7,6 +7,7 @@ export {
   forgetStoredOriginal,
   insertGarment,
   listCloset,
+  listClosetSampleGarments,
   listClosetSampleKeys,
   listGarmentsWithPerson,
   listRecentGarments,
