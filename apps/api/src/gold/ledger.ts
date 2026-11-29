@@ -23,7 +23,14 @@ export interface GoldSummary {
   entries: GoldEntry[];
 }
 
-const LABELS: Record<string, string> = { hold: "완성 룩 1장", release: "완성 룩 환불" };
+const LABELS: Record<string, string> = {
+  hold: "완성 룩 1장",
+  release: "완성 룩 환불",
+  purchase: "충전",
+  sandbox_grant: "충전",
+  refund: "충전 환불",
+  refund_reversal: "충전 환불 취소",
+};
 
 /** 「내 골드」 화면 값. 묶음이 확정될 때는 골드가 이미 묶기에서 빠졌으므로 줄을 더하지 않는다. */
 export async function goldSummary(db: SqlClient, userId: string, now: Date): Promise<GoldSummary> {

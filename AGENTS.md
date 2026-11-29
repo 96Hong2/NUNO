@@ -27,7 +27,8 @@
 | 겹쳐 입히기 순서, 「내 코디」, 최근 입혀 본 코디 | `packages/outfit`: T4 에서 new:context 로 만든다 |
 | 룩북과 룩, 입은 옷 사본 | `packages/lookbook`: T5 에서 new:context 로 만든다 |
 | 「이대로 입히기」 화면 글자, 접수 거절 판정, 기기 생성 요청 표 | `packages/generation`: T7 에서 new:context 로 만들었다 |
-| 골드 원장, 묶음, 충전 | `apps/api/src/gold`: T7 에서 만든다(서버 업무 코드 자리, ADR 0002) |
+| 골드 원장, 묶음 | `apps/api/src/gold`(서버 업무 코드 자리, ADR 0002) |
+| 충전, 구매 대조, 웹훅 | `apps/api/src/purchase`. RevenueCat 은 `adapters/revenuecat.ts`, 개발 가짜는 `adapters/fake-purchase-source.ts` |
 | 가입, 동의, 계정 삭제 | `apps/api/src/account`(서버 업무 코드 자리, ADR 0002) |
 | 신고, 차단 서버 | `apps/api/src/safety`(ADR 0002). 차단 목록과 풀기는 `block-routes.ts` |
 | 신고 시트 사유 문구 | `packages/safety`: 신고 시트를 만드는 PR 에서 new:context 로 만든다 |
