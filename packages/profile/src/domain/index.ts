@@ -11,6 +11,7 @@ export {
   BIO_MAX,
   isValidProfileLinks,
   normalizeBio,
+  normalizeProfileLink,
+  PROFILE_LINK_MAX_LENGTH,
   PROFILE_LINKS_MAX,
-  profileLinkHost,
 } from "./profile-details";

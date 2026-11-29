@@ -1,5 +1,13 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type DimensionValue,
+} from "react-native";
 import { useToastOverSheet } from "./app-toast";
 import { CloseIcon } from "./line-icon";
 
@@ -13,6 +21,8 @@ interface OverlaySheetProps {
   headerAction?: ReactNode;
   /** 머리 오른쪽 ✕ 를 숨긴다. 시트 안에 「닫기」 단추를 따로 두는 시트가 쓴다 */
   hideClose?: boolean;
+  /** 시트 최대 높이. 안쪽 목록이 길어지는 시트가 준다. 넘치는 몫은 안쪽 ScrollView 가 스크롤한다 */
+  maxHeight?: DimensionValue;
   children: ReactNode;
 }
 
@@ -26,14 +36,23 @@ export function OverlaySheet({
   onClose,
   headerAction,
   hideClose = false,
+  maxHeight,
   children,
 }: OverlaySheetProps) {
   useToastOverSheet(visible);
   if (!visible) return null;
   return (
-    <View style={styles.layer}>
+    // iOS 에서 시트 안 입력 칸을 누르면 시트를 키보드 위로 올린다. 웹과 안드로이드는 그대로 둔다.
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      style={styles.layer}
+    >
       <Pressable role="button" aria-label="닫기" style={styles.backdrop} onPress={onClose} />
-      <View role="dialog" aria-label={title} style={styles.sheet}>
+      <View
+        role="dialog"
+        aria-label={title}
+        style={maxHeight === undefined ? styles.sheet : [styles.sheet, { maxHeight }]}
+      >
         <View style={styles.grip} />
         <View style={styles.head}>
           <Text role="heading" aria-level={3} style={styles.title} numberOfLines={1}>
@@ -48,7 +67,7 @@ export function OverlaySheet({
         </View>
         {children}
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

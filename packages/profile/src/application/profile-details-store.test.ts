@@ -1,9 +1,8 @@
 import { runMigrations } from "@nuno/device-db";
 import { openNodeSqliteDatabase, type NodeSqliteDatabase } from "@nuno/device-db/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { readProfile } from "./profile-store";
 import { addProfileDetails, readProfileDetails, saveProfileEdit } from "./profile-details-store";
-import { createProfileTable } from "./profile-store";
+import { createProfileTable, readProfile } from "./profile-store";
 
 let db: NodeSqliteDatabase;
 
@@ -38,14 +37,25 @@ describe("프로필 편집 저장", () => {
     });
   });
 
-  it("하나라도 받을 수 없으면 아무것도 바꾸지 않는다", async () => {
-    await saveProfileEdit(db, { displayName: "하린", bio: "", profileLinks: [] });
+  it("하나라도 받을 수 없으면 이름, 소개, 링크 모두 바꾸지 않는다", async () => {
+    await saveProfileEdit(db, {
+      displayName: "하린",
+      bio: "출근룩",
+      profileLinks: ["instagram.com/nuno"],
+    });
+    await expect(
+      saveProfileEdit(db, { displayName: "  ", bio: "새 소개", profileLinks: [] }),
+    ).rejects.toThrow("이름은 1~20자로 써 주세요");
     await expect(
       saveProfileEdit(db, { displayName: "세린", bio: "가".repeat(41), profileLinks: [] }),
     ).rejects.toThrow("소개는 40자까지 쓸 수 있어요");
     await expect(
-      saveProfileEdit(db, { displayName: "세린", bio: "", profileLinks: ["https://a.com"] }),
-    ).rejects.toThrow();
+      saveProfileEdit(db, { displayName: "세린", bio: "새 소개", profileLinks: ["https://a.com"] }),
+    ).rejects.toThrow("주소가 맞는지 확인해 주세요");
     expect((await readProfile(db)).displayName).toBe("하린");
+    expect(await readProfileDetails(db)).toEqual({
+      bio: "출근룩",
+      profileLinks: ["instagram.com/nuno"],
+    });
   });
 });

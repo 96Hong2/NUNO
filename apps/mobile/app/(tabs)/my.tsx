@@ -1,4 +1,4 @@
-import type { ProfileDetails, ProfileEdit } from "@nuno/profile";
+import { PROFILE_LINKS_MAX, type ProfileDetails, type ProfileEdit } from "@nuno/profile";
 import { Link, Tabs, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -27,19 +27,38 @@ export default function MyScreen() {
   useFocusEffect(reloadAccount);
   useEffect(() => onAccountChange(reloadAccount), [reloadAccount]);
 
-  const [details, setDetails] = useState<ProfileDetails>({ bio: null, profileLinks: [] });
-  const reloadDetails = useCallback(() => void loadProfileDetails().then(setDetails), []);
+  // null 은 아직 읽지 못한 상태다. 읽지 못한 채 「프로필 편집」 을 열면 저장된 소개와 링크를 지울 수 있어 막는다.
+  const [details, setDetails] = useState<ProfileDetails | null>(null);
+  const readDetails = useCallback(async (): Promise<ProfileDetails | null> => {
+    try {
+      const loaded = await loadProfileDetails();
+      setDetails(loaded);
+      return loaded;
+    } catch {
+      toast.show("프로필을 불러오지 못했어요");
+      return null;
+    }
+  }, [toast]);
+  const reloadDetails = useCallback(() => void readDetails(), [readDetails]);
   useFocusEffect(reloadDetails);
 
   const [sheet, setSheet] = useState<MySheet>(null);
-  const [draft, setDraft] = useState<ProfileDraft>({ displayName: "", bio: "", profileLinks: [] });
+  const [draft, setDraft] = useState<ProfileDraft>({
+    displayName: "",
+    bio: "",
+    profileLinks: [],
+    linkInput: "",
+  });
   const [busy, setBusy] = useState(false);
 
-  const openEdit = () => {
+  const openEdit = async () => {
+    const saved = details ?? (await readDetails());
+    if (!saved) return;
     setDraft({
       displayName: profile.displayName ?? "",
-      bio: details.bio ?? "",
-      profileLinks: [...details.profileLinks],
+      bio: saved.bio ?? "",
+      profileLinks: [...saved.profileLinks],
+      linkInput: "",
     });
     setSheet({ kind: "edit" });
   };
@@ -50,15 +69,17 @@ export default function MyScreen() {
     setBusy(true);
     try {
       await submitProfileEdit(edit);
-      await refresh();
-      setDetails(await loadProfileDetails());
-      setSheet(null);
-      toast.show("프로필을 저장했어요");
     } catch (caught) {
       toast.show(caught instanceof Error ? caught.message : String(caught));
-    } finally {
       setBusy(false);
+      return;
     }
+    setSheet(null);
+    toast.show("프로필을 저장했어요");
+    setBusy(false);
+    // 저장은 끝났다. 다시 읽기가 실패해도 저장을 되돌리지 않고, 읽기 실패 알림만 띄운다.
+    await refresh().catch(() => undefined);
+    await readDetails();
   };
 
   const saveTags = async (tags: string[]) => {
@@ -77,7 +98,8 @@ export default function MyScreen() {
     }
   };
 
-  const closeTags = () => setSheet(sheet?.kind === "tags" && sheet.from === "edit" ? { kind: "edit" } : null);
+  const closeTags = () =>
+    setSheet(sheet?.kind === "tags" && sheet.from === "edit" ? { kind: "edit" } : null);
 
   return (
     <View style={styles.screen}>
@@ -99,26 +121,16 @@ export default function MyScreen() {
               : undefined,
           }}
         />
-        <View style={styles.head}>
-          <Pressable role="button" onPress={openEdit} style={styles.nameRow}>
-            <Text style={profile.displayName ? styles.name : styles.namePlaceholder}>
-              {profile.displayName ?? "이름 정하기"}
-            </Text>
+        {profile.displayName ? (
+          <Text style={styles.name} numberOfLines={1}>
+            {profile.displayName}
+          </Text>
+        ) : (
+          <Pressable role="button" onPress={() => void openEdit()} style={styles.nameRow}>
+            <Text style={styles.namePlaceholder}>이름 정하기</Text>
           </Pressable>
-          <Pressable role="button" onPress={openEdit} style={styles.editButton}>
-            <Text style={styles.editLabel}>프로필 편집</Text>
-          </Pressable>
-        </View>
-        {details.bio ? <Text style={styles.bio}>{details.bio}</Text> : null}
-        {details.profileLinks.length ? (
-          <View aria-label="프로필 링크" style={styles.links}>
-            {details.profileLinks.map((link) => (
-              <Text key={link} style={styles.link} numberOfLines={1}>
-                {link}
-              </Text>
-            ))}
-          </View>
-        ) : null}
+        )}
+        {details?.bio ? <Text style={styles.bio}>{details.bio}</Text> : null}
 
         <View aria-label="스타일 해시태그" style={styles.tags}>
           {profile.styleTags.length === 0 ? (
@@ -133,8 +145,25 @@ export default function MyScreen() {
         </View>
         <Pressable role="button" onPress={() => openTags("my")} style={styles.tagsButton}>
           <Text style={styles.tagsLabel}>
-            {profile.styleTags.length ? "해시태그 바꾸기" : "내 해시태그 고르기"}
+            {profile.styleTags.length ? "해시태그 바꾸기 ›" : "내 해시태그 고르기 ›"}
           </Text>
+        </Pressable>
+
+        <View aria-label="프로필 링크" style={styles.links}>
+          {(details?.profileLinks ?? []).map((link) => (
+            <Text key={link} style={styles.link} numberOfLines={1}>
+              {link}
+            </Text>
+          ))}
+          {details && details.profileLinks.length < PROFILE_LINKS_MAX ? (
+            <Pressable role="button" onPress={() => void openEdit()} style={styles.linkAdd}>
+              <Text style={styles.linkAddLabel}>링크 추가</Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        <Pressable role="button" onPress={() => void openEdit()} style={styles.editButton}>
+          <Text style={styles.editLabel}>프로필 편집</Text>
         </Pressable>
 
         {account?.signedIn && account.gold ? (
@@ -185,17 +214,18 @@ export default function MyScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   editButton: {
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 18,
+    alignItems: "center",
+    paddingVertical: 10,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: "#d0d0d0",
   },
   editLabel: { fontSize: 14, fontWeight: "600", color: "#151314" },
   bio: { fontSize: 15, lineHeight: 22, color: "#333" },
-  links: { gap: 4 },
+  links: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 },
+  linkAdd: { paddingVertical: 2 },
+  linkAddLabel: { fontSize: 14, color: "#5F5C56", textDecorationLine: "underline" },
   link: { fontSize: 14, color: "#5F5C56" },
   tagsButton: { alignSelf: "flex-start", paddingVertical: 4 },
   tagsLabel: { fontSize: 14, fontWeight: "600", color: "#151314", textDecorationLine: "underline" },

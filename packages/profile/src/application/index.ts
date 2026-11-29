@@ -5,7 +5,6 @@ export {
   markTourSeen,
   readProfile,
   saveBirthDate,
-  saveDisplayName,
   saveStyleTags,
 } from "./profile-store";
 export type { ProfileEdit } from "./profile-details-store";

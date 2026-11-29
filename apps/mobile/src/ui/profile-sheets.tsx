@@ -25,11 +25,15 @@ const LINK_REFUSALS = {
   duplicate: "이미 넣은 링크예요",
 } as const;
 
-/** 「프로필 편집」 시트에서 고치는 값. 시트를 닫았다 다시 열어도 마이 화면이 이 값을 들고 있다. */
+/**
+ * 「프로필 편집」 시트에서 고치는 값. 「내 해시태그」 시트에 다녀오는 동안 마이 화면이 이 값을 들고 있다.
+ * 「프로필 편집」 을 새로 열면 저장된 값에서 다시 시작한다. 링크 칸에 적고 아직 더하지 않은 글자도 여기에 둔다.
+ */
 export interface ProfileDraft {
   displayName: string;
   bio: string;
   profileLinks: string[];
+  linkInput: string;
 }
 
 /** 「프로필 편집」: 이름, 소개, 해시태그(「바꾸기」 는 「내 해시태그」 시트), 프로필 링크. */
@@ -53,17 +57,30 @@ export function ProfileEditSheet({
   onClose: () => void;
 }) {
   const toast = useAppToast();
-  const [linkInput, setLinkInput] = useState("");
 
   const addLink = () => {
-    const result = addProfileLink(draft.profileLinks, linkInput);
+    const result = addProfileLink(draft.profileLinks, draft.linkInput);
     if (!result.ok) {
       toast.show(LINK_REFUSALS[result.reason]);
       return;
     }
-    onChange({ ...draft, profileLinks: result.links });
-    setLinkInput("");
+    onChange({ ...draft, profileLinks: result.links, linkInput: "" });
     toast.show("링크를 넣었어요");
+  };
+
+  // 링크 칸에 적고 「링크 추가」 를 누르지 않았으면, 저장할 때 먼저 더해 본다. 더하지 못하면 저장하지 않는다.
+  const save = () => {
+    if (draft.linkInput.trim() === "") {
+      onSave(draft);
+      return;
+    }
+    const result = addProfileLink(draft.profileLinks, draft.linkInput);
+    if (!result.ok) {
+      toast.show(LINK_REFUSALS[result.reason]);
+      return;
+    }
+    onChange({ ...draft, profileLinks: result.links, linkInput: "" });
+    onSave({ ...draft, profileLinks: result.links });
   };
 
   const removeLink = (index: number) => {
@@ -72,8 +89,12 @@ export function ProfileEditSheet({
   };
 
   return (
-    <OverlaySheet visible={visible} title="프로필 편집" onClose={onClose}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.body}>
+    <OverlaySheet visible={visible} title="프로필 편집" onClose={onClose} maxHeight="80%">
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.body}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.field}>
           <Text style={styles.label}>이름</Text>
           <TextInput
@@ -139,9 +160,11 @@ export function ProfileEditSheet({
             <View style={styles.linkAdd}>
               <TextInput
                 aria-label="프로필 링크 주소"
-                value={linkInput}
-                onChangeText={setLinkInput}
+                value={draft.linkInput}
+                onChangeText={(linkInput) => onChange({ ...draft, linkInput })}
                 onSubmitEditing={addLink}
+                submitBehavior="submit"
+                returnKeyType="done"
                 placeholder="instagram.com/아이디"
                 placeholderTextColor={PLACEHOLDER}
                 autoCapitalize="none"
@@ -150,17 +173,19 @@ export function ProfileEditSheet({
                 style={[styles.input, styles.linkInput]}
               />
               <Pressable role="button" onPress={addLink} style={styles.addButton}>
-                <Text style={styles.addLabel}>추가</Text>
+                <Text style={styles.addLabel}>링크 추가</Text>
               </Pressable>
             </View>
-          ) : null}
+          ) : (
+            <Text style={styles.placeholder}>{LINK_REFUSALS.max}</Text>
+          )}
         </View>
       </ScrollView>
 
       <Pressable
         role="button"
         disabled={busy}
-        onPress={() => onSave(draft)}
+        onPress={save}
         style={StyleSheet.flatten([styles.primary, busy && styles.busy])}
       >
         <Text style={styles.primaryLabel}>저장</Text>
@@ -190,7 +215,8 @@ export function StyleTagsSheet({
   const toggle = (tag: string) => {
     const result = toggleStyleTag(selected, tag);
     if (result.ok) setSelected(result.selected);
-    else if (result.reason === "max") toast.show(`해시태그는 ${STYLE_TAGS_MAX}개까지 고를 수 있어요`);
+    else if (result.reason === "max")
+      toast.show(`해시태그는 ${STYLE_TAGS_MAX}개까지 고를 수 있어요`);
   };
 
   const empty = selected.length === 0;
@@ -221,7 +247,7 @@ export function StyleTagsSheet({
 }
 
 const styles = StyleSheet.create({
-  scroll: { maxHeight: 460 },
+  scroll: { flexShrink: 1 },
   body: { gap: 18, paddingBottom: 4 },
   field: { gap: 8 },
   labelRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },

@@ -25,7 +25,6 @@ export {
   readProfile,
   readProfileDetails,
   saveBirthDate,
-  saveDisplayName,
   saveProfileEdit,
   saveStyleTags,
 } from "./application";
