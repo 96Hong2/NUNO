@@ -11,6 +11,7 @@ import { devGenerationRoutes, generationRoutes } from "./generation/routes.ts";
 import { UPLOAD_CONTENT_PATH, uploadRoutes } from "./generation/upload-routes.ts";
 import { devGoldRoutes, goldRoutes } from "./gold/routes.ts";
 import { lookbookRoutes } from "./lookbook/routes.ts";
+import { blockRoutes } from "./safety/block-routes.ts";
 
 interface FeatureSwitchRow {
   key: string;
@@ -83,6 +84,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
 
   app.route("/", accountRoutes({ db, now, apple }));
   app.route("/", goldRoutes({ db, now }));
+  app.route("/", blockRoutes({ db, now }));
   if (results) {
     app.route("/", generationRoutes({ db, now, store: results }));
     app.route("/", uploadRoutes({ db, now, store: results }));

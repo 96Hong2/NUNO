@@ -25,6 +25,7 @@ const OVERLAY_SCREENS = [
   "generate/[jobId]",
   "gold",
   "settings",
+  "blocks",
 ];
 
 export default function RootLayout() {
