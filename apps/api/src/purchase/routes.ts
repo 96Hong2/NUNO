@@ -50,6 +50,7 @@ export function devPurchaseRoutes({ db, now }: Omit<PurchaseDeps, "source">): Ho
     const body = await readJsonObject(c);
     const productId = text(body?.productId, 64);
     const delay = body?.confirmDelayMs ?? 0;
+    // 환불로 표시한 가짜 구매는 가짜 웹훅이 생길 때까지 받지 않는다. 지금은 원장에 반영할 길이 없다.
     const refunded = body?.refunded ?? false;
     if (
       productId === null ||
@@ -57,7 +58,7 @@ export function devPurchaseRoutes({ db, now }: Omit<PurchaseDeps, "source">): Ho
       !Number.isInteger(delay) ||
       (delay as number) < 0 ||
       (delay as number) > FAKE_DELAY_MAX_MS ||
-      typeof refunded !== "boolean"
+      refunded !== false
     ) {
       return badRequest(c, "invalid_body");
     }

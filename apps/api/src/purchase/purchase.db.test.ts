@@ -19,7 +19,7 @@ afterAll(async () => {
   await admin.close();
 });
 
-// 구매 대조 시험은 2026 년을 쓴다(plan_T8 결정 6).
+// 구매 대조 시험은 2026 년을 쓴다(apps/api/AGENTS.md 의 시험 연도 배정).
 const NOW = new Date("2026-06-01T03:00:00Z");
 const pgError = (error: unknown) => (error as { code?: string }).code;
 
@@ -73,7 +73,12 @@ const reconcile = async (token: string, transactionId?: string, target = app) =>
     transactionId ? { transactionId } : {},
   );
   expect(response.status).toBe(200);
-  return (await response.json()) as { granted: number; pending: boolean; ownedByOther: boolean };
+  return (await response.json()) as {
+    granted: number;
+    pending: boolean;
+    ownedByOther: boolean;
+    sandboxLimit: boolean;
+  };
 };
 
 const production = (storeTransactionId: string, productId = "gold_50"): PurchaseRecord => ({
@@ -102,11 +107,20 @@ async function systemBalance(kind: string): Promise<number> {
   return row?.n ?? 0;
 }
 
+/** 웹훅 이벤트가 일어난 시각. 부를 때마다 1초씩 늦어진다. 순서를 뒤집는 시험은 시각을 직접 준다. */
+let eventClock = NOW.getTime();
+const nextEventAt = () => new Date((eventClock += 1000));
+
 /** 웹훅이 부를 환불 함수. 웹훅 주소는 다음 PR 에서 단다. */
-async function refundEvent(userId: string | null, tx: string, event: "refund" | "refund_reversal") {
+async function refundEvent(
+  userId: string | null,
+  tx: string,
+  event: "refund" | "refund_reversal",
+  options: { environment?: "production" | "sandbox"; at?: Date } = {},
+) {
   const [row] = await api.query<{ granted: number; result: string }>(
-    "SELECT granted, result FROM nuno_iap_refund($1, 'app_store', 'production', $2, 'gold_50', 50, $3, $4)",
-    [userId, tx, event, NOW],
+    "SELECT granted, result FROM nuno_iap_refund($1, 'app_store', $2, $3, 'gold_50', 50, $4, $5, $6)",
+    [userId, options.environment ?? "production", tx, event, options.at ?? nextEventAt(), NOW],
   );
   return row;
 }
@@ -157,6 +171,7 @@ describe("구매 대조", () => {
       granted: 50,
       pending: false,
       ownedByOther: false,
+      sandboxLimit: false,
     });
     expect(await balance(userId, "free_gold")).toBe(50);
     expect(await balance(userId, "paid_gold")).toBe(0);
@@ -192,7 +207,7 @@ describe("구매 대조", () => {
     expect(txs.map((row) => row.kind)).toEqual(["purchase"]);
   });
 
-  it("D20: 다른 계정의 거래 ID 로 대조하면 골드가 들어가지 않는다", async () => {
+  it("D20: 다른 계정의 거래 ID 로 대조하면, B 의 목록에 없을 때 pending, 있을 때 owned_by_other 이고 골드가 들어가지 않는다", async () => {
     const a = await devLogin();
     const b = await devLogin();
     const tx = `rc-${randomUUID()}`;
@@ -204,6 +219,7 @@ describe("구매 대조", () => {
       granted: 0,
       pending: true,
       ownedByOther: false,
+      sandboxLimit: false,
     });
     // RevenueCat 이 그 거래를 B 에게도 보여 줘도(계정 이동) 영수증 주인이 A 라 넣지 않는다.
     listed.set(b.userId, [production(tx)]);
@@ -211,6 +227,7 @@ describe("구매 대조", () => {
       granted: 0,
       pending: false,
       ownedByOther: true,
+      sandboxLimit: false,
     });
     expect(await balance(b.userId, "paid_gold")).toBe(0);
     expect(await balance(a.userId, "paid_gold")).toBe(50);
@@ -305,35 +322,226 @@ describe("구매 대조", () => {
       granted: 0,
       pending: true,
       ownedByOther: false,
+      sandboxLimit: false,
     });
-    const later = createApp(api, {
-      devRoutes: true,
-      now: () => new Date(NOW.getTime() + 2000),
-      purchases: createFakePurchaseSource(api),
+    const at = (ms: number) =>
+      createApp(api, {
+        devRoutes: true,
+        now: () => new Date(NOW.getTime() + ms),
+        purchases: createFakePurchaseSource(api),
+      });
+    expect(await reconcile(token, transactionId, at(1499))).toMatchObject({
+      granted: 0,
+      pending: true,
     });
-    expect(await reconcile(token, transactionId, later)).toEqual({
+    expect(await reconcile(token, transactionId, at(1500))).toEqual({
       granted: 20,
       pending: false,
       ownedByOther: false,
+      sandboxLimit: false,
     });
   });
 
-  it("nuno_api 는 영수증 표를 읽거나 쓰지 못하고, 원장에 줄 하나뿐인 거래는 커밋되지 않는다", async () => {
+  it("nuno_api 는 영수증 표를 읽거나 쓰지 못한다", async () => {
     for (const sql of ["SELECT * FROM iap_receipts", "DELETE FROM iap_receipts"]) {
       const error = await api.query(sql).catch((caught: unknown) => caught);
       expect({ sql, code: pgError(error) }).toEqual({ sql, code: "42501" });
     }
+  });
+
+  it("「시험 결제」 는 환불로 표시한 가짜 구매를 받지 않는다", async () => {
+    const { token } = await devLogin();
+    const response = await post(fakeApp, "/v1/dev/fake-purchases", token, {
+      productId: "gold_20",
+      refunded: true,
+    });
+    expect(response.status).toBe(400);
+  });
+});
+
+describe("원장 줄 검사", () => {
+  async function commitWithLines(lines: { kind: string; amount: number }[]) {
     const { userId } = await devLogin();
-    const error = await admin
+    return admin
       .transaction(async (tx) => {
         const [row] = await tx.query<{ id: string }>(
           `INSERT INTO gold_transactions (user_id, kind, idempotency_key, created_at)
            VALUES ($1, 'adjustment', $2, $3) RETURNING id`,
           [userId, `db-test-${randomUUID()}`, NOW],
         );
-        expect(row?.id).toBeTruthy();
+        for (const line of lines) {
+          await tx.query(
+            `INSERT INTO gold_entries (transaction_id, account_id, amount, created_at)
+             SELECT $1, a.id, $3, $4 FROM gold_accounts a
+             WHERE (a.kind = $2 AND a.user_id = $5) OR (a.kind = $2 AND a.user_id IS NULL AND $2 = 'promo_grant')`,
+            [row?.id, line.kind, line.amount, NOW, userId],
+          );
+        }
       })
-      .catch((caught: unknown) => caught);
-    expect(pgError(error)).toBe("23514");
+      .then(
+        () => null,
+        (caught: unknown) => caught as { code?: string; message?: string },
+      );
+  }
+
+  it("원장 줄이 없거나 하나뿐인 거래는 커밋되지 않는다", async () => {
+    const none = await commitWithLines([]);
+    expect(none?.code).toBe("23514");
+    expect(none?.message).toMatch(/둘보다 적다/);
+    const one = await commitWithLines([{ kind: "free_gold", amount: 100 }]);
+    expect(one?.code).toBe("23514");
+  });
+
+  it("줄이 둘이어도 합이 0 이 아니면 줄 합 검사가 막는다", async () => {
+    const error = await commitWithLines([
+      { kind: "free_gold", amount: 100 },
+      { kind: "promo_grant", amount: -50 },
+    ]);
+    expect(error?.code).toBe("23514");
+    expect(error?.message).toMatch(/줄 합이 0 이 아니다/);
+  });
+});
+
+describe("환불 이벤트 순서와 샌드박스", () => {
+  it("늦게 도착한 옛 환불은 새 환불 취소를 덮지 않는다", async () => {
+    const { token, userId } = await devLogin();
+    const tx = `rc-${randomUUID()}`;
+    listed.set(userId, [production(tx)]);
+    await reconcile(token);
+    const t1 = new Date(NOW.getTime() + 60_000);
+    const t2 = new Date(NOW.getTime() + 120_000);
+    await refundEvent(null, tx, "refund", { at: t1 });
+    await refundEvent(null, tx, "refund_reversal", { at: t2 });
+    expect(await refundEvent(null, tx, "refund", { at: t1 })).toEqual({
+      granted: 0,
+      result: "stale",
+    });
+    expect(await balance(userId, "paid_gold")).toBe(50);
+  });
+
+  it("영수증이 없을 때 환불 취소가 환불보다 먼저 와도 최종 잔액이 상품 골드 수다", async () => {
+    const { token, userId } = await devLogin();
+    const tx = `rc-${randomUUID()}`;
+    const t1 = new Date(NOW.getTime() + 60_000);
+    const t2 = new Date(NOW.getTime() + 120_000);
+    await refundEvent(userId, tx, "refund_reversal", { at: t2 });
+    expect((await refundEvent(userId, tx, "refund", { at: t1 }))?.result).toBe("stale");
+    listed.set(userId, [production(tx)]);
+    await reconcile(token);
+    expect(await balance(userId, "paid_gold")).toBe(50);
+  });
+
+  it("샌드박스 환불은 무상 골드에서 회수하고 유상 계정과 결제용 계정은 그대로다", async () => {
+    const { token, userId } = await devLogin();
+    const tx = `rc-${randomUUID()}`;
+    listed.set(userId, [{ ...production(tx), isSandbox: true }]);
+    const before = {
+      promo: await systemBalance("promo_grant"),
+      refund: await systemBalance("refund_clearing"),
+      clearing: await systemBalance("purchase_clearing"),
+    };
+    await reconcile(token);
+    expect(await balance(userId, "free_gold")).toBe(50);
+    await refundEvent(null, tx, "refund", { environment: "sandbox" });
+    expect(await balance(userId, "free_gold")).toBe(0);
+    expect(await balance(userId, "paid_gold")).toBe(0);
+    expect(await systemBalance("promo_grant")).toBe(before.promo);
+    expect(await systemBalance("refund_clearing")).toBe(before.refund);
+    expect(await systemBalance("purchase_clearing")).toBe(before.clearing);
+    await refundEvent(null, tx, "refund_reversal", { environment: "sandbox" });
+    expect(await balance(userId, "free_gold")).toBe(50);
+  });
+
+  it("샌드박스 골드는 사용자마다 상한까지만 들어가고, 넘는 구매는 sandbox_limit 으로 알린다", async () => {
+    const { token, userId } = await devLogin();
+    const sandbox = (productId: string): PurchaseRecord => ({
+      ...production(`rc-${randomUUID()}`, productId),
+      isSandbox: true,
+    });
+    listed.set(userId, [
+      ...Array.from({ length: 19 }, () => sandbox("gold_100")),
+      sandbox("gold_50"),
+    ]);
+    await reconcile(token);
+    expect(await balance(userId, "free_gold")).toBe(1950);
+
+    const last = sandbox("gold_50");
+    listed.set(userId, [last]);
+    expect((await reconcile(token, last.storeTransactionId)).granted).toBe(50);
+    expect(await balance(userId, "free_gold")).toBe(2000);
+
+    const over = sandbox("gold_20");
+    listed.set(userId, [over]);
+    expect(await reconcile(token, over.storeTransactionId)).toEqual({
+      granted: 0,
+      pending: false,
+      ownedByOther: false,
+      sandboxLimit: true,
+    });
+    expect(await receiptTransactions(over.storeTransactionId)).toEqual([]);
+  });
+});
+
+describe("동시에 오는 대조와 환불", () => {
+  it("같은 사용자의 대조와 환불이 동시에 와도 영수증은 refunded 이고 유상 잔액은 0 이다", async () => {
+    const { token, userId } = await devLogin();
+    const tx = `rc-${randomUUID()}`;
+    listed.set(userId, [production(tx)]);
+    await Promise.all([reconcile(token, tx), refundEvent(userId, tx, "refund")]);
+    const [receipt] = await admin.query<{ status: string }>(
+      "SELECT status FROM iap_receipts WHERE store_transaction_id = $1",
+      [tx],
+    );
+    expect(receipt?.status).toBe("refunded");
+    expect(await balance(userId, "paid_gold")).toBe(0);
+    const txs = await receiptTransactions(tx);
+    expect([[], ["purchase", "refund"]]).toContainEqual(txs.map((row) => row.kind));
+    expect(txs.every((row) => row.sum === 0)).toBe(true);
+  });
+
+  it("두 사용자가 같은 거래를 동시에 대조하면 한쪽만 받고 다른 쪽은 owned_by_other 다", async () => {
+    const a = await devLogin();
+    const b = await devLogin();
+    const tx = `rc-${randomUUID()}`;
+    listed.set(a.userId, [production(tx)]);
+    listed.set(b.userId, [production(tx)]);
+    const [ra, rb] = await Promise.all([reconcile(a.token, tx), reconcile(b.token, tx)]);
+    expect(ra.granted + rb.granted).toBe(50);
+    expect([ra.ownedByOther, rb.ownedByOther].filter(Boolean)).toHaveLength(1);
+    const [count] = await admin.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM iap_receipts WHERE store_transaction_id = $1",
+      [tx],
+    );
+    expect(count?.n).toBe(1);
+    expect((await balance(a.userId, "paid_gold")) + (await balance(b.userId, "paid_gold"))).toBe(
+      50,
+    );
+  });
+
+  it("환불이 읽은 뒤 다른 사용자가 영수증을 만들면 40001 로 멈추고, 다시 보내면 주인 계정에서 회수한다", async () => {
+    const a = await devLogin();
+    const b = await devLogin();
+    const tx = `rc-${randomUUID()}`;
+    const pending: { refund?: Promise<unknown> } = {};
+    await admin.transaction(async (held) => {
+      await held.query(
+        "SELECT * FROM nuno_iap_grant($1, 'app_store', 'production', $2, 'gold_50', 50, $3, $3)",
+        [a.userId, tx, NOW],
+      );
+      pending.refund = refundEvent(b.userId, tx, "refund").catch((caught: unknown) => caught);
+      // 환불 요청이 영수증 잠금을 기다리기 시작할 때까지 커밋하지 않는다.
+      for (let i = 0; i < 50; i += 1) {
+        const [waiting] = await admin.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM pg_stat_activity
+           WHERE wait_event_type = 'Lock' AND query LIKE '%nuno_iap_refund%'`,
+        );
+        if ((waiting?.n ?? 0) > 0) break;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    });
+    expect(pgError(await pending.refund)).toBe("40001");
+    expect(await refundEvent(b.userId, tx, "refund")).toEqual({ granted: -50, result: "settled" });
+    expect(await balance(a.userId, "paid_gold")).toBe(0);
+    expect(await balance(b.userId, "paid_gold")).toBe(0);
   });
 });

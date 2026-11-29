@@ -9,6 +9,8 @@ export interface ReconcileResult {
   pending: boolean;
   /** 찾는 거래가 다른 계정의 영수증이다. */
   ownedByOther: boolean;
+  /** 샌드박스 골드 상한에 걸려 넣지 못한 구매가 있다. */
+  sandboxLimit: boolean;
 }
 
 interface GrantRow {
@@ -34,6 +36,7 @@ export async function reconcilePurchases(
       : purchases.filter((purchase) => purchase.storeTransactionId === transactionId);
   let granted = 0;
   let ownedByOther = false;
+  let sandboxLimit = false;
   for (const purchase of targets) {
     const [row] = await db.query<GrantRow>(
       "SELECT granted, result FROM nuno_iap_grant($1, $2, $3, $4, $5, $6, $7, $8)",
@@ -50,6 +53,15 @@ export async function reconcilePurchases(
     );
     granted += row?.granted ?? 0;
     if (row?.result === "owned_by_other") ownedByOther = true;
+    if (row?.result === "sandbox_limit") {
+      sandboxLimit = true;
+      console.warn(`샌드박스 골드 상한에 걸려 넣지 못했다(거래 ${purchase.storeTransactionId})`);
+    }
   }
-  return { granted, pending: transactionId !== undefined && targets.length === 0, ownedByOther };
+  return {
+    granted,
+    pending: transactionId !== undefined && targets.length === 0,
+    ownedByOther,
+    sandboxLimit,
+  };
 }

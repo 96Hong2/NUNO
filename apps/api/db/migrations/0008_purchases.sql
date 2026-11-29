@@ -18,7 +18,7 @@ INSERT INTO gold_accounts (kind, created_at) VALUES ('purchase_clearing', now())
 
 CREATE TABLE iap_receipts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  -- 계정 삭제가 확정되면 비운다(T8-4). 영수증과 원장은 5년 남긴다.
+  -- 계정 삭제가 확정되면 비운다. 영수증과 원장은 5년 남긴다.
   user_id uuid REFERENCES users (id),
   store text NOT NULL CHECK (char_length(store) BETWEEN 1 AND 32),
   environment text NOT NULL CHECK (environment IN ('production', 'sandbox')),
@@ -30,6 +30,8 @@ CREATE TABLE iap_receipts (
   -- 상태가 바뀔 때마다 1 오른다. 원장 거래의 멱등 키에 들어가 같은 상태를 두 번 적지 않게 한다.
   version integer NOT NULL DEFAULT 1 CHECK (version > 0),
   purchased_at timestamptz,
+  -- 마지막으로 상태를 바꾼 웹훅 이벤트의 발생 시각. 늦게 도착한 옛 이벤트가 새 상태를 덮지 않게 한다.
+  last_event_at timestamptz,
   created_at timestamptz NOT NULL,
   updated_at timestamptz NOT NULL,
   UNIQUE (store, environment, store_transaction_id),
@@ -111,11 +113,13 @@ $$;
 -- 영수증 하나의 원장을 그 영수증의 상태에 맞춘다. 부르는 쪽이 영수증 행(과 주인 사용자 행)을 잠근 뒤 부른다.
 -- 있어야 할 골드는 granted, refund_reversed 면 gold_amount, 그 밖이면 0 이다. 이미 적은 몫과의 차이만 거래로 적는다.
 -- 주인 연결이 끊긴 영수증(삭제 확정 뒤)은 처음 충전이 들어간 계정을 그대로 쓴다.
+-- 샌드박스 골드 상한에 걸려 넣지 못하면 NULL 을 돌려준다. 부르는 쪽이 결과를 sandbox_limit 으로 알린다.
 CREATE FUNCTION nuno_iap_settle(p_receipt_id uuid, p_now timestamptz)
 RETURNS integer
 LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
-  c_sandbox_cap constant integer := 2000;
+  -- 사용자 한 명이 샌드박스 결제로 받는 무상 골드 합의 상한.
+  SANDBOX_GRANT_MAX_GOLD constant integer := 2000;
   v_r iap_receipts%ROWTYPE;
   v_sandbox boolean;
   v_account uuid;
@@ -162,8 +166,8 @@ BEGIN
     SELECT coalesce(sum(e.amount), 0)::integer INTO v_sandbox_total
     FROM gold_entries e JOIN gold_transactions t ON t.id = e.transaction_id
     WHERE t.kind = 'sandbox_grant' AND e.account_id = v_account;
-    IF v_sandbox_total + v_delta > c_sandbox_cap THEN
-      RETURN 0;
+    IF v_sandbox_total + v_delta > SANDBOX_GRANT_MAX_GOLD THEN
+      RETURN NULL;
     END IF;
   END IF;
 
@@ -210,6 +214,7 @@ DECLARE
   v_status text;
   v_r iap_receipts%ROWTYPE;
   v_ignored boolean := p_gold_amount IS NULL OR p_store <> 'app_store';
+  v_granted integer;
 BEGIN
   SELECT u.status INTO v_status FROM users u WHERE u.id = p_user_id FOR UPDATE;
   IF v_status IS NULL THEN
@@ -241,13 +246,20 @@ BEGIN
     RETURN QUERY SELECT v_r.id, 0, 'ignored'::text;
     RETURN;
   END IF;
-  RETURN QUERY SELECT v_r.id, nuno_iap_settle(v_r.id, p_now), 'settled'::text;
+  v_granted := nuno_iap_settle(v_r.id, p_now);
+  IF v_granted IS NULL THEN
+    RETURN QUERY SELECT v_r.id, 0, 'sandbox_limit'::text;
+    RETURN;
+  END IF;
+  RETURN QUERY SELECT v_r.id, v_granted, 'settled'::text;
 END;
 $$;
 
 -- 웹훅의 환불과 환불 취소. 영수증 주인 계정에 적는다. 지금 RevenueCat 주인 계정에는 적지 않는다.
 -- 영수증이 아직 없으면(환불이 구매보다 먼저 왔으면) p_user_id 의 영수증을 refunded 로 만들고 골드를 넣지 않는다.
 -- 주인 연결이 끊긴 영수증이면 사용자 행 없이 영수증만 잠그고, 처음 충전이 들어간 계정에서 회수한다.
+-- p_event_at 은 이벤트가 일어난 시각이다. 이미 적은 이벤트보다 이르면 상태를 바꾸지 않고 stale 이다.
+-- 잠금 뒤 영수증 주인이 읽은 값과 다르면 40001 로 멈춘다. 부르는 쪽이 같은 요청을 다시 보낸다.
 CREATE FUNCTION nuno_iap_refund(
   p_user_id uuid,
   p_store text,
@@ -256,6 +268,7 @@ CREATE FUNCTION nuno_iap_refund(
   p_product_id text,
   p_gold_amount integer,
   p_event text,
+  p_event_at timestamptz,
   p_now timestamptz
 ) RETURNS TABLE (receipt_id uuid, granted integer, result text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -287,7 +300,7 @@ BEGIN
     END IF;
     INSERT INTO iap_receipts (
       user_id, store, environment, store_transaction_id, product_id, gold_amount, status,
-      created_at, updated_at
+      last_event_at, created_at, updated_at
     ) VALUES (
       p_user_id, p_store, p_environment, p_store_transaction_id, p_product_id,
       CASE WHEN p_gold_amount IS NULL OR p_store <> 'app_store' THEN 0 ELSE p_gold_amount END,
@@ -296,7 +309,7 @@ BEGIN
         WHEN p_event = 'refund' THEN 'refunded'
         ELSE 'refund_reversed'
       END,
-      p_now, p_now
+      p_event_at, p_now, p_now
     )
     ON CONFLICT (store, environment, store_transaction_id) DO NOTHING;
   END IF;
@@ -305,8 +318,15 @@ BEGIN
   WHERE r.store = p_store AND r.environment = p_environment
     AND r.store_transaction_id = p_store_transaction_id
   FOR UPDATE;
+  IF v_r.user_id IS NOT NULL AND v_r.user_id IS DISTINCT FROM v_owner THEN
+    RAISE EXCEPTION '영수증 주인이 읽은 뒤 바뀌었다' USING ERRCODE = '40001';
+  END IF;
   IF v_r.status = 'ignored' THEN
     RETURN QUERY SELECT v_r.id, 0, 'ignored'::text;
+    RETURN;
+  END IF;
+  IF v_found AND v_r.last_event_at IS NOT NULL AND p_event_at <= v_r.last_event_at THEN
+    RETURN QUERY SELECT v_r.id, coalesce(nuno_iap_settle(v_r.id, p_now), 0), 'stale'::text;
     RETURN;
   END IF;
 
@@ -315,16 +335,21 @@ BEGIN
     WHEN p_event = 'refund_reversal' AND v_r.status = 'refunded' THEN 'refund_reversed'
   END;
   IF v_next IS NOT NULL THEN
-    UPDATE iap_receipts r SET status = v_next, version = r.version + 1, updated_at = p_now
+    UPDATE iap_receipts r
+    SET status = v_next, version = r.version + 1, last_event_at = p_event_at, updated_at = p_now
     WHERE r.id = v_r.id;
+  ELSIF v_found THEN
+    UPDATE iap_receipts r SET last_event_at = p_event_at, updated_at = p_now WHERE r.id = v_r.id;
   END IF;
-  RETURN QUERY SELECT v_r.id, nuno_iap_settle(v_r.id, p_now), 'settled'::text;
+  RETURN QUERY SELECT v_r.id, coalesce(nuno_iap_settle(v_r.id, p_now), 0), 'settled'::text;
 END;
 $$;
 
 GRANT EXECUTE ON FUNCTION nuno_iap_grant(uuid, text, text, text, text, integer, timestamptz, timestamptz)
   TO nuno_api;
-GRANT EXECUTE ON FUNCTION nuno_iap_refund(uuid, text, text, text, text, integer, text, timestamptz)
+GRANT EXECUTE ON FUNCTION nuno_iap_refund(
+  uuid, text, text, text, text, integer, text, timestamptz, timestamptz
+)
   TO nuno_api;
 GRANT EXECUTE ON FUNCTION nuno_dev_add_fake_purchase(uuid, text, integer, boolean, timestamptz)
   TO nuno_api;
