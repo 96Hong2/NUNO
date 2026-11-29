@@ -47,7 +47,7 @@ async function openAllLooks(page: Page) {
   await expect(page.getByRole("heading", { name: "모든 룩" })).toBeVisible();
 }
 
-test("무대에 머물러도 「다 된 완성 룩 보기」 가 남고, 알림은 시트 위로 비키며, 룩북 크게 보기에서 입은 옷을 다시 입힌다", async ({
+test("무대에 머물러도 「완성된 룩 보기」 가 남고, 알림은 시트 위로 비키며, 룩북 크게 보기에서 입은 옷을 다시 입힌다", async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -75,7 +75,7 @@ test("무대에 머물러도 「다 된 완성 룩 보기」 가 남고, 알림�
   await expect(page.getByRole("progressbar", { name: "만드는 중" })).toBeVisible();
   await page.getByRole("button", { name: "닫기" }).click();
   await expect(toast(page)).toContainText("완성 룩이 나왔어요", { timeout: 20_000 });
-  const chip = page.getByRole("button", { name: "다 된 완성 룩 보기" });
+  const chip = page.getByRole("button", { name: "완성된 룩 보기" });
   await expect(chip).toBeVisible();
   await expect(toast(page)).toHaveCount(0, { timeout: 10_000 });
   await expect(chip).toBeVisible();

@@ -10,6 +10,7 @@ export {
 export {
   closetFilter,
   closetFilterCount,
+  closetIdsInLook,
   countLooksByGarment,
   lookUseLabel,
   NO_CLOSET_FILTER,

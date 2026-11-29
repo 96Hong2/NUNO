@@ -196,12 +196,20 @@ export async function forgetStoredOriginal(db: SqlExecutor, id: string): Promise
   await db.run("UPDATE garments SET original_path = cutout_path WHERE id = ?", [id]);
 }
 
+/** 기본 제공 옷을 옷장에 넣어 생긴 옷의 ID 와 그 견본 키. 「룩 N개에 썼어요」 가 견본 키로 든 룩을 옷에 잇는다 */
+export async function listClosetSampleGarments(
+  db: SqlExecutor,
+): Promise<{ garmentId: string; sampleKey: string }[]> {
+  const rows = await db.all<{ garment_id: string; sample_key: string }>(
+    "SELECT s.garment_id, s.sample_key FROM garment_sources s JOIN garments g ON g.id = s.garment_id WHERE s.sample_key IS NOT NULL",
+  );
+  return rows.map((row) => ({ garmentId: row.garment_id, sampleKey: row.sample_key }));
+}
+
 /** 두 칸 어디든 남아 있는 옷의 견본 키. 룩의 입은 옷 시트 「옷장에 있음」 에 쓴다 */
 export async function listClosetSampleKeys(db: SqlExecutor): Promise<string[]> {
-  const rows = await db.all<{ sample_key: string }>(
-    "SELECT DISTINCT s.sample_key FROM garment_sources s JOIN garments g ON g.id = s.garment_id WHERE s.sample_key IS NOT NULL",
-  );
-  return rows.map((row) => row.sample_key);
+  const owned = await listClosetSampleGarments(db);
+  return [...new Set(owned.map((row) => row.sampleKey))];
 }
 
 /** 한 칸의 옷. 마지막에 넣은 옷이 앞이다. */

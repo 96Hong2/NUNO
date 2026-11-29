@@ -2,8 +2,10 @@ import { toKstDateString } from "@nuno/clock";
 import { listLooks, lookTitleFromNames, type Look, type LookbookSummary } from "@nuno/lookbook";
 import { isSampleGarmentKey, SAMPLE_GARMENTS } from "@nuno/outfit";
 import {
+  closetIdsInLook,
   countLooksByGarment,
   insertGarment,
+  listClosetSampleGarments,
   listClosetSampleKeys,
   readGarment,
   type GarmentCategory,
@@ -239,21 +241,33 @@ export async function loadRecentLooks(): Promise<BookLook[]> {
 }
 
 /**
- * 「내 옷」 카드의 「룩 N개에 썼어요」: 옷장 옷 ID 별 룩 수. 서버 「모든 룩」 의 입은 옷 키 `g:<옷 ID>` 로 센다.
- * 견본 옷 키(`s:<견본 키>`)로 남은 입은 옷과 기기 견본 룩은 세지 않는다. 서버가 없거나 가입 전이면 모두 0 이다.
+ * 「내 옷」 카드의 「룩 N개에 썼어요」: 옷장 옷 ID 별 룩 수. 「모든 룩」 에 보이는 룩을 모두 센다.
+ * 서버 룩은 입은 옷 키 `g:<옷 ID>` 와 `s:<견본 키>`, 기기 견본 룩은 견본 키로 센다.
+ * 견본 키로 든 옷은 그 기본 제공 옷을 옷장에 넣었을 때만 센다. 가입했는데 서버 룩을 읽지 못하면 예외를 던진다.
  */
 export async function loadGarmentLookCounts(): Promise<Record<string, number>> {
-  const { allLooks } = await loadShelf();
+  const { db } = await getDeviceDb();
+  const [device, token, owned] = await Promise.all([
+    listLooks(db),
+    lookbookToken(),
+    listClosetSampleGarments(db),
+  ]);
+  const server = token ? await serverShelf(token) : null;
+  // 가입했는데 서버 룩을 읽지 못하면 기기 룩만 센 수 대신 실패를 알린다. 옷장이 「룩 수를 불러오지 못했어요」 를 보인다
+  if (token && !server) throw new Error("server_looks_unavailable");
+  const allLooks = [...device.map(deviceLook), ...(server?.looks ?? []).map(serverLook)];
+  const sampleOwners = new Map<string, string[]>();
+  for (const { garmentId, sampleKey } of owned) {
+    sampleOwners.set(sampleKey, [...(sampleOwners.get(sampleKey) ?? []), garmentId]);
+  }
   return countLooksByGarment(
-    allLooks.flatMap((book) =>
-      book.kind === "server"
-        ? [
-            book.look.wornItems
-              .map((item) => textOf(item.id))
-              .filter((key) => key.startsWith("g:"))
-              .map((key) => key.slice(2)),
-          ]
-        : [],
+    allLooks.map((book) =>
+      closetIdsInLook(
+        book.kind === "server"
+          ? book.look.wornItems.map((item) => textOf(item.id))
+          : book.look.items.map((item) => `s:${item.sampleKey}`),
+        sampleOwners,
+      ),
     ),
   );
 }

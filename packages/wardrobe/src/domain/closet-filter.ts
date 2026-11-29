@@ -56,6 +56,21 @@ export function countLooksByGarment(
   return counts;
 }
 
+/**
+ * 룩 하나에 든 옷장 옷 ID. 입은 옷 키는 옷장 옷 `g:<옷 ID>` 나 기본 제공 옷 `s:<견본 키>` 다.
+ * 기본 제공 옷 키는 그 견본을 옷장에 넣어 생긴 옷마다 센다. 옷장에 넣지 않은 견본은 빠진다.
+ */
+export function closetIdsInLook(
+  itemKeys: readonly string[],
+  sampleOwners: ReadonlyMap<string, readonly string[]>,
+): string[] {
+  return itemKeys.flatMap((key) => {
+    if (key.startsWith("g:")) return [key.slice(2)];
+    if (key.startsWith("s:")) return [...(sampleOwners.get(key.slice(2)) ?? [])];
+    return [];
+  });
+}
+
 /** 「내 옷」 카드 이름 아래 줄 */
 export function lookUseLabel(count: number): string {
   return count > 0 ? `룩 ${count}개에 썼어요` : "아직 룩에 안 썼어요";

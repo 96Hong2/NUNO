@@ -110,7 +110,7 @@ export default function GenerateJobScreen() {
   }, [finished, jobId]);
 
   // 서버가 작업을 찾지 못했거나 결과 주소가 사라졌으면 기기 요청 줄을 지운다.
-  // 남겨 두면 무대 단추가 늘 「다 된 완성 룩 보기」 로 이 화면만 열어 새 완성 룩을 만들 수 없다.
+  // 남겨 두면 무대 단추가 늘 「완성된 룩 보기」 로 이 화면만 열어 새 완성 룩을 만들 수 없다.
   const unviewable = missing || (job?.status === "succeeded" && job.result === null);
   useEffect(() => {
     if (unviewable) void dropUnviewableJob(jobId);
@@ -178,7 +178,7 @@ export default function GenerateJobScreen() {
     try {
       await leaveJob(jobId);
     } catch {
-      // 표시를 적지 못해도 나간다. 무대에 「다 된 완성 룩 보기」 가 남을 뿐 결과는 그대로다.
+      // 표시를 적지 못해도 나간다. 무대에 「완성된 룩 보기」 가 남을 뿐 결과는 그대로다.
     }
     setBusy(false);
     setLeaveOpen(false);
