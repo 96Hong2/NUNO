@@ -90,4 +90,5 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 | `NUNO_RESULT_DIR` | 로컬 결과 사진 폴더. 없으면 `apps/api/.local-results` |
 | `NUNO_PUBLIC_API_URL` | 서명 주소의 앞부분. 없으면 `http://localhost:<PORT>` |
 | `NUNO_FAKE_RESULT_IMAGE` | 가짜 공급사가 결과로 줄 그림 파일. 없으면 1x1 흰 JPEG |
-| `REVENUECAT_SECRET_KEY` | RevenueCat 비밀 키. 구매 대조가 고객 구매 목록을 읽는다. `NUNO_DEV_ROUTES=1` 이면 가짜 구매 기록을 쓴다. 둘 다 없으면 `/v1/purchases/reconcile` 이 503 `purchases_not_configured` |
+| `REVENUECAT_SECRET_KEY` | RevenueCat 비밀 키. 구매 대조가 고객 구매 목록을 읽는다. `NUNO_DEV_ROUTES=1` 이면 가짜 구매 기록을 쓴다. 둘 다 없으면 `/v1/purchases/reconcile` 이 503 `purchases_not_configured`. worker 의 하루 구매 대조도 같은 값을 읽는다 |
+| `REVENUECAT_WEBHOOK_AUTH`, `REVENUECAT_WEBHOOK_HMAC_SECRET` | RevenueCat 웹훅의 Authorization 값과 HMAC 서명 비밀(선택). 인증 값이 없으면 `/v1/purchases/webhook` 이 503 `webhook_not_configured` |

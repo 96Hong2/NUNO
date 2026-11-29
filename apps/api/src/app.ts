@@ -13,6 +13,7 @@ import { devGoldRoutes, goldRoutes } from "./gold/routes.ts";
 import { lookbookRoutes } from "./lookbook/routes.ts";
 import { blockRoutes } from "./safety/block-routes.ts";
 import type { PurchaseSource } from "./purchase/ports.ts";
+import type { WebhookSecrets } from "./purchase/webhook-auth.ts";
 import { devPurchaseRoutes, purchaseRoutes } from "./purchase/routes.ts";
 
 interface FeatureSwitchRow {
@@ -38,6 +39,8 @@ export interface AppOptions {
   files?: Omit<FileRoutesDeps, "now"> | null;
   /** 스토어 구매 목록. 없으면 구매 대조 주소가 503 purchases_not_configured 다. */
   purchases?: PurchaseSource | null;
+  /** RevenueCat 웹훅 인증 값. 없으면 웹훅 주소가 503 webhook_not_configured 다. */
+  webhook?: WebhookSecrets | null;
 }
 
 /**
@@ -53,6 +56,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
     results = null,
     files = null,
     purchases = null,
+    webhook = null,
   } = options;
   const app = new Hono();
 
@@ -90,7 +94,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
   app.route("/", accountRoutes({ db, now, apple }));
   app.route("/", goldRoutes({ db, now }));
   app.route("/", blockRoutes({ db, now }));
-  app.route("/", purchaseRoutes({ db, now, source: purchases }));
+  app.route("/", purchaseRoutes({ db, now, source: purchases, webhook }));
   if (results) {
     app.route("/", generationRoutes({ db, now, store: results }));
     app.route("/", uploadRoutes({ db, now, store: results }));
