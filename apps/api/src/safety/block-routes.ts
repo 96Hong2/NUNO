@@ -11,7 +11,6 @@ export interface BlockDeps {
 interface BlockRow {
   blocked_id: string;
   nickname: string | null;
-  created_at: Date;
 }
 
 /** 「설정」 의 「차단 목록」 과 「차단 풀기」. 차단을 만드는 주소는 공유 받는 화면과 함께 T9 에서 단다. */
@@ -20,14 +19,13 @@ export function blockRoutes({ db, now }: BlockDeps): Hono<AuthEnv> {
 
   routes.get("/v1/blocks", requireUser(db, now), async (c) => {
     const rows = await db.query<BlockRow>(
-      "SELECT blocked_id, nickname, created_at FROM nuno_list_blocks($1)",
+      "SELECT blocked_id, nickname FROM nuno_list_blocks($1)",
       [c.get("userId")],
     );
     return c.json({
       blocks: rows.map((row) => ({
         userId: row.blocked_id,
         name: row.nickname,
-        blockedAt: row.created_at.toISOString(),
       })),
     });
   });

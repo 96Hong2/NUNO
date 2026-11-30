@@ -17,9 +17,9 @@ REVOKE ALL ON blocks FROM PUBLIC;
 
 -- 내가 차단한 사람. 최근에 차단한 사람이 위다. 이름은 서버 이름(users.nickname)이고 비어 있을 수 있다.
 CREATE FUNCTION nuno_list_blocks(p_user_id uuid)
-RETURNS TABLE (blocked_id uuid, nickname text, created_at timestamptz)
+RETURNS TABLE (blocked_id uuid, nickname text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT b.blocked_id, u.nickname, b.created_at
+  SELECT b.blocked_id, u.nickname
   FROM blocks b JOIN users u ON u.id = b.blocked_id
   WHERE b.blocker_id = p_user_id
   ORDER BY b.created_at DESC, b.blocked_id;

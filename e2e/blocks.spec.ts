@@ -62,7 +62,10 @@ test("D8: 시드로 넣은 차단 행이 「차단 목록」 에 보이고, 「�
   await page.goto("/");
   await page.getByRole("tab", { name: "마이" }).click();
   await page.getByRole("button", { name: "설정" }).click();
-  await page.getByRole("button", { name: "차단 목록 2명" }).click();
+  // 버튼 이름은 aria-label 에서 오므로, 줄 오른쪽에 보이는 글자 「2명」 은 따로 확인한다.
+  const blocksRow = page.getByRole("button", { name: "차단 목록 2명" });
+  await expect(blocksRow.getByText("2명", { exact: true })).toBeVisible();
+  await blocksRow.click();
   await expect(page.getByRole("heading", { name: "차단 목록" })).toBeVisible();
   await expect(page.getByText("e2e 차단 대상", { exact: true })).toBeVisible();
   await expect(page.getByText("이름을 정하지 않은 사용자", { exact: true })).toBeVisible();
@@ -77,5 +80,7 @@ test("D8: 시드로 넣은 차단 행이 「차단 목록」 에 보이고, 「�
   await page.getByRole("button", { name: "이름을 정하지 않은 사용자 차단 풀기" }).click();
   await expect(page.getByText("차단한 사람이 없어요")).toBeVisible();
   await page.getByRole("button", { name: "뒤로" }).click();
-  await expect(page.getByRole("button", { name: "차단 목록 0명" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "차단 목록 0명" }).getByText("0명", { exact: true }),
+  ).toBeVisible();
 });

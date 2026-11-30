@@ -8,7 +8,6 @@ export const UNNAMED_USER = "이름을 정하지 않은 사용자";
 export interface BlockedUser {
   userId: string;
   name: string | null;
-  blockedAt: string;
 }
 
 /** 내가 차단한 사람. 가입 전이거나 서버를 읽지 못하면 null 이다. */

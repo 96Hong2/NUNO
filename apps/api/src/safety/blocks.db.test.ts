@@ -64,8 +64,8 @@ describe("차단 목록과 차단 풀기", () => {
     expect(list.status).toBe(200);
     expect(await list.json()).toEqual({
       blocks: [
-        { userId: named.userId, name: "차단 대상", blockedAt: "2030-04-02T00:00:00.000Z" },
-        { userId: unnamed.userId, name: null, blockedAt: "2030-04-01T00:00:00.000Z" },
+        { userId: named.userId, name: "차단 대상" },
+        { userId: unnamed.userId, name: null },
       ],
     });
 
