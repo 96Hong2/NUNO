@@ -122,7 +122,7 @@ export default function GenerateJobScreen() {
     if (unviewable) void dropUnviewableJob(jobId);
   }, [unviewable, jobId]);
 
-  const unsaved = job?.status === "succeeded" && job.result !== null && !saved;
+  const unsaved = !missing && job?.status === "succeeded" && job.result !== null && !saved;
   usePreventRemove(unsaved, ({ repeat }) => {
     pendingLeave.current = repeat;
     setLeaveOpen(true);
@@ -197,6 +197,7 @@ export default function GenerateJobScreen() {
   };
 
   // 「신고 보내기」: 보냈거나 이미 신고했으면 시트를 닫고 알린다. 보내지 못하면 시트를 둔 채 알린다.
+  // 찾지 못한 화면으로 바뀌면 저장하지 않은 결과로 보지 않아 뒤로 가기를 막지 않는다.
   const sendReport = async () => {
     if (reporting || !job?.resultId) return;
     setReporting(true);
@@ -204,6 +205,11 @@ export default function GenerateJobScreen() {
     setReporting(false);
     if (outcome !== "failed") setReportOpen(false);
     toast.show(reportOutcomeMessage(outcome), undefined, { bottom: TOAST_OVER_PHOTO });
+    // 바로 숨기는 사유면 서버가 결과를 숨겨 작업이 없는 것이 된다. 다시 물어 찾지 못한 화면으로 바꾼다.
+    if (outcome === "sent") {
+      const loaded = await loadJob(jobId);
+      if (loaded.kind === "missing") setMissing(true);
+    }
   };
 
   const preview = twinKey ? (

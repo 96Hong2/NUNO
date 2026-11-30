@@ -62,6 +62,12 @@ test("D5: 완성 룩 결과의 「신고」 로 「신고하기」 시트를 열
   await page.getByRole("button", { name: "신고", exact: true }).click();
   const sheet = reportSheet(page);
   await expect(sheet).toBeVisible();
+  await expect(
+    sheet.getByText(
+      "신고는 24시간 안에 사람이 확인해요. 신고한 사람이 누구인지는 상대에게 알리지 않아요",
+    ),
+  ).toBeVisible();
+  await expect(sheet.getByText("가장 먼저 확인해요")).toBeVisible();
   const reasons = sheet.getByRole("radio");
   await expect(reasons).toHaveCount(8);
   await expect(sheet.getByRole("radio", { name: "아동 안전이 걱정돼요" })).toHaveAttribute(
@@ -95,6 +101,28 @@ test("D5: 완성 룩 결과의 「신고」 로 「신고하기」 시트를 열
   ).toBe("1 seen_outside https://example.com/seen");
   // 「앱 밖에서 봤어요」 는 바로 숨기는 사유가 아니라 결과는 그대로 보인다.
   await expect(resultPhoto(page)).toBeVisible();
+});
+
+test("내 완성 룩을 「아동 안전이 걱정돼요」 로 신고하면 결과가 숨겨져 사진과 「내 룩북에 저장」 이 사라지고 「이 완성 룩을 찾지 못했어요」 가 보인다", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const token = await signInWithGold(page, 4);
+  const jobId = await makeResult(page, token, COAT);
+  await page.goto(`/generate/${jobId}`);
+  await expect(resultPhoto(page)).toBeVisible();
+
+  await page.getByRole("button", { name: "신고", exact: true }).click();
+  await reportSheet(page).getByRole("button", { name: "신고 보내기" }).click();
+  await expect(toast(page)).toHaveText("신고를 보냈어요. 사람이 확인해요");
+  await expect(page.getByText("이 완성 룩을 찾지 못했어요")).toBeVisible();
+  await expect(page.getByRole("img", { name: "완성 룩 사진" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "내 룩북에 저장" })).toHaveCount(0);
+
+  // 저장하지 않은 결과로 보지 않아 「저장하지 않고 나갈까요?」 없이 무대로 돌아간다.
+  await page.getByRole("button", { name: "코디로 돌아가기" }).click();
+  await expect(page.getByRole("dialog", { name: "저장하지 않고 나갈까요?" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "옷 목록 크게 올리기" })).toBeVisible();
 });
 
 test("D6: 운영 명령으로 「이대로 입히기」 스위치를 끄면 띄워 둔 무대에서 눌러도 만들 수 없다는 알림이 뜨고 버튼이 사라진다. API 를 직접 불러도 503 switch_off 다", async ({

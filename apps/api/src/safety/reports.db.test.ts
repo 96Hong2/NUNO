@@ -432,12 +432,14 @@ describe("운영 명령", () => {
     const on = run("switch", "view_share_link", "on", "--reason", reason);
     expect({ status: on.status, stderr: on.stderr }).toEqual({ status: 0, stderr: "" });
     expect(await switchOn("view_share_link")).toBe(true);
-    const [actor] = await admin.query<{ actor: string; session: string }>(
+    const rows = await admin.query<{ actor: string; session: string }>(
       `SELECT e.actor, session_user AS session FROM moderation_events e
        WHERE e.switch_key = 'view_share_link' AND e.reason = $1`,
       [reason],
     );
-    expect(actor?.actor).toBe(actor?.session);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.actor).toBe("postgres");
+    expect(rows[0]?.actor).toBe(rows[0]?.session);
 
     const off = run("switch", "view_share_link", "off", "--reason", reason);
     expect(off.status).toBe(0);

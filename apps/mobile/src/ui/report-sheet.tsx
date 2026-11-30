@@ -36,7 +36,7 @@ export function ReportSheet({
     <OverlaySheet visible={visible} title="신고하기" onClose={onClose} maxHeight="88%">
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <Text style={styles.intro}>
-          신고는 24시간 안에 사람이 확인해요. 신고한 사람은 알리지 않아요
+          신고는 24시간 안에 사람이 확인해요. 신고한 사람이 누구인지는 상대에게 알리지 않아요
         </Text>
         <View role="radiogroup" aria-label="신고 사유" style={styles.list}>
           {REPORT_REASONS.map((option, index) => {
