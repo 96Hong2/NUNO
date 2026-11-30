@@ -1,9 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import { createFakeImageCheck } from "../adapters/fake-image-check.ts";
+import { createFakePurchaseSource } from "../adapters/fake-purchase-source.ts";
 import { createFakeProvider } from "../adapters/fake-provider.ts";
 import { createLogPushSender } from "../adapters/log-push.ts";
 import { openPostgres } from "../adapters/postgres.ts";
+import { createRevenueCatSource } from "../adapters/revenuecat.ts";
 import {
   devProviderMode,
   expireQueuedJobs,
@@ -15,6 +17,7 @@ import {
   type ProviderChoice,
   type WorkerDeps,
 } from "../generation/worker.ts";
+import { reconcileRecentPurchasers } from "../purchase/worker.ts";
 import { openLocalResults } from "./local-results.ts";
 
 // 작업 worker 시작점. API 서버와 따로 돌고, 같은 DATABASE_URL(nuno_api)과 결과 폴더와 서명 키를 쓴다.
@@ -84,20 +87,64 @@ const claimTimer = setInterval(() => {
     });
 }, CLAIM_INTERVAL_MS);
 
-// 선점 기한이 지난 작업을 먼저 끝내야 그 작업의 남은 예약을 같은 바퀴에서 정산한다.
+// 하루 대조가 읽을 구매 목록. API 와 같은 규칙이다(개발은 가짜 구매 기록, 운영은 RevenueCat).
+const revenueCatKey = env.REVENUECAT_SECRET_KEY;
+const purchaseDeps = {
+  db,
+  now: () => new Date(),
+  source: devRoutes
+    ? createFakePurchaseSource(db)
+    : revenueCatKey
+      ? createRevenueCatSource(revenueCatKey)
+      : null,
+};
+
+// 예약 작업 단계. 선점 기한이 지난 작업을 먼저 끝내야 그 작업의 남은 예약을 같은 바퀴에서 정산한다.
+// 단계마다 따로 막아, 한 단계가 실패해도 같은 바퀴의 다음 단계는 돈다.
+const SWEEP_STEPS: { name: string; run: () => Promise<number>; done: (n: number) => string }[] = [
+  {
+    name: "선점 기한",
+    run: () => sweepJobs(deps),
+    done: (n) => `선점 기한이 지난 작업 ${n}건을 실패와 풀기로 정리했다`,
+  },
+  {
+    name: "예산 정산",
+    run: () => settleBudgets(deps),
+    done: (n) => `끝난 작업의 예산 예약 ${n}건을 정산했다`,
+  },
+  {
+    name: "대기 상한",
+    run: () => expireQueuedJobs(deps),
+    done: (n) => `대기 상한을 넘긴 접수 작업 ${n}건을 끝냈다`,
+  },
+  {
+    name: "결과 보관 기한",
+    run: () => expireResults(deps),
+    done: (n) => `보관 기한이 지난 결과 ${n}건을 지웠다`,
+  },
+  {
+    name: "하루 구매 대조",
+    run: () => reconcileRecentPurchasers(purchaseDeps),
+    done: (n) => `결제 창을 연 사용자 ${n}명의 구매를 다시 대조했다`,
+  },
+];
+
+// 앞 바퀴가 끝나기 전에는 새 바퀴를 시작하지 않는다.
+let sweeping = false;
 const sweep = async () => {
+  if (sweeping) return;
+  sweeping = true;
   try {
-    const swept = await sweepJobs(deps);
-    if (swept > 0)
-      console.log(`예약 작업: 선점 기한이 지난 작업 ${swept}건을 실패와 풀기로 정리했다`);
-    const settled = await settleBudgets(deps);
-    if (settled > 0) console.log(`예약 작업: 끝난 작업의 예산 예약 ${settled}건을 정산했다`);
-    const expired = await expireQueuedJobs(deps);
-    if (expired > 0) console.log(`예약 작업: 대기 상한을 넘긴 접수 작업 ${expired}건을 끝냈다`);
-    const removed = await expireResults(deps);
-    if (removed > 0) console.log(`예약 작업: 보관 기한이 지난 결과 ${removed}건을 지웠다`);
-  } catch (error) {
-    console.error("예약 작업 실패", error);
+    for (const step of SWEEP_STEPS) {
+      try {
+        const n = await step.run();
+        if (n > 0) console.log(`예약 작업: ${step.done(n)}`);
+      } catch (error) {
+        console.error(`예약 작업 실패(${step.name})`, error);
+      }
+    }
+  } finally {
+    sweeping = false;
   }
 };
 void sweep();

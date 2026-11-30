@@ -12,6 +12,9 @@ import { UPLOAD_CONTENT_PATH, uploadRoutes } from "./generation/upload-routes.ts
 import { devGoldRoutes, goldRoutes } from "./gold/routes.ts";
 import { lookbookRoutes } from "./lookbook/routes.ts";
 import { blockRoutes } from "./safety/block-routes.ts";
+import type { PurchaseSource } from "./purchase/ports.ts";
+import type { WebhookSecrets } from "./purchase/webhook-auth.ts";
+import { devPurchaseRoutes, purchaseRoutes } from "./purchase/routes.ts";
 
 interface FeatureSwitchRow {
   key: string;
@@ -34,6 +37,10 @@ export interface AppOptions {
   results?: ResultStore | null;
   /** 로컬 디스크 결과 저장의 서명 주소(`/v1/files`). R2 를 쓰면 비운다. */
   files?: Omit<FileRoutesDeps, "now"> | null;
+  /** 스토어 구매 목록. 없으면 구매 대조 주소가 503 purchases_not_configured 다. */
+  purchases?: PurchaseSource | null;
+  /** RevenueCat 웹훅 인증 값. 없으면 웹훅 주소가 503 webhook_not_configured 다. */
+  webhook?: WebhookSecrets | null;
 }
 
 /**
@@ -48,6 +55,8 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
     apple = null,
     results = null,
     files = null,
+    purchases = null,
+    webhook = null,
   } = options;
   const app = new Hono();
 
@@ -85,6 +94,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
   app.route("/", accountRoutes({ db, now, apple }));
   app.route("/", goldRoutes({ db, now }));
   app.route("/", blockRoutes({ db, now }));
+  app.route("/", purchaseRoutes({ db, now, source: purchases, webhook }));
   if (results) {
     app.route("/", generationRoutes({ db, now, store: results }));
     app.route("/", uploadRoutes({ db, now, store: results }));
@@ -95,6 +105,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
     app.route("/v1/dev", devAccountRoutes({ db, now }));
     app.route("/v1/dev", devGoldRoutes({ db, now }));
     app.route("/v1/dev", devGenerationRoutes({ db, now }));
+    app.route("/v1/dev", devPurchaseRoutes({ db, now }));
   }
 
   return app;

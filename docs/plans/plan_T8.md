@@ -336,6 +336,10 @@ PR 마다 예상 줄 수를 PR 설명에 적고, 300줄을 넘으면 나누지 �
 ## 구현 중 바뀐 것
 
 - PR A: 와이어프레임처럼 프로필 링크를 `https://`, `www.` 을 뺀 꼴로 저장한다(처음 plan 은 `https://` 주소만 받았다).
+- PR F(충전 서버): 판 번호는 차단(PR C, 판 8) 뒤라 9, 10 이다. F1 과 F2 는 판 번호를 다시 붙이며 한 PR 로 올린다.
+- PR F2: 한 사용자가 24시간에 남길 수 있는 결제 시도는 20건까지다. 넘으면 429 `attempt_limit` 이다(시도 표가 끝없이 커지지 않게).
+- PR F2: 하루 대조에서 구매 목록 조회가 실패하면 그 사용자의 대조 시각을 되돌리고 그 바퀴를 멈춘다. 대조 시각을 적을 때 다른 worker 가 잡은 행은 기다리지 않고 건너뛴다.
+- PR F2: App User ID 가 UUID 꼴이 아닌 환불 웹훅도 처리하지 않는다(설계 결정 33 을 환불에도 그대로 적용).
 
 ## 코드 리뷰 반영
 
@@ -359,3 +363,9 @@ PR 마다 예상 줄 수를 PR 설명에 적고, 300줄을 넘으면 나누지 �
 | D29 | 통과 (11/29, PR A) | 코드 리뷰 반영 뒤 마이 `evidence/T8/d29-my-after-review.jpg`. 「프로필 편집」 에서 이름 「하린」, 소개, 링크를 넣고 저장한 뒤 새로고침해 다시 연 화면 `evidence/T8/d29-profile-edit-reopened.jpg`, 저장 뒤 마이 `d29-my-after-save.jpg`, 빈 시트 `d29-profile-edit-empty.jpg`. e2e `profile-edit.spec.ts` D29 |
 | D30 | 통과 (11/29, PR A) | 「바꾸기」 로 「#무채색」 「#오피스룩」 을 저장하고 새로고침 뒤 「해시태그 바꾸기」 로 다시 연 화면 `evidence/T8/d30-tags-reopened.jpg`. e2e `profile-edit.spec.ts` D30 |
 | D8 | 통과 (11/30, PR C) | 설정 「차단 목록 2명」 줄 `evidence/T8/d08-settings-block-count.jpg`, 목록 두 줄 `d08-blocks-list.jpg`, 「차단 풀기」 뒤 `d08-after-unblock.jpg`. e2e `blocks.spec.ts`(줄 오른쪽 「2명」, 「0명」 글자와 `blocks` 행 0), DB 시험 `blocks.db.test.ts` |
+| D4 | 통과 (11/30, PR F) | DB 시험 `webhook.db.test.ts` 「D4: 같은 구매 웹훅이 두 번 와도…」 와 `purchase.db.test.ts` 「D4, D19」: 영수증 1개, `purchase` 거래 1건, 환불 두 번에 `refund` 1건 |
+| D15 | 통과 (11/30, PR F) | DB 시험 `webhook.db.test.ts` 「D15」: 인증 값 없음, 틀림, HMAC 틀림, 시각 차 301초가 모두 401 이고 영수증과 원장 행 수 변화 0 |
+| D19 | 통과 (11/30, PR F) | DB 시험 `purchase.db.test.ts` 「D4, D19」: 충전, 환불, 환불 취소 뒤 기존 원장 행이 그대로이고 거래마다 줄 합 0 |
+| D20 | 통과 (11/30, PR F) | DB 시험 `purchase.db.test.ts` 「D20」 셋: 다른 계정 거래 ID 는 0골드(`owned_by_other`), 환불과 구매 순서가 바뀌어도 최종 잔액이 같다 |
+| D21 | 통과 (11/30, PR F) | DB 시험 `webhook.db.test.ts` 「D21」: 웹훅이 빠진 결제를 하루 대조가 한 번만 넣고, 구매 목록 호출이 24시간 안에는 1회, 24시간 뒤 2회다 |
+| D22 | 통과 (11/30, PR F) | DB 시험 `purchase.db.test.ts` 「D22」: 샌드박스 50골드는 무상 잔액만 +50, 유상 잔액과 `revenue`, `purchase_clearing` 변화 0 |

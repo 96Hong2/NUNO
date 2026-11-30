@@ -1,6 +1,8 @@
 import { serve } from "@hono/node-server";
 import { createAppleAuth } from "../adapters/apple-auth.ts";
+import { createFakePurchaseSource } from "../adapters/fake-purchase-source.ts";
 import { openPostgres } from "../adapters/postgres.ts";
+import { createRevenueCatSource } from "../adapters/revenuecat.ts";
 import { createApp } from "../app.ts";
 import { openLocalResults } from "./local-results.ts";
 
@@ -32,15 +34,33 @@ const webOrigins = (env.NUNO_WEB_ORIGINS ?? "")
 // 결과 사진은 로컬 디스크에 두고 이 서버의 서명 주소로 내보낸다. R2 어댑터는 버킷과 키가 오면 더한다.
 const { store, secret } = openLocalResults(env, port);
 
-const app = createApp(openPostgres(url), {
+const db = openPostgres(url);
+// 구매 목록: 개발 서버는 가짜 구매 기록, 운영은 RevenueCat. 둘 다 없으면 구매 대조가 503 이다.
+const revenueCatKey = env.REVENUECAT_SECRET_KEY;
+const purchases = devRoutes
+  ? createFakePurchaseSource(db)
+  : revenueCatKey
+    ? createRevenueCatSource(revenueCatKey)
+    : null;
+
+const webhookAuthorization = env.REVENUECAT_WEBHOOK_AUTH;
+const webhook = webhookAuthorization
+  ? { authorization: webhookAuthorization, hmacSecret: env.REVENUECAT_WEBHOOK_HMAC_SECRET }
+  : null;
+
+const app = createApp(db, {
   devRoutes,
   webOrigins,
   apple,
   results: store,
   files: { secret, read: (key) => store.read(key) },
+  purchases,
+  webhook,
 });
 serve({ fetch: app.fetch, port });
 console.log(`API 서버: http://localhost:${port}`);
 if (devRoutes)
   console.log("개발 전용 주소 /v1/dev 를 켰다(NUNO_DEV_ROUTES=1). 운영에서는 켜지 않는다");
 if (!apple) console.log("Apple 설정 환경 변수가 없어 /v1/auth/apple 은 503 을 낸다");
+if (!purchases) console.log("구매 목록 설정(REVENUECAT_SECRET_KEY)이 없어 구매 대조는 503 을 낸다");
+if (!webhook) console.log("웹훅 인증 값(REVENUECAT_WEBHOOK_AUTH)이 없어 웹훅은 503 을 낸다");
