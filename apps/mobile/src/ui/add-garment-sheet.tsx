@@ -26,7 +26,7 @@ const SHEET_ANIMATION = Platform.OS === "web" ? "none" : "slide";
  */
 export function AddGarmentSheet({ visible, counts, onPick, onClose }: AddGarmentSheetProps) {
   const limit = useClosetSlotLimit();
-  const slots = useClosetSlotGuard({ onBought: onClose });
+  const slots = useClosetSlotGuard({ onNotice: onClose });
   // 방법 단추를 빠르게 두 번 눌러도 칸 검사와 사진 고르기를 한 번만 한다.
   const picking = useRef(false);
   const pick = async (method: GarmentMethod) => {

@@ -65,9 +65,10 @@ interface ClosetSlotGuard {
 
 /**
  * 옷장이 찼는지 보고, 찼으면 「옷장 N칸이 다 찼어요」 → (가입 전이면 가입 시트) → 「옷장 칸 추가」 로 잇는다.
- * onBought 는 칸을 추가한 뒤 부른다. 옷 추가 시트처럼 알림을 가리는 Modal 을 닫을 때 쓴다.
+ * onNotice 는 칸 시트 흐름이 알림으로 끝날 때(추가 성공, 실패) 알림을 띄우기 직전에 부른다.
+ * 옷 추가 시트처럼 알림을 가리는 Modal 을 닫을 때 쓴다. 닫지 않으면 알림이 그 시트 뒤에 가려진다.
  */
-export function useClosetSlotGuard(options: { onBought?: () => void } = {}): ClosetSlotGuard {
+export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): ClosetSlotGuard {
   const toast = useAppToast();
   const [step, setStep] = useState<Step>(null);
   const [busy, setBusy] = useState(false);
@@ -76,7 +77,7 @@ export function useClosetSlotGuard(options: { onBought?: () => void } = {}): Clo
   // 「4골드 사용」 의 요청 ID. 서버에 닿지 못했거나 5xx 면 시트를 닫았다 다시 열어도 같은 ID 를 보낸다.
   // 그래서 앞 요청이 실제로는 처리됐어도 골드를 두 번 쓰지 않는다. 답(성공, 부족, 다른 계정 ID)을 받으면 버린다.
   const requestId = useRef<string | null>(null);
-  const { onBought } = options;
+  const { onNotice } = options;
 
   const run = async (task: () => Promise<void>) => {
     if (busyRef.current) return;
@@ -97,6 +98,7 @@ export function useClosetSlotGuard(options: { onBought?: () => void } = {}): Clo
 
   const fail = (message: string) => {
     close();
+    onNotice?.();
     toast.show(message);
   };
 
@@ -159,7 +161,7 @@ export function useClosetSlotGuard(options: { onBought?: () => void } = {}): Clo
       if (result.kind !== "unreachable" && result.kind !== "signedOut") requestId.current = null;
       if (result.kind === "bought") {
         close();
-        onBought?.();
+        onNotice?.();
         toast.show(closetSlotsAddedMessage(result.used, result.limit));
         return;
       }

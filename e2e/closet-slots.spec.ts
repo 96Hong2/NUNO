@@ -292,5 +292,8 @@ test("유상 잔액이 음수라 서버가 거절하면 「옷장 칸 추가」 
   await offer.getByRole("button", { name: "4골드 사용" }).click();
   await expect(toast(page)).toHaveText("옷장 칸을 추가하지 못했어요. 잠시 후 다시 시도해 주세요");
   await expect(offer).toHaveCount(0);
+  // 알림이 옷 추가 시트 뒤에 가려지지 않게 그 시트도 닫힌다.
+  await expect(page.getByRole("dialog", { name: "옷을 어떻게 추가할까요?" })).toHaveCount(0);
+  await expect(toast(page)).toBeVisible();
   await shot(page, "d31-buy-refused");
 });
