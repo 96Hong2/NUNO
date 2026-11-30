@@ -293,7 +293,15 @@ test("「완성 룩 만들기」 골드 부족 상태의 「골드 충전」 은
   await page.getByRole("button", { name: "이대로 입히기" }).click();
 
   const make = page.getByRole("dialog", { name: "완성 룩 만들기" });
-  await expect(make.getByText("부족한 골드", { exact: true })).toBeVisible();
+  // 임시 진단: CI 에서만 이 단언이 실패한다. 실패하면 그때 화면 글자와 계정 응답을 로그로 남긴다.
+  try {
+    await expect(make.getByText("부족한 골드", { exact: true })).toBeVisible();
+  } catch (caught) {
+    console.log("진단: 시트 글자", await make.innerText().catch(() => "(시트 없음)"));
+    console.log("진단: 화면 글자", await page.locator("body").innerText().catch(() => ""));
+    console.log("진단: 골드 응답", JSON.stringify(await call(page, token, "GET", "/v1/gold").catch(() => null)));
+    throw caught;
+  }
   await make.getByRole("button", { name: "골드 충전" }).click();
   await expect(make).toHaveCount(0);
   await chargeSheet(page).getByRole("button", { name: "2,000원 결제하기" }).click();
