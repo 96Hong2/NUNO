@@ -55,8 +55,11 @@ export function chargeContinueLabel(need: number): string {
   return `${need}골드 충전하고 계속하기`;
 }
 
-export function chargedMessage(pack: GoldPack, balance: number): string {
-  return `${pack}골드를 충전했어요. 내 골드 ${balance}`;
+/** 충전 알림. 충전은 확인됐는데 잔액을 읽지 못했으면(null) 잔액 없이 알린다 */
+export function chargedMessage(pack: GoldPack, balance: number | null): string {
+  return balance === null
+    ? `${pack}골드를 충전했어요`
+    : `${pack}골드를 충전했어요. 내 골드 ${balance}`;
 }
 
 /** 「구매 내역 복원」 이 끝난 알림. 새로 들어간 골드가 없으면 빠진 골드가 없다는 글이다 */

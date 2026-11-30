@@ -46,6 +46,7 @@ describe("충전 칸과 결제 금액", () => {
   it("골드 부족 버튼과 알림 글", () => {
     expect(chargeContinueLabel(2)).toBe("2골드 충전하고 계속하기");
     expect(chargedMessage(50, 50)).toBe("50골드를 충전했어요. 내 골드 50");
+    expect(chargedMessage(20, null)).toBe("20골드를 충전했어요");
     expect(restoreMessage(0, 50)).toBe("구매 내역을 확인했어요. 빠진 골드는 없어요");
     expect(restoreMessage(20, 70)).toBe("빠진 20골드를 추가했어요. 내 골드 70");
   });

@@ -58,7 +58,8 @@ function testPaymentGateway(token: string, prompt: TestPaymentPrompt): PurchaseG
 }
 
 export type ChargeOutcome =
-  | { kind: "charged"; pack: GoldPack; balance: number }
+  /** balance 는 충전 뒤 잔액. 충전은 확인됐는데 잔액을 읽지 못했으면 null 이다 */
+  | { kind: "charged"; pack: GoldPack; balance: number | null }
   | { kind: "cancelled" }
   | { kind: "delayed" }
   | { kind: "failed" }
@@ -126,8 +127,7 @@ export async function chargeGold(
     }
     if (verdict !== "charged") return { kind: verdict };
     notifyAccountChanged();
-    const balance = await goldBalance(token);
-    return balance === null ? { kind: "failed" } : { kind: "charged", pack, balance };
+    return { kind: "charged", pack, balance: await goldBalance(token) };
   }
 }
 

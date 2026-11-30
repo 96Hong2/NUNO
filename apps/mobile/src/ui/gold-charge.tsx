@@ -182,8 +182,10 @@ export function useGoldCharge(): GoldCharge {
     resolve?.(payNow);
   };
 
+  // 결제 시도 기록, 결제 창, 대조, 시험 로그인이 진행 중이면 닫지 않는다.
+  // 닫힌 뒤 돌아온 결과가 「시험 결제」 나 충전 시트를 다시 열어 돌아갈 자리를 잃지 않게 한다.
   const close = () => {
-    if (step?.kind === "checking" || step?.kind === "test") return;
+    if (busyRef.current) return;
     end({ kind: "closed" }, null);
   };
 
@@ -239,7 +241,7 @@ function ChargeSheet({
 }) {
   return (
     <OverlaySheet visible title={CHARGE_SHEET_TITLE} hideClose onClose={onClose}>
-      <Text style={styles.body}>1골드는 100원이에요. 보너스 없이 낸 만큼 들어와요</Text>
+      <Text style={styles.body}>1골드는 100원이에요. 결제한 금액만큼 골드가 충전돼요</Text>
       <View role="radiogroup" aria-label="충전할 골드">
         {GOLD_PACKS.map((option) => {
           const picked = option === pack;
@@ -249,7 +251,7 @@ function ChargeSheet({
               role="radio"
               aria-checked={picked}
               aria-label={`${option}골드 ${goldPackWon(option)}`}
-              disabled={checking}
+              disabled={checking || busy}
               onPress={() => onPick(option)}
               style={styles.option}
             >
@@ -286,7 +288,7 @@ function ChargeSheet({
           >
             <Text style={styles.primaryLabel}>{chargePayLabel(pack)}</Text>
           </Pressable>
-          <Pressable role="button" onPress={onClose} style={styles.textButton}>
+          <Pressable role="button" disabled={busy} onPress={onClose} style={styles.textButton}>
             <Text style={styles.textButtonLabel}>닫기</Text>
           </Pressable>
         </>

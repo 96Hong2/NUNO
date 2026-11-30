@@ -102,6 +102,9 @@ test("D1: 가입 전 「골드 충전」 은 「결제하려면 가입해요」 
 
   const sheet = chargeSheet(page);
   await expect(sheet).toBeVisible();
+  await expect(
+    sheet.getByText("1골드는 100원이에요. 결제한 금액만큼 골드가 충전돼요", { exact: true }),
+  ).toBeVisible();
   for (const label of ["20골드", "50골드", "100골드"]) {
     await expect(sheet.getByText(label, { exact: true })).toBeVisible();
   }
@@ -157,6 +160,12 @@ test("D2: 결제 확인이 10초 안에 되지 않으면 「골드 확인이 늦
   await chargeSheet(page).getByRole("button", { name: "2,000원 결제하기" }).click();
   await testPayment(page).getByRole("button", { name: "결제하기" }).click();
   const paidAt = Date.now();
+  // worker 의 하루 구매 대조가 「구매 내역 복원」 보다 먼저 골드를 넣지 않게, 이 사용자를 방금 대조한 것으로 적는다.
+  const subject = await page.evaluate((key) => localStorage.getItem(key) ?? "", SUBJECT_KEY);
+  sql(
+    `UPDATE purchase_attempts SET reconciled_at = now() WHERE user_id =
+     (SELECT user_id FROM auth_identities WHERE subject = '${subject}')`,
+  );
   await expect(chargeSheet(page).getByText("결제를 확인하고 있어요", { exact: true })).toBeVisible();
   await expect(toast(page)).toContainText("골드 확인이 늦어지고 있어요", { timeout: 20_000 });
   await expect(toast(page).getByRole("button", { name: "구매 내역 복원" })).toBeVisible();
@@ -174,6 +183,11 @@ test("D2: 결제 확인이 10초 안에 되지 않으면 「골드 확인이 늦
 test("D3: 「구매 내역 복원」 을 두 번 눌러도 빠진 골드가 없고 잔액이 그대로다. 「골드 충전」 스위치를 꺼도 복원은 같고 충전 버튼만 사라진다", async ({
   page,
 }) => {
+  // 스위치가 켜진 가입 전 마이에는 「골드 충전」 줄이 있다. 끈 뒤의 0개 단언과 같은 자리를 본다.
+  await page.goto("/");
+  await page.getByRole("tab", { name: "마이" }).click();
+  await expect(page.getByRole("button", { name: "골드 충전" })).toBeVisible();
+
   const token = await signIn(page);
   await call(page, token, "POST", "/v1/dev/fake-purchases", {
     productId: "gold_50",
@@ -210,7 +224,13 @@ test("D3: 「구매 내역 복원」 을 두 번 눌러도 빠진 골드가 없�
     // 가입 전 마이의 「골드 충전」 줄도 숨는다.
     await page.evaluate((key) => localStorage.removeItem(key), TOKEN_KEY);
     await page.goto("/");
+    // 마이가 이번에 읽은 스위치 응답을 받은 뒤에 본다. 받기 전에는 줄이 없어 단언이 그냥 통과한다.
+    const switches = page.waitForResponse((response) =>
+      response.url().endsWith("/v1/feature-switches"),
+    );
     await page.getByRole("tab", { name: "마이" }).click();
+    const body = (await (await switches).json()) as { switches: { key: string; enabled: boolean }[] };
+    expect(body.switches).toContainEqual({ key: "charge_gold", enabled: false });
     await expect(page.getByRole("button", { name: "프로필 편집" })).toBeVisible();
     await expect(page.getByRole("button", { name: "골드 충전" })).toHaveCount(0);
   } finally {
@@ -340,4 +360,29 @@ test("앱을 켤 때 7일 안에 결제를 시도했으면 구매 대조로 빠�
   await expect.poll(() => balanceOf(page, token), { timeout: 10_000 }).toBe(20);
   await page.getByRole("tab", { name: "마이" }).click();
   await expect(page.getByRole("button", { name: "내 골드 20골드" })).toBeVisible();
+});
+
+test("결제 시도를 기록하는 동안 「닫기」 를 눌러도 충전 시트가 닫히지 않고 「시험 결제」 로 이어 간다", async ({
+  page,
+}) => {
+  const token = await signIn(page);
+  await openGold(page, 0);
+  // 결제 시도 응답을 1.5초 늦춰 그사이 「닫기」 와 다른 칸을 누른다.
+  await page.route("**/v1/purchases/attempts", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await route.continue();
+  });
+
+  await page.getByRole("button", { name: "충전하기" }).click();
+  const sheet = chargeSheet(page);
+  await sheet.getByRole("button", { name: "2,000원 결제하기" }).click();
+  await sheet.getByRole("button", { name: "닫기" }).click({ force: true });
+  await expect(sheet.getByRole("radio", { name: "20골드 2,000원" })).toBeVisible();
+  await sheet.getByRole("radio", { name: "50골드 5,000원" }).click({ force: true });
+  await expect(testPayment(page)).toBeVisible();
+  await expect(testPayment(page).getByText("2,000원", { exact: true })).toBeVisible();
+  await testPayment(page).getByRole("button", { name: "취소" }).click();
+  await expect(toast(page)).toHaveText("결제가 취소됐어요. 골드는 그대로예요");
+  await expect(sheet).toHaveCount(0);
+  expect(await balanceOf(page, token)).toBe(0);
 });
