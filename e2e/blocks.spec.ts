@@ -46,7 +46,7 @@ async function myUserId(page: Page, token: string): Promise<string> {
 
 const toast = (page: Page) => page.getByRole("alert");
 
-test("D8: 시드로 넣은 차단 행이 「차단 목록」 에 보이고, 「차단 풀기」 를 누르면 목록과 blocks 행에서 사라진다", async ({
+test("D8: 시드로 넣은 차단 행이 「차단 목록」 에 보이고, 「차단 해제」 를 누르면 목록과 blocks 행에서 사라진다", async ({
   page,
 }) => {
   const token = await signInWithGold(page, 4);
@@ -70,14 +70,14 @@ test("D8: 시드로 넣은 차단 행이 「차단 목록」 에 보이고, 「�
   await expect(page.getByText("e2e 차단 대상", { exact: true })).toBeVisible();
   await expect(page.getByText("이름을 정하지 않은 사용자", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "e2e 차단 대상 차단 풀기" }).click();
-  await expect(toast(page)).toHaveText("차단을 풀었어요");
+  await page.getByRole("button", { name: "e2e 차단 대상 차단 해제" }).click();
+  await expect(toast(page)).toHaveText("차단을 해제했어요");
   await expect(page.getByText("e2e 차단 대상", { exact: true })).toHaveCount(0);
   expect(
     sql(`SELECT count(*) FROM blocks WHERE blocker_id = '${me}' AND blocked_id = '${named}'`),
   ).toBe("0");
 
-  await page.getByRole("button", { name: "이름을 정하지 않은 사용자 차단 풀기" }).click();
+  await page.getByRole("button", { name: "이름을 정하지 않은 사용자 차단 해제" }).click();
   await expect(page.getByText("차단한 사람이 없어요")).toBeVisible();
   await page.getByRole("button", { name: "뒤로" }).click();
   await expect(
