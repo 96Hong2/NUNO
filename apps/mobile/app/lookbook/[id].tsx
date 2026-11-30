@@ -74,6 +74,8 @@ export default function LookbookBookScreen() {
   const router = useRouter();
   const toast = useAppToast();
   const slots = useClosetSlotGuard();
+  // 「옷장에 담기」 를 빠르게 두 번 눌러도 칸 검사와 담기를 한 번만 한다.
+  const keeping = useRef(false);
   const [view, setView] = useState<BookView | null | "missing">(null);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [currentKey, setCurrentKey] = useState<string | null>(startKey ?? null);
@@ -330,13 +332,18 @@ export default function LookbookBookScreen() {
 
   // 담을 벌 수가 남은 칸보다 많으면 한 벌도 넣지 않고 「옷장 N칸이 다 찼어요」 를 연다.
   const keepWornIfRoom = async () => {
-    if (busy || !current) return;
-    const keys = wornRows.flatMap((row) =>
-      wornPicked.includes(row.key) && row.sampleKey ? [row.sampleKey] : [],
-    );
-    const adding = await countSamplesToKeep(keys);
-    if (adding === 0) await keepWorn();
-    else await slots.guard(adding, keepWorn);
+    if (busy || !current || keeping.current) return;
+    keeping.current = true;
+    try {
+      const keys = wornRows.flatMap((row) =>
+        wornPicked.includes(row.key) && row.sampleKey ? [row.sampleKey] : [],
+      );
+      const adding = await countSamplesToKeep(keys);
+      if (adding === 0) await keepWorn();
+      else await slots.guard(adding, keepWorn);
+    } finally {
+      keeping.current = false;
+    }
   };
 
   // 전체 보기에서 연 화면이면 그 격자로 돌아가 쌓인 화면이 늘지 않게 한다.

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { API_URL, signInWithGold } from "./server-looks";
 
@@ -69,6 +70,38 @@ async function keepTrialLook(page: Page, token: string) {
   });
 }
 
+/** e2e DB 에 관리자 SQL 을 돈다. 환불로 유상 잔액이 음수인 계정은 앱 흐름으로 만들 수 없어 이렇게 만든다 */
+function sql(query: string): string {
+  return execFileSync(
+    "docker",
+    [
+      "compose",
+      "exec",
+      "-T",
+      "postgres",
+      "psql",
+      "-U",
+      "postgres",
+      "-d",
+      "nuno_e2e",
+      "-t",
+      "-A",
+      "-c",
+      query,
+    ],
+    { encoding: "utf8" },
+  ).trim();
+}
+
+async function fillCloset(page: Page, count: number) {
+  await page.waitForFunction(() => "nunoAddBuiltInGarments" in globalThis);
+  await page.evaluate(async (n) => {
+    const add = (globalThis as unknown as { nunoAddBuiltInGarments: (n: number) => Promise<void> })
+      .nunoAddBuiltInGarments;
+    await add(n);
+  }, count);
+}
+
 async function openCloset(page: Page) {
   await page.getByRole("tab", { name: "피팅룸" }).click();
   await page.getByRole("tablist", { name: "피팅룸 칸" }).getByRole("tab", { name: "옷장" }).click();
@@ -98,6 +131,11 @@ test("D31, T3 D17: 100칸이 찬 옷장은 옷을 받지 않고, 「4골드 사�
   const full = page.getByRole("dialog", { name: "옷장 100칸이 다 찼어요" });
   await expect(full.getByRole("button", { name: "옷장 칸 추가" })).toBeVisible();
   await expect(full.getByText("내 옷장 100 / 100칸", { exact: true })).toBeVisible();
+  await expect(
+    full.getByText("옷장 칸을 추가하면 옷을 더 추가할 수 있어요. 4골드로 20칸을 추가해요", {
+      exact: true,
+    }),
+  ).toBeVisible();
   await shot(page, "d31-closet-full");
   await full.getByRole("button", { name: "닫기" }).click();
   await expect(full).toHaveCount(0);
@@ -220,4 +258,39 @@ test("4 / 4 에서 옷장이 차면 고치던 옷을 둔 채 시트가 뜨고, �
   // 고치던 옷은 4 / 4 에 그대로 있고 옷장에는 들어가지 않았다.
   await expect(page.getByRole("heading", { name: "트윈에 맞춰 보세요" })).toBeVisible();
   await expect(page.getByRole("button", { name: "내 옷에 추가" })).toBeVisible();
+});
+
+test("유상 잔액이 음수라 서버가 거절하면 「옷장 칸 추가」 시트를 다시 열지 않고 「옷장 칸을 추가하지 못했어요」 를 띄운다", async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const token = await signInWithGold(page, 20);
+  const { user } = await call<{ user: { id: string } }>(page, token, "GET", "/v1/me");
+  // 환불로 유상 골드가 1 빠진 상태: 무상 20, 유상 -1, 「내 골드」 19
+  sql(`WITH t AS (
+         INSERT INTO gold_transactions (user_id, kind, idempotency_key, memo, created_at)
+         VALUES ('${user.id}', 'adjustment', 'e2e-adjust:${user.id}', '시험 조정', now()) RETURNING id)
+       INSERT INTO gold_entries (transaction_id, account_id, amount, created_at)
+       SELECT t.id, a.id, CASE WHEN a.user_id IS NULL THEN 1 ELSE -1 END, now()
+       FROM t, gold_accounts a
+       WHERE (a.user_id = '${user.id}' AND a.kind = 'paid_gold')
+          OR (a.user_id IS NULL AND a.kind = 'refund_clearing')`);
+  await page.reload();
+  await fillCloset(page, 100);
+
+  await openCloset(page);
+  await expect(segment(page, "내 옷")).toHaveText(/내 옷 100/, { timeout: 30_000 });
+  await page.getByRole("button", { name: "옷 추가", exact: true }).first().click();
+  const addSheet = page.getByRole("dialog", { name: "옷을 어떻게 추가할까요?" });
+  await addSheet.getByRole("button", { name: "사진 찍기" }).click();
+  await page
+    .getByRole("dialog", { name: "옷장 100칸이 다 찼어요" })
+    .getByRole("button", { name: "옷장 칸 추가" })
+    .click();
+  const offer = page.getByRole("dialog", { name: "옷장 칸 추가" });
+  await expect(offer.getByText("19골드", { exact: true })).toBeVisible();
+  await offer.getByRole("button", { name: "4골드 사용" }).click();
+  await expect(toast(page)).toHaveText("옷장 칸을 추가하지 못했어요. 잠시 후 다시 시도해 주세요");
+  await expect(offer).toHaveCount(0);
+  await shot(page, "d31-buy-refused");
 });

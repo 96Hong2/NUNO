@@ -12,6 +12,7 @@ import {
   buyClosetSlots,
   checkClosetRoom,
   closetSlotLimitForLabel,
+  newClosetSlotRequestId,
   onClosetSlotLimitChange,
   refreshClosetSlotLimit,
 } from "../composition/wardrobe";
@@ -54,8 +55,8 @@ interface Pending {
 
 interface ClosetSlotGuard {
   /**
-   * 옷장에 adding 벌을 넣을 자리가 있으면 run 을 부르고 true 다. 없으면 「옷장 N칸이 다 찼어요」 를 열고 false 다.
-   * 칸을 추가해도 run 은 다시 부르지 않는다. 사용자가 넣던 단추를 다시 누른다.
+   * 옷장에 adding 벌을 추가할 자리가 있으면 run 을 부르고 true 다. 없으면 「옷장 N칸이 다 찼어요」 를 열고 false 다.
+   * 칸을 추가해도 run 은 다시 부르지 않는다. 사용자가 추가하던 단추를 다시 누른다.
    */
   guard: (adding: number, run: () => void | Promise<void>) => Promise<boolean>;
   /** 화면 맨 위에 덮는 칸 시트 묶음. 옷 추가 시트(Modal) 위에도 보이게 Modal 한 겹에 담는다 */
@@ -72,6 +73,9 @@ export function useClosetSlotGuard(options: { onBought?: () => void } = {}): Clo
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const pending = useRef<Pending | null>(null);
+  // 「4골드 사용」 의 요청 ID. 서버에 닿지 못했거나 5xx 면 시트를 닫았다 다시 열어도 같은 ID 를 보낸다.
+  // 그래서 앞 요청이 실제로는 처리됐어도 골드를 두 번 쓰지 않는다. 답(성공, 부족, 다른 계정 ID)을 받으면 버린다.
+  const requestId = useRef<string | null>(null);
   const { onBought } = options;
 
   const run = async (task: () => Promise<void>) => {
@@ -150,7 +154,9 @@ export function useClosetSlotGuard(options: { onBought?: () => void } = {}): Clo
 
   const buy = () =>
     void run(async () => {
-      const result = await buyClosetSlots();
+      requestId.current ??= newClosetSlotRequestId();
+      const result = await buyClosetSlots(requestId.current);
+      if (result.kind !== "unreachable" && result.kind !== "signedOut") requestId.current = null;
       if (result.kind === "bought") {
         close();
         onBought?.();
@@ -158,10 +164,12 @@ export function useClosetSlotGuard(options: { onBought?: () => void } = {}): Clo
         return;
       }
       if (result.kind === "short") {
-        // 그사이 골드가 줄었다. 다시 읽은 잔액으로 부족한 골드 표를 보인다.
+        // 그사이 골드가 줄었으면 다시 읽은 잔액으로 부족한 골드 표를 보인다.
+        // 잔액이 가격 이상인데도 거절됐으면(환불로 유상 잔액이 음수) 같은 시트를 다시 열지 않고 알린다.
         const account = await loadAccount();
-        if (account.gold) setStep({ kind: "offer", balance: account.gold.balance });
-        else fail(GOLD_UNREAD);
+        if (!account.gold) fail(GOLD_UNREAD);
+        else if (closetSlotOfferView(account.gold.balance).kind === "buy") fail(BUY_FAILED);
+        else setStep({ kind: "offer", balance: account.gold.balance });
         return;
       }
       if (result.kind === "signedOut") {
@@ -224,7 +232,7 @@ function ClosetFullSheet({
   return (
     <OverlaySheet visible title={closetFullTitle(limit)} hideClose onClose={onClose}>
       <Text style={styles.body}>
-        {`옷장 칸을 추가하면 옷을 더 넣을 수 있어요. ${CLOSET_SLOT_PRICE_GOLD}골드로 ${CLOSET_SLOT_PACK}칸을 추가해요`}
+        {`옷장 칸을 추가하면 옷을 더 추가할 수 있어요. ${CLOSET_SLOT_PRICE_GOLD}골드로 ${CLOSET_SLOT_PACK}칸을 추가해요`}
       </Text>
       <Text style={styles.count}>{`내 옷장 ${used} / ${limit}칸`}</Text>
       <Pressable

@@ -171,20 +171,32 @@ export type BuyClosetSlotsResult =
   | { kind: "bought"; used: number; limit: number }
   | { kind: "short" }
   | { kind: "signedOut" }
+  | { kind: "mismatch" }
+  /** 서버에 닿지 못했거나 5xx. 같은 요청 ID 로 다시 보내도 된다 */
+  | { kind: "unreachable" }
   | { kind: "failed" };
 
-/** 「4골드 사용」. 요청 ID 는 누를 때마다 새로 만든다. 같은 누름을 다시 보내도 서버가 한 번만 받는다 */
-export async function buyClosetSlots(): Promise<BuyClosetSlotsResult> {
+/** 「옷장 칸 추가」 시트 하나의 요청 ID. 닿지 못해 다시 누르면 같은 ID 를 보내 서버가 한 번만 받는다 */
+export function newClosetSlotRequestId(): string {
+  return `slots-${uuidGenerator.next()}`;
+}
+
+/** 「4골드 사용」. requestId 는 시트가 열린 동안 같은 값을 넘긴다 */
+export async function buyClosetSlots(requestId: string): Promise<BuyClosetSlotsResult> {
   const token = hasApiServer() ? await sessionToken() : null;
   if (!token) return { kind: "signedOut" };
-  const requestId = `slots-${uuidGenerator.next()}`;
   const result = await apiRequest<{ limit: number }>("/v1/closet-slots", {
     method: "POST",
     token,
     body: { requestId },
   });
-  if (!result.ok)
-    return result.error === "insufficient_gold" ? { kind: "short" } : { kind: "failed" };
+  if (!result.ok) {
+    if (result.error === "insufficient_gold") return { kind: "short" };
+    if (result.error === "request_mismatch") return { kind: "mismatch" };
+    return result.status === 0 || result.status >= 500
+      ? { kind: "unreachable" }
+      : { kind: "failed" };
+  }
   setSlotLimit(result.data.limit);
   const { db } = await getDeviceDb();
   const counts = await countCloset(db);

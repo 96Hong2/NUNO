@@ -1,4 +1,5 @@
 import { closetSlotsLabel, type GarmentMethod } from "@nuno/wardrobe";
+import { useRef } from "react";
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useClosetSlotGuard, useClosetSlotLimit } from "./closet-slot-sheets";
 
@@ -26,6 +27,17 @@ const SHEET_ANIMATION = Platform.OS === "web" ? "none" : "slide";
 export function AddGarmentSheet({ visible, counts, onPick, onClose }: AddGarmentSheetProps) {
   const limit = useClosetSlotLimit();
   const slots = useClosetSlotGuard({ onBought: onClose });
+  // 방법 단추를 빠르게 두 번 눌러도 칸 검사와 사진 고르기를 한 번만 한다.
+  const picking = useRef(false);
+  const pick = async (method: GarmentMethod) => {
+    if (picking.current) return;
+    picking.current = true;
+    try {
+      await slots.guard(1, () => onPick(method));
+    } finally {
+      picking.current = false;
+    }
+  };
   return (
     <>
       <Modal visible={visible} transparent animationType={SHEET_ANIMATION} onRequestClose={onClose}>
@@ -41,7 +53,7 @@ export function AddGarmentSheet({ visible, counts, onPick, onClose }: AddGarment
                 key={item.method}
                 role="button"
                 aria-label={item.label}
-                onPress={() => void slots.guard(1, () => onPick(item.method))}
+                onPress={() => void pick(item.method)}
                 style={styles.card}
               >
                 <Text style={styles.icon}>{item.icon}</Text>

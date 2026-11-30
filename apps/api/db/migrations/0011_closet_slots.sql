@@ -60,6 +60,16 @@ BEGIN
   v_take_paid := c_price - v_take_free;
 
   v_tx := nuno_gold_transaction(p_user_id, 'closet_slot', v_key, NULL, NULL, p_now);
+  IF v_tx IS NULL THEN
+    -- 다른 계정이 같은 요청 ID 를 먼저 커밋했다. 사용자 잠금은 계정마다라 위 조회로는 보지 못한다.
+    SELECT t.user_id INTO v_owner FROM gold_transactions t WHERE t.idempotency_key = v_key;
+    IF v_owner IS DISTINCT FROM p_user_id THEN
+      RETURN QUERY SELECT NULL::integer, 'request_mismatch'::text;
+    ELSE
+      RETURN QUERY SELECT nuno_closet_slot_limit(p_user_id), NULL::text;
+    END IF;
+    RETURN;
+  END IF;
   IF v_take_free > 0 THEN
     PERFORM nuno_gold_entry(v_tx, v_free, -v_take_free, p_now);
     PERFORM nuno_gold_entry(v_tx, nuno_gold_system_account('promo_used'), v_take_free, p_now);

@@ -149,6 +149,36 @@ describe("옷장 칸 상한과 옷장 칸 추가", () => {
     expect(await balance(other.userId, "free_gold")).toBe(20);
   });
 
+  it("다른 두 계정이 같은 요청 ID 를 동시에 보내면 먼저 커밋한 쪽만 거래가 되고 늦은 쪽은 409 request_mismatch 다", async () => {
+    const first = await devLogin();
+    const second = await devLogin();
+    await testGold(first.token, 4);
+    await testGold(second.token, 4);
+    const requestId = `slots-race-${randomUUID()}`;
+    // 첫 계정의 거래를 커밋하지 않은 채 둘째 계정의 요청을 보낸다. 둘째는 같은 멱등 키에서 기다렸다가 커밋 뒤에 이어 간다.
+    const late: Promise<Response>[] = [];
+    await api.transaction(async (tx) => {
+      const [row] = await tx.query<{ error_code: string | null }>(
+        "SELECT error_code FROM nuno_buy_closet_slots($1, $2, $3)",
+        [first.userId, requestId, NOW],
+      );
+      expect(row?.error_code).toBeNull();
+      late.push(Promise.resolve(buy(second.token, requestId)));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    const [response] = await Promise.all(late);
+    expect(response).toBeDefined();
+    expect(response?.status).toBe(409);
+    expect(await response?.json()).toEqual({ error: "request_mismatch" });
+    const rows = await admin.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM gold_transactions WHERE idempotency_key = $1",
+      [`closet_slot:${requestId}`],
+    );
+    expect(rows[0]?.n).toBe(1);
+    expect(await balance(first.userId, "free_gold")).toBe(0);
+    expect(await balance(second.userId, "free_gold")).toBe(4);
+  });
+
   it("D32: 잔액 4골드에서 서로 다른 요청 두 건을 동시에 보내면 하나만 성공한다", async () => {
     const user = await devLogin();
     await testGold(user.token, 4);
