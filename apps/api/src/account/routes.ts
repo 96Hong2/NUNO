@@ -3,8 +3,9 @@ import type { SqlClient } from "../db/sql-client.ts";
 import { badRequest, readJsonObject, text } from "../http/request-body.ts";
 import type { AppleAuth } from "./apple.ts";
 import { CONSENT_KIND, consentProvider, consentState, currentProviderConfig } from "./consent.ts";
+import { requestAccountDeletion } from "./deletion.ts";
 import { requireUser, type AuthEnv } from "./require-user.ts";
-import { signIn } from "./session.ts";
+import { ACCOUNT_DELETED, signIn } from "./session.ts";
 
 export interface AccountDeps {
   db: SqlClient;
@@ -15,7 +16,7 @@ export interface AccountDeps {
 
 const PLATFORMS = new Set(["ios", "android"]);
 
-/** 로그인, 로그아웃, 내 정보, 동의, 푸시 기기 주소. */
+/** 로그인, 로그아웃, 내 정보, 동의, 푸시 기기, 계정 삭제 신청 주소. */
 export function accountRoutes({ db, now, apple }: AccountDeps): Hono<AuthEnv> {
   const routes = new Hono<AuthEnv>();
   const auth = requireUser(db, now);
@@ -40,6 +41,8 @@ export function accountRoutes({ db, now, apple }: AccountDeps): Hono<AuthEnv> {
     if (!encrypted) return c.json({ error: "apple_exchange_failed" }, 502);
 
     const signedIn = await signIn(db, "apple", checked.subject, now());
+    // 삭제 기한이 지났거나 확정을 시작한 계정이다. 방금 받은 토큰은 저장하지 않는다.
+    if (signedIn === ACCOUNT_DELETED) return c.json({ error: ACCOUNT_DELETED }, 409);
     await db.query("SELECT nuno_store_apple_credential($1, $2, $3)", [
       signedIn.userId,
       encrypted,
@@ -51,6 +54,13 @@ export function accountRoutes({ db, now, apple }: AccountDeps): Hono<AuthEnv> {
   routes.post("/v1/auth/sign-out", auth, async (c) => {
     await db.query("SELECT nuno_sign_out($1, $2)", [c.get("tokenHash"), now()]);
     return c.body(null, 204);
+  });
+
+  // 「계정 삭제 신청」. 세션을 모두 철회하므로 앱은 응답을 받은 뒤 로그아웃 상태가 된다.
+  routes.post("/v1/account/deletion-request", auth, async (c) => {
+    const requested = await requestAccountDeletion(db, c.get("userId"), now());
+    if (!requested) return c.json({ error: "account_inactive" }, 403);
+    return c.json(requested);
   });
 
   routes.get("/v1/me", auth, async (c) => {
@@ -115,7 +125,9 @@ export function devAccountRoutes({ db, now }: Pick<AccountDeps, "db" | "now">): 
   routes.post("/login", async (c) => {
     const subject = text((await readJsonObject(c))?.subject, 200);
     if (!subject) return badRequest(c, "invalid_body");
-    return c.json(await signIn(db, "dev", subject, now()));
+    const signedIn = await signIn(db, "dev", subject, now());
+    if (signedIn === ACCOUNT_DELETED) return c.json({ error: ACCOUNT_DELETED }, 409);
+    return c.json(signedIn);
   });
   return routes;
 }
