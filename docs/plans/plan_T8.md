@@ -358,3 +358,4 @@ PR 마다 예상 줄 수를 PR 설명에 적고, 300줄을 넘으면 나누지 �
 | --- | --- | --- |
 | D29 | 통과 (11/29, PR A) | 코드 리뷰 반영 뒤 마이 `evidence/T8/d29-my-after-review.jpg`. 「프로필 편집」 에서 이름 「하린」, 소개, 링크를 넣고 저장한 뒤 새로고침해 다시 연 화면 `evidence/T8/d29-profile-edit-reopened.jpg`, 저장 뒤 마이 `d29-my-after-save.jpg`, 빈 시트 `d29-profile-edit-empty.jpg`. e2e `profile-edit.spec.ts` D29 |
 | D30 | 통과 (11/29, PR A) | 「바꾸기」 로 「#무채색」 「#오피스룩」 을 저장하고 새로고침 뒤 「해시태그 바꾸기」 로 다시 연 화면 `evidence/T8/d30-tags-reopened.jpg`. e2e `profile-edit.spec.ts` D30 |
+| D8 | 통과 (11/30, PR C) | 설정 「차단 목록 2명」 줄 `evidence/T8/d08-settings-block-count.jpg`, 목록 두 줄 `d08-blocks-list.jpg`, 「차단 풀기」 뒤 `d08-after-unblock.jpg`. e2e `blocks.spec.ts`(줄 오른쪽 「2명」, 「0명」 글자와 `blocks` 행 0), DB 시험 `blocks.db.test.ts` |

@@ -10,6 +10,7 @@ import {
   withdrawConsent,
   type AccountState,
 } from "../src/composition/account";
+import { loadBlocks } from "../src/composition/safety";
 import { useAppToast } from "../src/ui/app-toast";
 import { ConfirmSheet } from "../src/ui/generate-sheets";
 import { OverlaySheet } from "../src/ui/overlay-sheet";
@@ -19,7 +20,7 @@ const SUB = "#5F5C56";
 
 type RetentionLoad = { kind: "loading" } | { kind: "ready"; days: number } | { kind: "failed" };
 
-// 설정: 「개인정보와 안전」 의 완성 룩 만들기 동의와 사진 보관 안내, 「계정」 의 로그아웃.
+// 설정: 「개인정보와 안전」 의 완성 룩 만들기 동의, 사진 보관 안내, 차단 목록, 「계정」 의 로그아웃.
 // 가입 전에는 두 칸 모두 숨긴다.
 export default function SettingsScreen() {
   const router = useRouter();
@@ -29,7 +30,11 @@ export default function SettingsScreen() {
   const [busy, setBusy] = useState(false);
   const [retention, setRetention] = useState<RetentionLoad>({ kind: "loading" });
 
-  const reload = useCallback(() => void loadAccount().then(setAccount), []);
+  const [blockCount, setBlockCount] = useState<number | null>(null);
+  const reload = useCallback(() => {
+    void loadAccount().then(setAccount);
+    void loadBlocks().then((blocks) => setBlockCount(blocks ? blocks.length : null));
+  }, []);
   useFocusEffect(reload);
   useEffect(() => onAccountChange(reload), [reload]);
 
@@ -103,6 +108,16 @@ export default function SettingsScreen() {
               <Text style={[styles.rowTitle, styles.rowText]}>사진 보관 안내</Text>
               <Text style={styles.chevron}>›</Text>
             </Pressable>
+            <Pressable
+              role="button"
+              aria-label={blockCount === null ? "차단 목록" : `차단 목록 ${blockCount}명`}
+              onPress={() => router.push("/blocks")}
+              style={[styles.row, styles.divider]}
+            >
+              <Text style={[styles.rowTitle, styles.rowText]}>차단 목록</Text>
+              {blockCount === null ? null : <Text style={styles.rowValue}>{blockCount}명</Text>}
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
           </View>
           {account.signedIn ? (
             <>
@@ -137,7 +152,9 @@ export default function SettingsScreen() {
         title="사진 보관 안내"
         onClose={() => setSheet(null)}
       >
-        <Text style={styles.sheetText}>옷 추가에 쓴 원본 사진은 배경을 지운 뒤 기기에서 지워요.</Text>
+        <Text style={styles.sheetText}>
+          옷 추가에 쓴 원본 사진은 배경을 지운 뒤 기기에서 지워요.
+        </Text>
         {retention.kind === "ready" ? (
           <Text style={styles.sheetText}>
             {`AI 업체 서버의 보관 기간은 ${retention.days}일이에요.`}
@@ -195,6 +212,7 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, gap: 3 },
   rowTitle: { fontSize: 16, fontWeight: "600", color: INK },
   rowSub: { fontSize: 13, color: SUB },
+  rowValue: { fontSize: 14, color: SUB },
   chevron: { fontSize: 22, color: "#B5B2AC" },
   divider: { borderTopWidth: 1, borderTopColor: "#EDECEA" },
   sheetText: { fontSize: 14, lineHeight: 22, color: INK },

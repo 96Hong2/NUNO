@@ -29,7 +29,8 @@
 | 「이대로 입히기」 화면 글자, 접수 거절 판정, 기기 생성 요청 표 | `packages/generation`: T7 에서 new:context 로 만들었다 |
 | 골드 원장, 묶음, 충전 | `apps/api/src/gold`: T7 에서 만든다(서버 업무 코드 자리, ADR 0002) |
 | 가입, 동의, 계정 삭제 | `apps/api/src/account`(서버 업무 코드 자리, ADR 0002) |
-| 신고, 차단 | `packages/safety`: T8 에서 new:context 로 만든다 |
+| 신고, 차단 서버 | `apps/api/src/safety`(ADR 0002). 차단 목록과 풀기는 `block-routes.ts` |
+| 신고 시트 사유 문구 | `packages/safety`: 신고 시트를 만드는 PR 에서 new:context 로 만든다 |
 | 공유 링크와 공유 중지 | `packages/share`: T9 에서 new:context 로 만든다 |
 | 시계 포트와 한국 날짜 헬퍼, ID 포트(시험용 고정 시계와 순번 ID 포함) | `packages/clock`, `packages/ids` |
 | 기기 저장 판과 옮기기 단계 | 각 컨텍스트가 자기 표의 옮기기 단계를 낸다. 순서는 `apps/mobile/src/composition/migrations.ts` 한 곳(T2-1 에서 만든다) |
