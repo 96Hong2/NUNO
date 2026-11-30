@@ -37,3 +37,14 @@ export type {
   SheetRow,
   SubmitNext,
 } from "./generation";
+export {
+  hasUnreadNotification,
+  notificationTarget,
+  notificationText,
+  notificationTimeLabel,
+  NOTIFICATION_DAYS,
+  notificationWindowStart,
+  NOTIFICATIONS_EMPTY,
+  RESULT_GONE_NOTICE,
+} from "./notification";
+export type { LookNotification, NotificationKind, NotificationTarget } from "./notification";

@@ -27,7 +27,9 @@ import {
   onCoordiChange,
   wearTodayLook,
 } from "../../src/composition/outfit";
+import { onAccountChange } from "../../src/composition/account";
 import { loadRecentLooks, type BookLook } from "../../src/composition/lookbook";
+import { hasUnreadNotifications } from "../../src/composition/notifications";
 import { completeTour } from "../../src/composition/profile";
 import { loadCurrentTwin, switchTwin } from "../../src/composition/twin";
 import {
@@ -94,6 +96,8 @@ export default function HomeScreen() {
     recentGarments: false,
   });
   const [outfitName, setOutfitName] = useState("");
+  // 읽지 않은 알림이 있으면 종 버튼에 점을 단다. 가입 전에는 서버를 부르지 않아 점이 없다.
+  const [unread, setUnread] = useState(false);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [sheetWidth, setSheetWidth] = useState(0);
@@ -139,6 +143,12 @@ export default function HomeScreen() {
       };
     }, [loadOutfitName]),
   );
+
+  const loadUnread = useCallback(() => {
+    hasUnreadNotifications().then(setUnread, () => setUnread(false));
+  }, []);
+  useFocusEffect(loadUnread);
+  useEffect(() => onAccountChange(loadUnread), [loadUnread]);
 
   useEffect(() => {
     loadCurrentTwin().then(setTwin, (caught: unknown) => show(String(caught)));
@@ -298,10 +308,11 @@ export default function HomeScreen() {
             <Pressable
               role="button"
               aria-label="알림"
-              onPress={() => show("새 알림이 없어요")}
+              onPress={() => router.push("/notifications")}
               style={styles.bell}
             >
               <BellIcon color={INK} />
+              {unread ? <View testID="bell-unread" style={styles.bellDot} /> : null}
             </Pressable>
           ),
         }}
@@ -530,6 +541,18 @@ const styles = StyleSheet.create({
   wordmarkBox: { marginLeft: 16 },
   // 종 24 아이콘, 누르는 영역 44. 오른쪽 끝을 화면 안쪽 16 에 맞춘다.
   bell: { width: 44, height: 44, marginRight: 6, alignItems: "center", justifyContent: "center" },
+  // 종 오른쪽 위 읽지 않은 알림 점
+  bellDot: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#E5484D",
+    borderWidth: 1.5,
+    borderColor: "#fff",
+  },
   headTwin: { flexDirection: "row", alignItems: "center", gap: 10 },
   headFace: {
     width: 36,

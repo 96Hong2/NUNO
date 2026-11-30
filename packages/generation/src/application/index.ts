@@ -1,4 +1,4 @@
-// generation application: 기기 생성 요청 표와 옮기기 단계.
+// generation application: 기기 생성 요청 표, 읽은 알림 표와 옮기기 단계.
 export {
   addGenerationRequestLeft,
   attachGenerationJob,
@@ -15,3 +15,10 @@ export {
   readGenerationRequestByJob,
   updateGenerationStatus,
 } from "./request-store";
+export {
+  createNotificationReadTable,
+  deleteAllNotificationReads,
+  listReadNotificationIds,
+  markNotificationsRead,
+  pruneNotificationReads,
+} from "./notification-read-store";
