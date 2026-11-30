@@ -165,7 +165,7 @@ test("D12: 가입 전과 알림이 없는 계정의 알림 목록은 「새 알�
   expect(listCalls.length).toBeGreaterThan(0);
 });
 
-test("무료 장 실패 알림은 실패 화면을 열고, 사진을 지운 완성 룩은 알림 띠만 띄운다. 「모두 읽음」 과 로그아웃 뒤 읽음 표시", async ({
+test("무료 장 실패 알림은 실패 화면을 열고, 사진이 삭제된 완성 룩은 알림 띠만 띄운다. 「모두 읽음」 과 로그아웃 뒤 읽음 표시", async ({
   page,
 }) => {
   const token = await signInWithGold(page, 4);
@@ -180,7 +180,7 @@ test("무료 장 실패 알림은 실패 화면을 열고, 사진을 지운 완�
   await expect(rows(page).nth(1)).toContainText(TRIAL_REFUND);
 
   await rows(page).nth(0).click();
-  await expect(toast(page)).toHaveText("사진을 지운 완성 룩이에요");
+  await expect(toast(page)).toHaveText("사진이 삭제된 완성 룩이에요");
   await expect(heading(page, "알림")).toBeVisible();
 
   await rows(page).nth(1).click();

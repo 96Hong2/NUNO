@@ -1,13 +1,15 @@
 import { runMigrations } from "@nuno/device-db";
 import { openNodeSqliteDatabase, type NodeSqliteDatabase } from "@nuno/device-db/testing";
+import { fixedClock } from "@nuno/clock/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { notificationWindowStart } from "../domain";
 import { addGenerationRequestLeft, createGenerationRequestTable } from "./request-store";
 import {
   createNotificationReadTable,
   deleteAllNotificationReads,
-  keepNotificationReads,
   listReadNotificationIds,
   markNotificationsRead,
+  pruneNotificationReads,
 } from "./notification-read-store";
 
 let db: NodeSqliteDatabase;
@@ -50,25 +52,39 @@ describe("읽은 알림 표", () => {
 
   it("「모두 읽음」 을 두 번 눌러도 한 줄씩이고, 로그아웃하면 모두 지운다", async () => {
     await migrate();
-    await markNotificationsRead(db, ["job-1", "job-2"], AT);
-    await markNotificationsRead(db, ["job-1", "job-2"], "2029-02-10T07:00:00.000Z");
+    const listed = [
+      { id: "job-1", finishedAt: "2029-02-10T05:00:00.000Z" },
+      { id: "job-2", finishedAt: "2029-02-10T05:30:00.000Z" },
+    ];
+    await markNotificationsRead(db, listed, AT);
+    await markNotificationsRead(db, listed, "2029-02-10T07:00:00.000Z");
     expect(
-      await db.all<{ notification_id: string; read_at: string }>(
-        "SELECT notification_id, read_at FROM notification_reads ORDER BY notification_id",
+      await db.all<{ notification_id: string; finished_at: string; read_at: string }>(
+        "SELECT notification_id, finished_at, read_at FROM notification_reads ORDER BY notification_id",
       ),
     ).toEqual([
-      { notification_id: "job-1", read_at: AT },
-      { notification_id: "job-2", read_at: AT },
+      { notification_id: "job-1", finished_at: "2029-02-10T05:00:00.000Z", read_at: AT },
+      { notification_id: "job-2", finished_at: "2029-02-10T05:30:00.000Z", read_at: AT },
     ]);
 
     await deleteAllNotificationReads(db);
     expect(await listReadNotificationIds(db)).toEqual(new Set());
   });
 
-  it("서버 목록에서 빠진 알림의 읽음 표시만 지운다", async () => {
+  it("정리는 끝난 시각이 30일 창 밖인 줄만 지우고, 상한에 밀려 목록에서 잠시 빠진 알림의 읽음 표시는 남긴다", async () => {
     await migrate();
-    await markNotificationsRead(db, ["job-1", "job-2", "job-3"], AT);
-    await keepNotificationReads(db, ["job-2", "job-4"]);
-    expect(await listReadNotificationIds(db)).toEqual(new Set(["job-2"]));
+    const now = fixedClock(AT).now();
+    // 지금(2029-02-10T06:00Z)에서 30일 전인 2029-01-11T06:00Z 가 창의 시작이다.
+    await markNotificationsRead(
+      db,
+      [
+        { id: "job-old", finishedAt: "2029-01-11T05:59:59.999Z" },
+        { id: "job-edge", finishedAt: "2029-01-11T06:00:00.000Z" },
+        { id: "job-pushed-out", finishedAt: "2029-01-20T00:00:00.000Z" },
+      ],
+      AT,
+    );
+    await pruneNotificationReads(db, notificationWindowStart(now));
+    expect(await listReadNotificationIds(db)).toEqual(new Set(["job-edge", "job-pushed-out"]));
   });
 });

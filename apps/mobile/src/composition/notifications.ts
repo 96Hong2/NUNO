@@ -1,8 +1,9 @@
 import {
   hasUnreadNotification,
-  keepNotificationReads,
   listReadNotificationIds,
   markNotificationsRead,
+  notificationWindowStart,
+  pruneNotificationReads,
   type LookNotification,
 } from "@nuno/generation";
 import { apiRequest } from "../adapters/api-client";
@@ -34,10 +35,7 @@ export async function loadNotifications(): Promise<NotificationsLoad> {
   const notifications = result.data.notifications;
   try {
     const { db } = await getDeviceDb();
-    await keepNotificationReads(
-      db,
-      notifications.map((notification) => notification.id),
-    );
+    await pruneNotificationReads(db, notificationWindowStart(systemClock.now()));
     return { kind: "ready", notifications, readIds: await listReadNotificationIds(db) };
   } catch {
     // 기기 표를 읽지 못하면 모두 읽지 않은 것으로 보인다. 목록은 그대로 보여 준다.
@@ -46,10 +44,12 @@ export async function loadNotifications(): Promise<NotificationsLoad> {
 }
 
 /** 알림을 읽었다고 적는다(알림 한 줄을 눌렀을 때와 「모두 읽음」). 적지 못하면 false 다 */
-export async function markRead(ids: readonly string[]): Promise<boolean> {
+export async function markRead(
+  notifications: readonly Pick<LookNotification, "id" | "finishedAt">[],
+): Promise<boolean> {
   try {
     const { db } = await getDeviceDb();
-    await markNotificationsRead(db, ids, systemClock.now().toISOString());
+    await markNotificationsRead(db, notifications, systemClock.now().toISOString());
     return true;
   } catch {
     return false;

@@ -18,7 +18,7 @@ export {
 export {
   createNotificationReadTable,
   deleteAllNotificationReads,
-  keepNotificationReads,
   listReadNotificationIds,
   markNotificationsRead,
+  pruneNotificationReads,
 } from "./notification-read-store";

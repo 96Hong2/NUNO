@@ -19,10 +19,10 @@ describe("알림 글자와 갈 곳", () => {
     });
   });
 
-  it("사진을 지운 성공은 결과 화면을 열지 않고 「사진을 지운 완성 룩이에요」 를 띄운다", () => {
+  it("사진이 삭제된 성공은 결과 화면을 열지 않고 「사진이 삭제된 완성 룩이에요」 를 띄운다", () => {
     expect(notificationTarget({ kind: "look_ready", jobId: "job-1", resultGone: true })).toEqual({
       kind: "notice",
-      message: "사진을 지운 완성 룩이에요",
+      message: "사진이 삭제된 완성 룩이에요",
     });
   });
 

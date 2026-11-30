@@ -42,6 +42,8 @@ export {
   notificationTarget,
   notificationText,
   notificationTimeLabel,
+  NOTIFICATION_DAYS,
+  notificationWindowStart,
   NOTIFICATIONS_EMPTY,
   RESULT_GONE_NOTICE,
 } from "./notification";

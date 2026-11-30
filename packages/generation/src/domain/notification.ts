@@ -16,7 +16,10 @@ export interface LookNotification {
 }
 
 export const NOTIFICATIONS_EMPTY = "새 알림이 오면 여기에 보여요";
-export const RESULT_GONE_NOTICE = "사진을 지운 완성 룩이에요";
+export const RESULT_GONE_NOTICE = "사진이 삭제된 완성 룩이에요";
+
+/** 서버 알림 목록이 거슬러 보는 날 수(끝난 시각 기준). 서버 `NOTIFICATION_DAYS` 와 같다 */
+export const NOTIFICATION_DAYS = 30;
 
 /** 알림 줄 글자 */
 export function notificationText(notification: Pick<LookNotification, "kind" | "amount">): string {
@@ -47,6 +50,11 @@ export function notificationTarget(
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
+
+/** 알림 목록 기간의 시작 시각. 끝난 시각이 이보다 이른 알림은 목록에 다시 오지 않아 읽음 표시를 지워도 된다 */
+export function notificationWindowStart(now: Date): string {
+  return new Date(now.getTime() - NOTIFICATION_DAYS * DAY_MS).toISOString();
+}
 
 /**
  * 알림 시각 표기. 1분 안은 「방금」, 1시간 안은 「N분 전」, 한국 날짜로 오늘이면 「N시간 전」,

@@ -48,12 +48,13 @@ export default function NotificationsScreen() {
     if (load.kind !== "ready") return;
     const ids = load.notifications.map((notification) => notification.id);
     readLocally(ids);
-    if (!(await markRead(ids))) toast.show("읽음 처리하지 못했어요. 잠시 후 다시 시도해 주세요");
+    if (!(await markRead(load.notifications)))
+      toast.show("읽음 처리하지 못했어요. 잠시 후 다시 시도해 주세요");
   };
 
   const open = (notification: LookNotification) => {
     readLocally([notification.id]);
-    void markRead([notification.id]);
+    void markRead([notification]);
     const target = notificationTarget(notification);
     if (target.kind === "gold") router.push("/gold");
     else if (target.kind === "job") {
