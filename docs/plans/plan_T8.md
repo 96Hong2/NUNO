@@ -385,6 +385,21 @@ PR 마다 예상 줄 수를 PR 설명에 적고, 300줄을 넘으면 나누지 �
 - PR G: 결제 뒤 대조는 응답을 받고 2초 쉰 뒤 다시 부른다. 다음 대조가 첫 대조 시작부터 10초를 넘기면 부르지 않고 늦어짐 알림이다. 그래서 늦어짐 알림은 결제 뒤 8초에서 10초 사이에 뜬다.
 - PR G: 충전 금액, 대조 판정, 알림 문구는 새 컨텍스트를 만들지 않고 골드 글자가 있던 `packages/generation` domain 의 `gold-charge.ts` 에 두었다. 결제 포트 `PurchaseGateway` 와 「시험 결제」 어댑터는 `apps/mobile/src/composition/purchase.ts` 에 있다.
 - PR G: 「내 골드」 아래 글은 한 줄 「1골드는 100원이에요. 쓰지 않은 골드는 결제 후 7일 안에 청약철회할 수 있어요」 다. 그래서 `make-look-v27.spec.ts` 의 「내 골드」 아래 글 기대값을 이 문장으로 바꿨다.
+- PR H: 판 번호는 신고(PR D, 판 12) 뒤라 H1 이 13, H2 가 14 다. 두 판을 한 브랜치에 커밋 둘로 쌓았다.
+- PR H1: 확정 시작 시각 `users.deletion_started_at` 은 판 13 에서 더한다. 다시 정의한 로그인 함수가 이 값을 보기 때문이다. 다음 시도 시각 `deletion_next_attempt_at` 은 판 14 에 둔다.
+- PR H1: `gold_transactions` 트리거를 둘로 나눴다. `gold_transactions_append_only` 는 DELETE 만 막고, UPDATE 는 새 트리거 `gold_transactions_detach_only`(함수 `nuno_gold_tx_detach_guard`)가 본다. 문구와 오류 코드 P0001 은 그대로다.
+- PR H1: 연결 끊기 함수는 `nuno_gold_detach_user` 이고, PUBLIC 실행 권한을 거둬 nuno_api 가 부르지 못한다. 멱등 키는 거래마다 `<접두어>:detached:<거래 ID>` 로 바꾼다(사용자 ID 가 없는 키도 같은 꼴로 바꾼다).
+- PR H1: 신청 주소는 `POST /v1/account/deletion-request`, 응답은 `{ deletionDueAt, releasedJobs }` 다. 신청이 세션을 모두 철회하므로 같은 토큰으로 다시 신청하면 401 이다.
+- PR H1: 기한이 지났거나 확정을 시작한 계정의 409 `account_deleted` 는 개발 전용 로그인에도 같다. 로그인 함수는 그때 세션을 만들지 않는다.
+- PR H1: worker 가 시도 시작 함수의 `account_deletion` 거절을 실패로 보고 푸시를 보낸다(`START_REFUSALS`). 그 계정의 기기 행은 신청 때 이미 지워져 실제로 가는 푸시는 없다.
+- PR H2: 판 9 의 `iap_receipts.user_id` 도 ON DELETE 동작이 없다. 그래서 동작 없는 `users` 외래 키는 판 7 의 14개에 이것을 더한 15개다. 영수증은 연결 끊기 함수가 비운다. DB 시험이 카탈로그로 15개와 나머지 다섯(CASCADE 넷, SET NULL 하나)을 고정한다.
+- PR H2: 확정 DB 함수도 Apple 상태를 다시 본다. 자격이 있고 철회하지 않았는데 신청 10일 전이면 `apple_revoke_pending` 으로 거절한다. 끝나지 않은 일이 남았으면 `unfinished_work`, 확정 대상이 아니면 `not_due` 다.
+- PR H2: 철회 실패 간격은 1분에서 두 배씩 늘려 1시간까지다. 실패하면 `next_revoke_at` 과 같은 값을 사용자 다음 시도 시각에 적는다. 확정 준비(최종 대조, 파일 지우기, DB 확정)가 실패하면 `DELETION_RETRY_MS`(10분) 뒤로 민다. 한 바퀴 상한은 `DELETION_CONFIRMS_PER_SWEEP`(20명)이다.
+- PR H2: 다시 Apple 로그인해 새 토큰을 저장하면 `nuno_store_apple_credential` 이 철회 기록 세 칸을 비운다.
+- PR H2: 권리 처리 기록 칸은 `kind`, `requested_at`, `completed_at`, `apple_revoke`, `retain_until`(확정 + 5년)이다. 운영자 알림 종류 `apple_revoke_failed` 를 더했다. 기한 지난 Apple 로그인의 철회 실패 알림은 남길 기록이 없어 ref 에 새 난수 ID 를 넣고 같은 ID 를 서버 로그에 적는다.
+- PR H2: Apple 설정 읽기를 `composition/apple.ts` 로 모아 API 와 worker 가 같이 쓴다. `AppleAuth` 는 철회 포트 `AppleTokenRevoker` 를 포함한다. 시험 짝은 `adapters/fake-apple-auth.ts` 다.
+- PR H2: 신청 뒤 이미 공급사를 부른 시도가 성공하면 그 결과는 숨기지 않은 채 생긴다. 그 계정은 로그인하지 못하고 확정 때 지워지므로 따로 숨기지 않았다.
+- PR H2: 운영 SQL 은 `apps/api/ops/sql/receipt-by-transaction.sql`(스토어 거래 ID 로 영수증, 충전이 들어간 계정, 그 잔액)이다.
 
 ## 코드 리뷰 반영
 
@@ -429,6 +444,13 @@ PR 마다 예상 줄 수를 PR 설명에 적고, 300줄을 넘으면 나누지 �
 - e2e D3 끝의 「골드 충전」 0개 단언이 계정 값을 읽기 전에 통과하던 것을 고쳤다. 스위치를 끄기 전 가입 전 마이에서 「골드 충전」 이 보이는 것을 먼저 보고, 끈 뒤에는 스위치 응답을 받은 뒤 0개를 본다.
 - e2e D2 늦어짐 시험에서 worker 하루 대조가 복원보다 먼저 골드를 넣어 간헐 실패했다. 결제 직후 그 사용자의 `purchase_attempts.reconciled_at` 을 적어 worker 가 고르지 않게 한다.
 - 충전 시트 본문을 「1골드는 100원이에요. 결제한 금액만큼 골드가 충전돼요」 로 바꿨다(구어 「낸 만큼 들어와요」).
+### PR H (2026-12-01, 관점 다섯, 지적 3건 가운데 검증자 둘이 모두 인정한 2건과 의견이 갈린 1건)
+
+세 건 모두 반영했다.
+
+- 확정 시작 함수 `nuno_deletion_start_next` 가 고른 사용자의 다음 시도 시각을 그 시각 + `DELETION_RETRY_MS`(10분)로 적는다. 함수가 문장 하나로 불려 잠금이 곧 풀리므로, 이 값이 선점 기한이다. worker 둘이 같은 사용자를 준비하며 Apple 철회를 두 번 부르던 빈틈이다. 인자에 선점 초를 더했다. DB 시험이 같은 시각에 다시 부르면 그 사용자를 고르지 않는지 본다.
+- 「끝나지 않은 일」 시험에 held 묶음만 남은 단계를 더했다. 예산 정산 뒤 관리자로 끝난 작업의 묶음 한 줄을 held 로 되돌리면 확정을 시작하지 않고, released 로 돌리면 확정한다. held 조건을 지우면 이 시험이 실패하는 것을 판정 DB 에서 확인했다. commands.md 설명과 출력을 실제 단계대로 고쳤다.
+- 계정 삭제 확정 실패 로그는 단계 이름(구매 대조, Apple 철회 기록, 파일 지우기, DB 확정)과 오류 코드만 남긴다. 오류 글에 든 파일 경로(`u/<사용자 ID>/…`)를 로그에 찍지 않는다. Apple 철회 실패와 운영자 알림 실패 로그도 같다.
 
 ## DoD 판정 (PR 마다 채운다. Expo 웹 390x844, 앱 브라우저 창에서 사용자처럼 누름)
 
@@ -457,3 +479,9 @@ PR 마다 예상 줄 수를 PR 설명에 적고, 300줄을 넘으면 나누지 �
 | D3 | 통과 (12/01, PR G) | 설정 「구매 내역 복원」 첫째 `evidence/T8/d03-restore-first.jpg`, 둘째 `d03-restore-second.jpg` 모두 「구매 내역을 확인했어요. 빠진 골드는 없어요」, 「골드 충전」 스위치를 끈 「내 골드」 는 110골드 그대로이고 「충전하기」 가 없다 `d03-switch-off-gold.jpg`. e2e `gold-charge.spec.ts` D3(두 번 복원 뒤 잔액 50, 스위치 꺼짐에도 복원 알림이 같고 「충전하기」 와 가입 전 「골드 충전」 이 사라진다) |
 | D14 | 환경 없음 (12/01, PR G) | 아이폰 결제 어댑터와 샌드박스 결제는 iOS 묶음 몫이다. 「iOS 와 사람 확인 대기」 |
 | D25 | 환경 없음 (12/01, PR G) | 앱을 켤 때 구매 대조는 웹에서 e2e `gold-charge.spec.ts` 「앱을 켤 때 7일 안에…」 로 봤다. 웹훅을 끈 아이폰 결제는 iOS 묶음 몫이다 |
+| D9 | 통과 (12/1, PR H1) | DB 시험 `deletion.db.test.ts` 「D9」 둘: 대기 작업이 있는 계정이 신청하면 작업 `failed` / `account_deletion`, 묶음 `released`, 무상 골드 16 → 20, `devices` 0행, 세션 모두 철회. 선점만 한 작업은 시도 시작 함수가 `account_deletion` 으로 푼다. 시험 출력과 조회 결과는 `evidence/T8/commands.md` 「D9 계정 삭제 신청과 대기 작업 풀기」 절 |
+| D10 | 통과, iOS 와 사람 확인 대기 (12/1, PR H2) | DB 시험 「D10, D18」: 6일 23시간에는 행이 남고, 7일 첫 바퀴는 파일 지우기 실패로 미루고, 둘째 바퀴에 행 없음, 로컬 결과 저장소의 `u/`, `gen30/`, `job-in/` 파일 0개, Apple 철회 시험 짝 호출 1회, `rights_records` 1행. R2 접두어 1,000개 넘김과 Apple 실호출은 「iOS 와 사람 확인 대기」. `evidence/T8/commands.md` 「D10, D18」 절 |
+| D16 | 통과, iOS 와 사람 확인 대기 (12/1, PR H2) | DB 시험 「D16」 둘: 철회 실패면 `apple_credentials` 가 남고 실패 횟수 1, 다음 철회 시각 뒤 2회째 호출. 10일이 지나도 실패하면 철회 없이 확정하고 기록 `failed` 와 운영자 알림. Apple 실호출 실패는 사람 확인 대기. `evidence/T8/commands.md` 「D16」 절 |
+| D17 | 통과 (12/1, PR H1, H2) | DB 시험 「D17」 넷: 골드를 쓴 계정 둘을 연이어 확정해도 원장 거래 수, 줄 수, 움직인 골드 합이 같고, 공개 스키마 모든 표에서 두 사용자 ID 0건, `paid_gold` 끊긴 계정 둘. 연결 끊기 함수 밖의 고치기와 지우기는 P0001. 외래 키 카탈로그 15개. 판정 DB 시나리오의 전후 원장(74거래, 148줄, 2,020골드)과 표별 0건은 `evidence/T8/commands.md` 「D17」 절 |
+| D18 | 통과 (12/1, PR H2) | DB 시험 「D10, D18」: 확정 뒤 그 계정의 `auth_identities`, `auth_sessions`, `apple_credentials` 0행. `evidence/T8/commands.md` 「D10, D18」 절 |
+| D23 | 통과 (12/1, PR H1, H2) | DB 시험 「D23」 둘: 신청 6일 뒤 로그인은 `active` 와 `deletionCancelled: true`, 신청 때 숨긴 결과만 다시 보이고 신고로 숨긴 결과는 `report` 그대로. 8일에 확정 단계를 돌려도 자료가 남는다. 기한 1초 전 로그인은 취소, 기한 뒤 로그인은 409 `account_deleted`. `evidence/T8/commands.md` 「D23」 절 |

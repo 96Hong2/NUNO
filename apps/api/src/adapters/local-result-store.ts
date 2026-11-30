@@ -50,6 +50,11 @@ export function createLocalResultStore(config: LocalResultStoreConfig): LocalRes
     async remove(key) {
       await rm(pathOf(key), { force: true });
     },
+    async removePrefix(prefix) {
+      // 끝의 / 를 뗀 폴더를 통째로 지운다. 키 꼴 검사는 그 폴더 이름으로 한다.
+      if (!prefix.endsWith("/")) throw new Error(`접두어는 / 로 끝난다: ${prefix}`);
+      await rm(pathOf(prefix.slice(0, -1)), { recursive: true, force: true });
+    },
     signedUrl: (key, now, notAfter) =>
       Promise.resolve(signFileUrl(config.publicUrl, config.secret, key, now, notAfter)),
     async read(key) {

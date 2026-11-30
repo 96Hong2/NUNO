@@ -13,28 +13,47 @@ export interface SignedIn {
   token: string;
   userId: string;
   created: boolean;
+  /** 이 로그인으로 삭제 대기 중이던 계정의 삭제를 취소했다. 앱은 「계정 삭제를 취소했어요」 를 띄운다. */
+  deletionCancelled: boolean;
 }
+
+/** 삭제 기한이 지났거나 확정을 시작한 계정. 세션을 만들지 않는다. */
+export const ACCOUNT_DELETED = "account_deleted";
 
 /** DB 에는 토큰 원문 대신 이 값을 둔다. */
 export function hashSessionToken(token: string): Buffer {
   return createHash("sha256").update(token).digest();
 }
 
-/** 신원으로 사용자를 찾거나 만들고 새 세션 토큰을 낸다. 토큰 원문은 응답으로만 나간다. */
+/**
+ * 신원으로 사용자를 찾거나 만들고 새 세션 토큰을 낸다. 토큰 원문은 응답으로만 나간다.
+ * 삭제 기한 안의 계정이면 삭제를 취소하고, 기한이 지났거나 확정을 시작한 계정이면 `ACCOUNT_DELETED` 다.
+ */
 export async function signIn(
   db: SqlClient,
   provider: IdentityProvider,
   subject: string,
   now: Date,
-): Promise<SignedIn> {
+): Promise<SignedIn | typeof ACCOUNT_DELETED> {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(now.getTime() + SESSION_DAYS * DAY_MS);
-  const [row] = await db.query<{ user_id: string; created: boolean }>(
-    "SELECT user_id, created FROM nuno_sign_in($1, $2, $3, $4, $5)",
+  const [row] = await db.query<{
+    user_id: string;
+    created: boolean;
+    deletion_cancelled: boolean;
+    account_deleted: boolean;
+  }>(
+    "SELECT user_id, created, deletion_cancelled, account_deleted FROM nuno_sign_in($1, $2, $3, $4, $5)",
     [provider, subject, hashSessionToken(token), expiresAt, now],
   );
   if (!row) throw new Error("nuno_sign_in 이 행을 주지 않았다");
-  return { token, userId: row.user_id, created: row.created };
+  if (row.account_deleted) return ACCOUNT_DELETED;
+  return {
+    token,
+    userId: row.user_id,
+    created: row.created,
+    deletionCancelled: row.deletion_cancelled,
+  };
 }
 
 /** 살아 있는 세션의 사용자 ID. 만료, 철회, 정지 계정이면 null. */

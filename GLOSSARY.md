@@ -244,7 +244,12 @@
 | 「차단 목록」 | `blocks`, `loadBlocks` | 「설정」 의 「개인정보와 안전」 줄과 화면. 줄 오른쪽에 「N명」, 화면에는 차단한 사람 이름과 「차단 해제」. 비면 「차단한 사람이 없어요」 |
 | 「차단 해제」 | `unblockUser` | 「차단 목록」 줄의 버튼. 누르면 줄이 사라지고 「차단을 해제했어요」 |
 | 「이름을 정하지 않은 사용자」 | `UNNAMED_USER` | 서버 이름이 없는 사용자의 「차단 목록」 줄 이름 |
-| 「계정 삭제 신청」 | `requestAccountDeletion` | 기한이 지나면 확정되는 삭제 신청 |
+| 「계정 삭제 신청」 | `requestAccountDeletion` | 기한이 지나면 확정되는 삭제 신청. 서버 주소 `POST /v1/account/deletion-request`, 기한은 신청 7일 뒤 `deletionDueAt` |
+| 「계정 삭제를 취소했어요」 | `deletionCancelled` | 삭제 기한 안에 다시 로그인하면 로그인 응답에 참으로 온다 |
+| 「삭제된 계정이에요」 | `account_deleted` | 기한이 지났거나 확정을 시작한 계정의 로그인 거절(409) |
+| 계정 삭제 확정 | `confirmDueDeletions` | 기한이 지난 계정을 예약 작업이 지운다. 원장과 영수증은 사용자 연결만 끊고 5년 남긴다 |
+| 권리 처리 기록 | `rights_records` | 계정 삭제 확정 한 건마다 남기는 기록. 사용자 ID 없이 신청과 확정 시각, Apple 철회 결과, 보관 기한 |
+| 「충전한 골드 N」 | `paidBalance` | 「계정 삭제」 화면 줄. 유상 골드 잔액이고 `GET /v1/account/deletion-preview` 로 받는다 |
 | 「공유 링크 만들기」 | `createShareLink` | 「링크 만료일」 을 정한 룩 링크를 만든다 |
 | 「공유 중지」, 「공유 종료」 | `revokeShareLink` | 공유 링크를 바로 닫는다. 카드에 「공유 종료」 배지가 붙는다 |
 | 기능 스위치 | `featureSwitch` | 서버에서 기능을 켜고 끈다. 「이대로 입히기」 `generate_look`, 골드 충전 `charge_gold`, 공유 링크 만들기 `create_share_link`, 공유 링크 열람 `view_share_link` 넷이다 |

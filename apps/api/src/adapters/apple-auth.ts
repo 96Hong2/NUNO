@@ -1,4 +1,11 @@
-import { createCipheriv, createPrivateKey, randomBytes, sign, type KeyObject } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createPrivateKey,
+  randomBytes,
+  sign,
+  type KeyObject,
+} from "node:crypto";
 import {
   APPLE_ISSUER,
   verifyAppleIdentityToken,
@@ -8,6 +15,7 @@ import {
 
 const JWKS_URL = "https://appleid.apple.com/auth/keys";
 const TOKEN_URL = "https://appleid.apple.com/auth/token";
+const REVOKE_URL = "https://appleid.apple.com/auth/revoke";
 /** Apple 공개 키를 다시 받는 간격. 모르는 kid 가 오면 기다리지 않고 한 번 다시 받는다. */
 const JWKS_TTL_MS = 60 * 60 * 1000;
 /** client secret 은 짧게 쓰고 버린다. Apple 상한은 6개월이다. */
@@ -33,6 +41,20 @@ export function encryptRefreshToken(token: string, key: Buffer): string {
   return ["v1", b64url(iv), b64url(cipher.getAuthTag()), b64url(encrypted)].join(".");
 }
 
+/** `encryptRefreshToken` 의 반대. 꼴이 틀리거나 인증 태그가 맞지 않으면 던진다. */
+export function decryptRefreshToken(stored: string, key: Buffer): string {
+  const [version, iv, tag, encrypted, ...rest] = stored.split(".");
+  if (version !== "v1" || !iv || !tag || !encrypted || rest.length > 0) {
+    throw new Error("Apple refresh token 암호문 꼴이 아니다");
+  }
+  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64url"));
+  decipher.setAuthTag(Buffer.from(tag, "base64url"));
+  return Buffer.concat([
+    decipher.update(Buffer.from(encrypted, "base64url")),
+    decipher.final(),
+  ]).toString("utf8");
+}
+
 /** Apple 이 요구하는 ES256 client secret(JWT). */
 function clientSecret(config: AppleConfig, key: KeyObject, now: Date): string {
   const issuedAt = Math.floor(now.getTime() / 1000);
@@ -53,7 +75,7 @@ function clientSecret(config: AppleConfig, key: KeyObject, now: Date): string {
   return `${header}.${payload}.${b64url(signature)}`;
 }
 
-/** Apple 로그인 바깥 일: 공개 키 받기, 인가 코드 교환, refresh token 암호화. */
+/** Apple 로그인 바깥 일: 공개 키 받기, 인가 코드 교환, refresh token 암호화와 철회. */
 export function createAppleAuth(config: AppleConfig): AppleAuth {
   const encryptionKey = Buffer.from(config.tokenEncryptionKey, "base64");
   if (encryptionKey.length !== 32) {
@@ -95,6 +117,20 @@ export function createAppleAuth(config: AppleConfig): AppleAuth {
       const body = (await response.json()) as { refresh_token?: string };
       if (!body.refresh_token) throw new Error("Apple 응답에 refresh_token 이 없다");
       return encryptRefreshToken(body.refresh_token, encryptionKey);
+    },
+
+    async revokeRefreshToken(encrypted, now) {
+      const response = await fetch(REVOKE_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          client_id: config.bundleId,
+          client_secret: clientSecret(config, privateKey, now),
+          token: decryptRefreshToken(encrypted, encryptionKey),
+          token_type_hint: "refresh_token",
+        }),
+      });
+      if (!response.ok) throw new Error(`Apple 토큰 철회 실패: ${response.status}`);
     },
   };
 }
