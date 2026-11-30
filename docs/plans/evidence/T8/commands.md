@@ -488,3 +488,73 @@ account_balance      | 50
 receipt_gold_now     | 0
 
 ```
+
+## 사용 이벤트: 돌린 방법 (2026-12-01, 브랜치 app/t8-events, 판 15, 기기 판 11)
+
+1. 필수 검사:
+   - `pnpm verify:fast`: 단위 시험 36파일 168건 통과.
+   - `COMPOSE_PROJECT_NAME=nuno-t8j NUNO_DB_PORT=54642 NUNO_TEST_DB_PORT=54643 NUNO_TEST_RESTORE_PORT=54644 pnpm test:db`:
+     test-a, test-b 모두 19파일 177건 통과.
+   - `COMPOSE_PROJECT_NAME=nuno-t8j NUNO_DB_PORT=54642 NUNO_E2E_API_PORT=9083 NUNO_E2E_PORT=9084 pnpm e2e`: 70건 통과.
+     첫 실행은 새 시험 `usage-events.spec.ts` 만 깨졌다. 시험 브라우저가 복사해 쓰는 온보딩 준비 단계의 기기 줄은 ID 가 같아,
+     앞선 시험이 다른 계정으로 먼저 올린 줄이 그 계정 행으로 남았다. 시험이 서버 행을 사용자 대신 올린 ID 로 세게 고친 뒤 70건이 통과했다.
+2. 판정 기록용: 로컬 Postgres(54642)에 빈 DB `nuno_evidence` 를 만들고 `db/setup.sql` 과 판 1~15 를 적용했다.
+   그 DB 로 `events.db.test.ts` 전체와 `deletion.db.test.ts` 의 외래 키 목록 시험만 `--reporter=verbose` 로 돌린 뒤 표를 조회했다.
+
+```
+TEST_DATABASE_API_URL=postgres://nuno_api:…@localhost:54642/nuno_evidence \
+TEST_DATABASE_ADMIN_URL=postgres://postgres:…@localhost:54642/nuno_evidence \
+pnpm exec vitest run -c vitest.db.config.ts --reporter=verbose \
+  apps/api/src/usage/events.db.test.ts apps/api/src/account/deletion.db.test.ts -t "사용 이벤트|외래 키"
+```
+
+```
+✓ apps/api/src/account/deletion.db.test.ts > 확정 뒤 보존한 표 > D17: users 를 가리키는 외래 키 가운데 ON DELETE 동작이 없는 것은 확정 함수가 지우거나 끊는 열뿐이다 9ms
+✓ apps/api/src/usage/events.db.test.ts > 사용 이벤트 받기 > S7-12: 세션 없이 보낸 이벤트는 401 이고 표에 남지 않는다 31ms
+✓ apps/api/src/usage/events.db.test.ts > 사용 이벤트 받기 > S7-12: 가입한 뒤 기기에 쌓인 이벤트를 올리면 한 번만 들어가고, 같은 묶음을 다시 올려도 행이 늘지 않는다 25ms
+✓ apps/api/src/usage/events.db.test.ts > 사용 이벤트 받기 > 기기 시계가 앞서 간 이벤트는 받은 시각으로 적는다 4ms
+✓ apps/api/src/usage/events.db.test.ts > 사용 이벤트 받기 > 정한 이름과 속성 칸 밖의 값(옷 이름 같은 자유 글자, 모르는 이름, 모르는 칸)은 400 이고 묶음 전체를 넣지 않는다 9ms
+✓ apps/api/src/usage/events.db.test.ts > 사용 이벤트 받기 > 한 요청은 100건까지다. 101건과 빈 묶음은 400, 앱 전체 본문 상한(64KB)을 넘으면 413 이다 9ms
+✓ apps/api/src/usage/events.db.test.ts > 사용 이벤트 받기 > 한 사용자가 24시간에 새로 넣는 이벤트는 1000건까지다. 넘기는 묶음은 429 이고, 이미 받은 ID 는 세지 않으며, 24시간 뒤에는 다시 받는다 50ms
+✓ apps/api/src/usage/events.db.test.ts > 사용 이벤트 받기 > nuno_api 는 events 를 읽거나 고치거나 지우거나 직접 넣지 못한다 19ms
+✓ apps/api/src/usage/events.db.test.ts > 계정 삭제 확정과 사용 이벤트 > 확정이 users 행을 지우면 그 사용자의 events 도 외래 키 동작으로 함께 지워지고, 다른 사용자의 이벤트는 남는다 32ms
+Test Files  2 passed (2)
+Tests  9 passed | 14 skipped (23)
+```
+
+## S7-12 가입 전 이벤트와 가입 뒤 한 번 올리기, 계정 삭제 확정의 events 지우기
+
+DB 시험의 단언: 세션 없는 `POST /v1/events` 는 401 이고 그 ID 의 행이 없다. 가입 뒤 쌓인 세 건을 올리면 `{ accepted: 3 }`,
+같은 묶음을 다시 올리면 `{ accepted: 0 }` 이고 행은 3개 그대로다. 계정 삭제는 기한 1초 전 확정 단계에서 0명, 이벤트 2행이 남고,
+기한(신청 7일 뒤)에 1명을 확정하면 `users` 행과 그 사용자의 `events` 가 0행이다. 다른 사용자의 이벤트 1행은 남는다.
+
+판정 DB 조회(시험을 돌린 뒤):
+
+```
+       conname       |                     pg_get_constraintdef
+---------------------+--------------------------------------------------------------
+ events_user_id_fkey | FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+
+-- nuno_api 의 events 표 권한
+ grantee | privilege_type
+---------+----------------
+(0 rows)
+
+ api_can_record          -- has_function_privilege('nuno_api', 'nuno_record_events(...)', 'EXECUTE')
+----------------
+ t
+
+-- 확정이 남긴 권리 처리 기록(2019년 시험)
+       kind       |      requested_at      |      completed_at      |  apple_revoke
+------------------+------------------------+------------------------+----------------
+ account_deletion | 2019-04-01 01:00:00+00 | 2019-04-08 01:00:00+00 | not_applicable
+```
+
+e2e `usage-events.spec.ts`(Expo 웹 390x844): 가입 전 코디 저장과 새로고침 뒤 기기 `device_events` 행이 쌓여도 `/v1/events` 요청 0번.
+「이대로 입히기」 의 가입 시트에서 「시험 계정으로 계속하기」 를 누르면 요청 1번에 기기 행 수만큼 올라가고(앱 열기 1건 포함),
+올린 ID 마다 서버 `events` 에 한 행이 있다. 다시 열어도 요청이 늘지 않는다. 가입 뒤 코디를 한 번 더 저장하면 둘째 요청에 `outfit_saved` 한 건만 간다.
+
+```
+가입 전 기기 이벤트 4건, 올린 요청 2번: [["app_opened","birth_date_entered","outfit_saved","first_outfit_saved"],["outfit_saved"]]
+✓  70 [chromium] › e2e/usage-events.spec.ts:64:1 › S7-12: 가입 전에는 이벤트 요청이 서버로 가지 않고, 가입하면 기기에 쌓인 이벤트가 한 번만 올라간다 (5.1s)
+```

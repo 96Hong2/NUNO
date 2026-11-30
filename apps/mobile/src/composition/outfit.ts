@@ -38,6 +38,7 @@ import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
 import { getDeviceDb } from "./device-db";
 import { loadCurrentTwin } from "./twin";
+import { recordOutfitSaved } from "./usage";
 import { onClosetChange } from "./wardrobe";
 
 // 피팅룸 「코디」 무대의 상태. 지금 코디와 최근 코디 줄, 내 코디는 기기 판 4 에 쓰고,
@@ -208,6 +209,7 @@ export function saveCurrentOutfit(): Promise<SaveResult> {
     const slot = firstFreeSlot(state.saved.map((item) => item.slot));
     if (slot === null) return { kind: "full" };
     await putSaved(state.twinKey, state.outfit, slot, savedOutfitTitle(today()));
+    void recordSavedOutfit(state.outfit);
     return { kind: "saved", count: state.saved.length + 1 };
   });
 }
@@ -217,7 +219,25 @@ export function overwriteSavedSlot(slot: number): Promise<void> {
   return inLine(async () => {
     const state = await loadCoordi();
     await putSaved(state.twinKey, state.outfit, slot, savedOutfitTitle(today()));
+    void recordSavedOutfit(state.outfit);
   });
+}
+
+/** 담은 코디의 옷마다 옷장 칸을 찾아 사용 이벤트로 적는다. 기본 제공 옷과 지운 옷은 칸이 없다 */
+async function recordSavedOutfit(outfit: Outfit): Promise<void> {
+  try {
+    const { db } = await getDeviceDb();
+    const closets = await Promise.all(
+      outfit.map(async (piece) =>
+        piece.ref.kind === "garment"
+          ? ((await readGarment(db, piece.ref.id))?.closet ?? null)
+          : null,
+      ),
+    );
+    recordOutfitSaved(closets);
+  } catch {
+    // 사용 이벤트를 적지 못해도 코디 저장은 그대로다.
+  }
 }
 
 function putSavedTx(tx: SqlExecutor, twinKey: string, outfit: Outfit, slot: number, title: string) {

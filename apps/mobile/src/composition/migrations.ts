@@ -4,6 +4,7 @@ import { createTwinChoiceTable } from "@nuno/twin";
 import { createLookTables } from "@nuno/lookbook";
 import { addGarmentSampleKey, createGarmentTables } from "@nuno/wardrobe";
 import { createOutfitTables } from "@nuno/outfit";
+import { createDeviceEventTable } from "@nuno/usage";
 import {
   addGenerationRequestLeft,
   createGenerationRequestTable,
@@ -22,6 +23,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 8, ...addGenerationRequestLeft },
   { version: 9, ...addProfileDetails },
   { version: 10, ...createNotificationReadTable },
+  { version: 11, ...createDeviceEventTable },
 ];
 
 export const VERSION_TABLE = "schema_migrations";

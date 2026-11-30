@@ -31,6 +31,7 @@ import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
 import { forgetSession, sessionToken } from "./account";
 import { getDeviceDb } from "./device-db";
+import { recordUsage } from "./usage";
 
 // 「이대로 입히기」: 접수, 작업 조회, 결과 저장과 「나가기」, 작업 감시.
 // 요청 ID 는 보내기 전에 기기 표 generation_requests 에 적어, 응답 전에 앱이 꺼져도 같은 ID 로 다시 묻는다.
@@ -234,6 +235,7 @@ async function sendRequest(
     const result = await post(token, requestId, manifest, payWith);
     if (result.ok) {
       await attachGenerationJob(db, requestId, result.data.jobId, result.data.status);
+      recordUsage({ name: "try_on_requested", props: { payWith } });
       return { kind: "job", jobId: result.data.jobId };
     }
     if (mayHaveBeenAccepted(result.status, result.error)) {
