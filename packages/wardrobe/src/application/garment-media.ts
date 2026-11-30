@@ -76,4 +76,6 @@ export interface GarmentMedia {
   remove(id: string): Promise<void>;
   /** 저장한 그림 파일 하나를 지운다. 없으면 그냥 넘어간다 */
   removeFile(path: string): Promise<void>;
+  /** 옷 그림 폴더를 통째로 지운다. 「이 휴대폰에서도 삭제」 가 쓴다. 없으면 그냥 넘어간다 */
+  removeAll(): Promise<void>;
 }

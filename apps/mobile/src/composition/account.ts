@@ -3,10 +3,18 @@ import {
   deleteAllGenerationRequests,
   deleteAllNotificationReads,
 } from "@nuno/generation";
+import {
+  isDeletionFinished,
+  parseDeletionRecord,
+  serializeDeletionRecord,
+  type SignInOutcome,
+} from "@nuno/safety";
 import { Platform } from "react-native";
 import { apiRequest, hasApiServer } from "../adapters/api-client";
+import { garmentMedia } from "../adapters/garment-media";
 import { sessionStore } from "../adapters/session-store";
-import { getDeviceDb } from "./device-db";
+import { systemClock } from "../adapters/system-clock";
+import { getDeviceDb, resetDeviceStorage } from "./device-db";
 
 // 서버 계정: 로그인과 로그아웃, 나(me), 동의, 골드 요약. 세션 토큰은 어댑터가 기기 보안 저장소에 둔다.
 // 화면은 서버 값을 들고 있다가 onAccountChange 로 다시 읽는다(로그아웃하면 비운다).
@@ -123,18 +131,34 @@ export function canDevSignIn(): boolean {
   return __DEV__ && Platform.OS === "web" && hasApiServer();
 }
 
-/** 시험 계정으로 로그인한다. subject 는 브라우저마다 하나라 같은 브라우저는 같은 사용자다. */
-export async function devSignIn(): Promise<boolean> {
+/**
+ * 시험 계정으로 로그인한다. subject 는 브라우저마다 하나라 같은 브라우저는 같은 사용자다.
+ * 삭제 대기 계정이면 서버가 삭제를 취소하고, 기기의 신청 기록만 지운다. 기한이 지난 계정은 409 다.
+ */
+export async function signInWithTestAccount(): Promise<SignInOutcome> {
   const subject = sessionStore.devSubject();
-  if (!canDevSignIn() || !subject) return false;
-  const result = await apiRequest<{ token: string }>("/v1/dev/login", {
+  if (!canDevSignIn() || !subject) return "failed";
+  const result = await apiRequest<{ token: string; deletionCancelled?: boolean }>("/v1/dev/login", {
     method: "POST",
     body: { subject },
   });
-  if (!result.ok) return false;
+  if (!result.ok) return result.error === "account_deleted" ? "accountDeleted" : "failed";
   await sessionStore.write(result.data.token);
+  let outcome: SignInOutcome = "signedIn";
+  if (result.data.deletionCancelled === true) {
+    await sessionStore.clearDeletionRecord().catch(() => undefined);
+    outcome = "deletionCancelled";
+  }
   accountChanged();
-  return true;
+  return outcome;
+}
+
+/** 기기 토큰, 생성 요청, 읽은 알림 표시를 지운다. 옷장, 「내 코디」, 견본 룩은 그대로다. */
+async function clearDeviceSession(): Promise<void> {
+  await sessionStore.clear();
+  const { db } = await getDeviceDb();
+  await deleteAllGenerationRequests(db);
+  await deleteAllNotificationReads(db);
 }
 
 /**
@@ -146,15 +170,72 @@ export async function signOut(): Promise<boolean> {
   const token = await sessionToken();
   if (token) await apiRequest("/v1/auth/sign-out", { method: "POST", token });
   try {
-    await sessionStore.clear();
-    const { db } = await getDeviceDb();
-    await deleteAllGenerationRequests(db);
-    await deleteAllNotificationReads(db);
+    await clearDeviceSession();
   } catch {
     return false;
   }
   accountChanged();
   return true;
+}
+
+/** 「계정 삭제」 화면의 「충전한 골드 N」 값(유상 잔액). 읽지 못하면 null */
+export async function loadDeletionPreview(): Promise<number | null> {
+  const token = await sessionToken();
+  if (!token) return null;
+  const result = await apiRequest<{ paidBalance: number }>("/v1/account/deletion-preview", {
+    token,
+  });
+  if (!result.ok && result.status === 401) await forgetSession();
+  return result.ok ? result.data.paidBalance : null;
+}
+
+/**
+ * 「계정 삭제 신청」. 서버가 세션을 모두 철회하므로, 성공하면 신청 시각과 기한을 기기에 적고 기기 쪽도 로그아웃한다.
+ * 신청 기록을 적지 못해도 로그아웃은 한다. 서버에서 거절되면 false 다.
+ */
+export async function requestAccountDeletion(): Promise<boolean> {
+  const token = await sessionToken();
+  if (!token) return false;
+  const result = await apiRequest<{ deletionDueAt: string }>("/v1/account/deletion-request", {
+    method: "POST",
+    token,
+  });
+  if (!result.ok) {
+    if (result.status === 401) await forgetSession();
+    return false;
+  }
+  const record = { requestedAt: systemClock.now().toISOString(), dueAt: result.data.deletionDueAt };
+  await sessionStore.writeDeletionRecord(serializeDeletionRecord(record)).catch(() => undefined);
+  await clearDeviceSession().catch(() => sessionStore.clear().catch(() => undefined));
+  accountChanged();
+  return true;
+}
+
+/** 앱을 열 때 「계정 삭제가 끝났어요」 를 띄울지. 신청 기록이 있고 기기 시각이 기한을 지났을 때다. */
+export async function deletionFinishedOnDevice(): Promise<boolean> {
+  const text = await sessionStore.readDeletionRecord().catch(() => null);
+  const record = parseDeletionRecord(text);
+  return record !== null && isDeletionFinished(record, systemClock.now());
+}
+
+/** 「그대로 두기」: 세션 토큰, 생성 요청, 신청 기록만 지운다. 옷장과 「내 코디」 는 그대로다. */
+export async function keepDeviceRecords(): Promise<void> {
+  await clearDeviceSession();
+  await sessionStore.clearDeletionRecord();
+  accountChanged();
+}
+
+/**
+ * 「이 휴대폰에서도 삭제」: 기기 DB 의 모든 표, 옷 그림 파일, 세션 토큰, 웹의 시험 로그인 subject, 신청 기록을 지운다.
+ * 신청 기록은 맨 끝에 지운다. 중간에 실패하면 다음에 앱을 열 때 시트가 다시 뜬다.
+ */
+export async function deleteDeviceRecords(): Promise<void> {
+  await resetDeviceStorage();
+  await garmentMedia.removeAll();
+  await sessionStore.clear();
+  await sessionStore.clearDevSubject();
+  await sessionStore.clearDeletionRecord();
+  accountChanged();
 }
 
 export interface ConsentProvider {

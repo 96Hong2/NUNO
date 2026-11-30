@@ -6,6 +6,7 @@ import { exposeBuiltInGarmentFiller } from "../src/composition/lookbook";
 import { loadProfile } from "../src/composition/profile";
 import { removeLeftoverOriginals } from "../src/composition/wardrobe";
 import { AppToastProvider } from "../src/ui/app-toast";
+import { DeletionDoneSheet } from "../src/ui/deletion-done-sheet";
 import { GenerationWatcher } from "../src/ui/generation-watcher";
 import "../src/ui/korean-line-break";
 import { ProfileProvider } from "../src/ui/profile-gate";
@@ -30,6 +31,7 @@ const OVERLAY_SCREENS = [
   "generate/[jobId]",
   "gold",
   "settings",
+  "account-deletion",
   "blocks",
   "notifications",
 ];
@@ -52,7 +54,7 @@ export default function RootLayout() {
                   </Stack.Protected>
                   <Stack.Protected guard={done}>
                     <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                    {/* 옷 넣기, 옷 상세, 룩 크게 보기, 룩북 크게 보기, 룩북 전체 보기, 완성 룩, 내 골드, 설정은 탭 위로 덮어 연다. 화면마다 자기 위 줄을 그린다. */}
+                    {/* 옷 넣기, 옷 상세, 룩 크게 보기, 룩북 크게 보기, 룩북 전체 보기, 완성 룩, 내 골드, 설정, 계정 삭제는 탭 위로 덮어 연다. 화면마다 자기 위 줄을 그린다. */}
                     {OVERLAY_SCREENS.map((name) => (
                       <Stack.Screen key={name} name={name} options={{ headerShown: false }} />
                     ))}
@@ -60,6 +62,8 @@ export default function RootLayout() {
                   <Stack.Screen name="index" options={{ headerShown: false }} />
                   <Stack.Screen name="dev/storage" options={{ title: "저장소 보기" }} />
                 </Stack>
+                {/* 앱을 열 때 계정 삭제 기한이 지났으면 「계정 삭제가 끝났어요」 를 한 번 띄운다. */}
+                <DeletionDoneSheet />
               </>
             );
           }}

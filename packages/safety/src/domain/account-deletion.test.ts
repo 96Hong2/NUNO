@@ -1,0 +1,101 @@
+import { fixedClock } from "@nuno/clock/testing";
+import { describe, expect, it } from "vitest";
+import {
+  deletionNoticeRows,
+  isDeletionFinished,
+  isSignedIn,
+  parseDeletionRecord,
+  serializeDeletionRecord,
+  signInNotice,
+} from "./account-deletion";
+
+// 기대값은 plan_T8 의 「계정 삭제」 화면 줄과 「계정 삭제가 끝났어요」 시트 조건이다.
+// 서버 신청은 기한을 신청 7일 뒤로 적고, 기한 시각부터는 다시 로그인해도 취소되지 않는다.
+
+const REQUESTED_AT = "2026-12-01T03:00:00.000Z";
+const DUE_AT = "2026-12-08T03:00:00.000Z";
+const record = { requestedAt: REQUESTED_AT, dueAt: DUE_AT };
+
+describe("deletionNoticeRows", () => {
+  it("유상 잔액과 보관 기간이 있으면 줄 넷을 이 순서로 보인다", () => {
+    expect(deletionNoticeRows(1200, 30)).toEqual([
+      { key: "looks", label: "완성 룩과 룩북", badge: "모두 삭제" },
+      { key: "uploads", label: "완성 룩을 만들 때 올린 옷 사진", badge: "모두 삭제" },
+      { key: "paidGold", label: "충전한 골드 1,200", badge: "환불 신청 가능" },
+      {
+        key: "provider",
+        label: "AI 업체에 보낸 기록",
+        badge: "보낸 날부터 30일 뒤 업체가 삭제해요",
+      },
+    ]);
+  });
+
+  it("유상 잔액이 0 이하이거나 모르면 「충전한 골드 N」 줄이 없다", () => {
+    for (const balance of [0, -4, null]) {
+      expect(deletionNoticeRows(balance, 30).map((row) => row.key)).toEqual([
+        "looks",
+        "uploads",
+        "provider",
+      ]);
+    }
+    expect(deletionNoticeRows(1, 30).map((row) => row.label)).toContain("충전한 골드 1");
+  });
+
+  it("보관 기간을 모르면 「AI 업체에 보낸 기록」 줄이 없다", () => {
+    expect(deletionNoticeRows(50, null).map((row) => row.key)).toEqual([
+      "looks",
+      "uploads",
+      "paidGold",
+    ]);
+  });
+});
+
+describe("계정 삭제 신청 기록", () => {
+  it("적은 기록을 그대로 다시 읽는다", () => {
+    expect(parseDeletionRecord(serializeDeletionRecord(record))).toEqual(record);
+  });
+
+  it("없거나 깨졌거나 시각이 아닌 기록은 없는 것으로 본다", () => {
+    for (const text of [
+      null,
+      "",
+      "{",
+      "null",
+      "[]",
+      JSON.stringify({ requestedAt: REQUESTED_AT }),
+      JSON.stringify({ requestedAt: REQUESTED_AT, dueAt: "다음 주" }),
+      JSON.stringify({ requestedAt: 1, dueAt: DUE_AT }),
+    ]) {
+      expect(parseDeletionRecord(text)).toBeNull();
+    }
+  });
+
+  it("기한 1밀리초 전에는 끝나지 않았고, 기한 시각부터 끝났다", () => {
+    const due = Date.parse(DUE_AT);
+    expect(isDeletionFinished(record, fixedClock(new Date(due - 1)).now())).toBe(false);
+    expect(isDeletionFinished(record, fixedClock(new Date(due)).now())).toBe(true);
+    expect(isDeletionFinished(record, fixedClock(new Date(due + 60_000)).now())).toBe(true);
+  });
+
+  it("신청 직후는 끝나지 않았다", () => {
+    expect(isDeletionFinished(record, fixedClock(new Date(REQUESTED_AT)).now())).toBe(false);
+  });
+});
+
+describe("로그인 결과 알림", () => {
+  it("삭제 기한 안에 다시 로그인하면 이어 가며 「계정 삭제를 취소했어요」 를 띄운다", () => {
+    expect(isSignedIn("deletionCancelled")).toBe(true);
+    expect(signInNotice("deletionCancelled")).toBe("계정 삭제를 취소했어요");
+  });
+
+  it("기한이 지난 계정은 이어 가지 않고 「삭제된 계정이에요」 를 띄운다", () => {
+    expect(isSignedIn("accountDeleted")).toBe(false);
+    expect(signInNotice("accountDeleted")).toBe("삭제된 계정이에요");
+  });
+
+  it("그냥 로그인하면 알림이 없고, 실패하면 이어 가지 않는다", () => {
+    expect(isSignedIn("signedIn")).toBe(true);
+    expect(signInNotice("signedIn")).toBeNull();
+    expect(isSignedIn("failed")).toBe(false);
+  });
+});

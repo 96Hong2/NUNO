@@ -10,3 +10,13 @@ export {
   showsSeenUrl,
 } from "./domain";
 export type { ReportDraft, ReportOutcome, ReportReason, ReportReasonOption } from "./domain";
+export {
+  DELETION_NOTE,
+  deletionNoticeRows,
+  isDeletionFinished,
+  isSignedIn,
+  parseDeletionRecord,
+  serializeDeletionRecord,
+  signInNotice,
+} from "./domain";
+export type { DeletionNoticeRow, DeletionRecord, SignInOutcome } from "./domain";

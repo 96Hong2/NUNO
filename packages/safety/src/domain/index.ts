@@ -1,4 +1,4 @@
-// safety 도메인: 「신고하기」 시트의 사유와 상태. 시각과 ID 는 인자로 받는다.
+// safety 도메인: 「신고하기」 시트의 사유와 상태, 「계정 삭제」 화면 줄과 신청 기록. 시각과 ID 는 인자로 받는다.
 export {
   chooseReportReason,
   EMPTY_REPORT_DRAFT,
@@ -10,3 +10,13 @@ export {
   showsSeenUrl,
 } from "./report";
 export type { ReportDraft, ReportOutcome, ReportReason, ReportReasonOption } from "./report";
+export {
+  DELETION_NOTE,
+  deletionNoticeRows,
+  isDeletionFinished,
+  isSignedIn,
+  parseDeletionRecord,
+  serializeDeletionRecord,
+  signInNotice,
+} from "./account-deletion";
+export type { DeletionNoticeRow, DeletionRecord, SignInOutcome } from "./account-deletion";

@@ -138,4 +138,10 @@ export const garmentMedia: GarmentMedia = {
     if (file.exists) file.delete();
     return Promise.resolve();
   },
+
+  removeAll() {
+    const directory = new Directory(Paths.document, "garments");
+    if (directory.exists) directory.delete();
+    return Promise.resolve();
+  },
 };

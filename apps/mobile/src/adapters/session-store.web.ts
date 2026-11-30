@@ -1,8 +1,9 @@
 import type { SessionStore } from "./session-store";
 
-// 웹: 서버 세션 토큰을 localStorage 에 둔다. 웹 빌드는 개발과 시험에만 쓴다.
+// 웹: 서버 세션 토큰과 계정 삭제 신청 기록을 localStorage 에 둔다. 웹 빌드는 개발과 시험에만 쓴다.
 
 const TOKEN_KEY = "nuno.session-token";
+const DELETION_KEY = "nuno.deletion-request";
 /** 시험 로그인 subject. 브라우저마다 한 번 만들고 로그아웃해도 남겨 같은 사용자로 다시 들어온다 */
 const DEV_SUBJECT_KEY = "nuno.dev-subject";
 
@@ -20,4 +21,8 @@ export const sessionStore: SessionStore = {
     }
     return subject;
   },
+  clearDevSubject: () => Promise.resolve(localStorage.removeItem(DEV_SUBJECT_KEY)),
+  readDeletionRecord: () => Promise.resolve(localStorage.getItem(DELETION_KEY)),
+  writeDeletionRecord: (text) => Promise.resolve(localStorage.setItem(DELETION_KEY, text)),
+  clearDeletionRecord: () => Promise.resolve(localStorage.removeItem(DELETION_KEY)),
 };

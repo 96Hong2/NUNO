@@ -7,7 +7,8 @@ import {
 } from "@nuno/wardrobe";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { canDevSignIn, devSignIn, loadAccount } from "../composition/account";
+import { isSignedIn, signInNotice } from "@nuno/safety";
+import { canDevSignIn, loadAccount, signInWithTestAccount } from "../composition/account";
 import {
   buyClosetSlots,
   checkClosetRoom,
@@ -147,10 +148,13 @@ export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): Clo
 
   const signIn = () =>
     void run(async () => {
-      if (!(await devSignIn())) {
-        fail("로그인하지 못했어요. 잠시 후 다시 시도해 주세요");
+      const outcome = await signInWithTestAccount();
+      const notice = signInNotice(outcome);
+      if (!isSignedIn(outcome)) {
+        fail(notice ?? "");
         return;
       }
+      if (notice) toast.show(notice);
       await offerSignedIn();
     });
 

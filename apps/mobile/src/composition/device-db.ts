@@ -1,4 +1,4 @@
-import { runMigrations, type SqlDatabase } from "@nuno/device-db";
+import { resetDeviceDb, runMigrations, type SqlDatabase } from "@nuno/device-db";
 import { EXPO_SQLITE_ADAPTER_NAME, openExpoSqliteDatabase } from "../adapters/expo-sqlite";
 import { MIGRATIONS, VERSION_TABLE } from "./migrations";
 
@@ -35,4 +35,10 @@ export function getDeviceDb(): Promise<DeviceDb> {
       throw error;
     });
   return ready;
+}
+
+/** 「이 휴대폰에서도 삭제」: 기기 DB 의 모든 표를 지우고 판을 다시 적용해 새로 설치한 상태로 만든다. */
+export async function resetDeviceStorage(): Promise<void> {
+  const { db } = await getDeviceDb();
+  await resetDeviceDb(db, MIGRATIONS, { versionTable: VERSION_TABLE });
 }
