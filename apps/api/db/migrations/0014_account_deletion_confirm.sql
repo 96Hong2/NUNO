@@ -1,6 +1,6 @@
 -- 판 14: 계정 삭제 확정, 권리 처리 기록, Apple 토큰 철회 기록.
 -- 확정은 예약 작업이 한 명씩 세 단계로 한다.
---   (1) nuno_deletion_start_next: 기한이 지난 삭제 대기 사용자 한 명을 골라 확정 시작 시각을 적는다.
+--   (1) nuno_deletion_start_next: 기한이 지난 삭제 대기 사용자 한 명을 골라 확정 시작 시각과 선점 기한을 적는다.
 --       끝나지 않은 작업, 묶인 골드, 예약 상태 예산 시도가 있거나 다음 시도 시각이 미래면 고르지 않는다.
 --   (2) worker 의 준비: 구매 목록 최종 대조, Apple 토큰 철회(nuno_deletion_credential, nuno_deletion_record_revoke),
 --       파일 지우기. 실패하면 nuno_deletion_postpone 으로 다음 시도 시각을 뒤로 민다.
@@ -60,15 +60,21 @@ LANGUAGE sql STABLE SET search_path = public, pg_temp AS $$
 $$;
 REVOKE EXECUTE ON FUNCTION nuno_deletion_blocked(uuid) FROM PUBLIC;
 
--- (1) 확정 시작. 고를 사용자가 없으면 행이 없다. 여러 worker 가 같은 사용자를 고르지 않게 SKIP LOCKED 로 고른다.
+-- (1) 확정 시작. 고를 사용자가 없으면 행이 없다.
+-- 이 함수는 문장 하나로 불려 잠금이 곧 풀린다. 그래서 고른 사용자의 다음 시도 시각을 p_now + p_lease_seconds 로 적어
+-- 선점 기한으로 쓴다. 그 시각까지는 다른 worker 가 같은 사용자를 고르지 않아 준비(Apple 철회 등)가 겹치지 않는다.
+-- 준비가 실패하거나 철회가 실패하면 그 함수가 다음 시도 시각을 다시 적는다. 확정하면 사용자 행이 사라진다.
 -- 확정 시작 시각은 처음 고를 때 한 번만 적는다. 이 값이 있으면 다시 로그인해도 삭제를 취소하지 않는다.
-CREATE FUNCTION nuno_deletion_start_next(p_now timestamptz)
+CREATE FUNCTION nuno_deletion_start_next(p_now timestamptz, p_lease_seconds integer)
 RETURNS TABLE (user_id uuid)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 #variable_conflict use_column
 DECLARE
   v_user uuid;
 BEGIN
+  IF p_lease_seconds IS NULL OR p_lease_seconds <= 0 THEN
+    RAISE EXCEPTION '선점 기한은 0보다 큰 초다: %', p_lease_seconds;
+  END IF;
   SELECT u.id INTO v_user
   FROM users u
   WHERE u.status = 'deletion_pending'
@@ -81,7 +87,10 @@ BEGIN
   IF v_user IS NULL THEN
     RETURN;
   END IF;
-  UPDATE users u SET deletion_started_at = coalesce(u.deletion_started_at, p_now) WHERE u.id = v_user;
+  UPDATE users u
+  SET deletion_started_at = coalesce(u.deletion_started_at, p_now),
+      deletion_next_attempt_at = p_now + make_interval(secs => p_lease_seconds)
+  WHERE u.id = v_user;
   RETURN QUERY SELECT v_user;
 END;
 $$;
@@ -217,7 +226,7 @@ BEGIN
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION nuno_deletion_start_next(timestamptz) TO nuno_api;
+GRANT EXECUTE ON FUNCTION nuno_deletion_start_next(timestamptz, integer) TO nuno_api;
 GRANT EXECUTE ON FUNCTION nuno_deletion_credential(uuid, timestamptz) TO nuno_api;
 GRANT EXECUTE ON FUNCTION nuno_deletion_record_revoke(uuid, boolean, timestamptz) TO nuno_api;
 GRANT EXECUTE ON FUNCTION nuno_deletion_postpone(uuid, timestamptz) TO nuno_api;

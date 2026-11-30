@@ -799,7 +799,7 @@ describe("계정 삭제 확정", () => {
     expect(JSON.stringify(alerts.sent)).not.toContain(user.userId);
   });
 
-  it("끝나지 않은 작업, 묶인 골드, 예약 상태 예산 시도가 있으면 기한이 지나도 확정을 시작하지 않는다", async () => {
+  it("끝나지 않은 작업, 예약 상태 예산 시도, held 묶음이 남아 있으면 기한이 지나도 확정을 시작하지 않는다", async () => {
     const at = new Date("2025-08-01T01:00:00Z");
     const user = await readyUser(at);
     const jobId = await submitGoldJob(at, user.token);
@@ -828,12 +828,66 @@ describe("계정 삭제 확정", () => {
     expect(await userExists(user.userId)).toBe(true);
     expect((await deletionState(user.userId))?.deletion_started_at).toBeNull();
 
+    // 예산을 정산해 예약 시도가 없다. 관리자로 끝난 작업의 묶음 한 줄만 held 로 되돌리면 그것만으로 막힌다.
     await settleBudgets(workerDeps(due));
+    expect(
+      await count(
+        "SELECT count(*)::int AS n FROM generation_attempts WHERE job_id = $1 AND budget_status = 'reserved'",
+        [jobId],
+      ),
+    ).toBe(0);
+    const setHold = (status: string) =>
+      admin.query(
+        "UPDATE gold_holds SET status = $1 WHERE ref_kind = 'generation_job' AND ref_id = $2",
+        [status, jobId],
+      );
+    await setHold("held");
+    expect(await jobRow(jobId)).toEqual({
+      status: "failed",
+      failure_code: "lease_expired",
+      hold: "held",
+    });
+    await confirmDueDeletions(deletionDeps(due));
+    expect(await userExists(user.userId)).toBe(true);
+    expect((await deletionState(user.userId))?.deletion_started_at).toBeNull();
+
+    await setHold("released");
     await confirmDueDeletions(deletionDeps(due));
     expect(await userExists(user.userId)).toBe(false);
     expect(await rightsRecords(later(at, 1000))).toEqual([
       expect.objectContaining({ completed_at: due, apple_revoke: "not_applicable" }),
     ]);
+  });
+
+  it("D10: 확정 시작 함수는 고른 사용자에 선점 기한을 적어, 같은 시각에 다시 부르면 그 사용자를 고르지 않는다", async () => {
+    const at = new Date("2025-08-10T01:00:00Z");
+    const user = await readyUser(at, 0);
+    expect((await requestDeletion(at, user.token)).status).toBe(200);
+    const due = later(at, 7 * DAY_MS);
+    // 기한이 지난 다른 삭제 대기 사용자가 남아 있으면 그쪽이 먼저 골린다. 행이 없을 때까지 부른 뒤 그 가운데서 찾는다.
+    const pickAll = async (when: Date) => {
+      const picked: string[] = [];
+      for (let i = 0; i < 50; i += 1) {
+        const [row] = await api.query<{ user_id: string }>(
+          "SELECT user_id FROM nuno_deletion_start_next($1, $2)",
+          [when, DELETION_RETRY_MS / 1000],
+        );
+        if (!row) break;
+        picked.push(row.user_id);
+      }
+      return picked;
+    };
+    expect(await pickAll(due)).toContain(user.userId);
+    expect(await deletionState(user.userId)).toEqual({
+      deletion_started_at: due,
+      deletion_next_attempt_at: later(due, DELETION_RETRY_MS),
+    });
+    expect(await pickAll(due)).not.toContain(user.userId);
+    expect(await pickAll(later(due, DELETION_RETRY_MS - 1000))).not.toContain(user.userId);
+
+    // 선점 기한이 지나면 예약 작업이 다시 골라 확정한다.
+    await confirmDueDeletions(deletionDeps(later(due, DELETION_RETRY_MS)));
+    expect(await userExists(user.userId)).toBe(false);
   });
 });
 
