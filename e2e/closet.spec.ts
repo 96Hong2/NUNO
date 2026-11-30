@@ -26,7 +26,7 @@ test("앨범 사진을 담은 옷에 추가하고, 마친 화면의 X 로 그 �
   await (await chooser).setFiles(`${FIXTURES}/knit-stripe.jpg`);
 
   await expect(page.getByRole("heading", { name: "배경을 지웠어요" })).toBeVisible();
-  for (const tool of ["지우기", "되살리기", "자르기", "돌리기"]) {
+  for (const tool of ["지우기", "복원", "자르기", "회전"]) {
     await expect(page.getByRole("button", { name: tool, exact: true })).toBeVisible();
   }
   await page.getByRole("button", { name: "다음" }).click();
@@ -34,7 +34,7 @@ test("앨범 사진을 담은 옷에 추가하고, 마친 화면의 X 로 그 �
   await expect(page.getByRole("heading", { name: "어떤 옷인가요?" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "브라운" })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("radio", { name: "사고 싶은 옷" }).click();
-  await page.getByRole("button", { name: "정보 더 넣기" }).click();
+  await page.getByRole("button", { name: "추가 정보 입력" }).click();
   await page.getByLabel("브랜드").fill("모노웨일");
   await page.getByRole("button", { name: "다음" }).click();
 

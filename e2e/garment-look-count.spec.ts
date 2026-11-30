@@ -103,7 +103,7 @@ test("완성 룩을 만들면 무대 단추가 「완성된 룩 보기」 이고
   test.setTimeout(180_000);
   await page.goto("/");
   await page.getByRole("tab", { name: "피팅룸" }).click();
-  await expect(page.getByRole("button", { name: "옷 칸 크게 올리기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "옷 목록 크게 올리기" })).toBeVisible();
   await page.getByRole("button", { name: "옷 비우기" }).click();
   await expect(page.getByTestId("stage-piece")).toHaveCount(0);
   await page

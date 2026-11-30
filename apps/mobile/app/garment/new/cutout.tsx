@@ -27,9 +27,9 @@ type Tool = "erase" | "restore" | "crop" | "rotate";
 
 const TOOLS: { key: Tool; icon: string; label: string; hint: string }[] = [
   { key: "erase", icon: "⌫", label: "지우기", hint: "남은 배경 지우기" },
-  { key: "restore", icon: "↺", label: "되살리기", hint: "지운 옷 되살리기" },
+  { key: "restore", icon: "↺", label: "복원", hint: "지운 부분 복원" },
   { key: "crop", icon: "⌗", label: "자르기", hint: "모서리 끌기" },
-  { key: "rotate", icon: "⟳", label: "돌리기", hint: "90도 돌리기" },
+  { key: "rotate", icon: "⟳", label: "회전", hint: "90도 회전" },
 ];
 
 const BRUSHES = [
@@ -40,7 +40,7 @@ const BRUSHES = [
 
 const TOOL_HINT: Record<Exclude<Tool, "rotate">, string> = {
   erase: "손가락으로 문질러 지워요",
-  restore: "지운 곳을 문질러 되살려요",
+  restore: "지운 부분을 문질러 복원해요",
   crop: "네 모서리를 끌어 잘라요",
 };
 
@@ -118,7 +118,7 @@ export default function CutoutScreen() {
         if (old) setTimeout(() => releaseDraftImage(old), 1000);
       },
       () => {
-        if (alive) toast.show("그림을 만들지 못했어요. 도구를 다시 눌러 주세요");
+        if (alive) toast.show("이미지를 만들지 못했어요. 도구를 다시 눌러 주세요");
       },
     );
     return () => {
@@ -194,7 +194,7 @@ export default function CutoutScreen() {
       updateDraft({ edits, rendered: await renderDraft(draft.photo, edits) });
       router.push({ pathname: "/garment/new/info", params: { from: from ?? "mine" } });
     } catch {
-      toast.show("그림을 만들지 못했어요. 다시 눌러 주세요");
+      toast.show("이미지를 만들지 못했어요. 다시 눌러 주세요");
     } finally {
       setBusy(false);
       setTimeout(() => (leaving.current = false), 600);
@@ -253,7 +253,7 @@ export default function CutoutScreen() {
           {(
             [
               ["original", "원본"],
-              ["cutout", "배경 지움"],
+              ["cutout", "배경 제거"],
             ] as const
           ).map(([key, label]) => (
             <Pressable
@@ -298,7 +298,7 @@ export default function CutoutScreen() {
         {tool === "erase" || tool === "restore" ? (
           <View style={styles.brushRow}>
             <Text style={styles.brushTitle}>
-              {tool === "erase" ? "지울 붓 크기" : "되살릴 붓 크기"}
+              {tool === "erase" ? "지울 붓 크기" : "복원 붓 크기"}
             </Text>
             <View style={styles.brushChips}>
               {BRUSHES.map((item) => (

@@ -18,7 +18,7 @@ import { withObject } from "../../src/ui/korean-particle";
 const FOOTER_FALLBACK = 150;
 
 // 옷 상세: 옷장 카드를 누르면 탭 위로 덮어 연다.
-// 아래 윗줄 왼쪽 단추는 옷이 든 칸에 따라 「가진 옷으로 옮기기」(담은 옷)나 「내 옷에 있어요」(내 옷)다.
+// 아래 윗줄 왼쪽 단추는 옷이 든 칸에 따라 「내 옷으로 옮기기」(담은 옷)나 「내 옷에 있어요」(내 옷)다.
 // 내 옷 칸 옷이면 그 오른쪽 「트윈에 입혀 보기」 로 지금 코디에 입히고 코디 화면을 연다. 「상품 보기」 는 아랫줄이다.
 export default function GarmentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -78,7 +78,7 @@ export default function GarmentDetailScreen() {
     setConfirming(false);
     await removeGarment(garment.id);
     close();
-    toast.show("옷을 지웠어요");
+    toast.show("옷을 삭제했어요");
   };
 
   const measured = MEASUREMENT_FIELDS[garment.category]
@@ -114,7 +114,7 @@ export default function GarmentDetailScreen() {
             ) : (
               <View />
             )}
-            <Text style={styles.closet}>{garment.closet === "mine" ? "내 옷" : "담음"}</Text>
+            <Text style={styles.closet}>{garment.closet === "mine" ? "내 옷" : "담은 옷"}</Text>
           </View>
           {garment.brand ? <Text style={styles.brand}>{garment.brand}</Text> : null}
           <View style={styles.facts}>
@@ -127,7 +127,7 @@ export default function GarmentDetailScreen() {
           </View>
           <View style={styles.fit}>
             <View style={styles.fitHead}>
-              <Text style={styles.fitTitle}>내가 넣은 사이즈와 치수</Text>
+              <Text style={styles.fitTitle}>입력한 사이즈와 치수</Text>
               <Pressable
                 role="button"
                 onPress={() => {
@@ -157,7 +157,7 @@ export default function GarmentDetailScreen() {
             ) : null}
           </View>
           <Pressable role="button" onPress={() => setConfirming(true)} style={styles.delete}>
-            <Text style={styles.deleteLabel}>옷 지우기</Text>
+            <Text style={styles.deleteLabel}>옷 삭제</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -177,7 +177,7 @@ export default function GarmentDetailScreen() {
             </Pressable>
           ) : (
             <Pressable role="button" onPress={() => void moveToMine()} style={styles.left}>
-              <Text style={styles.leftLabel}>가진 옷으로 옮기기</Text>
+              <Text style={styles.leftLabel}>내 옷으로 옮기기</Text>
             </Pressable>
           )}
           {garment.closet === "mine" ? (
@@ -220,11 +220,11 @@ export default function GarmentDetailScreen() {
           onPress={() => setConfirming(false)}
           aria-label="닫기"
         />
-        <View role="dialog" aria-label="이 옷을 지울까요?" style={styles.sheet}>
-          <Text style={styles.sheetTitle}>이 옷을 지울까요?</Text>
-          <Text style={styles.sheetBody}>옷장에서 빠지고, 지운 옷은 되살릴 수 없어요.</Text>
+        <View role="dialog" aria-label="이 옷을 삭제할까요?" style={styles.sheet}>
+          <Text style={styles.sheetTitle}>이 옷을 삭제할까요?</Text>
+          <Text style={styles.sheetBody}>삭제한 옷은 복구할 수 없어요.</Text>
           <Pressable role="button" onPress={() => void remove()} style={styles.sheetDanger}>
-            <Text style={styles.sheetDangerLabel}>지우기</Text>
+            <Text style={styles.sheetDangerLabel}>삭제</Text>
           </Pressable>
           <Pressable role="button" onPress={() => setConfirming(false)} style={styles.sheetCancel}>
             <Text style={styles.sheetCancelLabel}>취소</Text>

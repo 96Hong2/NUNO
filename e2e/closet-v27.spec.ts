@@ -49,7 +49,7 @@ test("옷장이 비면 안내 글만 보이고, 「여러 벌 옮기기」 로 �
   // 빈 칸: 제목, 설명, 「옷 추가」 하나. 칩 줄과 「필터」 는 숨긴다.
   await openCloset(page);
   await expect(page.getByText("아직 추가한 옷이 없어요")).toBeVisible();
-  await expect(page.getByText("옷 사진을 찍거나 앨범에서 골라 옷장에 넣어요")).toBeVisible();
+  await expect(page.getByText("옷 사진을 찍거나 앨범에서 골라 옷장에 추가해요")).toBeVisible();
   await expect(page.getByRole("button", { name: /^필터/ })).toHaveCount(0);
   await segment(page, "담은 옷").click();
   await expect(page.getByText("아직 담은 옷이 없어요")).toBeVisible();
@@ -104,7 +104,7 @@ test("옷장이 비면 안내 글만 보이고, 「여러 벌 옮기기」 로 �
 
   // 별 하나를 켜고 「즐겨찾기」 필터를 켜면 「필터 1」 이고 별 켠 옷만 남는다.
   await page.getByRole("button", { name: "즐겨찾기", exact: true }).first().click();
-  await expect(page.getByRole("button", { name: "즐겨찾기 풀기" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "즐겨찾기 해제" })).toHaveCount(1);
   await page.getByRole("button", { name: "필터", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "필터" });
   await expect(sheet.getByRole("switch", { name: "즐겨찾기" })).toBeVisible();

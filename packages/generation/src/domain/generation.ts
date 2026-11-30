@@ -299,10 +299,10 @@ export const UNANSWERED_NOTICE: SubmitNext = {
   message: "완성 룩 요청이 접수됐는지 확인하고 있어요. 잠시 후 결과를 알려 드릴게요",
 };
 
-/** 「내 골드」 의 「N원어치」 */
+/** 「내 골드」 의 「N원 상당」 */
 export function goldWonLabel(balance: number): string {
   const won = String(balance * GOLD_WON).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return `${won}원어치`;
+  return `${won}원 상당`;
 }
 
 /** 「사용 내역」 줄의 양: 「+4골드」, 「-4골드」 */

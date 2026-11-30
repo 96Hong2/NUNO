@@ -35,10 +35,10 @@ const retentionSheet = (page: Page) => page.getByRole("dialog", { name: "사진 
 async function openRetentionSheet(page: Page) {
   await page.getByRole("button", { name: "사진 보관 안내" }).click();
   await expect(retentionSheet(page)).toContainText(
-    "옷 추가에 쓴 원본 사진은 배경을 지운 뒤 기기에서 지워요.",
+    "옷 추가에 쓴 원본 사진은 배경을 지운 뒤 기기에서 삭제해요.",
   );
   await expect(retentionSheet(page)).toContainText(
-    "옷 추가는 배경을 지운 옷 이미지만, 트윈은 고른 기본 모습만 저장해요.",
+    "옷은 배경을 지운 이미지만 저장해요. 트윈은 고른 기본 트윈만 저장해요.",
   );
 }
 
@@ -54,7 +54,7 @@ test("D34: 설정 「사진 보관 안내」 는 AI 업체 서버의 보관 기�
     .getByRole("dialog", { name: "완성 룩을 만들려면 가입이 필요해요" })
     .getByRole("button", { name: "시험 계정으로 계속하기" })
     .click();
-  await expect(page.getByText("받은 자료는 30일 두고 지워요")).toBeVisible();
+  await expect(page.getByText("받은 자료는 30일 보관한 뒤 삭제해요")).toBeVisible();
   await page.getByRole("button", { name: "뒤로" }).click();
 
   await page.getByRole("tab", { name: "마이" }).click();
@@ -79,7 +79,7 @@ test("D34: 설정 「사진 보관 안내」 는 AI 업체 서버의 보관 기�
 
     // 아직 동의하지 않은 계정이라 「완성 룩 만들기 동의」 줄이 동의 화면을 연다. 동의는 누르지 않는다.
     await page.getByRole("button", { name: /완성 룩 만들기 동의/ }).click();
-    await expect(page.getByText("받은 자료는 7일 두고 지워요")).toBeVisible();
+    await expect(page.getByText("받은 자료는 7일 보관한 뒤 삭제해요")).toBeVisible();
     await page.getByRole("button", { name: "뒤로" }).click();
 
     // 켜 둔 공급사 줄이 없으면 보관 기간 대신 다시 불러오기를 보인다.

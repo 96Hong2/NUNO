@@ -37,7 +37,7 @@ export function JoinSheet({
           <Text style={styles.primaryLabel}>시험 계정으로 계속하기</Text>
         </Pressable>
       ) : null}
-      <Text style={styles.foot}>계속하면 이용약관과 개인정보 처리방침에 동의한 것으로 봐요</Text>
+      <Text style={styles.foot}>계속하면 이용약관과 개인정보 처리방침에 동의한 것으로 간주해요</Text>
     </OverlaySheet>
   );
 }

@@ -54,7 +54,7 @@ export function NewLookbookSheet({
       <Pressable
         role="button"
         aria-disabled={title === ""}
-        onPress={() => (title === "" ? notify("룩북 이름을 적어 주세요") : onCreate(title))}
+        onPress={() => (title === "" ? notify("룩북 이름을 입력해 주세요") : onCreate(title))}
         style={[styles.create, title === "" && styles.createOff]}
       >
         <Text style={[styles.createLabel, title === "" && styles.offLabel]}>만들기</Text>
@@ -94,7 +94,7 @@ export function PutLookSheet({
   onClose: () => void;
 }) {
   return (
-    <OverlaySheet visible={visible} title="다른 룩북에 넣기" onClose={onClose}>
+    <OverlaySheet visible={visible} title="다른 룩북에 추가" onClose={onClose}>
       <Text style={styles.subtitle} numberOfLines={1}>
         {lookTitle}
       </Text>
@@ -137,7 +137,7 @@ export function PutLookSheet({
           onPress={onCopy}
           style={[styles.half, styles.copy]}
         >
-          <Text style={[styles.halfLabel, !state.copyReady && styles.offLabel]}>복사해서 넣기</Text>
+          <Text style={[styles.halfLabel, !state.copyReady && styles.offLabel]}>복사해서 추가</Text>
         </Pressable>
         <Pressable
           role="button"

@@ -41,7 +41,7 @@ const CLOSET_HINT: Record<ClosetKey, string> = {
 };
 
 const EMPTY_COPY: Record<ClosetKey, { title: string; hint: string }> = {
-  mine: { title: "아직 추가한 옷이 없어요", hint: "옷 사진을 찍거나 앨범에서 골라 옷장에 넣어요" },
+  mine: { title: "아직 추가한 옷이 없어요", hint: "옷 사진을 찍거나 앨범에서 골라 옷장에 추가해요" },
   wanted: {
     title: "아직 담은 옷이 없어요",
     hint: "사고 싶은 옷 사진을 찍거나 앨범에서 골라 담아 보세요",
@@ -133,7 +133,7 @@ export default function ClosetScreen() {
 
   const flipFavorite = async (id: string, favorite: boolean) => {
     await toggleFavorite(id, !favorite);
-    toast.show(favorite ? "즐겨찾기를 풀었어요" : "즐겨찾기했어요");
+    toast.show(favorite ? "즐겨찾기를 해제했어요" : "즐겨찾기했어요");
   };
 
   // 켜진 칩을 다시 누르면 「전체」 로 돌아간다. 고르던 옷은 비운다(안 보이는 옷까지 옮기지 않게).

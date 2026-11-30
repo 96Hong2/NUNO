@@ -48,7 +48,7 @@ export interface PutSheetState {
   note: string;
 }
 
-const ALL_LOOKS_COPY_ONLY = "「모든 룩」에서는 복사해서 넣기만 할 수 있어요";
+const ALL_LOOKS_COPY_ONLY = "「모든 룩」에서는 복사해서 추가만 할 수 있어요";
 
 /** currentTitle 이 null 이면 「모든 룩」 이다 */
 export function putSheetState(currentTitle: string | null, picked: boolean): PutSheetState {
@@ -58,7 +58,7 @@ export function putSheetState(currentTitle: string | null, picked: boolean): Put
     moveReady: picked && !fromAll,
     note: fromAll
       ? ALL_LOOKS_COPY_ONLY
-      : `복사해서 넣으면 두 룩북에 다 있고, 옮기면 「${currentTitle}」에서 빠져요`,
+      : `복사해서 추가하면 두 룩북에 모두 남고, 옮기면 「${currentTitle}」에서는 사라져요`,
   };
 }
 
@@ -68,7 +68,7 @@ export function putBlockedMessage(
   currentTitle: string | null,
   picked: boolean,
 ): string | null {
-  if (kind === "copy") return picked ? null : "넣을 룩북을 먼저 골라 주세요";
+  if (kind === "copy") return picked ? null : "추가할 룩북을 먼저 골라 주세요";
   if (currentTitle === null) return ALL_LOOKS_COPY_ONLY;
   return picked ? null : "옮길 룩북을 먼저 골라 주세요";
 }

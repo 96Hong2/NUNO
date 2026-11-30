@@ -43,17 +43,17 @@ export function SuggestPanel({ picks, onWear, onRetry, onClose }: SuggestPanelPr
               </Text>
               <Pressable
                 role="button"
-                aria-label={`${item.name} 입어보기`}
+                aria-label={`${item.name} 입혀 보기`}
                 onPress={() => onWear(item)}
                 style={styles.wear}
               >
-                <Text style={styles.wearLabel}>입어보기</Text>
+                <Text style={styles.wearLabel}>입혀 보기</Text>
               </Pressable>
             </View>
           ))
         )}
       </View>
-      <Text style={styles.panelNote}>「입어보기」를 눌러야 트윈이 입어요</Text>
+      <Text style={styles.panelNote}>「입혀 보기」를 눌러야 트윈이 입어요</Text>
     </View>
   );
 }

@@ -51,7 +51,7 @@ test("이름을 비우고 「다음」 을 누르면 칸 아래 오류가 뜨고
   await openCutout(page);
   await page.getByRole("button", { name: "다음" }).click();
 
-  // 안내, 소유 질문, 접힌 「정보 더 넣기」
+  // 안내, 소유 질문, 접힌 「추가 정보 입력」
   await expect(page.getByRole("heading", { name: "어떤 옷인가요?" })).toBeVisible();
   await expect(
     page.getByText("종류와 색은 사진을 보고 채웠어요. 다르면 바꿔 주세요"),
@@ -68,14 +68,14 @@ test("이름을 비우고 「다음」 을 누르면 칸 아래 오류가 뜨고
   await name.clear();
   await expect(name).toHaveValue("");
   await page.getByRole("button", { name: "다음" }).click();
-  await expect(page.getByText("이름을 적어 주세요", { exact: true })).toBeVisible();
+  await expect(page.getByText("이름을 입력해 주세요", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "어떤 옷인가요?" })).toBeVisible();
 
   await name.fill("브라운 스트라이프 니트");
-  await expect(page.getByText("이름을 적어 주세요", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "정보 더 넣기" }).click();
+  await expect(page.getByText("이름을 입력해 주세요", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "추가 정보 입력" }).click();
   await page.getByRole("textbox", { name: "브랜드" }).fill("모노웨일");
-  await expect(page.getByText("브랜드 넣음", { exact: true })).toBeVisible();
+  await expect(page.getByText("브랜드 입력함", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "다음" }).click();
 
   // 제목, 접힌 치수 줄, 마지막 단추
@@ -91,7 +91,7 @@ test("이름을 비우고 「다음」 을 누르면 칸 아래 오류가 뜨고
     page.getByText("사진으로 계산한 크기로 입혀요. 내 옷장 1 / 100칸", { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "이 옷으로 코디하기" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "한 벌 더 넣기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "한 벌 더 추가" })).toBeVisible();
 
   // X 는 그 옷이 든 옷장 칸으로 간다. 연타해도 한 벌만 들어간다.
   await page.getByRole("button", { name: "닫기" }).click();
@@ -112,7 +112,7 @@ test("「사고 싶은 옷」 으로 고르면 「담은 옷에 추가」 뒤 �
   await expect(
     page.getByText("사진으로 계산한 크기로 입혀요. 내 옷장 1 / 100칸", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "한 벌 더 넣기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "한 벌 더 추가" })).toBeVisible();
   await page.getByRole("button", { name: "닫기" }).click();
   await expect(segment(page, "담은 옷")).toHaveAttribute("aria-pressed", "true");
   await expect(segment(page, "담은 옷")).toHaveText(/담은 옷 1/);

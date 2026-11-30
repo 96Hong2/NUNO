@@ -111,7 +111,7 @@ export default function GarmentDoneScreen() {
                   onPress={() => leaveTo({ closet: garment.closet, add: "1" })}
                   style={styles.textButton}
                 >
-                  <Text style={styles.textButtonLabel}>한 벌 더 넣기</Text>
+                  <Text style={styles.textButtonLabel}>한 벌 더 추가</Text>
                 </Pressable>
               </>
             ) : (
@@ -120,7 +120,7 @@ export default function GarmentDoneScreen() {
                 onPress={() => leaveTo({ closet: garment.closet, add: "1" })}
                 style={styles.primary}
               >
-                <Text style={styles.primaryLabel}>한 벌 더 넣기</Text>
+                <Text style={styles.primaryLabel}>한 벌 더 추가</Text>
               </Pressable>
             )}
           </View>
