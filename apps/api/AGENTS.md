@@ -64,7 +64,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   - 앱 전체 본문 상한(`MAX_BODY_BYTES`)은 이 PUT 한 주소만 빼고 건다. 큰 본문을 받는 주소를 더할 때는 같은 자리에서 뺀다.
   - 접수와 worker 는 `nuno_job_uploads` 가 준 그 사용자의 줄만 쓴다. worker 는 해시가 확정 때와 다르면 `input_invalid` 다.
   - `job-in/` 파일은 `/v1/files` 서명 주소로 내보내지 않는다(`signed-url.ts` 의 결과 키 꼴).
-- 숨긴 결과(`generation_results.hidden_at`)는 룩북, 룩 상세, 작업 조회에서 빠지고 저장과 복사가 404 다.
+- 숨긴 결과(`generation_results.hidden_at`)는 룩북, 룩 상세, 작업 조회, 알림 목록에서 빠지고 저장과 복사가 404 다.
   결과를 읽는 조회를 더할 때는 같은 조건을 건다. 신고 대상으로는 숨긴 결과도 있는 것으로 본다.
 - 실제 공급사 어댑터는 트윈 기준 사진과 앱의 옷 사진 올리기가 갖춰지기 전에는 worker 에 꽂지 않는다.
 - worker 시험은 가장 오래된 접수 작업부터 선점한다. 그래서 `generation.db.test.ts` 는 다른 시험보다 이른 시각으로 접수한다.

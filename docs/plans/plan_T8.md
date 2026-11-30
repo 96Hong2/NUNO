@@ -363,6 +363,16 @@ PR 마다 예상 줄 수를 PR 설명에 적고, 300줄을 넘으면 나누지 �
 - PR D: 바로 숨기는 사유의 운영자 알림이 실패해도 신고와 숨김은 남기고 로그만 적는다. 24시간 밀림 알림이 한 번 더 잡는다.
 - PR D: 「신고하기」 시트는 PRD 대로 「아동 안전이 걱정돼요」 가 골라진 채 열리고, 머리 아래 「신고는 24시간 안에 사람이 확인해요. 신고한 사람이 누구인지는 상대에게 알리지 않아요」 를 둔다. 「본 곳의 주소」 칸 안내는 PRD 의 「붙여 넣어 주세요」 대신 「본 곳의 주소를 입력해 주세요」 다. 「신고」 버튼은 PRD 대로 사진 오른쪽 위에 둔다.
 - PR D: 숨긴 결과가 빠지는 자리 가운데 알림 목록은 주소가 아직 없다(PR E). `apps/api/AGENTS.md` 에 「결과를 읽는 조회를 더할 때는 같은 조건을 건다」 를 적었다.
+- PR E: 서버 판을 더하지 않았다. `GET /v1/notifications` 는 `nuno_api` 가 이미 읽는 작업, 결과, 묶음 칸으로 만든다. 30일은 작업이 끝난 시각으로 센다.
+- PR E: 실패 알림은 묶음을 돌려준(`released`) 작업만 보인다. 문구가 「돌려드렸어요」 라서다. 알림 ID 는 작업 ID 다.
+- PR E: 서버는 알림 종류(`look_ready`, `refund_gold`, `refund_trial`)와 골드 수, `resultGone` 만 준다. 문구와 누른 뒤 갈 곳은 `packages/generation` 도메인이 정한다.
+- PR E: 시각 표기에 「N시간 전」 을 더했다. 한국 날짜로 오늘이고 1시간이 지난 알림이 「M월 D일」 로 보이지 않게 한다.
+- PR E: 기기 `notification_reads` 는 서버 목록에서 빠진 알림의 줄을 목록을 읽을 때 지운다. 표가 목록 크기를 넘어 자라지 않는다. 서버가 토큰을 받지 않아(401) 가입 전으로 돌아갈 때도 지운다.
+- PR E: 홈 종 버튼의 점은 홈에 돌아올 때와 계정이 바뀔 때 다시 읽는다. 앱을 켠 채 작업이 끝나면 홈을 다시 볼 때 점이 붙는다.
+- PR E: 가입 전에도 마이 머리 오른쪽에 「설정」 을 둔다. 가입 전 「설정」 에는 「약관과 사업자 정보」 묶음만 보인다. 「개인정보 처리방침」 줄은 가입 뒤 「개인정보와 안전」 에 있고, 가입 전에는 가입 시트의 링크로 연다.
+- PR E: 약관 주소, 운영자 메일, 사업자 정보는 `EXPO_PUBLIC_*` 열 개로 읽는다(`apps/mobile/src/adapters/legal-info.ts`). 개발 빌드는 값이 없으면 같은 파일의 시험 값(example.com 주소, 「NUNO 시험 상호」)을 쓴다. `.env.*` 는 저장소에서 빼는 파일이라 쓰지 않았다.
+- PR E: 「사업자 정보」 줄은 여섯 값이 모두 있어야 눌린다. 가입 시트의 「이용약관」, 「개인정보 처리방침」 은 주소가 없으면 보통 글자다.
+- PR E: 출시 빌드에서 값이 하나라도 비면 빌드를 멈추는 설정은 하지 않았다. 출시 빌드 설정 파일(eas.json, app.config)이 아직 없어서다. iOS 묶음에서 그 파일과 함께 단다.
 
 ## 코드 리뷰 반영
 
@@ -413,3 +423,7 @@ PR 마다 예상 줄 수를 PR 설명에 적고, 300줄을 넘으면 나누지 �
 | D5 | 통과 (12/1, PR D) | DB 시험 `reports.db.test.ts` 「D5」 셋: 다른 계정의 결과에 서로 다른 신고 다섯 건, 같은 `child_safety` 다섯 건, 같은 `other` 다섯 건을 동시에 보내면 모두 201 하나와 409 `already_reported` 넷이고 `reports` 1행이다. `child_safety` 는 결과를 숨기고 운영자 알림이 한 번 간다. 신고된 사람의 작업 조회와 룩 목록에 신고한 사람 ID 가 없다. 문구는 e2e `reports.spec.ts` D5(「신고를 보냈어요. 사람이 확인해요」, 「이미 신고한 게시물이에요」, 행 1개)와 화면 `evidence/T8/d05-report-sheet.jpg`, `d05-report-seen-url.jpg`, `d05-report-sent.jpg`, `d05-already-reported.jpg`. 내 결과를 「아동 안전이 걱정돼요」 로 신고한 뒤 「이 완성 룩을 찾지 못했어요」 로 바뀐 화면 `d05-own-result-hidden.jpg`. 시험 출력과 조회 결과는 `evidence/T8/commands.md` 「D5 신고 다섯 번에 reports 1행」 절 |
 | D6 | 통과 (12/1, PR D) | 운영 명령 `pnpm --filter api ops switch generate_look off --reason …` 뒤 띄워 둔 무대에서 「이대로 입히기」 를 누르면 「지금은 완성 룩을 만들 수 없어요. 잠시 후 다시 시도해 주세요」 가 뜨고 버튼이 사라진다. 다른 탭에 다녀와도 0개다. 같은 토큰의 `POST /v1/generation-jobs` 는 503 `switch_off`. e2e `reports.spec.ts` D6, 화면 `evidence/T8/d06-stage-before.jpg`, `d06-switch-off-notice.jpg`, `d06-after-tab.jpg` |
 | D7 | 통과, RDS 확인 대기 (12/1, PR D) | DB 시험 `reports.db.test.ts` 「D7」: 신고 접수 23시간 59분에는 알림 0건과 스위치 켜짐, 24시간에 알림 1건(`report_overdue`, 그 신고 ID)과 `create_share_link` 꺼짐과 `moderation_events` 1행, 다시 돌려도 알림 1건. nuno_api 로 `nuno_ops_set_switch` 는 42501. 운영 명령 자체도 같은 파일에서 실제 명령으로 돌려 기록의 바꾼 사람이 접속한 관리 계정인지 본다. RDS 에서 `db/setup.sql` 을 다시 돌리고 운영 명령을 확인하는 일은 「기다리는 몫」 그대로다. 시험 출력과 조회 결과는 `evidence/T8/commands.md` 「D7 신고 밀림 24시간과 「공유 링크 만들기」」 절 |
+| D11 | 통과 (12/1, PR E) | 시험용 골드 20 계정에서 골드 작업 하나를 가짜 공급사 거절로, 하나를 성공으로 끝낸 뒤 홈 종 버튼의 점 `evidence/T8/d11-home-bell-unread.jpg`, 알림 목록 첫 줄 「완성 룩이 다 됐어요. 눌러서 보기」, 둘째 줄 「완성 룩을 만들지 못해 4골드를 돌려드렸어요」 `d11-notification-list.jpg`. e2e `notifications.spec.ts` 「D11, D12, D28」, DB 시험 `notifications.db.test.ts` 「D11」(종류, 4골드, 끝난 시각 최근 순)과 숨긴 결과 제외, 30일 경계, 50개 상한 |
+| D12 | 통과 (12/1, PR E) | 첫 알림을 누르면 완성 룩 결과 `evidence/T8/d12-open-result.jpg`, 둘째를 누르면 「내 골드」 `d12-open-gold.jpg`. 가입 전 알림 목록 「새 알림이 오면 여기에 보여요」 `d12-empty-before-signup.jpg`. e2e `notifications.spec.ts` 「D11, D12, D28」 과 「D12」(가입 전에는 `/v1/notifications` 호출 0번, 가입 뒤 빈 계정도 같은 문구) |
+| D13 | 통과 (12/1, PR E) | 가입 전 「설정」 의 「약관과 사업자 정보」 묶음(「이용약관」, 「사업자 정보」, 「운영자 연락처」) `evidence/T8/d13-settings-before-signup.jpg`, 「사업자 정보」 시트 여섯 줄 `d13-business-info.jpg`, 가입 시트의 약관 링크 `d13-join-sheet-links.jpg`, 가입 뒤 「개인정보와 안전」 의 「개인정보 처리방침」 `d13-settings-after-signup.jpg`. 값은 개발 빌드 시험 값이다. e2e `notifications.spec.ts` 「D13」(링크가 시험 주소를 새 창으로 연다) |
+| D28 | 통과 (12/1, PR E) | 알림으로 연 결과에서 뒤로 → 「저장하지 않고 나갈까요?」 `evidence/T8/d28-leave-sheet.jpg` → 「나가기」 뒤 알림 목록 `d28-list-after-leave.jpg` → 같은 줄을 다시 누르면 같은 결과 `d28-reopened-result.jpg`. e2e `notifications.spec.ts` 「D11, D12, D28」 이 두 번 연 결과 사진 파일 경로가 같은지 본다 |

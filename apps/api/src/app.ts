@@ -7,6 +7,7 @@ import { schemaVersion } from "./db/migrate.ts";
 import type { SqlClient } from "./db/sql-client.ts";
 import { fileRoutes, type FileRoutesDeps } from "./generation/file-routes.ts";
 import type { ResultStore } from "./generation/ports.ts";
+import { notificationRoutes } from "./generation/notification-routes.ts";
 import { devGenerationRoutes, generationRoutes } from "./generation/routes.ts";
 import { UPLOAD_CONTENT_PATH, uploadRoutes } from "./generation/upload-routes.ts";
 import { devGoldRoutes, goldRoutes } from "./gold/routes.ts";
@@ -105,6 +106,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
 
   app.route("/", accountRoutes({ db, now, apple }));
   app.route("/", goldRoutes({ db, now }));
+  app.route("/", notificationRoutes({ db, now }));
   app.route("/", blockRoutes({ db, now }));
   app.route("/", reportRoutes({ db, now, alerts: alerts ?? NO_ALERTS }));
   app.route("/", purchaseRoutes({ db, now, source: purchases, webhook }));

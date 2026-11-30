@@ -31,6 +31,7 @@ const OVERLAY_SCREENS = [
   "gold",
   "settings",
   "blocks",
+  "notifications",
 ];
 
 export default function RootLayout() {

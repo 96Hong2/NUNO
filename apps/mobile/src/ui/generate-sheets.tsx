@@ -1,5 +1,6 @@
 import { makeLookSheetView, type PaymentKind } from "@nuno/generation";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { legalInfo, openLink } from "../composition/legal";
 import { OverlaySheet } from "./overlay-sheet";
 
 /** 「이대로 입히기」, 「무료로 만들기」, 「4골드 사용」 의 체리색 */
@@ -31,6 +32,7 @@ export function JoinSheet({
   onDevSignIn: () => void;
   onClose: () => void;
 }) {
+  const legal = legalInfo();
   return (
     <OverlaySheet visible={visible} title={title} onClose={onClose}>
       <Text style={styles.body}>{body}</Text>
@@ -44,8 +46,21 @@ export function JoinSheet({
           <Text style={styles.primaryLabel}>시험 계정으로 계속하기</Text>
         </Pressable>
       ) : null}
-      <Text style={styles.foot}>계속하면 이용약관과 개인정보 처리방침에 동의한 것으로 간주해요</Text>
+      <Text style={styles.foot}>
+        계속하면 <LegalLink label="이용약관" url={legal.termsUrl} />과{" "}
+        <LegalLink label="개인정보 처리방침" url={legal.privacyUrl} />에 동의한 것으로 간주해요
+      </Text>
     </OverlaySheet>
+  );
+}
+
+/** 가입 시트 아래 약관 글자. 게시 주소가 있으면 누를 수 있는 링크다 */
+function LegalLink({ label, url }: { label: string; url: string | null }) {
+  if (!url) return <Text>{label}</Text>;
+  return (
+    <Text role="link" onPress={() => void openLink(url)} style={styles.footLink}>
+      {label}
+    </Text>
   );
 }
 
@@ -204,6 +219,7 @@ export function ConfirmSheet({
 const styles = StyleSheet.create({
   body: { fontSize: 15, lineHeight: 22, color: SUB },
   foot: { fontSize: 12, lineHeight: 18, color: SUB, textAlign: "center" },
+  footLink: { color: INK, textDecorationLine: "underline" },
   line: { fontSize: 14, lineHeight: 22, color: SUB },
   // 가격 칸: 높이 56, 모서리 12, 흰 바탕에 2px 잉크 테두리
   priceBox: {

@@ -17,7 +17,7 @@ type MySheet = { kind: "edit" } | { kind: "tags"; from: "my" | "edit"; key: numb
 
 // 마이 프로필: 이름, 소개, 스타일 해시태그, 프로필 링크를 보인다. 생년월일은 보이지 않는다.
 // 「프로필 편집」 과 「내 해시태그」 시트로 고친다. 프로필은 이 기기에만 저장한다.
-// 가입 뒤에는 머리 오른쪽에 「설정」, 프로필 아래 「내 골드」 카드를 둔다. 설정 칸은 모두 계정이 있어야 쓴다.
+// 머리 오른쪽에 「설정」 을 둔다. 가입 전 설정은 「약관과 사업자 정보」 만 보인다. 가입 뒤에는 프로필 아래 「내 골드」 카드를 둔다.
 export default function MyScreen() {
   const { profile, refresh } = useProfile();
   const router = useRouter();
@@ -106,19 +106,17 @@ export default function MyScreen() {
       <EmptyScreen title="마이">
         <Tabs.Screen
           options={{
-            headerRight: account?.signedIn
-              ? () => (
-                  <Pressable
-                    role="button"
-                    aria-label="설정"
-                    hitSlop={8}
-                    onPress={() => router.push("/settings")}
-                    style={styles.gear}
-                  >
-                    <Text style={styles.gearIcon}>⚙</Text>
-                  </Pressable>
-                )
-              : undefined,
+            headerRight: () => (
+              <Pressable
+                role="button"
+                aria-label="설정"
+                hitSlop={8}
+                onPress={() => router.push("/settings")}
+                style={styles.gear}
+              >
+                <Text style={styles.gearIcon}>⚙</Text>
+              </Pressable>
+            ),
           }}
         />
         {profile.displayName ? (

@@ -1,4 +1,8 @@
-import { CONSENT_TEXT_VERSION, deleteAllGenerationRequests } from "@nuno/generation";
+import {
+  CONSENT_TEXT_VERSION,
+  deleteAllGenerationRequests,
+  deleteAllNotificationReads,
+} from "@nuno/generation";
 import { Platform } from "react-native";
 import { apiRequest, hasApiServer } from "../adapters/api-client";
 import { sessionStore } from "../adapters/session-store";
@@ -64,9 +68,15 @@ export function sessionToken(): Promise<string | null> {
   return sessionStore.read().catch(() => null);
 }
 
-/** 서버가 토큰을 받지 않으면(만료, 철회) 기기 토큰을 지워 가입 전으로 돌린다. */
+/**
+ * 서버가 토큰을 받지 않으면(만료, 철회) 기기 토큰을 지워 가입 전으로 돌린다.
+ * 다음 로그인이 다른 계정일 수 있어 읽은 알림 표시도 지운다.
+ */
 export async function forgetSession(): Promise<void> {
   await sessionStore.clear().catch(() => undefined);
+  await getDeviceDb()
+    .then(({ db }) => deleteAllNotificationReads(db))
+    .catch(() => undefined);
   accountChanged();
 }
 
@@ -128,9 +138,9 @@ export async function devSignIn(): Promise<boolean> {
 }
 
 /**
- * 로그아웃: 서버 세션을 끊고, 기기 토큰과 생성 요청을 지운 뒤 화면이 들고 있던 서버 값을 비우게 한다.
+ * 로그아웃: 서버 세션을 끊고, 기기 토큰, 생성 요청, 읽은 알림 표시를 지운 뒤 화면이 들고 있던 서버 값을 비우게 한다.
  * 옷장, 「내 코디」, 견본 룩은 기기에 그대로 둔다. 서버에 닿지 못해도 기기 쪽은 로그아웃한다.
- * 기기 토큰이나 요청 줄을 지우지 못하면 false 다.
+ * 기기 토큰이나 기기 표 줄을 지우지 못하면 false 다. 계정 바꾸기도 로그아웃을 거친다.
  */
 export async function signOut(): Promise<boolean> {
   const token = await sessionToken();
@@ -139,6 +149,7 @@ export async function signOut(): Promise<boolean> {
     await sessionStore.clear();
     const { db } = await getDeviceDb();
     await deleteAllGenerationRequests(db);
+    await deleteAllNotificationReads(db);
   } catch {
     return false;
   }

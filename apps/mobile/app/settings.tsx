@@ -10,6 +10,7 @@ import {
   withdrawConsent,
   type AccountState,
 } from "../src/composition/account";
+import { businessRows, legalInfo, openLink, openMail } from "../src/composition/legal";
 import { loadBlocks } from "../src/composition/safety";
 import { useAppToast } from "../src/ui/app-toast";
 import { ConfirmSheet } from "../src/ui/generate-sheets";
@@ -20,13 +21,18 @@ const SUB = "#5F5C56";
 
 type RetentionLoad = { kind: "loading" } | { kind: "ready"; days: number } | { kind: "failed" };
 
-// 설정: 「개인정보와 안전」 의 완성 룩 만들기 동의, 사진 보관 안내, 차단 목록, 「계정」 의 로그아웃.
-// 가입 전에는 두 칸 모두 숨긴다.
+// 설정: 「개인정보와 안전」 의 완성 룩 만들기 동의, 사진 보관 안내, 차단 목록, 개인정보 처리방침,
+// 「계정」 의 로그아웃, 「약관과 사업자 정보」 의 이용약관, 사업자 정보, 운영자 연락처.
+// 가입 전에는 「약관과 사업자 정보」 만 보인다. 값이 없는 약관 줄은 이름만 보이고 눌리지 않는다.
 export default function SettingsScreen() {
   const router = useRouter();
   const toast = useAppToast();
   const [account, setAccount] = useState<AccountState | null>(null);
-  const [sheet, setSheet] = useState<"withdraw" | "signOut" | "retention" | null>(null);
+  const [sheet, setSheet] = useState<"withdraw" | "signOut" | "retention" | "business" | null>(
+    null,
+  );
+  const legal = legalInfo();
+  const business = businessRows(legal);
   const [busy, setBusy] = useState(false);
   const [retention, setRetention] = useState<RetentionLoad>({ kind: "loading" });
 
@@ -118,17 +124,31 @@ export default function SettingsScreen() {
               {blockCount === null ? null : <Text style={styles.rowValue}>{blockCount}명</Text>}
               <Text style={styles.chevron}>›</Text>
             </Pressable>
+            <LinkRow
+              title="개인정보 처리방침"
+              onPress={legal.privacyUrl ? () => void openLink(legal.privacyUrl ?? "") : null}
+            />
           </View>
-          {account.signedIn ? (
-            <>
-              <Text style={styles.section}>계정</Text>
-              <View style={styles.card}>
-                <Pressable role="button" onPress={() => setSheet("signOut")} style={styles.row}>
-                  <Text style={styles.rowTitle}>로그아웃</Text>
-                </Pressable>
-              </View>
-            </>
-          ) : null}
+          <Text style={styles.section}>계정</Text>
+          <View style={styles.card}>
+            <Pressable role="button" onPress={() => setSheet("signOut")} style={styles.row}>
+              <Text style={styles.rowTitle}>로그아웃</Text>
+            </Pressable>
+          </View>
+          <LegalSection
+            termsUrl={legal.termsUrl}
+            operatorEmail={legal.operatorEmail}
+            onBusiness={business ? () => setSheet("business") : null}
+          />
+        </ScrollView>
+      ) : null}
+      {account && !account.signedIn ? (
+        <ScrollView contentContainerStyle={styles.body}>
+          <LegalSection
+            termsUrl={legal.termsUrl}
+            operatorEmail={legal.operatorEmail}
+            onBusiness={business ? () => setSheet("business") : null}
+          />
         </ScrollView>
       ) : null}
 
@@ -152,7 +172,9 @@ export default function SettingsScreen() {
         title="사진 보관 안내"
         onClose={() => setSheet(null)}
       >
-        <Text style={styles.sheetText}>옷 추가에 쓴 원본 사진은 배경을 지운 뒤 기기에서 삭제해요.</Text>
+        <Text style={styles.sheetText}>
+          옷 추가에 쓴 원본 사진은 배경을 지운 뒤 기기에서 삭제해요.
+        </Text>
         {retention.kind === "ready" ? (
           <Text style={styles.sheetText}>
             {`AI 업체 서버의 보관 기간은 ${retention.days}일이에요.`}
@@ -173,6 +195,18 @@ export default function SettingsScreen() {
           옷은 배경을 지운 이미지만 저장해요. 트윈은 고른 기본 트윈만 저장해요.
         </Text>
       </OverlaySheet>
+      <OverlaySheet
+        visible={sheet === "business"}
+        title="사업자 정보"
+        onClose={() => setSheet(null)}
+      >
+        {(business ?? []).map((row) => (
+          <View key={row.label} style={styles.infoRow}>
+            <Text style={styles.infoLabel}>{row.label}</Text>
+            <Text style={styles.infoValue}>{row.value}</Text>
+          </View>
+        ))}
+      </OverlaySheet>
       <ConfirmSheet
         visible={sheet === "signOut"}
         title="로그아웃할까요?"
@@ -189,6 +223,61 @@ export default function SettingsScreen() {
         onClose={() => setSheet(null)}
       />
     </View>
+  );
+}
+
+/** 누르면 바깥 주소를 여는 줄. 값이 없으면(onPress null) 이름만 보이고 눌리지 않는다 */
+function LinkRow({
+  title,
+  sub,
+  onPress,
+  first = false,
+}: {
+  title: string;
+  sub?: string | null;
+  onPress: (() => void) | null;
+  first?: boolean;
+}) {
+  return (
+    <Pressable
+      role="button"
+      disabled={onPress === null}
+      aria-disabled={onPress === null}
+      onPress={onPress ?? undefined}
+      style={StyleSheet.flatten([styles.row, !first && styles.divider])}
+    >
+      <View style={styles.rowText}>
+        <Text style={styles.rowTitle}>{title}</Text>
+        {sub ? <Text style={styles.rowSub}>{sub}</Text> : null}
+      </View>
+      {onPress ? <Text style={styles.chevron}>›</Text> : null}
+    </Pressable>
+  );
+}
+
+/** 「약관과 사업자 정보」 묶음. 가입 전에도 보인다 */
+function LegalSection({
+  termsUrl,
+  operatorEmail,
+  onBusiness,
+}: {
+  termsUrl: string | null;
+  operatorEmail: string | null;
+  onBusiness: (() => void) | null;
+}) {
+  return (
+    <>
+      <Text style={styles.section}>약관과 사업자 정보</Text>
+      <View style={styles.card}>
+        <LinkRow first title="이용약관" onPress={termsUrl ? () => void openLink(termsUrl) : null} />
+        <LinkRow title="사업자 정보" onPress={onBusiness} />
+        <LinkRow
+          title="운영자 연락처"
+          sub={operatorEmail}
+          onPress={operatorEmail ? () => void openMail(operatorEmail) : null}
+        />
+      </View>
+    </>
   );
 }
 
@@ -214,6 +303,9 @@ const styles = StyleSheet.create({
   chevron: { fontSize: 22, color: "#B5B2AC" },
   divider: { borderTopWidth: 1, borderTopColor: "#EDECEA" },
   sheetText: { fontSize: 14, lineHeight: 22, color: INK },
+  infoRow: { flexDirection: "row", gap: 12, paddingVertical: 6 },
+  infoLabel: { width: 128, fontSize: 14, lineHeight: 21, color: SUB },
+  infoValue: { flex: 1, fontSize: 14, lineHeight: 21, color: INK },
   missing: {
     gap: 12,
     padding: 14,
