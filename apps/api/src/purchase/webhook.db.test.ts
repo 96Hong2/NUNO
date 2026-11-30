@@ -187,6 +187,22 @@ describe("웹훅 이벤트", () => {
     expect(await counts()).toEqual(before);
   });
 
+  it("App User ID 가 익명 ID 인 환불 웹훅은 받기만 하고 골드를 빼지 않는다", async () => {
+    const { userId } = await devLogin();
+    const tx = `rc-${randomUUID()}`;
+    lists.set(userId, [production(tx)]);
+    await sendWebhook(app, eventBody("NON_RENEWING_PURCHASE", userId, tx));
+    expect(await paidGold(userId)).toBe(50);
+    const response = await sendWebhook(
+      app,
+      eventBody("CANCELLATION", "$RCAnonymousID:abc", tx, NOW.getTime() + 1000),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ handled: false });
+    expect(await paidGold(userId)).toBe(50);
+    expect(await kindsOf(tx)).toEqual(["purchase"]);
+  });
+
   it("「골드 충전」 스위치가 꺼져도 웹훅 구매와 환불은 원장에 반영된다", async () => {
     await setChargeSwitch(false);
     const { userId } = await devLogin();
@@ -218,6 +234,20 @@ describe("결제 시도와 하루 대조", () => {
     expect((await attempt(token, "gold_999")).status).toBe(400);
   });
 
+  it("한 사용자의 결제 시도는 24시간에 20건까지이고, 넘으면 429 attempt_limit 이다", async () => {
+    await setChargeSwitch(true);
+    const { token, userId } = await devLogin();
+    for (let i = 0; i < 20; i += 1) expect((await attempt(token)).status).toBe(201);
+    const over = await attempt(token);
+    expect(over.status).toBe(429);
+    expect(await over.json()).toEqual({ error: "attempt_limit" });
+    const [row] = await admin.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM purchase_attempts WHERE user_id = $1",
+      [userId],
+    );
+    expect(row?.n).toBe(20);
+  });
+
   it("D21: 웹훅이 빠진 결제를 하루 대조가 한 번만 넣고, 24시간 안에는 다시 대조하지 않는다", async () => {
     await setChargeSwitch(true);
     const { token, userId } = await devLogin();
@@ -226,12 +256,22 @@ describe("결제 시도와 하루 대조", () => {
     lists.set(userId, [production(tx)]);
 
     const clock = { now: new Date(NOW.getTime() + 60_000) };
-    const deps = { db: api, source, now: () => clock.now };
+    // 이 사용자의 구매 목록을 몇 번 다시 불렀는지 센다. 「대조가 다시 불린다」 를 호출 수로 판정한다.
+    let calls = 0;
+    const counted: PurchaseSource = {
+      purchasesOf: (id, at) => {
+        if (id === userId) calls += 1;
+        return source.purchasesOf(id, at);
+      },
+    };
+    const deps = { db: api, source: counted, now: () => clock.now };
     // 다른 시험 파일이 남긴 시도도 함께 대조될 수 있어 사용자 수 대신 이 사용자의 골드를 본다.
     await reconcileRecentPurchasers(deps);
     expect(await paidGold(userId)).toBe(50);
+    expect(calls).toBe(1);
     await reconcileRecentPurchasers(deps);
     expect(await paidGold(userId)).toBe(50);
+    expect(calls).toBe(1);
 
     const [before] = await admin.query<{ at: Date }>(
       "SELECT max(reconciled_at) AS at FROM purchase_attempts WHERE user_id = $1",
@@ -244,8 +284,41 @@ describe("결제 시도와 하루 대조", () => {
       [userId],
     );
     expect(after?.at.getTime()).toBeGreaterThan(before?.at.getTime() ?? 0);
+    expect(calls).toBe(2);
     expect(await paidGold(userId)).toBe(50);
     expect(await kindsOf(tx)).toEqual(["purchase"]);
+  });
+
+  it("구매 목록 조회가 실패하면 그 바퀴를 멈추고, 그 사용자를 다음 바퀴에 다시 대조한다", async () => {
+    await setChargeSwitch(true);
+    const { token, userId } = await devLogin();
+    expect((await attempt(token)).status).toBe(201);
+    const tx = `rc-${randomUUID()}`;
+    lists.set(userId, [production(tx)]);
+    // 조회 장애: 이 시험 사용자만 실패시키고, 다른 시험 파일이 남긴 사용자는 그대로 대조한다.
+    const broken = { down: true };
+    const flaky: PurchaseSource = {
+      purchasesOf: (id, now) =>
+        broken.down && id === userId
+          ? Promise.reject(new Error("RevenueCat 503"))
+          : source.purchasesOf(id, now),
+    };
+    const at = new Date(NOW.getTime() + 2 * 3600_000);
+    const deps = { db: api, source: flaky, now: () => at };
+    // 실패한 사용자 뒤에 남은 사용자가 있어도 이 바퀴는 멈춘다. 실패할 때까지 바퀴를 돌린다.
+    for (let i = 0; i < 10; i += 1) await reconcileRecentPurchasers(deps);
+    const [row] = await admin.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM purchase_attempts WHERE user_id = $1 AND reconciled_at IS NOT NULL",
+      [userId],
+    );
+    expect(row?.n).toBe(0);
+    expect(await paidGold(userId)).toBe(0);
+
+    broken.down = false;
+    for (let i = 0; i < 10 && (await paidGold(userId)) === 0; i += 1) {
+      await reconcileRecentPurchasers(deps);
+    }
+    expect(await paidGold(userId)).toBe(50);
   });
 
   it("8일 지난 결제 시도는 하루 대조가 고르지 않는다", async () => {

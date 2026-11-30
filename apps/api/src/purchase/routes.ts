@@ -69,6 +69,7 @@ export function purchaseRoutes({ db, now, source, webhook = null }: PurchaseDeps
       [c.get("userId"), productId, now()],
     );
     if (row?.error === "switch_off") return c.json({ error: "switch_off" }, 503);
+    if (row?.error === "attempt_limit") return c.json({ error: "attempt_limit" }, 429);
     if (row?.error) return c.json({ error: row.error }, 403);
     return c.body(null, 201);
   });
@@ -122,7 +123,9 @@ export function purchaseRoutes({ db, now, source, webhook = null }: PurchaseDeps
 
     const refundEvent = REFUND_EVENTS[type];
     const productId = typeof event.product_id === "string" ? event.product_id : null;
-    if (refundEvent && transactionId && productId) {
+    // App User ID 가 UUID 꼴이 아니면(익명 ID 포함) 환불도 받기만 하고 처리하지 않는다(설계 결정 33).
+    // 삭제를 확정한 계정의 영수증도 이벤트에는 원래 UUID 가 그대로 와서 이 조건을 통과한다.
+    if (refundEvent && userId && transactionId && productId) {
       const store =
         event.store === "APP_STORE"
           ? "app_store"

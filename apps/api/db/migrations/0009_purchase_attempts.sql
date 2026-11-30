@@ -20,6 +20,7 @@ CREATE INDEX purchase_attempts_user ON purchase_attempts (user_id, opened_at);
 REVOKE ALL ON purchase_attempts FROM PUBLIC;
 
 -- 결제 창을 열기 직전의 시도 한 건. 「골드 충전」 스위치가 꺼져 있으면 switch_off 이고 남기지 않는다.
+-- 한 사용자가 24시간에 남길 수 있는 시도는 20건까지다. 넘으면 attempt_limit 이고 남기지 않는다(표가 끝없이 커지지 않게).
 CREATE FUNCTION nuno_open_purchase_attempt(p_user_id uuid, p_product_id text, p_now timestamptz)
 RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -33,14 +34,19 @@ BEGIN
   IF (SELECT f.enabled FROM feature_switches f WHERE f.key = 'charge_gold') IS NOT TRUE THEN
     RETURN 'switch_off';
   END IF;
+  IF (SELECT count(*) FROM purchase_attempts a
+      WHERE a.user_id = p_user_id AND a.opened_at > p_now - interval '24 hours') >= 20 THEN
+    RETURN 'attempt_limit';
+  END IF;
   INSERT INTO purchase_attempts (user_id, product_id, opened_at) VALUES (p_user_id, p_product_id, p_now);
   RETURN NULL;
 END;
 $$;
 
 -- 하루 대조 예약 작업이 다음으로 대조할 사용자 한 명. 7일 안에 결제 창을 열었고, 24시간 안에 대조하지 않은 사용자다.
--- 고른 사용자의 시도 행에 대조 시각을 먼저 적는다. 대조가 실패해도 다음 날 다시 고른다.
--- 여러 worker 가 같은 사용자를 고르지 않게 SKIP LOCKED 로 고른다. 사용자 행은 잠그지 않는다(대조 함수가 잠근다).
+-- 고른 사용자의 시도 행에 대조 시각을 먼저 적는다. 대조가 실패하면 worker 가 nuno_release_purchase_reconcile 로 되돌린다.
+-- 여러 worker 가 같은 사용자를 고르지 않게 SKIP LOCKED 로 고른다. 대조 시각을 적을 때도 다른 worker 가 잡은 행은
+-- 기다리지 않고 건너뛴다(같은 사용자의 행을 서로 다른 순서로 잡아 교착하지 않게). 사용자 행은 대조 함수가 잠근다.
 CREATE FUNCTION nuno_next_purchase_reconcile(p_now timestamptz)
 RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -58,10 +64,23 @@ BEGIN
     RETURN NULL;
   END IF;
   UPDATE purchase_attempts a SET reconciled_at = p_now
-  WHERE a.user_id = v_user AND a.opened_at > p_now - interval '7 days';
+  WHERE a.id IN (
+    SELECT b.id FROM purchase_attempts b
+    WHERE b.user_id = v_user AND b.opened_at > p_now - interval '7 days'
+    FOR UPDATE SKIP LOCKED
+  );
   RETURN v_user;
 END;
 $$;
 
+-- 대조에 실패한 사용자의 대조 시각을 되돌린다. 다음 바퀴가 그 사용자를 다시 고른다.
+CREATE FUNCTION nuno_release_purchase_reconcile(p_user_id uuid, p_at timestamptz)
+RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  UPDATE purchase_attempts SET reconciled_at = NULL
+  WHERE user_id = p_user_id AND reconciled_at = p_at;
+$$;
+
 GRANT EXECUTE ON FUNCTION nuno_open_purchase_attempt(uuid, text, timestamptz) TO nuno_api;
 GRANT EXECUTE ON FUNCTION nuno_next_purchase_reconcile(timestamptz) TO nuno_api;
+GRANT EXECUTE ON FUNCTION nuno_release_purchase_reconcile(uuid, timestamptz) TO nuno_api;
