@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { createAppleAuth } from "../adapters/apple-auth.ts";
 import { createFakePurchaseSource } from "../adapters/fake-purchase-source.ts";
+import { createLogOperatorAlert } from "../adapters/operator-alert.ts";
 import { openPostgres } from "../adapters/postgres.ts";
 import { createRevenueCatSource } from "../adapters/revenuecat.ts";
 import { createApp } from "../app.ts";
@@ -56,6 +57,7 @@ const app = createApp(db, {
   files: { secret, read: (key) => store.read(key) },
   purchases,
   webhook,
+  alerts: createLogOperatorAlert(),
 });
 serve({ fetch: app.fetch, port });
 console.log(`API 서버: http://localhost:${port}`);

@@ -1,5 +1,6 @@
+import { reportOutcomeOf, reportPayload, type ReportDraft, type ReportOutcome } from "@nuno/safety";
 import { apiRequest } from "../adapters/api-client";
-import { sessionToken } from "./account";
+import { forgetSession, sessionToken } from "./account";
 
 /** 서버 이름을 정하지 않은 사용자의 「차단 목록」 줄 이름. */
 export const UNNAMED_USER = "이름을 정하지 않은 사용자";
@@ -27,4 +28,20 @@ export async function unblockUser(userId: string): Promise<boolean> {
     token,
   });
   return result.ok;
+}
+
+/** 「신고 보내기」: 완성 룩 결과 하나를 신고한다. 가입 전이면 보내지 않고 실패다. */
+export async function sendResultReport(
+  resultId: string,
+  draft: ReportDraft,
+): Promise<ReportOutcome> {
+  const token = await sessionToken();
+  if (!token) return "failed";
+  const result = await apiRequest("/v1/reports", {
+    method: "POST",
+    token,
+    body: { targetKind: "generation_result", targetId: resultId, ...reportPayload(draft) },
+  });
+  if (!result.ok && result.status === 401) await forgetSession();
+  return reportOutcomeOf(result.ok, result.ok ? null : result.error);
 }

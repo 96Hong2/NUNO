@@ -13,6 +13,7 @@ import {
   type OutfitPiece,
   type SampleGarmentKey,
 } from "@nuno/outfit";
+import { EMPTY_REPORT_DRAFT, reportOutcomeMessage, type ReportDraft } from "@nuno/safety";
 import { isPresetTwinKey, type PresetTwinKey } from "@nuno/twin";
 import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -27,6 +28,7 @@ import {
   type JobView,
 } from "../../src/composition/generation";
 import { changeOutfit, loadCoordi } from "../../src/composition/outfit";
+import { sendResultReport } from "../../src/composition/safety";
 import { loadCurrentTwin, switchTwin } from "../../src/composition/twin";
 import { loadClosetImages } from "../../src/composition/wardrobe";
 import { useAppToast } from "../../src/ui/app-toast";
@@ -34,6 +36,7 @@ import { buildCatalog, type CatalogItem } from "../../src/ui/coordi-catalog";
 import { CoordiStage, STAGE_PINK } from "../../src/ui/coordi-stage";
 import { LeaveResultSheet } from "../../src/ui/generate-sheets";
 import { CloseIcon } from "../../src/ui/line-icon";
+import { ReportSheet } from "../../src/ui/report-sheet";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -73,6 +76,9 @@ export default function GenerateJobScreen() {
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportDraft, setReportDraft] = useState<ReportDraft>(EMPTY_REPORT_DRAFT);
+  const [reporting, setReporting] = useState(false);
   const pendingLeave = useRef<(() => void) | null>(null);
   const saved = saveState === "saved";
 
@@ -183,6 +189,21 @@ export default function GenerateJobScreen() {
     setBusy(false);
     setLeaveOpen(false);
     pendingLeave.current?.();
+  };
+
+  const openReport = () => {
+    setReportDraft(EMPTY_REPORT_DRAFT);
+    setReportOpen(true);
+  };
+
+  // 「신고 보내기」: 보냈거나 이미 신고했으면 시트를 닫고 알린다. 보내지 못하면 시트를 둔 채 알린다.
+  const sendReport = async () => {
+    if (reporting || !job?.resultId) return;
+    setReporting(true);
+    const outcome = await sendResultReport(job.resultId, reportDraft);
+    setReporting(false);
+    if (outcome !== "failed") setReportOpen(false);
+    toast.show(reportOutcomeMessage(outcome), undefined, { bottom: TOAST_OVER_PHOTO });
   };
 
   const preview = twinKey ? (
@@ -297,6 +318,17 @@ export default function GenerateJobScreen() {
           <View style={styles.badge}>
             <Text style={styles.badgeLabel}>✦ AI 생성</Text>
           </View>
+          {job.resultId ? (
+            <Pressable
+              role="button"
+              aria-label="신고"
+              hitSlop={10}
+              onPress={openReport}
+              style={styles.reportButton}
+            >
+              <Text style={styles.badgeLabel}>신고</Text>
+            </Pressable>
+          ) : null}
         </View>
         <View style={styles.safetyRow}>
           <View style={styles.safetyPill}>
@@ -351,6 +383,14 @@ export default function GenerateJobScreen() {
         onSave={() => void save(true)}
         onLeave={() => void leave()}
         onClose={() => setLeaveOpen(false)}
+      />
+      <ReportSheet
+        visible={reportOpen}
+        draft={reportDraft}
+        busy={reporting}
+        onChange={setReportDraft}
+        onSend={() => void sendReport()}
+        onClose={() => setReportOpen(false)}
       />
     </View>
   );
@@ -488,6 +528,17 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(21,19,20,0.8)",
   },
   badgeLabel: { color: "#fff", fontSize: 11, fontWeight: "600" },
+  // 사진 오른쪽 위, 「AI 생성」 배지와 같은 높이와 바탕
+  reportButton: {
+    position: "absolute",
+    top: 12,
+    right: 12,
+    height: 24,
+    justifyContent: "center",
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: "rgba(21,19,20,0.8)",
+  },
   safetyRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12 },
   safetyPill: {
     height: 24,

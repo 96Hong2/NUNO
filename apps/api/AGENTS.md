@@ -9,6 +9,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 | `pnpm test:db` (루트) | 로컬 Postgres 를 띄워 역할 설정, 판 옮기기, DB 시험, 덤프 복원 시험을 돈다 |
 | `pnpm db:local` (루트) | 로컬 개발 DB(127.0.0.1:54329, nuno)를 띄우고 역할과 판을 적용한다 |
 | `pnpm --filter api migrate` | `DATABASE_ADMIN_URL`(관리자) 로 판을 옮긴다. API 는 켜질 때 판을 옮기지 않는다 |
+| `pnpm --filter api ops switch <키> on\|off --reason <까닭>` | `DATABASE_ADMIN_URL` 로 붙어 `nuno_ops` 로 기능 스위치를 바꾼다. 기록은 `moderation_events` |
 | `pnpm --filter api trial run <요청 목록.json> <호출 장부.csv> <채점 폴더> --provider fake` | 반증 실험 호출. 모델별 상한(`MODEL_CALL_CAPS`)에 닿으면 멈추고 종료 코드 2. `check`, `report` 는 plan_T6 참고 |
 | `pnpm --filter api start` | `DATABASE_URL`(nuno_api) 로 서버를 띄운다. 포트는 `PORT`, 없으면 8787 |
 | `pnpm --filter api worker` | 작업 worker 를 띄운다. API 와 같은 `DATABASE_URL`, 결과 폴더, 서명 키를 쓴다 |
@@ -21,7 +22,8 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 - import 는 `.ts` 확장자를 붙인다. Node 가 TypeScript 를 그대로 돌리며 확장자 없는 경로를 풀지 못한다.
 - `pg` 같은 서버 SDK 는 `src/adapters/` 에서만 import 한다. 경계 검사(`FEATURE_SDKS`)가 막는다.
 - 서버 DB 판은 `db/migrations/<네 자리 번호>_<이름>.sql` 이다. main 에 머지된 판 파일은 고치지 않고 새 판을 더한다.
-- 역할은 `db/setup.sql` 의 둘(`nuno_owner`, `nuno_api`)이다. 비밀번호는 이 파일에 넣지 않는다. `nuno_api` 에는 판에서 GRANT 로 필요한 만큼만 준다. 골드와 작업 상태는 DB 함수로만 바꾼다(T7).
+- 역할은 `db/setup.sql` 의 셋(`nuno_owner`, `nuno_api`, `nuno_ops`)이다. 비밀번호는 이 파일에 넣지 않는다.
+  `nuno_ops` 는 로그인하지 않고, 운영 명령이 관리 계정으로 붙은 뒤 SET ROLE 로 쓴다. `nuno_api` 에는 판에서 GRANT 로 필요한 만큼만 준다. 골드와 작업 상태는 DB 함수로만 바꾼다(T7).
 - Postgres 확장과 호스팅 업체 전용 기능을 쓰지 않는다. `pg_dump` 로 옮길 수 있어야 한다.
 - 실제 DB 시험은 `src/**/*.db.test.ts` 다. `pnpm test` 는 이 파일을 돌리지 않는다. 목으로 DB 를 대신하지 않는다.
 - 공급사 시한(150초) 같은 시간은 vitest 가짜 타이머로 넘긴다. 이것은 목 금지(시험 규칙)에 걸리지 않는다.
@@ -62,6 +64,8 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   - 앱 전체 본문 상한(`MAX_BODY_BYTES`)은 이 PUT 한 주소만 빼고 건다. 큰 본문을 받는 주소를 더할 때는 같은 자리에서 뺀다.
   - 접수와 worker 는 `nuno_job_uploads` 가 준 그 사용자의 줄만 쓴다. worker 는 해시가 확정 때와 다르면 `input_invalid` 다.
   - `job-in/` 파일은 `/v1/files` 서명 주소로 내보내지 않는다(`signed-url.ts` 의 결과 키 꼴).
+- 숨긴 결과(`generation_results.hidden_at`)는 룩북, 룩 상세, 작업 조회에서 빠지고 저장과 복사가 404 다.
+  결과를 읽는 조회를 더할 때는 같은 조건을 건다. 신고 대상으로는 숨긴 결과도 있는 것으로 본다.
 - 실제 공급사 어댑터는 트윈 기준 사진과 앱의 옷 사진 올리기가 갖춰지기 전에는 worker 에 꽂지 않는다.
 - worker 시험은 가장 오래된 접수 작업부터 선점한다. 그래서 `generation.db.test.ts` 는 다른 시험보다 이른 시각으로 접수한다.
   새 worker 시험은 2021~2029년에서 겹치지 않는 날짜를 맡는다. 2027년은 `upload.db.test.ts` 가 쓴다. 선점이 그 시각으로 상한 지난 앞선 작업을 끝내고 지나간다.

@@ -42,16 +42,19 @@ interface JobRow {
   status: string;
   payment_kind: "trial" | "gold";
   failure_code: string | null;
+  result_id: string | null;
   r2_key: string | null;
   storage_state: string | null;
   delete_due_at: Date | null;
   hold_status: string | null;
   hold_amount: number | null;
+  hidden_at: Date | null;
 }
 
 const JOB_VIEW = `
-  SELECT j.id, j.status, j.payment_kind, j.failure_code, r.r2_key, r.storage_state, r.delete_due_at,
-         h.status AS hold_status, h.amount AS hold_amount
+  SELECT j.id, j.status, j.payment_kind, j.failure_code, r.id AS result_id, r.r2_key,
+         r.storage_state, r.delete_due_at, h.status AS hold_status, h.amount AS hold_amount,
+         r.hidden_at
   FROM generation_jobs j
   LEFT JOIN generation_results r ON r.job_id = j.id
   LEFT JOIN gold_holds h ON h.ref_kind = 'generation_job' AND h.ref_id = j.id
@@ -73,7 +76,8 @@ export function generationRoutes({ db, now, store }: GenerationDeps): Hono<AuthE
   const auth = requireUser(db, now);
 
   async function view(row: JobRow | undefined) {
-    if (!row) return null;
+    // 신고나 계정 삭제 신청으로 숨긴 결과의 작업은 없는 작업과 같다.
+    if (!row || row.hidden_at !== null) return null;
     const at = now();
     // 저장하지 않은 결과는 보관 기한이 지나면 정리 전이라도 주소를 주지 않는다.
     const viewable =
@@ -87,6 +91,8 @@ export function generationRoutes({ db, now, store }: GenerationDeps): Hono<AuthE
       status: row.status,
       paymentKind: row.payment_kind,
       failureCode: row.failure_code,
+      // 「신고하기」 가 대상으로 보내는 결과 ID. 결과가 없거나 주소를 주지 않는 결과면 null 이다.
+      resultId: showResult ? row.result_id : null,
       result: showResult && row.r2_key ? await store.signedUrl(row.r2_key, at, notAfter) : null,
       refund:
         row.hold_status === "released"

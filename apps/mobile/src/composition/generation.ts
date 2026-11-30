@@ -41,6 +41,8 @@ export interface JobView {
   status: string;
   paymentKind: PaymentKind;
   failureCode: string | null;
+  /** 「신고하기」 가 대상으로 보내는 결과 ID. 결과를 볼 수 없으면 null 이다 */
+  resultId: string | null;
   result: { url: string; expiresAt: string } | null;
   refund: { kind: PaymentKind; amount: number } | null;
 }
