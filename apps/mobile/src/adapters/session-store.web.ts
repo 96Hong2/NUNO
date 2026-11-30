@@ -5,6 +5,8 @@ import type { SessionStore } from "./session-store";
 const TOKEN_KEY = "nuno.session-token";
 /** 시험 로그인 subject. 브라우저마다 한 번 만들고 로그아웃해도 남겨 같은 사용자로 다시 들어온다 */
 const DEV_SUBJECT_KEY = "nuno.dev-subject";
+/** 마지막으로 결제 창을 연 시각(ISO). 앱을 켤 때 구매 대조를 부를지 정한다. 로그아웃해도 남긴다 */
+const PURCHASE_ATTEMPT_KEY = "nuno.purchase-attempt-at";
 
 export type { SessionStore };
 
@@ -20,4 +22,6 @@ export const sessionStore: SessionStore = {
     }
     return subject;
   },
+  readPurchaseAttemptAt: () => Promise.resolve(localStorage.getItem(PURCHASE_ATTEMPT_KEY)),
+  writePurchaseAttemptAt: (at) => Promise.resolve(localStorage.setItem(PURCHASE_ATTEMPT_KEY, at)),
 };

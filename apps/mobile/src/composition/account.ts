@@ -39,6 +39,8 @@ export interface AccountState {
   server: boolean;
   /** 서버 주소가 있고 generate_look 스위치가 켜져 있다 */
   generateOn: boolean;
+  /** 서버 주소가 있고 charge_gold 스위치가 켜져 있고 이 빌드에 결제 창이 있다. 거짓이면 충전 버튼을 숨긴다 */
+  chargeOn: boolean;
   signedIn: boolean;
   consent: ConsentState | null;
   gold: GoldSummary | null;
@@ -47,6 +49,7 @@ export interface AccountState {
 const SIGNED_OUT: AccountState = {
   server: false,
   generateOn: false,
+  chargeOn: false,
   signedIn: false,
   consent: null,
   gold: null,
@@ -61,6 +64,11 @@ export function onAccountChange(listener: () => void): () => void {
 
 function accountChanged(): void {
   for (const listener of listeners) listener();
+}
+
+/** 골드나 스위치가 바뀌었다(충전, 복원, 충전 스위치 꺼짐). 계정 값을 들고 있는 화면이 다시 읽는다 */
+export function notifyAccountChanged(): void {
+  accountChanged();
 }
 
 /** 세션 토큰. 없으면 가입 전이다. */
@@ -80,38 +88,52 @@ export async function forgetSession(): Promise<void> {
   accountChanged();
 }
 
-async function generateSwitchOn(): Promise<boolean> {
+interface Switches {
+  generateOn: boolean;
+  chargeOn: boolean;
+}
+
+/** 켜진 기능 스위치. 읽지 못하면 모두 꺼진 것으로 본다 */
+async function loadSwitches(): Promise<Switches> {
   const result = await apiRequest<{ switches: { key: string; enabled: boolean }[] }>(
     "/v1/feature-switches",
   );
-  return (
-    result.ok && result.data.switches.some((row) => row.key === "generate_look" && row.enabled)
-  );
+  const on = (key: string) =>
+    result.ok && result.data.switches.some((row) => row.key === key && row.enabled);
+  return { generateOn: on("generate_look"), chargeOn: on("charge_gold") && hasPurchaseGateway() };
+}
+
+/**
+ * 이 빌드에 결제 창이 있는지. 지금은 웹 개발 빌드의 「시험 결제」 하나다.
+ * 아이폰 결제 어댑터는 iOS 묶음에서 더한다. 그전까지 아이폰 빌드는 충전 버튼을 숨긴다.
+ */
+export function hasPurchaseGateway(): boolean {
+  return canDevSignIn();
 }
 
 /** 「이대로 입히기」 로 룩을 만들어 룩북에 저장할 수 있는지. 무대 단추를 보이는 조건과 같다 */
 export async function canGenerateLooks(): Promise<boolean> {
-  return hasApiServer() && (await generateSwitchOn());
+  return hasApiServer() && (await loadSwitches()).generateOn;
 }
 
 /** 무대 단추, 마이, 설정이 쓰는 계정 값. 서버가 없으면 모두 빈 값이다. */
 export async function loadAccount(): Promise<AccountState> {
   if (!hasApiServer()) return SIGNED_OUT;
   const token = await sessionToken();
-  const switchOn = generateSwitchOn();
-  if (!token) return { ...SIGNED_OUT, server: true, generateOn: await switchOn };
-  const [me, gold, generateOn] = await Promise.all([
+  const switchesLoad = loadSwitches();
+  if (!token) return { ...SIGNED_OUT, server: true, ...(await switchesLoad) };
+  const [me, gold, switches] = await Promise.all([
     apiRequest<{ consent: ConsentState }>("/v1/me", { token }),
     apiRequest<GoldSummary>("/v1/gold", { token }),
-    switchOn,
+    switchesLoad,
   ]);
   if (!me.ok && me.status === 401) {
     await forgetSession();
-    return { ...SIGNED_OUT, server: true, generateOn };
+    return { ...SIGNED_OUT, server: true, ...switches };
   }
   return {
     server: true,
-    generateOn,
+    ...switches,
     signedIn: true,
     consent: me.ok ? me.data.consent : null,
     gold: gold.ok ? gold.data : null,

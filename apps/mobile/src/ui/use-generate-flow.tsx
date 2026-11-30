@@ -1,6 +1,7 @@
 import {
   consentNeeded,
   freeLooksNow,
+  LOOK_PRICE_GOLD,
   nextAfterRejection,
   SIGNUP_TRIAL_COUNT,
   stageButtonNote,
@@ -28,6 +29,7 @@ import {
 import { useAppToast } from "./app-toast";
 import type { CatalogItem } from "./coordi-catalog";
 import { GENERATE_CHERRY, JoinSheet, MakeLookSheet } from "./generate-sheets";
+import { useGoldCharge } from "./gold-charge";
 
 const INK = "#151314";
 
@@ -74,6 +76,7 @@ export function useGenerateFlow(
   const [sheet, setSheet] = useState<FlowSheet>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  const charge = useGoldCharge();
 
   const [unsavedJob, setUnsavedJob] = useState<string | null>(null);
   const [runningJob, setRunningJob] = useState<string | null>(null);
@@ -219,6 +222,22 @@ export function useGenerateFlow(
       }
     });
 
+  // 골드 부족 상태의 「골드 충전」: 시트를 닫고 충전 시트를 연다. 충전이 끝나거나 닫으면
+  // 계정 값을 다시 읽어 같은 「완성 룩 만들기」 시트를 연다. 골드가 들어왔으면 시트는 골드 상태다.
+  const openCharge = () => {
+    const balance = account?.gold?.balance ?? 0;
+    setSheet(null);
+    charge.open({
+      need: LOOK_PRICE_GOLD - balance,
+      onEnd: (end) => {
+        if (end.kind === "signedOut") return;
+        void reload().then((state) => {
+          if (state.signedIn && state.gold) setSheet("make");
+        });
+      },
+    });
+  };
+
   const freeLooks = account ? freeLooksOf(account) : 0;
   const visible = Boolean(account?.server && account.generateOn);
   // 가입 전에는 가입하면 받을 무료 장 수, 가입 뒤 골드를 못 읽었으면 글자를 비운다.
@@ -252,8 +271,10 @@ export function useGenerateFlow(
         balance={account?.gold?.balance ?? 0}
         busy={busy}
         onMake={submit}
+        onCharge={account?.chargeOn ? openCharge : undefined}
         onClose={() => setSheet(null)}
       />
+      {charge.sheets}
     </>
   );
 

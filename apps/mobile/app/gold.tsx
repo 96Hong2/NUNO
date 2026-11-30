@@ -1,26 +1,31 @@
-import { goldAmountLabel, goldWonLabel, ledgerDateLabel } from "@nuno/generation";
+import { goldAmountLabel, goldWonLabel, ledgerDateLabel, WITHDRAWAL_NOTICE } from "@nuno/generation";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { loadAccount, type GoldSummary } from "../src/composition/account";
+import { loadAccount, onAccountChange, type GoldSummary } from "../src/composition/account";
+import { useGoldCharge } from "../src/ui/gold-charge";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
 
-// 「내 골드」: 잔액, 원화 값, 사용 내역. 충전 단추는 충전이 생기면 단다.
+// 「내 골드」: 잔액, 원화 값, 「충전하기」, 사용 내역, 원화 값과 청약철회 안내.
+// 「충전하기」 는 충전 스위치가 꺼지면 숨긴다. 충전이 끝나면 잔액과 내역을 다시 읽는다.
 export default function GoldScreen() {
   const router = useRouter();
   const [gold, setGold] = useState<GoldSummary | null>(null);
+  const [chargeOn, setChargeOn] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const charge = useGoldCharge();
 
-  useFocusEffect(
-    useCallback(() => {
-      void loadAccount().then((state) => {
-        setGold(state.gold);
-        setLoaded(true);
-      });
-    }, []),
-  );
+  const reload = useCallback(() => {
+    void loadAccount().then((state) => {
+      setGold(state.gold);
+      setChargeOn(state.chargeOn);
+      setLoaded(true);
+    });
+  }, []);
+  useFocusEffect(reload);
+  useEffect(() => onAccountChange(reload), [reload]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/my"));
 
@@ -41,6 +46,11 @@ export default function GoldScreen() {
               <Text style={styles.balance}>{gold.balance}골드</Text>
               <Text style={styles.won}>{goldWonLabel(gold.balance)}</Text>
             </View>
+            {chargeOn ? (
+              <Pressable role="button" onPress={() => charge.open()} style={styles.charge}>
+                <Text style={styles.chargeLabel}>충전하기</Text>
+              </Pressable>
+            ) : null}
             <Text role="heading" aria-level={2} style={styles.section}>
               사용 내역
             </Text>
@@ -59,12 +69,13 @@ export default function GoldScreen() {
                 ))
               )}
             </View>
-            <Text style={styles.foot}>1골드는 100원이에요</Text>
+            <Text style={styles.foot}>{`1골드는 100원이에요. ${WITHDRAWAL_NOTICE}`}</Text>
           </>
         ) : loaded ? (
           <Text style={styles.empty}>골드를 불러오지 못했어요</Text>
         ) : null}
       </ScrollView>
+      {charge.sheets}
     </View>
   );
 }
@@ -75,10 +86,19 @@ const styles = StyleSheet.create({
   backIcon: { fontSize: 28, color: INK },
   body: { paddingHorizontal: 20, paddingBottom: 40, gap: 8 },
   title: { fontSize: 26, fontWeight: "800", color: INK, marginTop: 8 },
-  balanceBlock: { marginTop: 20, marginBottom: 28, gap: 4 },
+  balanceBlock: { marginTop: 20, gap: 4 },
+  charge: {
+    alignItems: "center",
+    justifyContent: "center",
+    height: 48,
+    marginTop: 12,
+    borderRadius: 12,
+    backgroundColor: INK,
+  },
+  chargeLabel: { color: "#fff", fontSize: 15, fontWeight: "700" },
   balance: { fontSize: 38, fontWeight: "800", color: INK },
   won: { fontSize: 14, color: SUB },
-  section: { fontSize: 17, fontWeight: "800", color: INK, marginBottom: 4 },
+  section: { fontSize: 17, fontWeight: "800", color: INK, marginTop: 28, marginBottom: 4 },
   row: {
     flexDirection: "row",
     alignItems: "center",

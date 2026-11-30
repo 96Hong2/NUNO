@@ -1,3 +1,4 @@
+import { chargeContinueLabel } from "@nuno/generation";
 import {
   closetFullTitle,
   closetSlotOfferView,
@@ -18,6 +19,7 @@ import {
 } from "../composition/wardrobe";
 import { useAppToast } from "./app-toast";
 import { GENERATE_CHERRY, JoinSheet } from "./generate-sheets";
+import { useGoldCharge } from "./gold-charge";
 import { OverlaySheet } from "./overlay-sheet";
 
 const INK = "#151314";
@@ -45,7 +47,8 @@ export function useClosetSlotLimit(): number {
 type Step =
   | { kind: "full"; used: number; limit: number }
   | { kind: "join" }
-  | { kind: "offer"; balance: number }
+  | { kind: "offer"; balance: number; chargeOn: boolean }
+  | { kind: "charging" }
   | null;
 
 interface Pending {
@@ -78,6 +81,7 @@ export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): Clo
   // 그래서 앞 요청이 실제로는 처리됐어도 골드를 두 번 쓰지 않는다. 답(성공, 부족, 다른 계정 ID)을 받으면 버린다.
   const requestId = useRef<string | null>(null);
   const { onNotice } = options;
+  const charge = useGoldCharge();
 
   const run = async (task: () => Promise<void>) => {
     if (busyRef.current) return;
@@ -132,7 +136,7 @@ export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): Clo
       fail(GOLD_UNREAD);
       return;
     }
-    setStep({ kind: "offer", balance: account.gold.balance });
+    setStep({ kind: "offer", balance: account.gold.balance, chargeOn: account.chargeOn });
   };
 
   const addSlots = () =>
@@ -171,7 +175,7 @@ export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): Clo
         const account = await loadAccount();
         if (!account.gold) fail(GOLD_UNREAD);
         else if (closetSlotOfferView(account.gold.balance).kind === "buy") fail(BUY_FAILED);
-        else setStep({ kind: "offer", balance: account.gold.balance });
+        else setStep({ kind: "offer", balance: account.gold.balance, chargeOn: account.chargeOn });
         return;
       }
       if (result.kind === "signedOut") {
@@ -180,6 +184,31 @@ export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): Clo
       }
       fail(BUY_FAILED);
     });
+
+  // 「N골드 충전하고 계속하기」: 충전이 끝나면 칸 추가를 이어 간다. 결제 없이 닫으면 「옷장 칸 추가」 로 돌아온다.
+  // 취소, 늦어짐, 실패는 칸 시트를 닫고 충전 알림을 보인다(이 Modal 이 열려 있으면 알림이 가려진다).
+  const chargeAndContinue = (need: number) => {
+    setStep({ kind: "charging" });
+    charge.open({
+      need,
+      onEnd: (end) => {
+        if (end.kind === "charged") {
+          buy();
+          return false;
+        }
+        if (end.kind === "closed") {
+          void loadAccount().then((account) => {
+            if (account.gold) {
+              setStep({ kind: "offer", balance: account.gold.balance, chargeOn: account.chargeOn });
+            } else fail(GOLD_UNREAD);
+          });
+          return;
+        }
+        close();
+        onNotice?.();
+      },
+    });
+  };
 
   const sheets = (
     <Modal
@@ -208,8 +237,15 @@ export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): Clo
           onClose={close}
         />
         {step?.kind === "offer" ? (
-          <ClosetSlotOfferSheet balance={step.balance} busy={busy} onBuy={buy} onClose={close} />
+          <ClosetSlotOfferSheet
+            balance={step.balance}
+            busy={busy}
+            onBuy={buy}
+            onCharge={step.chargeOn ? chargeAndContinue : undefined}
+            onClose={close}
+          />
         ) : null}
+        {charge.sheets}
       </View>
     </Modal>
   );
@@ -252,16 +288,21 @@ function ClosetFullSheet({
   );
 }
 
-/** 「옷장 칸 추가」. 골드가 모자라면 버튼 대신 「필요한 골드」, 「내 골드」, 「부족한 골드」 표다 */
+/**
+ * 「옷장 칸 추가」. 골드가 모자라면 「필요한 골드」, 「내 골드」, 「부족한 골드」 표와 「N골드 충전하고 계속하기」 다.
+ * onCharge 가 없으면(충전 스위치 꺼짐) 표만 보인다.
+ */
 function ClosetSlotOfferSheet({
   balance,
   busy,
   onBuy,
+  onCharge,
   onClose,
 }: {
   balance: number;
   busy: boolean;
   onBuy: () => void;
+  onCharge?: (need: number) => void;
   onClose: () => void;
 }) {
   const view = closetSlotOfferView(balance);
@@ -287,6 +328,18 @@ function ClosetSlotOfferSheet({
           style={[styles.primary, styles.cherryFill, busy && styles.busy]}
         >
           <Text style={styles.primaryLabel}>{view.button}</Text>
+        </Pressable>
+      ) : null}
+      {view.kind === "short" && onCharge ? (
+        <Pressable
+          role="button"
+          disabled={busy}
+          onPress={() => onCharge(CLOSET_SLOT_PRICE_GOLD - balance)}
+          style={[styles.primary, styles.inkFill, busy && styles.busy]}
+        >
+          <Text style={styles.primaryLabel}>
+            {chargeContinueLabel(CLOSET_SLOT_PRICE_GOLD - balance)}
+          </Text>
         </Pressable>
       ) : null}
     </OverlaySheet>

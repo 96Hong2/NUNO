@@ -207,7 +207,12 @@ test("무료 장을 다 쓰면 「1장 4골드」 와 골드 상태 시트, 골�
   await page.getByRole("tab", { name: "마이" }).click();
   await page.getByRole("button", { name: "내 골드 20골드" }).click();
   const wallet = page.getByTestId("gold-screen");
-  await expect(wallet.getByText("1골드는 100원이에요", { exact: true })).toBeVisible();
+  await expect(
+    wallet.getByText(
+      "1골드는 100원이에요. 쓰지 않은 골드는 결제 후 7일 안에 청약철회할 수 있어요",
+      { exact: true },
+    ),
+  ).toBeVisible();
   await expectNone(wallet, ["돌려드려요"]);
 });
 
