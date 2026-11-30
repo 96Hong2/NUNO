@@ -1,10 +1,10 @@
 import { serve } from "@hono/node-server";
-import { createAppleAuth } from "../adapters/apple-auth.ts";
 import { createFakePurchaseSource } from "../adapters/fake-purchase-source.ts";
 import { createLogOperatorAlert } from "../adapters/operator-alert.ts";
 import { openPostgres } from "../adapters/postgres.ts";
 import { createRevenueCatSource } from "../adapters/revenuecat.ts";
 import { createApp } from "../app.ts";
+import { appleFromEnv } from "./apple.ts";
 import { openLocalResults } from "./local-results.ts";
 
 // API 서버 시작점. DATABASE_URL 은 nuno_api 접속 주소다(비밀번호 포함, 저장소에 두지 않는다).
@@ -14,17 +14,7 @@ if (!url) throw new Error("DATABASE_URL 이 없다. nuno_api 접속 주소를 �
 const port = Number(env.PORT ?? 8787);
 
 // Apple 설정이 하나라도 빠지면 Apple 로그인 주소는 503 을 낸다.
-const {
-  APPLE_BUNDLE_ID: bundleId,
-  APPLE_TEAM_ID: teamId,
-  APPLE_KEY_ID: keyId,
-  APPLE_PRIVATE_KEY: privateKey,
-  APPLE_TOKEN_ENC_KEY: tokenEncryptionKey,
-} = env;
-const apple =
-  bundleId && teamId && keyId && privateKey && tokenEncryptionKey
-    ? createAppleAuth({ bundleId, teamId, keyId, privateKey, tokenEncryptionKey })
-    : null;
+const apple = appleFromEnv(env);
 
 const devRoutes = env.NUNO_DEV_ROUTES === "1";
 const webOrigins = (env.NUNO_WEB_ORIGINS ?? "")

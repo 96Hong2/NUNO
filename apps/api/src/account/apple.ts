@@ -15,11 +15,17 @@ export type IdentityCheck =
       reason: "malformed" | "unknown_key" | "bad_signature" | "bad_claims" | "expired" | "nonce";
     };
 
+/** 계정 삭제 때 Apple 에 refresh token 철회를 보낸다. 실패하면 던진다. */
+export interface AppleTokenRevoker {
+  /** encrypted 는 `exchangeAuthorizationCode` 가 낸 암호문이다. */
+  revokeRefreshToken(encrypted: string, now: Date): Promise<void>;
+}
+
 /**
  * 서버가 Apple 로그인에 쓰는 바깥 일. 구현은 `adapters/apple-auth.ts` 다.
  * 설정 환경 변수가 없으면 composition 이 이 값을 넘기지 않고, 주소는 503 을 낸다.
  */
-export interface AppleAuth {
+export interface AppleAuth extends AppleTokenRevoker {
   /** 신원 토큰을 Apple 공개 키로 확인한다. rawNonce 는 앱이 보낸 nonce 원문이다. */
   verifyIdentityToken(identityToken: string, rawNonce: string, now: Date): Promise<IdentityCheck>;
   /** 인가 코드를 refresh token 으로 바꿔 암호화한 글을 낸다. */

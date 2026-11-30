@@ -34,6 +34,7 @@ export interface ClaimedJob {
  */
 const START_REFUSALS: ReadonlySet<string> = new Set([
   "account_inactive",
+  "account_deletion",
   "consent_withdrawn",
   "provider_changed",
   "consent_outdated",
