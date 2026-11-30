@@ -280,3 +280,59 @@ test("삭제 기한 안에 다시 로그인하면 「계정 삭제를 취소했�
   await shot(page, "d24-account-deleted-login");
   expect(await stored(page, TOKEN_KEY)).toBeNull();
 });
+
+test("신청 응답을 잃으면 임시 기록이 남고, 다시 누를 때 로그아웃돼도 7일 뒤 「계정 삭제가 끝났어요」 가 뜬다", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await signInNewAccount(page);
+  await openAccountDeletion(page);
+
+  // 서버는 신청을 받지만 앱은 응답을 받지 못한다.
+  await page.route("**/v1/account/deletion-request", async (route) => {
+    await route.fetch();
+    await route.abort("failed");
+  });
+  await page.getByRole("button", { name: "계정 삭제 신청" }).click();
+  const confirm = page.getByRole("dialog", { name: "계정 삭제를 신청할까요?" });
+  await confirm.getByRole("button", { name: "계정 삭제 신청" }).click();
+  await expect(toast(page)).toContainText(
+    "계정 삭제를 신청하지 못했어요. 잠시 후 다시 시도해 주세요",
+  );
+  const provisional = JSON.parse((await stored(page, RECORD_KEY)) ?? "null") as {
+    confirmed: boolean;
+  } | null;
+  expect(provisional?.confirmed).toBe(false);
+  await page.unroute("**/v1/account/deletion-request");
+
+  // 앞 신청이 세션을 철회해 이번에는 401 이다. 기록을 남긴 채 로그아웃된 마이로 간다.
+  await confirm.getByRole("button", { name: "계정 삭제 신청" }).click();
+  await expect(toast(page)).toContainText(
+    "로그아웃됐어요. 계정 삭제 신청이 이미 접수됐을 수 있어요",
+  );
+  await expect(page.getByRole("tab", { name: "마이" })).toHaveAttribute("aria-selected", "true");
+  expect(await stored(page, TOKEN_KEY)).toBeNull();
+  await shot(page, "d24-request-signed-out");
+
+  await reopenAfterDue(page);
+  await expect(doneSheet(page)).toBeVisible();
+});
+
+test("앱을 다시 설치하기 전 설치가 적은 신청 기록은 기한이 지나도 시트를 띄우지 않고 조용히 지운다", async ({
+  page,
+}) => {
+  await signInNewAccount(page);
+  await openAccountDeletion(page);
+  await requestDeletion(page);
+  // 키체인에 남은 앞 설치의 기록을 흉내 내어 설치 표지만 바꾼다.
+  await page.evaluate((key) => {
+    const record = JSON.parse(localStorage.getItem(key) ?? "{}") as { installMarker: number };
+    record.installMarker += 1;
+    localStorage.setItem(key, JSON.stringify(record));
+  }, RECORD_KEY);
+
+  await reopenAfterDue(page);
+  await expect(page.getByRole("tab", { name: "홈" })).toBeVisible();
+  await expect.poll(() => stored(page, RECORD_KEY)).toBeNull();
+  await expect(doneSheet(page)).toHaveCount(0);
+});

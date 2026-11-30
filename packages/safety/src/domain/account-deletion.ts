@@ -40,20 +40,45 @@ export function deletionNoticeRows(
   return rows;
 }
 
-/** 신청에 성공하면 기기 세션 저장소에 적는 기록. 두 값 모두 ISO 시각이다. */
+/** 서버가 신청 기한을 두는 날 수. 서버 응답을 받기 전 임시 기한에 쓴다. */
+export const DELETION_GRACE_DAYS = 7;
+
+/**
+ * 기기 세션 저장소에 적는 신청 기록. 시각은 ISO 글이다.
+ * `installMarker` 는 기록을 적은 설치의 표지다. iOS 키체인은 앱을 지워도 남아, 다시 설치한 빈 앱이
+ * 앞 설치의 기록을 읽지 않게 표지가 다르면 버린다.
+ * `confirmed` 는 서버 응답으로 기한을 받았는지다. 응답을 받기 전에는 지금 + 7일을 임시 기한으로 적는다.
+ */
 export interface DeletionRecord {
   requestedAt: string;
   dueAt: string;
+  installMarker: number;
+  confirmed: boolean;
+}
+
+/** 「계정 삭제 신청」 을 보내기 직전에 적는 임시 기록 */
+export function provisionalDeletionRecord(now: Date, installMarker: number): DeletionRecord {
+  return {
+    requestedAt: now.toISOString(),
+    dueAt: new Date(now.getTime() + DELETION_GRACE_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+    installMarker,
+    confirmed: false,
+  };
 }
 
 export function serializeDeletionRecord(record: DeletionRecord): string {
-  return JSON.stringify({ requestedAt: record.requestedAt, dueAt: record.dueAt });
+  return JSON.stringify({
+    requestedAt: record.requestedAt,
+    dueAt: record.dueAt,
+    installMarker: record.installMarker,
+    confirmed: record.confirmed,
+  });
 }
 
 const validTime = (value: unknown): value is string =>
   typeof value === "string" && !Number.isNaN(Date.parse(value));
 
-/** 저장한 글을 기록으로 읽는다. 없거나 깨졌으면 null 이다. */
+/** 저장한 글을 기록으로 읽는다. 없거나 깨졌거나 설치 표지가 없으면 null 이다. */
 export function parseDeletionRecord(text: string | null): DeletionRecord | null {
   if (!text) return null;
   let value: unknown;
@@ -63,14 +88,51 @@ export function parseDeletionRecord(text: string | null): DeletionRecord | null 
     return null;
   }
   if (typeof value !== "object" || value === null) return null;
-  const { requestedAt, dueAt } = value as Record<string, unknown>;
+  const { requestedAt, dueAt, installMarker, confirmed } = value as Record<string, unknown>;
   if (!validTime(requestedAt) || !validTime(dueAt)) return null;
-  return { requestedAt, dueAt };
+  if (typeof installMarker !== "number" || !Number.isInteger(installMarker)) return null;
+  if (typeof confirmed !== "boolean") return null;
+  return { requestedAt, dueAt, installMarker, confirmed };
 }
 
 /** 기한이 지나 서버가 계정을 지웠을 때다. 기한 시각과 같으면 지난 것으로 본다. 서버 확정 조건과 같다. */
 export function isDeletionFinished(record: DeletionRecord, now: Date): boolean {
   return now.getTime() >= Date.parse(record.dueAt);
+}
+
+/**
+ * 앱을 열 때 저장된 신청 기록을 어떻게 할지.
+ * - `none`: 기록이 없다.
+ * - `discard`: 깨졌거나 다른 설치가 적은 기록이라 조용히 지운다.
+ * - `waiting`: 기한 전이다. 그대로 둔다.
+ * - `finished`: 기한이 지났다. 온보딩을 마친 상태면 「계정 삭제가 끝났어요」 를 띄운다.
+ */
+export type DeletionRecordState = "none" | "discard" | "waiting" | "finished";
+
+export function deletionRecordState(
+  text: string | null,
+  installMarker: number,
+  now: Date,
+): DeletionRecordState {
+  if (!text) return "none";
+  const record = parseDeletionRecord(text);
+  if (record === null || record.installMarker !== installMarker) return "discard";
+  return isDeletionFinished(record, now) ? "finished" : "waiting";
+}
+
+/** 「계정 삭제 신청」 결과. `signedOut` 은 서버가 토큰을 받지 않은 때(401)다. 앞 신청이 이미 세션을 철회했을 수 있다. */
+export type DeletionRequestOutcome = "requested" | "signedOut" | "failed";
+
+/** 「계정 삭제 신청」 뒤 띄울 알림 */
+export function deletionRequestNotice(outcome: DeletionRequestOutcome): string {
+  switch (outcome) {
+    case "requested":
+      return "계정 삭제를 신청했어요";
+    case "signedOut":
+      return "로그아웃됐어요. 계정 삭제 신청이 이미 접수됐을 수 있어요";
+    case "failed":
+      return "계정 삭제를 신청하지 못했어요. 잠시 후 다시 시도해 주세요";
+  }
 }
 
 /** 시험 로그인(앞으로 Apple 로그인)의 결과 */

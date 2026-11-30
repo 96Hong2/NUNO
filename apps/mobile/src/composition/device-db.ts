@@ -1,4 +1,9 @@
-import { resetDeviceDb, runMigrations, type SqlDatabase } from "@nuno/device-db";
+import {
+  ensureInstallMarker,
+  resetDeviceDb,
+  runMigrations,
+  type SqlDatabase,
+} from "@nuno/device-db";
 import { EXPO_SQLITE_ADAPTER_NAME, openExpoSqliteDatabase } from "../adapters/expo-sqlite";
 import { MIGRATIONS, VERSION_TABLE } from "./migrations";
 
@@ -41,4 +46,20 @@ export function getDeviceDb(): Promise<DeviceDb> {
 export async function resetDeviceStorage(): Promise<void> {
   const { db } = await getDeviceDb();
   await resetDeviceDb(db, MIGRATIONS, { versionTable: VERSION_TABLE });
+}
+
+let installMarker: Promise<number> | undefined;
+
+/**
+ * 이 설치의 표지. 처음 부를 때 기기 DB 에 난수를 적고, 다음부터는 그 값을 읽는다.
+ * 계정 삭제 신청 기록에 함께 적어, 앱을 다시 설치한 뒤 남은 기록을 가려낸다.
+ */
+export function deviceInstallMarker(): Promise<number> {
+  installMarker ??= getDeviceDb()
+    .then(({ db }) => ensureInstallMarker(db, 1 + Math.floor(Math.random() * 0x7ffffffe)))
+    .catch((error: unknown) => {
+      installMarker = undefined;
+      throw error;
+    });
+  return installMarker;
 }

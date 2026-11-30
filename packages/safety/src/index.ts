@@ -11,12 +11,22 @@ export {
 } from "./domain";
 export type { ReportDraft, ReportOutcome, ReportReason, ReportReasonOption } from "./domain";
 export {
+  DELETION_GRACE_DAYS,
   DELETION_NOTE,
   deletionNoticeRows,
+  deletionRecordState,
+  deletionRequestNotice,
   isDeletionFinished,
   isSignedIn,
   parseDeletionRecord,
+  provisionalDeletionRecord,
   serializeDeletionRecord,
   signInNotice,
 } from "./domain";
-export type { DeletionNoticeRow, DeletionRecord, SignInOutcome } from "./domain";
+export type {
+  DeletionNoticeRow,
+  DeletionRecord,
+  DeletionRecordState,
+  DeletionRequestOutcome,
+  SignInOutcome,
+} from "./domain";

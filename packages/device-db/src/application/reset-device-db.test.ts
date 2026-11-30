@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { Migration } from "../domain";
 import { openNodeSqliteDatabase, type NodeSqliteDatabase } from "../testing";
-import { resetDeviceDb } from "./reset-device-db";
+import { ensureInstallMarker, resetDeviceDb } from "./reset-device-db";
 import { runMigrations } from "./run-migrations";
 
 // 시험 안에서만 쓰는 가짜 판. 1 은 첫 행을 넣는 표, 2 는 3 의 표를 가리키는 자식 표, 3 은 부모 표다.
@@ -105,5 +105,45 @@ describe("resetDeviceDb", () => {
     expect(await db.all("SELECT shelf_id, n FROM shelf_counts")).toEqual([
       { shelf_id: "s2", n: 1 },
     ]);
+  });
+});
+
+describe("resetDeviceDb 가 지운 내용", () => {
+  it("비운 뒤 DB 파일에 빈 쪽이 남지 않고 secure_delete 는 원래 값으로 돌아간다", async () => {
+    db = await filledDb();
+    // 지우기 전에 빈 쪽이 생길 만큼 행을 넣고 지운다.
+    for (let index = 0; index < 200; index += 1) {
+      await db.run("INSERT INTO dev_probe (k) VALUES (?)", [`k${index}-${"x".repeat(200)}`]);
+    }
+    await db.run("DELETE FROM dev_probe WHERE k <> 'a'");
+    const freeBefore = await db.get<{ freelist_count: number }>("PRAGMA freelist_count");
+    expect(freeBefore?.freelist_count).toBeGreaterThan(0);
+
+    await resetDeviceDb(db, MIGRATIONS, options);
+
+    expect(await db.get("PRAGMA freelist_count")).toEqual({ freelist_count: 0 });
+    expect(await db.get("PRAGMA secure_delete")).toEqual({ secure_delete: 0 });
+  });
+});
+
+describe("ensureInstallMarker", () => {
+  it("비어 있으면 후보를 적고, 다음부터는 처음 적은 값을 준다", async () => {
+    db = openNodeSqliteDatabase();
+    expect(await ensureInstallMarker(db, 4242)).toBe(4242);
+    expect(await ensureInstallMarker(db, 7)).toBe(4242);
+  });
+
+  it("기기 DB 를 초기화해도 같은 설치의 표지는 그대로다", async () => {
+    db = await filledDb();
+    await ensureInstallMarker(db, 99);
+    await resetDeviceDb(db, MIGRATIONS, options);
+    expect(await ensureInstallMarker(db, 5)).toBe(99);
+  });
+
+  it("범위 밖 후보는 받지 않는다", async () => {
+    db = openNodeSqliteDatabase();
+    for (const candidate of [0, -1, 1.5, 0x80000000]) {
+      await expect(ensureInstallMarker(db, candidate)).rejects.toThrow(RangeError);
+    }
   });
 });

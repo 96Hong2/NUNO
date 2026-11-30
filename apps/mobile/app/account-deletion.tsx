@@ -1,4 +1,10 @@
-import { DELETION_NOTE, deletionNoticeRows, type DeletionNoticeRow } from "@nuno/safety";
+import {
+  DELETION_NOTE,
+  deletionNoticeRows,
+  deletionRequestNotice,
+  type DeletionNoticeRow,
+  type DeletionRequestOutcome,
+} from "@nuno/safety";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -44,22 +50,23 @@ export default function AccountDeletionScreen() {
   const request = async () => {
     if (busy) return;
     setBusy(true);
-    let done: boolean;
+    let outcome: DeletionRequestOutcome;
     try {
-      done = await requestAccountDeletion();
+      outcome = await requestAccountDeletion();
     } catch {
-      done = false;
+      outcome = "failed";
     } finally {
       setBusy(false);
     }
-    if (!done) {
-      toast.show("계정 삭제를 신청하지 못했어요. 잠시 후 다시 시도해 주세요");
+    if (outcome === "failed") {
+      toast.show(deletionRequestNotice(outcome));
       return;
     }
+    // 신청했거나(requested) 서버가 토큰을 받지 않아(signedOut) 로그아웃된 마이로 간다.
     setConfirming(false);
     if (router.canDismiss()) router.dismissAll();
     router.navigate("/my");
-    toast.show("계정 삭제를 신청했어요");
+    toast.show(deletionRequestNotice(outcome));
   };
 
   return (

@@ -2,9 +2,12 @@ import { fixedClock } from "@nuno/clock/testing";
 import { describe, expect, it } from "vitest";
 import {
   deletionNoticeRows,
+  deletionRecordState,
+  deletionRequestNotice,
   isDeletionFinished,
   isSignedIn,
   parseDeletionRecord,
+  provisionalDeletionRecord,
   serializeDeletionRecord,
   signInNotice,
 } from "./account-deletion";
@@ -14,7 +17,8 @@ import {
 
 const REQUESTED_AT = "2026-12-01T03:00:00.000Z";
 const DUE_AT = "2026-12-08T03:00:00.000Z";
-const record = { requestedAt: REQUESTED_AT, dueAt: DUE_AT };
+const MARKER = 4242;
+const record = { requestedAt: REQUESTED_AT, dueAt: DUE_AT, installMarker: MARKER, confirmed: true };
 
 describe("deletionNoticeRows", () => {
   it("유상 잔액과 보관 기간이 있으면 줄 넷을 이 순서로 보인다", () => {
@@ -65,6 +69,10 @@ describe("계정 삭제 신청 기록", () => {
       JSON.stringify({ requestedAt: REQUESTED_AT }),
       JSON.stringify({ requestedAt: REQUESTED_AT, dueAt: "다음 주" }),
       JSON.stringify({ requestedAt: 1, dueAt: DUE_AT }),
+      // 설치 표지가 없는 기록은 어느 설치가 적었는지 알 수 없다.
+      JSON.stringify({ requestedAt: REQUESTED_AT, dueAt: DUE_AT, confirmed: true }),
+      JSON.stringify({ ...record, installMarker: "4242" }),
+      JSON.stringify({ ...record, confirmed: undefined }),
     ]) {
       expect(parseDeletionRecord(text)).toBeNull();
     }
@@ -97,5 +105,46 @@ describe("로그인 결과 알림", () => {
     expect(isSignedIn("signedIn")).toBe(true);
     expect(signInNotice("signedIn")).toBeNull();
     expect(isSignedIn("failed")).toBe(false);
+  });
+});
+
+describe("앱을 열 때 신청 기록 판정", () => {
+  const at = (iso: string, offsetMs = 0) => fixedClock(new Date(Date.parse(iso) + offsetMs)).now();
+  const text = serializeDeletionRecord(record);
+
+  it("같은 설치가 적은 기록은 기한 전에는 waiting, 기한부터 finished 다", () => {
+    expect(deletionRecordState(text, MARKER, at(DUE_AT, -1))).toBe("waiting");
+    expect(deletionRecordState(text, MARKER, at(DUE_AT))).toBe("finished");
+  });
+
+  it("다른 설치가 적었거나 깨진 기록은 기한이 지나도 discard 다", () => {
+    expect(deletionRecordState(text, MARKER + 1, at(DUE_AT, 60_000))).toBe("discard");
+    expect(deletionRecordState("{", MARKER, at(DUE_AT, 60_000))).toBe("discard");
+  });
+
+  it("기록이 없으면 none 이다", () => {
+    expect(deletionRecordState(null, MARKER, at(DUE_AT))).toBe("none");
+  });
+
+  it("신청을 보내기 전 임시 기록은 지금 + 7일을 기한으로 적고 서버 응답 전으로 표시한다", () => {
+    const now = at(REQUESTED_AT);
+    expect(provisionalDeletionRecord(now, MARKER)).toEqual({
+      requestedAt: REQUESTED_AT,
+      dueAt: DUE_AT,
+      installMarker: MARKER,
+      confirmed: false,
+    });
+  });
+});
+
+describe("계정 삭제 신청 결과 알림", () => {
+  it("성공, 토큰 거절(401), 그 밖의 실패를 서로 다른 문구로 알린다", () => {
+    expect(deletionRequestNotice("requested")).toBe("계정 삭제를 신청했어요");
+    expect(deletionRequestNotice("signedOut")).toBe(
+      "로그아웃됐어요. 계정 삭제 신청이 이미 접수됐을 수 있어요",
+    );
+    expect(deletionRequestNotice("failed")).toBe(
+      "계정 삭제를 신청하지 못했어요. 잠시 후 다시 시도해 주세요",
+    );
   });
 });

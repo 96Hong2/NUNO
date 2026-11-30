@@ -62,8 +62,8 @@ export default function RootLayout() {
                   <Stack.Screen name="index" options={{ headerShown: false }} />
                   <Stack.Screen name="dev/storage" options={{ title: "저장소 보기" }} />
                 </Stack>
-                {/* 앱을 열 때 계정 삭제 기한이 지났으면 「계정 삭제가 끝났어요」 를 한 번 띄운다. */}
-                <DeletionDoneSheet />
+                {/* 온보딩을 마친 상태에서 앱을 열 때 계정 삭제 기한이 지났으면 「계정 삭제가 끝났어요」 를 한 번 띄운다. */}
+                {done ? <DeletionDoneSheet /> : null}
               </>
             );
           }}
