@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
-import { API_URL } from "./server-looks";
+import { API_URL, signInWithGold } from "./server-looks";
 
 // 사용 이벤트. 기대값은 개발 계획 확인 항목 S7-12 「가입 전에는 이벤트 요청이 서버로 가지 않는다.
 // 가입하면 기기의 이벤트가 한 번만 올라간다」 와 「앱 열기 이벤트는 하루에 한 번만 기록한다」 다.
@@ -105,6 +105,12 @@ test("S7-12: 가입 전에는 이벤트 요청이 서버로 가지 않고, 가�
   const firstIds = first.map((event) => event.id);
   await expect.poll(() => serverRows(firstIds)).toBe(before);
   expect(userRows(userId)).toBe(serverRows(firstIds, userId));
+  // 이 시험이 가입 전에 새로 만든 두 줄(코디 저장, 첫 코디 저장)은 가입한 계정의 행이다.
+  const madeHere = first
+    .filter((event) => event.name === "outfit_saved" || event.name === "first_outfit_saved")
+    .map((event) => event.id);
+  expect(madeHere).toHaveLength(2);
+  expect(serverRows(madeHere, userId)).toBe(2);
   expect(names).toEqual(
     expect.arrayContaining(["app_opened", "outfit_saved", "first_outfit_saved"]),
   );
@@ -128,4 +134,55 @@ test("S7-12: 가입 전에는 이벤트 요청이 서버로 가지 않고, 가�
   console.log(
     `가입 전 기기 이벤트 ${before}건, 올린 요청 ${posts.length}번: ${JSON.stringify(posts.map((body) => body.events.map((event) => event.name)))}`,
   );
+});
+
+/** 앱을 백그라운드로 보냈다가 앞으로 가져온 것처럼 문서의 보이기 상태를 바꾼다 */
+async function setVisibility(page: Page, state: "hidden" | "visible") {
+  await page.evaluate((value) => {
+    // 시험 tsconfig 에는 DOM 타입이 없어 문서를 좁은 꼴로 본다.
+    const doc = (globalThis as unknown as { document: { dispatchEvent(event: Event): boolean } })
+      .document;
+    Object.defineProperty(doc, "visibilityState", { configurable: true, get: () => value });
+    doc.dispatchEvent(new Event("visibilitychange"));
+  }, state);
+}
+
+const kstDate = (at: Date) =>
+  new Date(at.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+test("백그라운드에서 돌아온 앱은 날짜가 바뀌었으면 그날의 앱 열기를 한 번 적고 올린다", async ({
+  page,
+}) => {
+  const posts: EventBody[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/v1/events")
+      posts.push(request.postDataJSON() as EventBody);
+  });
+  const today = new Date();
+  const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000);
+  const openedOn = (date: string) =>
+    posts
+      .flatMap((body) => body.events)
+      .filter((event) => event.name === "app_opened" && event.props.date === date);
+
+  await page.clock.setFixedTime(today);
+  await signInWithGold(page, 4);
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "홈" })).toBeVisible();
+  await expect.poll(() => openedOn(kstDate(today)).length).toBe(1);
+
+  // 다음 날 앱을 앞으로 가져오면 루트 화면을 다시 그리지 않아도 그날의 앱 열기가 올라간다.
+  await page.clock.setFixedTime(tomorrow);
+  await setVisibility(page, "hidden");
+  await setVisibility(page, "visible");
+  await expect.poll(() => openedOn(kstDate(tomorrow)).length).toBe(1);
+
+  // 같은 날 한 번 더 앞으로 와도 새로 적지 않는다.
+  const sent = posts.length;
+  await setVisibility(page, "hidden");
+  await setVisibility(page, "visible");
+  await page.getByRole("tab", { name: "마이" }).click();
+  await expect(page.getByRole("button", { name: "설정" })).toBeVisible();
+  expect(posts).toHaveLength(sent);
+  expect(openedOn(kstDate(tomorrow))).toHaveLength(1);
 });

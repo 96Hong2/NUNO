@@ -9,6 +9,7 @@ import {
   type EventSender,
   type UsageEvent,
 } from "@nuno/usage";
+import { AppState } from "react-native";
 import { apiRequest } from "../adapters/api-client";
 import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
@@ -60,11 +61,14 @@ export function syncUsageEvents(): Promise<void> {
 // 가입하거나 계정을 바꾸면 기기에 쌓인 이벤트를 올린다. 로그아웃이면 세션이 없어 아무것도 하지 않는다.
 onAccountChange(() => void syncUsageEvents());
 
-/** 이벤트를 기기에 적고, 세션이 있으면 바로 올린다. 화면은 기다리지 않는다 */
-export function recordUsage(event: UsageEvent): void {
+/**
+ * 이벤트를 기기에 적고, 세션이 있으면 바로 올린다. 화면은 기다리지 않는다.
+ * `ref` 는 한 번만 적는 키에 붙는다(「이대로 입히기」 요청의 생성 요청 ID).
+ */
+export function recordUsage(event: UsageEvent, ref?: string): void {
   void (async () => {
     const { db } = await getDeviceDb();
-    await recordDeviceEvent(db, { id: uuidGenerator.next(), event, occurredAt: now() });
+    await recordDeviceEvent(db, { id: uuidGenerator.next(), event, occurredAt: now(), ref });
     await syncUsageEvents();
   })().catch(() => undefined);
 }
@@ -72,6 +76,17 @@ export function recordUsage(event: UsageEvent): void {
 /** 앱을 켤 때. 한국 날짜로 하루에 한 번만 적는다. 알림으로 연 것은 푸시를 붙이는 iOS 묶음에서 채운다 */
 export function recordAppOpened(): void {
   recordUsage(appOpenedEvent(systemClock.now(), false));
+}
+
+// 백그라운드에서 돌아온 앱은 루트 화면이 다시 그려지지 않는다. 앞으로 올 때마다 앱 열기를 적고 쌓인 이벤트를 올린다.
+// 같은 날 두 번째는 한 번만 적는 키가 막는다.
+AppState.addEventListener("change", (state) => {
+  if (state === "active") recordAppOpened();
+});
+
+/** 「이대로 입히기」 요청. 접수 응답으로 받았든 요청 ID 조회로 찾았든 생성 요청 하나에 한 번만 적는다 */
+export function recordTryOnRequested(requestId: string, payWith: "trial" | "gold"): void {
+  recordUsage({ name: "try_on_requested", props: { payWith } }, requestId);
 }
 
 /**

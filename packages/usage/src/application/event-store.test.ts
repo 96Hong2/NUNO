@@ -68,6 +68,24 @@ describe("기기 사용 이벤트", () => {
     expect(names.filter((name) => name === "outfit_saved")).toHaveLength(2);
   });
 
+  it("「이대로 입히기」 요청은 생성 요청 ID 마다 한 번만 적는다. 접수 응답과 요청 ID 조회가 같은 요청을 두 번 세지 않는다", async () => {
+    const tryOn = (payWith: "trial" | "gold", ref: string) =>
+      recordDeviceEvent(db, {
+        id: nextId(),
+        event: { name: "try_on_requested", props: { payWith } },
+        occurredAt: clock.now().toISOString(),
+        ref,
+      });
+    expect(await tryOn("gold", "req-a")).toBe(true);
+    expect(await tryOn("gold", "req-a")).toBe(false);
+    expect(await tryOn("trial", "req-b")).toBe(true);
+    const pending = await listPendingEvents(db);
+    expect(pending.map((event) => event.props)).toEqual([
+      { payWith: "gold" },
+      { payWith: "trial" },
+    ]);
+  });
+
   it("가입한 뒤 올리면 쌓인 이벤트가 한 번만 올라가고, 다시 올려도 보내지 않는다", async () => {
     await record({ name: "birth_date_entered", props: {} });
     await record({ name: "twin_chosen", props: { preset: "harin" } });

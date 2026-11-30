@@ -30,11 +30,12 @@ export interface PendingEvent {
 
 /**
  * 이벤트를 기기에 적는다. 한 번만 적는 이벤트가 이미 있으면 적지 않는다.
+ * `ref` 는 한 번만 적는 키에 붙이는 값(「이대로 입히기」 요청의 생성 요청 ID)이고 서버로 보내지 않는다.
  * 적었으면 true 다.
  */
 export async function recordDeviceEvent(
   db: SqlExecutor,
-  input: { id: string; event: UsageEvent; occurredAt: string },
+  input: { id: string; event: UsageEvent; occurredAt: string; ref?: string },
 ): Promise<boolean> {
   const result = await db.run(
     "INSERT OR IGNORE INTO device_events (id, name, props, occurred_at, once_key) VALUES (?, ?, ?, ?, ?)",
@@ -43,7 +44,7 @@ export async function recordDeviceEvent(
       input.event.name,
       JSON.stringify(input.event.props),
       input.occurredAt,
-      onceKey(input.event),
+      onceKey(input.event, input.ref),
     ],
   );
   return result.changes > 0;

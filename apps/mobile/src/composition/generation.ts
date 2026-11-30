@@ -31,7 +31,7 @@ import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
 import { forgetSession, sessionToken } from "./account";
 import { getDeviceDb } from "./device-db";
-import { recordUsage } from "./usage";
+import { recordTryOnRequested } from "./usage";
 
 // 「이대로 입히기」: 접수, 작업 조회, 결과 저장과 「나가기」, 작업 감시.
 // 요청 ID 는 보내기 전에 기기 표 generation_requests 에 적어, 응답 전에 앱이 꺼져도 같은 ID 로 다시 묻는다.
@@ -209,6 +209,7 @@ async function sendRequest(
     const found = await byRequest(token, leftover.requestId);
     if (found.ok) {
       await attachGenerationJob(db, leftover.requestId, found.data.jobId, found.data.status);
+      recordTryOnRequested(leftover.requestId, found.data.paymentKind);
       return { kind: "job", jobId: found.data.jobId };
     }
     if (found.status !== 404) {
@@ -235,7 +236,7 @@ async function sendRequest(
     const result = await post(token, requestId, manifest, payWith);
     if (result.ok) {
       await attachGenerationJob(db, requestId, result.data.jobId, result.data.status);
-      recordUsage({ name: "try_on_requested", props: { payWith } });
+      recordTryOnRequested(requestId, payWith);
       return { kind: "job", jobId: result.data.jobId };
     }
     if (mayHaveBeenAccepted(result.status, result.error)) {
@@ -387,6 +388,7 @@ export async function pollWatchedJobs(): Promise<FinishedJob[]> {
       const found = await byRequest(token, request.requestId);
       if (found.ok) {
         await attachGenerationJob(db, request.requestId, found.data.jobId, found.data.status);
+        recordTryOnRequested(request.requestId, found.data.paymentKind);
       } else if (found.status === 404) {
         // 서버가 받지 못한 요청이다. 골드도 묶이지 않았다.
         await deleteGenerationRequest(db, request.requestId);

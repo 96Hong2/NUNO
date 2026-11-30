@@ -558,3 +558,15 @@ e2e `usage-events.spec.ts`(Expo 웹 390x844): 가입 전 코디 저장과 새로
 가입 전 기기 이벤트 4건, 올린 요청 2번: [["app_opened","birth_date_entered","outfit_saved","first_outfit_saved"],["outfit_saved"]]
 ✓  70 [chromium] › e2e/usage-events.spec.ts:64:1 › S7-12: 가입 전에는 이벤트 요청이 서버로 가지 않고, 가입하면 기기에 쌓인 이벤트가 한 번만 올라간다 (5.1s)
 ```
+
+## 사용 이벤트 코드 리뷰 반영 (2026-12-01, main 408f9d7 위)
+
+- `pnpm verify:fast`: 단위 시험 36파일 169건 통과(「이대로 입히기」 요청을 생성 요청 ID 마다 한 번 적는 시험을 더함).
+- `pnpm test:db`(같은 포트): test-a, test-b 모두 19파일 177건 통과.
+- `pnpm e2e`(같은 포트): 71건 통과. 새 시험 「백그라운드에서 돌아온 앱은 날짜가 바뀌었으면 그날의 앱 열기를 한 번 적고 올린다」 를 더했다.
+- `AppState` 의 `active` 에서 앱 열기를 부르는 줄을 빼고 그 시험만 돌리면 아래처럼 실패한다.
+
+```
+✘  2 [chromium] › e2e/usage-events.spec.ts:153:1 › 백그라운드에서 돌아온 앱은 날짜가 바뀌었으면 그날의 앱 열기를 한 번 적고 올린다 (6.2s)
+  > 178 |   await expect.poll(() => openedOn(kstDate(tomorrow)).length).toBe(1);
+```

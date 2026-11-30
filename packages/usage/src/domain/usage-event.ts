@@ -52,10 +52,12 @@ export function abandonedStep(draft: { rendered: boolean; form: boolean }): numb
 
 /**
  * 기기에서 한 번만 적는 이벤트의 키. 앱 열기는 한국 날짜마다 한 번, 첫 코디 저장은 기기에서 한 번이다.
+ * 「이대로 입히기」 요청은 생성 요청 ID(`ref`)마다 한 번이다. 접수 응답과 요청 ID 조회가 같은 요청을 두 번 세지 않게 한다.
  * 나머지는 null 이라 일어날 때마다 적는다.
  */
-export function onceKey(event: UsageEvent): string | null {
+export function onceKey(event: UsageEvent, ref?: string): string | null {
   if (event.name === "app_opened") return `app_opened:${event.props.date}`;
   if (event.name === "first_outfit_saved") return "first_outfit_saved";
+  if (event.name === "try_on_requested" && ref) return `try_on_requested:${ref}`;
   return null;
 }
