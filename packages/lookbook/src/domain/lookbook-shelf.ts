@@ -1,17 +1,17 @@
-// 룩북 여러 권: 책장, 룩북 크게 보기의 즐겨찾기와 쪽 넘기기, 「다른 룩북에 넣기」 시트의 판정.
+// 룩북 여러 권: 책장, 룩북 크게 보기의 즐겨찾기와 쪽 넘기기, 「다른 룩북에 추가」 시트의 판정.
 // 「모든 룩」 은 서버 룩북 행이 아니라 저장한 룩을 모두 모은 기본 룩북이다. 여기서는 null 로 가리킨다.
 
 /** 룩북 이름 글자 수 상한. 서버 판 0003 의 lookbooks.title CHECK 와 같다 */
 export const LOOKBOOK_TITLE_MAX = 12;
 
-/** 서버 룩북 한 권. 책장 표지와 「다른 룩북에 넣기」 줄이 쓴다 */
+/** 서버 룩북 한 권. 책장 표지와 「다른 룩북에 추가」 줄이 쓴다 */
 export interface LookbookSummary {
   id: string;
   title: string;
   lookCount: number;
 }
 
-/** 「다른 룩북에 넣기」 줄 하나. 이미 그 룩이 든 룩북은 고르지 못한다 */
+/** 「다른 룩북에 추가」 줄 하나. 이미 그 룩이 든 룩북은 고르지 못한다 */
 export interface PutSheetRow {
   id: string;
   title: string;
@@ -40,7 +40,7 @@ export function putSheetRows(
 }
 
 export interface PutSheetState {
-  /** 「복사해서 넣기」 글자가 검정이다 */
+  /** 「복사해서 추가」 글자가 검정이다 */
   copyReady: boolean;
   /** 「옮기기」 가 검정 바탕이다. 「모든 룩」 에서는 늘 회색이다 */
   moveReady: boolean;

@@ -10,7 +10,7 @@ const ORDER: readonly OutfitCategory[] = GARMENT_CATEGORIES.map((category) => ca
 
 interface OutfitCardProps {
   title: string;
-  /** 왼쪽 아래 흰 알약: 「내가 입혀 봄」, 「NUNO 추천」 */
+  /** 왼쪽 아래 흰 알약: 「최근 입힘」, 「NUNO 추천」 */
   badge: string;
   wearing: boolean;
   twinKey: string;

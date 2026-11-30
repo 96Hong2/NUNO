@@ -17,7 +17,7 @@ function BookIcon({ plus = false }: { plus?: boolean }) {
 }
 
 /**
- * 「새 룩북 만들기」 시트. 책장의 「새 룩북」 카드와 「다른 룩북에 넣기」 시트가 함께 쓴다.
+ * 「새 룩북 만들기」 시트. 책장의 「새 룩북」 카드와 「다른 룩북에 추가」 시트가 함께 쓴다.
  * 이름은 12자에서 잘린다. 비어 있으면 「만들기」 가 회색이고 누르면 알림을 띄운다.
  */
 export function NewLookbookSheet({
@@ -67,7 +67,7 @@ export function NewLookbookSheet({
 }
 
 /**
- * 「다른 룩북에 넣기」 시트. 줄과 단추 상태는 lookbook 도메인 putSheetRows, putSheetState 가 정한다.
+ * 「다른 룩북에 추가」 시트. 줄과 단추 상태는 lookbook 도메인 putSheetRows, putSheetState 가 정한다.
  * 고르기 전 두 단추는 회색이어도 눌린다. 부르는 쪽이 putBlockedMessage 로 알림을 띄운다.
  */
 export function PutLookSheet({

@@ -161,7 +161,7 @@ export function LeaveResultSheet({
   );
 }
 
-/** 설정의 확인 시트(동의 거두기, 로그아웃): 제목, 안내 한 줄, 검정 단추 하나 */
+/** 설정의 확인 시트(동의 철회, 로그아웃): 제목, 안내 한 줄, 검정 단추 하나 */
 export function ConfirmSheet({
   visible,
   title,

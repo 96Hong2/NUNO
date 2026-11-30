@@ -198,7 +198,7 @@ export async function agreeConsent(): Promise<ConsentResult> {
   return result.error === "provider_unavailable" ? "unavailable" : "failed";
 }
 
-/** 설정 「동의 거두기」 */
+/** 설정 「동의 철회」 */
 export async function withdrawConsent(): Promise<boolean> {
   const token = await sessionToken();
   if (!token) return false;

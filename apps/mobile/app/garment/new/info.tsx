@@ -35,7 +35,7 @@ const MORE_FIELDS = [
 ] as const;
 
 // 3 / 4 「어떤 옷인가요?」: 종류, 가진 옷인지, 색(사진에서 미리 고름), 계절, 이름.
-// 브랜드, 가격, 판매처 링크는 접힌 「정보 더 넣기」 안에 둔다.
+// 브랜드, 가격, 판매처 링크는 접힌 「추가 정보 입력」 안에 둔다.
 export default function InfoScreen() {
   const router = useRouter();
   const toast = useAppToast();

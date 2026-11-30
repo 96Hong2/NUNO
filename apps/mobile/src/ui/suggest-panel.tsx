@@ -11,7 +11,7 @@ interface SuggestPanelProps {
 
 /**
  * 무대 「내 옷으로 추천」 이 여는 「지금 코디에 어울리는 옷」. 옷장에 있는 옷에서 고른다.
- * 「입어보기」 를 눌러야 입는다.
+ * 「입혀 보기」 를 눌러야 입는다.
  */
 export function SuggestPanel({ picks, onWear, onRetry, onClose }: SuggestPanelProps) {
   return (

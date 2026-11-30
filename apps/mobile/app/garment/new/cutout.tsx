@@ -44,7 +44,7 @@ const TOOL_HINT: Record<Exclude<Tool, "rotate">, string> = {
   crop: "네 모서리를 끌어 잘라요",
 };
 
-// 2 / 4 「배경을 지웠어요」: 누끼를 보고 「지우기」, 「되살리기」, 「자르기」, 「돌리기」 로 손본다.
+// 2 / 4 「배경을 지웠어요」: 누끼를 보고 「지우기」, 「복원」, 「자르기」, 「회전」 으로 손본다.
 // 붓과 자르기는 자르기 전 전체 그림 위에서 하고, 도구를 고르지 않으면 자르고 돌린 결과를 보인다.
 export default function CutoutScreen() {
   const router = useRouter();

@@ -60,9 +60,9 @@ const sheetRowOf = (row: WornRow): WornSheetRow => {
 const wornCountOf = (look: BookLook) =>
   look.kind === "device" ? look.look.items.length : look.look.wornItems.length;
 
-// 룩북 크게 보기: id 는 `all`(「모든 룩」)이나 서버 룩북 ID 다. 룩을 한 장씩 넘겨 보고, 별과 「다른 룩북에 넣기」 를 쓴다.
+// 룩북 크게 보기: id 는 `all`(「모든 룩」)이나 서버 룩북 ID 다. 룩을 한 장씩 넘겨 보고, 별과 「다른 룩북에 추가」 를 쓴다.
 // 사진이나 오른쪽 아래 「입은 옷 N」 을 누르면 입은 옷 시트가 열린다. 아래 고정 줄은 「전체 보기」(룩북 격자)와 「트윈에 입혀 보기」 다.
-// 기기 견본 룩(온보딩 「첫 코디」)은 별과 「다른 룩북에 넣기」 가 없다.
+// 기기 견본 룩(온보딩 「첫 코디」)은 별과 「다른 룩북에 추가」 가 없다.
 export default function LookbookBookScreen() {
   const {
     id = "all",
@@ -245,7 +245,7 @@ export default function LookbookBookScreen() {
       notify("룩북을 만들지 못했어요. 잠시 후 다시 시도해 주세요");
       return;
     }
-    // 만든 뒤 「다른 룩북에 넣기」 로 돌아와 새 룩북을 골라 둔다. 넣는 것은 사용자가 고른다.
+    // 만든 뒤 「다른 룩북에 추가」 로 돌아와 새 룩북을 골라 둔다. 넣는 것은 사용자가 고른다.
     await reload();
     setPicked(made.id);
     setSheet("put");
