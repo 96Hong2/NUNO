@@ -15,6 +15,7 @@
     "@nuno/lookbook": "workspace:*",
     "@nuno/outfit": "workspace:*",
     "@nuno/profile": "workspace:*",
+    "@nuno/safety": "workspace:*",
     "@nuno/twin": "workspace:*",
     "@nuno/wardrobe": "workspace:*",
     "@react-native-community/datetimepicker": "9.2.1",

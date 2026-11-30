@@ -234,6 +234,7 @@ T3 에서 넘어온 D17(「내 옷장 N / 100칸」 과 「옷장 100칸이 다 
 | 계정 삭제 화면 줄 | 「완성 룩을 만들 때 올린 옷 사진」, 「충전한 골드 N」 |
 | 「AI 업체에 보낸 기록」 배지 | 「보낸 날부터 N일 뒤 업체가 지워요」 |
 | 소개 칸 | 머리 「소개」, 「40자까지 쓸 수 있어요」 |
+| 「신고하기」 시트(PR D) | 안내 「신고는 24시간 안에 사람이 확인해요. 신고한 사람이 누구인지는 상대에게 알리지 않아요」, 첫 사유 설명 「가장 먼저 확인해요」, 「본 곳의 주소」 칸 「본 곳의 주소를 입력해 주세요」, 버튼 「신고 보내기」, 보낸 뒤 「신고를 보냈어요. 사람이 확인해요」, 다시 보내면 「이미 신고한 게시물이에요」, 실패 「신고를 보내지 못했어요. 잠시 후 다시 시도해 주세요」 |
 | 옷장이 찬 시트(PR B) | 제목 「옷장 N칸이 다 찼어요」, 본문 「옷장 칸을 추가하면 옷을 더 추가할 수 있어요. 4골드로 20칸을 추가해요」, 「내 옷장 N / M칸」, 「옷장 칸 추가」, 「닫기」 |
 | 「옷장 칸 추가」 시트(PR B) | 본문 「옷장 칸을 20칸 추가해요」, 줄 「가격」 「내 골드」, 「4골드 사용」. 모자라면 「필요한 골드」 「내 골드」 「부족한 골드」 |
 | 가입 전 「옷장 칸 추가」(PR B) | 가입 시트 제목 「골드를 쓰려면 가입해요」, 본문 「가입은 무료예요. 닫아도 옷장은 이 휴대폰에 그대로 남아요」 |
@@ -352,6 +353,16 @@ PR 마다 예상 줄 수를 PR 설명에 적고, 300줄을 넘으면 나누지 �
 - PR B: 시험 함수 이름은 `nunoAddBuiltInGarments(count)` 다(화면 말 「기본 제공 옷」). `globalThis` 에 거는 일만 웹 어댑터 `dev-hooks.web.ts` 가 하고, 넣는 함수 본체는 composition `lookbook.ts` 에 있다. 아이폰 어댑터 `dev-hooks.ts` 는 아무것도 걸지 않는다. 넣은 옷은 견본 키를 남기지 않아 입은 옷 시트의 「옷장에 있음」 에 걸리지 않는다.
 - PR B: D31 e2e 의 입은 옷 시트용 완성 룩은 무료 장으로 만든다. 그래서 시험용 골드 20 이 그대로 남아 칸 추가 뒤 잔액이 16 이다. 칸 추가는 입은 옷 시트의 「옷장에 담기」 가 연 시트에서 누른다.
 - PR B: 4 / 4 칸 검사와 가입 전 흐름(「골드를 쓰려면 가입해요」 → 부족한 골드 표)을 같은 e2e 파일의 둘째 시험으로 더했다.
+- PR D: 판 번호는 옷장 칸(PR B, 판 11) 뒤라 12 다.
+- PR D: `reports` 의 대상은 `target_id` 하나 대신 종류별 외래 키 열 `target_result_id` 로 둔다. 결과를 지우면 SET NULL 이다. 고유 제약은 `(reporter_id, target_kind, target_result_id)` 다. T9 에서 공유 링크 열과 고유 제약을 더한다.
+- PR D: `generation_results.hidden_reason` CHECK 에 `deletion_pending` 을 미리 넣는다. 판 H1 이 같은 CHECK 를 다시 만들지 않게 한다.
+- PR D: 작업 조회 응답에 `resultId` 를 더한다. 결과 화면 「신고하기」 가 이 값을 대상으로 보낸다. 숨긴 결과의 작업 조회는 없는 작업과 같은 404 다.
+- PR D: 결정 5 의 sweep 단계별 try 와 겹침 막기는 PR F2 에서 이미 들어갔다. 이 PR 은 「신고 밀림」 단계만 더한다.
+- PR D: 신고 밀림으로 스위치를 끄면 `moderation_events` 에 `worker:report_escalation` 과 그 신고 ID 를 남긴다. 스위치가 이미 꺼져 있으면 알림만 보내고 기록은 더하지 않는다. 운영 명령은 값이 같아도 기록을 남긴다.
+- PR D: `nuno_ops` 에는 `nuno_ops_set_switch` 실행과 `reports`, `moderation_events`, `feature_switches` 읽기만 준다. 신고 처리 시각(`handled_at`)은 관리 계정으로 적는다(`ops/sql/unhandled-reports.sql` 머리 주석).
+- PR D: 바로 숨기는 사유의 운영자 알림이 실패해도 신고와 숨김은 남기고 로그만 적는다. 24시간 밀림 알림이 한 번 더 잡는다.
+- PR D: 「신고하기」 시트는 PRD 대로 「아동 안전이 걱정돼요」 가 골라진 채 열리고, 머리 아래 「신고는 24시간 안에 사람이 확인해요. 신고한 사람이 누구인지는 상대에게 알리지 않아요」 를 둔다. 「본 곳의 주소」 칸 안내는 PRD 의 「붙여 넣어 주세요」 대신 「본 곳의 주소를 입력해 주세요」 다. 「신고」 버튼은 PRD 대로 사진 오른쪽 위에 둔다.
+- PR D: 숨긴 결과가 빠지는 자리 가운데 알림 목록은 주소가 아직 없다(PR E). `apps/api/AGENTS.md` 에 「결과를 읽는 조회를 더할 때는 같은 조건을 건다」 를 적었다.
 
 ## 코드 리뷰 반영
 
@@ -376,6 +387,14 @@ PR 마다 예상 줄 수를 PR 설명에 적고, 300줄을 넘으면 나누지 �
 - 다른 두 계정이 같은 요청 ID 를 동시에 보내면 늦은 쪽이 원장 줄을 넣다 500 이 났다. 판 11 이 그때 거래 주인을 다시 읽어 409 `request_mismatch` 를 준다. DB 시험이 첫 거래를 커밋하기 전에 둘째 요청을 보내 확인한다.
 - 옷장이 찬 시트 본문을 「옷장 칸을 추가하면 옷을 더 추가할 수 있어요. 4골드로 20칸을 추가해요」 로 바꿨다.
 
+### PR D (2026-12-01, 관점 넷, 지적 7건 가운데 반박 검증을 통과한 4건과 문구 한 건)
+
+- 내 결과를 바로 숨기는 사유로 신고하면 결과 화면이 작업을 다시 조회한다. 없는 작업이면 「이 완성 룩을 찾지 못했어요」 로 바꾸고, 저장하지 않은 결과로 보지 않아 뒤로 가기를 막지 않는다. 사진과 「내 룩북에 저장」 이 남아 저장이 404 로 계속 실패하던 빈틈이다. e2e 에 같은 경우를 더했다.
+- 운영 명령 시험이 `moderation_events` 행이 없어도 통과하던 단언을 고쳤다. 행 수 1 을 먼저 보고 바꾼 사람을 관리 계정 이름과 비교한다.
+- [명령], [DB] DoD 의 시험 출력과 조회 결과를 `evidence/T8/commands.md` 에 모으고 판정 표 근거가 그 절을 가리키게 했다(D4, D5, D7, D15, D19, D20, D21, D22, D32).
+- 「화면 문구」 표에 「신고하기」 시트 줄을 더하고, GLOSSARY 에 「가장 먼저 확인해요」, 「본 곳의 주소를 입력해 주세요」, 실패 알림을 적었다.
+- 문구: 시트 안내를 「신고한 사람이 누구인지는 상대에게 알리지 않아요」 로 고쳐 누구에게 무엇을 알리지 않는지 적었다.
+
 ## DoD 판정 (PR 마다 채운다. Expo 웹 390x844, 앱 브라우저 창에서 사용자처럼 누름)
 
 | DoD | 판정 | 증거 |
@@ -383,11 +402,14 @@ PR 마다 예상 줄 수를 PR 설명에 적고, 300줄을 넘으면 나누지 �
 | D29 | 통과 (11/29, PR A) | 코드 리뷰 반영 뒤 마이 `evidence/T8/d29-my-after-review.jpg`. 「프로필 편집」 에서 이름 「하린」, 소개, 링크를 넣고 저장한 뒤 새로고침해 다시 연 화면 `evidence/T8/d29-profile-edit-reopened.jpg`, 저장 뒤 마이 `d29-my-after-save.jpg`, 빈 시트 `d29-profile-edit-empty.jpg`. e2e `profile-edit.spec.ts` D29 |
 | D30 | 통과 (11/29, PR A) | 「바꾸기」 로 「#무채색」 「#오피스룩」 을 저장하고 새로고침 뒤 「해시태그 바꾸기」 로 다시 연 화면 `evidence/T8/d30-tags-reopened.jpg`. e2e `profile-edit.spec.ts` D30 |
 | D8 | 통과 (11/30, PR C) | 설정 「차단 목록 2명」 줄 `evidence/T8/d08-settings-block-count.jpg`, 목록 두 줄 `d08-blocks-list.jpg`, 「차단 풀기」 뒤 `d08-after-unblock.jpg`. e2e `blocks.spec.ts`(줄 오른쪽 「2명」, 「0명」 글자와 `blocks` 행 0), DB 시험 `blocks.db.test.ts` |
-| D4 | 통과 (11/30, PR F) | DB 시험 `webhook.db.test.ts` 「D4: 같은 구매 웹훅이 두 번 와도…」 와 `purchase.db.test.ts` 「D4, D19」: 영수증 1개, `purchase` 거래 1건, 환불 두 번에 `refund` 1건 |
-| D15 | 통과 (11/30, PR F) | DB 시험 `webhook.db.test.ts` 「D15」: 인증 값 없음, 틀림, HMAC 틀림, 시각 차 301초가 모두 401 이고 영수증과 원장 행 수 변화 0 |
-| D19 | 통과 (11/30, PR F) | DB 시험 `purchase.db.test.ts` 「D4, D19」: 충전, 환불, 환불 취소 뒤 기존 원장 행이 그대로이고 거래마다 줄 합 0 |
-| D20 | 통과 (11/30, PR F) | DB 시험 `purchase.db.test.ts` 「D20」 셋: 다른 계정 거래 ID 는 0골드(`owned_by_other`), 환불과 구매 순서가 바뀌어도 최종 잔액이 같다 |
-| D21 | 통과 (11/30, PR F) | DB 시험 `webhook.db.test.ts` 「D21」: 웹훅이 빠진 결제를 하루 대조가 한 번만 넣고, 구매 목록 호출이 24시간 안에는 1회, 24시간 뒤 2회다 |
-| D22 | 통과 (11/30, PR F) | DB 시험 `purchase.db.test.ts` 「D22」: 샌드박스 50골드는 무상 잔액만 +50, 유상 잔액과 `revenue`, `purchase_clearing` 변화 0 |
+| D4 | 통과 (11/30, PR F) | DB 시험 `webhook.db.test.ts` 「D4: 같은 구매 웹훅이 두 번 와도…」 와 `purchase.db.test.ts` 「D4, D19」: 영수증 1개, `purchase` 거래 1건, 환불 두 번에 `refund` 1건. 시험 출력과 조회 결과는 `evidence/T8/commands.md` 「D4 같은 웹훅 두 번에 골드 한 번, D15 웹훅 인증 401」 절 |
+| D15 | 통과 (11/30, PR F) | DB 시험 `webhook.db.test.ts` 「D15」: 인증 값 없음, 틀림, HMAC 틀림, 시각 차 301초가 모두 401 이고 영수증과 원장 행 수 변화 0. 시험 출력과 조회 결과는 `evidence/T8/commands.md` 「D4 같은 웹훅 두 번에 골드 한 번, D15 웹훅 인증 401」 절 |
+| D19 | 통과 (11/30, PR F) | DB 시험 `purchase.db.test.ts` 「D4, D19」: 충전, 환불, 환불 취소 뒤 기존 원장 행이 그대로이고 거래마다 줄 합 0. 시험 출력과 조회 결과는 `evidence/T8/commands.md` 「D19 원장 행 보존과 거래마다 줄 합 0, D20 남의 거래 ID 와 이벤트 순서, D22 샌드박스」 절 |
+| D20 | 통과 (11/30, PR F) | DB 시험 `purchase.db.test.ts` 「D20」 셋: 다른 계정 거래 ID 는 0골드(`owned_by_other`), 환불과 구매 순서가 바뀌어도 최종 잔액이 같다. 시험 출력과 조회 결과는 `evidence/T8/commands.md` 「D19 원장 행 보존과 거래마다 줄 합 0, D20 남의 거래 ID 와 이벤트 순서, D22 샌드박스」 절 |
+| D21 | 통과 (11/30, PR F) | DB 시험 `webhook.db.test.ts` 「D21」: 웹훅이 빠진 결제를 하루 대조가 한 번만 넣고, 구매 목록 호출이 24시간 안에는 1회, 24시간 뒤 2회다. 시험 출력과 조회 결과는 `evidence/T8/commands.md` 「D21 하루 구매 대조」 절 |
+| D22 | 통과 (11/30, PR F) | DB 시험 `purchase.db.test.ts` 「D22」: 샌드박스 50골드는 무상 잔액만 +50, 유상 잔액과 `revenue`, `purchase_clearing` 변화 0. 시험 출력과 조회 결과는 `evidence/T8/commands.md` 「D19 원장 행 보존과 거래마다 줄 합 0, D20 남의 거래 ID 와 이벤트 순서, D22 샌드박스」 절 |
 | D31 | 통과 (11/30, PR B) | 시험용 골드 20 계정, 옷 100벌에서 「사진 찍기」 → 「옷장 100칸이 다 찼어요」 `evidence/T8/d31-closet-full.jpg`, 입은 옷 시트 「옷장에 담기 1」 도 같은 시트 `d31-keep-full.jpg`, 「옷장 칸 추가」 시트 `d31-offer.jpg`, 「4골드 사용」 뒤 알림 「옷장 칸을 20칸 추가했어요. 내 옷장 100 / 120칸」 `d31-added.jpg`, 「내 골드」 16골드와 「옷장 칸 추가」 -4골드 `d31-gold-ledger.jpg`, 한 벌 더 넣은 뒤 「내 옷장 101 / 120칸」 `d31-after-add.jpg`. 4 / 4 와 가입 전 흐름 `d31-fit-full.jpg`, `d31-join.jpg`, `d31-offer-short.jpg`. 유상 잔액이 음수일 때 거절 알림 `d31-buy-refused.jpg`. e2e `closet-slots.spec.ts` 3건(main 문구 변경 e5f3f93 위에서 다시 찍음) |
-| D32 | 통과 (11/30, PR B) | DB 시험 `closet-slots.db.test.ts` 「D32」 둘: 「4골드 사용」 한 번에 `closet_slot` 거래 1건, 원장 줄 2개 이상, 줄 합 0. 잔액 4골드에서 다른 요청 두 건을 동시에 보내면 200 하나, 402 하나, 거래 1건 |
+| D32 | 통과 (11/30, PR B) | DB 시험 `closet-slots.db.test.ts` 「D32」 둘: 「4골드 사용」 한 번에 `closet_slot` 거래 1건, 원장 줄 2개 이상, 줄 합 0. 잔액 4골드에서 다른 요청 두 건을 동시에 보내면 200 하나, 402 하나, 거래 1건. 시험 출력과 조회 결과는 `evidence/T8/commands.md` 「D32 옷장 칸 추가 거래」 절 |
+| D5 | 통과 (12/1, PR D) | DB 시험 `reports.db.test.ts` 「D5」 셋: 다른 계정의 결과에 서로 다른 신고 다섯 건, 같은 `child_safety` 다섯 건, 같은 `other` 다섯 건을 동시에 보내면 모두 201 하나와 409 `already_reported` 넷이고 `reports` 1행이다. `child_safety` 는 결과를 숨기고 운영자 알림이 한 번 간다. 신고된 사람의 작업 조회와 룩 목록에 신고한 사람 ID 가 없다. 문구는 e2e `reports.spec.ts` D5(「신고를 보냈어요. 사람이 확인해요」, 「이미 신고한 게시물이에요」, 행 1개)와 화면 `evidence/T8/d05-report-sheet.jpg`, `d05-report-seen-url.jpg`, `d05-report-sent.jpg`, `d05-already-reported.jpg`. 내 결과를 「아동 안전이 걱정돼요」 로 신고한 뒤 「이 완성 룩을 찾지 못했어요」 로 바뀐 화면 `d05-own-result-hidden.jpg`. 시험 출력과 조회 결과는 `evidence/T8/commands.md` 「D5 신고 다섯 번에 reports 1행」 절 |
+| D6 | 통과 (12/1, PR D) | 운영 명령 `pnpm --filter api ops switch generate_look off --reason …` 뒤 띄워 둔 무대에서 「이대로 입히기」 를 누르면 「지금은 완성 룩을 만들 수 없어요. 잠시 후 다시 시도해 주세요」 가 뜨고 버튼이 사라진다. 다른 탭에 다녀와도 0개다. 같은 토큰의 `POST /v1/generation-jobs` 는 503 `switch_off`. e2e `reports.spec.ts` D6, 화면 `evidence/T8/d06-stage-before.jpg`, `d06-switch-off-notice.jpg`, `d06-after-tab.jpg` |
+| D7 | 통과, RDS 확인 대기 (12/1, PR D) | DB 시험 `reports.db.test.ts` 「D7」: 신고 접수 23시간 59분에는 알림 0건과 스위치 켜짐, 24시간에 알림 1건(`report_overdue`, 그 신고 ID)과 `create_share_link` 꺼짐과 `moderation_events` 1행, 다시 돌려도 알림 1건. nuno_api 로 `nuno_ops_set_switch` 는 42501. 운영 명령 자체도 같은 파일에서 실제 명령으로 돌려 기록의 바꾼 사람이 접속한 관리 계정인지 본다. RDS 에서 `db/setup.sql` 을 다시 돌리고 운영 명령을 확인하는 일은 「기다리는 몫」 그대로다. 시험 출력과 조회 결과는 `evidence/T8/commands.md` 「D7 신고 밀림 24시간과 「공유 링크 만들기」」 절 |

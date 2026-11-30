@@ -4,6 +4,7 @@ import { createFakeImageCheck } from "../adapters/fake-image-check.ts";
 import { createFakePurchaseSource } from "../adapters/fake-purchase-source.ts";
 import { createFakeProvider } from "../adapters/fake-provider.ts";
 import { createLogPushSender } from "../adapters/log-push.ts";
+import { createLogOperatorAlert } from "../adapters/operator-alert.ts";
 import { openPostgres } from "../adapters/postgres.ts";
 import { createRevenueCatSource } from "../adapters/revenuecat.ts";
 import {
@@ -18,6 +19,7 @@ import {
   type WorkerDeps,
 } from "../generation/worker.ts";
 import { reconcileRecentPurchasers } from "../purchase/worker.ts";
+import { escalateOverdueReports } from "../safety/worker.ts";
 import { openLocalResults } from "./local-results.ts";
 
 // 작업 worker 시작점. API 서버와 따로 돌고, 같은 DATABASE_URL(nuno_api)과 결과 폴더와 서명 키를 쓴다.
@@ -99,6 +101,9 @@ const purchaseDeps = {
       : null,
 };
 
+// 운영자 알림. 발송 수단이 정해지기 전까지 서버 로그에 남긴다.
+const operatorAlerts = createLogOperatorAlert();
+
 // 예약 작업 단계. 선점 기한이 지난 작업을 먼저 끝내야 그 작업의 남은 예약을 같은 바퀴에서 정산한다.
 // 단계마다 따로 막아, 한 단계가 실패해도 같은 바퀴의 다음 단계는 돈다.
 const SWEEP_STEPS: { name: string; run: () => Promise<number>; done: (n: number) => string }[] = [
@@ -126,6 +131,11 @@ const SWEEP_STEPS: { name: string; run: () => Promise<number>; done: (n: number)
     name: "하루 구매 대조",
     run: () => reconcileRecentPurchasers(purchaseDeps),
     done: (n) => `결제 창을 연 사용자 ${n}명의 구매를 다시 대조했다`,
+  },
+  {
+    name: "신고 밀림",
+    run: () => escalateOverdueReports({ db, now: () => new Date(), alerts: operatorAlerts }),
+    done: (n) => `24시간 넘게 처리하지 않은 신고 ${n}건을 운영자에게 알렸다`,
   },
 ];
 

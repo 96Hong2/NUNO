@@ -31,8 +31,11 @@
 | 옷장 칸 상한과 「옷장 칸 추가」 | 문구와 자리 검사 `packages/wardrobe`, 주소 `apps/api/src/gold`, 시트 `apps/mobile/src/ui/closet-slot-sheets.tsx` |
 | 충전, 구매 대조, 웹훅 | `apps/api/src/purchase`. RevenueCat 은 `adapters/revenuecat.ts`, 개발 가짜는 `adapters/fake-purchase-source.ts` |
 | 가입, 동의, 계정 삭제 | `apps/api/src/account`(서버 업무 코드 자리, ADR 0002) |
-| 신고, 차단 서버 | `apps/api/src/safety`(ADR 0002). 차단 목록과 풀기는 `block-routes.ts` |
-| 신고 시트 사유 문구 | `packages/safety`: 신고 시트를 만드는 PR 에서 new:context 로 만든다 |
+| 신고, 차단 서버 | `apps/api/src/safety`(ADR 0002). 신고는 `report-routes.ts`, 신고 밀림 예약 단계는 `worker.ts`, 차단은 `block-routes.ts` |
+| 운영자 알림 | 포트 `apps/api/src/safety/ports.ts`, 로그 어댑터와 시험 짝 `adapters/operator-alert.ts` |
+| 기능 스위치 바꾸기(운영 명령) | `apps/api/src/composition/ops.ts`. `pnpm --filter api ops switch <키> on\|off --reason <까닭>` |
+| 운영자 SQL 조회(미처리 신고 등) | `apps/api/ops/sql/`. 관리 계정으로 돌린다 |
+| 「신고하기」 시트 사유 문구와 시트 상태 | `packages/safety` |
 | 공유 링크와 공유 중지 | `packages/share`: T9 에서 new:context 로 만든다 |
 | 시계 포트와 한국 날짜 헬퍼, ID 포트(시험용 고정 시계와 순번 ID 포함) | `packages/clock`, `packages/ids` |
 | 기기 저장 판과 옮기기 단계 | 각 컨텍스트가 자기 표의 옮기기 단계를 낸다. 순서는 `apps/mobile/src/composition/migrations.ts` 한 곳(T2-1 에서 만든다) |

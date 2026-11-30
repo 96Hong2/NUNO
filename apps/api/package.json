@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node src/composition/main.ts",
     "migrate": "node src/composition/run-migrations.ts",
+    "ops": "node src/composition/ops.ts",
     "trial": "node src/composition/trial.ts",
     "worker": "node src/composition/worker.ts"
   },

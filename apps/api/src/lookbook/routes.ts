@@ -30,7 +30,7 @@ interface LookRow {
   in_lookbooks: string[] | null;
 }
 
-// 지운 결과를 가리키는 줄은 보이지 않는다. 그 결과가 든 룩북 목록은 같은 사용자의 줄에서만 모은다.
+// 지운 결과와 숨긴 결과를 가리키는 줄은 보이지 않는다. 그 결과가 든 룩북 목록은 같은 사용자의 줄에서만 모은다.
 const LOOK_COLUMNS = `
   l.id, l.result_id, r.r2_key, l.worn_items, l.is_favorite, l.saved_at, l.lookbook_id,
   (SELECT array_agg(o.lookbook_id::text ORDER BY o.saved_at, o.id) FROM looks o
@@ -38,7 +38,7 @@ const LOOK_COLUMNS = `
   ) AS in_lookbooks`;
 const LOOK_JOIN = `
   JOIN generation_results r ON r.id = l.result_id AND r.user_id = l.user_id
-    AND r.storage_state <> 'deleted'`;
+    AND r.storage_state <> 'deleted' AND r.hidden_at IS NULL`;
 
 /** 룩북 책장, 룩 목록, 즐겨찾기, 복사와 옮기기. 사용자 ID 는 세션에서만 얻고 남의 행은 없는 것처럼 404 다. */
 export function lookbookRoutes({ db, now, store }: LookbookDeps): Hono<AuthEnv> {
@@ -102,7 +102,7 @@ export function lookbookRoutes({ db, now, store }: LookbookDeps): Hono<AuthEnv> 
        FROM lookbooks b
        LEFT JOIN looks l ON l.user_id = b.user_id AND l.lookbook_id = b.id
        LEFT JOIN generation_results r ON r.id = l.result_id AND r.user_id = l.user_id
-         AND r.storage_state <> 'deleted'
+         AND r.storage_state <> 'deleted' AND r.hidden_at IS NULL
        WHERE b.user_id = $1
        GROUP BY b.id
        ORDER BY b.sort_order, b.created_at, b.id`,

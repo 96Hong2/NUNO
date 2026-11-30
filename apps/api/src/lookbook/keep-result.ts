@@ -8,7 +8,7 @@ export const keptResultKey = (userId: string, resultId: string) =>
 
 /**
  * 「내 룩북에 저장」. 파일을 저장 자리로 복사하고, DB 에 저장으로 적은 뒤 gen30 파일을 지운다.
- * 연타해도 룩은 하나다. 주인이 다르거나 끝나지 않았거나 지운 결과, 보관 기한이 지난 결과면 null.
+ * 연타해도 룩은 하나다. 주인이 다르거나 끝나지 않았거나 지운 결과, 숨긴 결과, 보관 기한이 지난 결과면 null.
  */
 export async function keepResult(
   db: SqlClient,
@@ -26,7 +26,7 @@ export async function keepResult(
   }>(
     `SELECT r.id, r.r2_key, r.storage_state, r.delete_due_at
      FROM generation_results r JOIN generation_jobs j ON j.id = r.job_id
-     WHERE r.job_id = $1 AND r.user_id = $2 AND j.status = 'succeeded'`,
+     WHERE r.job_id = $1 AND r.user_id = $2 AND j.status = 'succeeded' AND r.hidden_at IS NULL`,
     [jobId, userId],
   );
   if (!result || result.storage_state === "deleted") return null;

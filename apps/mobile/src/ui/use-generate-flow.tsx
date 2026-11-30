@@ -1,6 +1,7 @@
 import {
   consentNeeded,
   freeLooksNow,
+  nextAfterRejection,
   SIGNUP_TRIAL_COUNT,
   stageButtonNote,
   type ManifestGarment,
@@ -109,6 +110,13 @@ export function useGenerateFlow(
   });
 
   const proceed = (state: AccountState) => {
+    // 띄워 둔 사이 「이대로 입히기」 스위치가 꺼졌다. 다시 읽은 계정 값으로 단추가 사라진다.
+    if (!state.generateOn) {
+      setSheet(null);
+      const next = nextAfterRejection("switch_off");
+      if (next.kind === "notice") notify(next.message);
+      return;
+    }
     if (!state.signedIn) {
       setSheet("join");
       return;
@@ -193,7 +201,10 @@ export function useGenerateFlow(
       }
       const { next } = outcome;
       if (next.kind === "notice") {
+        // 스위치가 꺼져 거절됐을 수 있다. 계정 값을 다시 읽어 꺼졌으면 단추를 숨긴다.
         notify(next.message);
+        const state = await reload();
+        if (!state.generateOn) setSheet(null);
         return;
       }
       const state = await reload();

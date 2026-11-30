@@ -12,6 +12,8 @@ import { UPLOAD_CONTENT_PATH, uploadRoutes } from "./generation/upload-routes.ts
 import { devGoldRoutes, goldRoutes } from "./gold/routes.ts";
 import { lookbookRoutes } from "./lookbook/routes.ts";
 import { blockRoutes } from "./safety/block-routes.ts";
+import type { OperatorAlert } from "./safety/ports.ts";
+import { reportRoutes } from "./safety/report-routes.ts";
 import type { PurchaseSource } from "./purchase/ports.ts";
 import type { WebhookSecrets } from "./purchase/webhook-auth.ts";
 import { devPurchaseRoutes, purchaseRoutes } from "./purchase/routes.ts";
@@ -41,7 +43,16 @@ export interface AppOptions {
   purchases?: PurchaseSource | null;
   /** RevenueCat 웹훅 인증 값. 없으면 웹훅 주소가 503 webhook_not_configured 다. */
   webhook?: WebhookSecrets | null;
+  /** 운영자 알림. 없으면 보낼 곳이 없다는 경고만 로그에 남긴다. */
+  alerts?: OperatorAlert | null;
 }
+
+const NO_ALERTS: OperatorAlert = {
+  send(alert) {
+    console.warn(`운영자 알림을 보낼 곳이 없다: ${alert.kind} ${alert.ref}`);
+    return Promise.resolve();
+  },
+};
 
 /**
  * API 라우트. 앱은 이 주소들만 부르고 DB 에 직접 닿지 않는다.
@@ -57,6 +68,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
     files = null,
     purchases = null,
     webhook = null,
+    alerts = null,
   } = options;
   const app = new Hono();
 
@@ -94,6 +106,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
   app.route("/", accountRoutes({ db, now, apple }));
   app.route("/", goldRoutes({ db, now }));
   app.route("/", blockRoutes({ db, now }));
+  app.route("/", reportRoutes({ db, now, alerts: alerts ?? NO_ALERTS }));
   app.route("/", purchaseRoutes({ db, now, source: purchases, webhook }));
   if (results) {
     app.route("/", generationRoutes({ db, now, store: results }));

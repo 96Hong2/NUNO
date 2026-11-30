@@ -266,6 +266,9 @@ importers:
       '@nuno/profile':
         specifier: workspace:*
         version: link:../../packages/profile
+      '@nuno/safety':
+        specifier: workspace:*
+        version: link:../../packages/safety
       '@nuno/twin':
         specifier: workspace:*
         version: link:../../packages/twin
@@ -372,6 +375,8 @@ importers:
       '@nuno/device-db':
         specifier: workspace:*
         version: link:../device-db
+
+  packages/safety: {}
 
   packages/twin:
     dependencies:
