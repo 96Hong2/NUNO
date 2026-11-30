@@ -35,9 +35,13 @@ test("저장한 룩이 9개면 홈 「최근 저장한 룩」 에 최신 8개만
   }
 
   // 2열: 카드 왼쪽 끝 x 값이 두 가지이고, 한 줄에 두 장씩 네 줄이다.
-  const boxes = await Promise.all(newestFirst.map((_, index) => cards.nth(index).boundingBox()));
-  const lefts = new Set(boxes.map((box) => Math.round(box?.x ?? -1)));
-  const tops = new Set(boxes.map((box) => Math.round(box?.y ?? -1)));
-  expect(lefts.size).toBe(2);
-  expect(tops.size).toBe(4);
+  // 카드 그림이 늦게 그려지면 잠깐 같은 줄 카드의 y 가 다르다. 배치가 멈출 때까지 다시 잰다.
+  const grid = async () => {
+    const boxes = await Promise.all(newestFirst.map((_, index) => cards.nth(index).boundingBox()));
+    return {
+      columns: new Set(boxes.map((box) => Math.round(box?.x ?? -1))).size,
+      rows: new Set(boxes.map((box) => Math.round(box?.y ?? -1))).size,
+    };
+  };
+  await expect.poll(grid).toEqual({ columns: 2, rows: 4 });
 });
