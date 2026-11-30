@@ -14,6 +14,7 @@ import { categoryLabel } from "@nuno/wardrobe";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   copyLook,
+  countSamplesToKeep,
   createLookbook,
   keepSamplesInCloset,
   loadBook,
@@ -26,6 +27,7 @@ import {
 } from "../../src/composition/lookbook";
 import { wearLookItems } from "../../src/composition/outfit";
 import { useAppToast, type ToastAction } from "../../src/ui/app-toast";
+import { useClosetSlotGuard } from "../../src/ui/closet-slot-sheets";
 import { AiBadge, BookLookImage } from "../../src/ui/book-look-image";
 import { CHERRY } from "../../src/ui/garment-card";
 import { withRo } from "../../src/ui/korean-particle";
@@ -71,6 +73,9 @@ export default function LookbookBookScreen() {
   } = useLocalSearchParams<{ id: string; look?: string; from?: string }>();
   const router = useRouter();
   const toast = useAppToast();
+  const slots = useClosetSlotGuard();
+  // 「옷장에 담기」 를 빠르게 두 번 눌러도 칸 검사와 담기를 한 번만 한다.
+  const keeping = useRef(false);
   const [view, setView] = useState<BookView | null | "missing">(null);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [currentKey, setCurrentKey] = useState<string | null>(startKey ?? null);
@@ -325,6 +330,22 @@ export default function LookbookBookScreen() {
     }
   };
 
+  // 담을 벌 수가 남은 칸보다 많으면 한 벌도 넣지 않고 「옷장 N칸이 다 찼어요」 를 연다.
+  const keepWornIfRoom = async () => {
+    if (busy || !current || keeping.current) return;
+    keeping.current = true;
+    try {
+      const keys = wornRows.flatMap((row) =>
+        wornPicked.includes(row.key) && row.sampleKey ? [row.sampleKey] : [],
+      );
+      const adding = await countSamplesToKeep(keys);
+      if (adding === 0) await keepWorn();
+      else await slots.guard(adding, keepWorn);
+    } finally {
+      keeping.current = false;
+    }
+  };
+
   // 전체 보기에서 연 화면이면 그 격자로 돌아가 쌓인 화면이 늘지 않게 한다.
   const toGrid = () => {
     if (from === "grid" && router.canGoBack()) router.back();
@@ -490,7 +511,7 @@ export default function LookbookBookScreen() {
         rows={wornRows.map(sheetRowOf)}
         picked={wornPicked}
         onPick={setWornPicked}
-        onKeep={() => void keepWorn()}
+        onKeep={() => void keepWornIfRoom()}
         onWear={() => void wear(wornPicked, (count) => `${count}벌을 트윈에 입혔어요`)}
         onNotice={notify}
         onClose={() => setSheet(null)}
@@ -513,6 +534,7 @@ export default function LookbookBookScreen() {
         onCreate={(title) => void create(title)}
         notify={notify}
       />
+      {slots.sheets}
     </View>
   );
 }

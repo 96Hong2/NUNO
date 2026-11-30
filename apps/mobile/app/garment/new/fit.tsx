@@ -38,6 +38,7 @@ import {
   type DraftForm,
 } from "../../../src/composition/wardrobe";
 import { useAppToast } from "../../../src/ui/app-toast";
+import { useClosetSlotGuard } from "../../../src/ui/closet-slot-sheets";
 import { FlowScreen, PrimaryButton } from "../../../src/ui/flow-screen";
 import { TWIN_ASSETS } from "../../../src/ui/twin-assets";
 
@@ -78,6 +79,7 @@ const touchGap = (event: GestureResponderEvent): number | null => {
 export default function FitScreen() {
   const router = useRouter();
   const toast = useAppToast();
+  const slots = useClosetSlotGuard();
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const draft = edit ? null : currentDraft();
   const [form, setForm] = useState<DraftForm | null>(draft?.form ?? null);
@@ -181,10 +183,7 @@ export default function FitScreen() {
     }
   };
 
-  const save = async () => {
-    // 추가를 연타해도 한 번만 넣는다. 옷 ID 가 같아 기록도 한 벌만 남는다.
-    if (saving.current) return;
-    saving.current = true;
+  const store = async () => {
     try {
       const saved = await saveDraft();
       clearDraft();
@@ -195,6 +194,15 @@ export default function FitScreen() {
       saving.current = false;
       toast.show(caught instanceof Error ? caught.message : String(caught));
     }
+  };
+
+  const save = async () => {
+    // 추가를 연타해도 한 번만 넣는다. 옷 ID 가 같아 기록도 한 벌만 남는다.
+    if (saving.current) return;
+    saving.current = true;
+    // 옷장이 찼으면 초안을 둔 채 칸 시트를 연다. 칸을 추가하면 이 화면에서 단추를 다시 누른다.
+    const stored = await slots.guard(1, store).catch(() => false);
+    if (!stored) saving.current = false;
   };
 
   const filled = Object.keys(parseMeasurements(form.measurements, form.category)).length;
@@ -379,6 +387,7 @@ export default function FitScreen() {
           </View>
         ) : null}
       </View>
+      {slots.sheets}
     </FlowScreen>
   );
 }

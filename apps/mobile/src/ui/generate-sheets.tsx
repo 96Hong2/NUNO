@@ -9,15 +9,22 @@ const INK = "#151314";
 const SUB = "#5F5C56";
 const LINE = "#E7E6E3";
 
-/** 가입 전 「이대로 입히기」 를 누르면 뜨는 가입 시트. 닫아도 무대 코디는 그대로다 */
+/**
+ * 가입 시트. 기본은 가입 전 「이대로 입히기」 를 누르면 뜨는 제목과 본문이다. 닫아도 무대 코디는 그대로다.
+ * 「옷장 칸 추가」 처럼 다른 자리에서 열 때는 제목과 본문을 넘긴다.
+ */
 export function JoinSheet({
   visible,
+  title = "완성 룩을 만들려면 가입이 필요해요",
+  body = "가입은 무료예요. 닫아도 지금 코디는 이 휴대폰에 그대로 남아요",
   devSignIn,
   busy,
   onDevSignIn,
   onClose,
 }: {
   visible: boolean;
+  title?: string;
+  body?: string;
   /** 웹 개발 빌드면 「시험 계정으로 계속하기」 를 보인다 */
   devSignIn: boolean;
   busy: boolean;
@@ -25,8 +32,8 @@ export function JoinSheet({
   onClose: () => void;
 }) {
   return (
-    <OverlaySheet visible={visible} title="완성 룩을 만들려면 가입이 필요해요" onClose={onClose}>
-      <Text style={styles.body}>가입은 무료예요. 닫아도 지금 코디는 이 휴대폰에 그대로 남아요</Text>
+    <OverlaySheet visible={visible} title={title} onClose={onClose}>
+      <Text style={styles.body}>{body}</Text>
       {devSignIn ? (
         <Pressable
           role="button"

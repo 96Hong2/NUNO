@@ -2,12 +2,17 @@ import { nextOnboardingStep } from "@nuno/profile";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { exposeBuiltInGarmentFiller } from "../src/composition/lookbook";
 import { loadProfile } from "../src/composition/profile";
 import { removeLeftoverOriginals } from "../src/composition/wardrobe";
 import { AppToastProvider } from "../src/ui/app-toast";
 import { GenerationWatcher } from "../src/ui/generation-watcher";
 import "../src/ui/korean-line-break";
 import { ProfileProvider } from "../src/ui/profile-gate";
+import { SAMPLE_GARMENT_IMAGES } from "../src/ui/sample-assets";
+
+// 웹 개발 빌드에서만 e2e 시험 함수 「기본 제공 옷 추가」 를 건다. 아이폰 빌드에서는 아무 일도 하지 않는다.
+exposeBuiltInGarmentFiller(SAMPLE_GARMENT_IMAGES);
 
 // 온보딩을 마치기 전에는 onboarding 만, 마친 뒤에는 (tabs) 만 열린다.
 // 깊은 링크(/home)로 들어와도 Stack.Protected 가 막는다. 「저장소 보기」 는 두 쪽 모두에서 열린다.

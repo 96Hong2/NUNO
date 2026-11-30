@@ -1,4 +1,6 @@
 import {
+  CLOSET_SLOT_LIMIT,
+  closetHasRoom,
   countCloset,
   defaultGarmentName,
   deleteGarment,
@@ -31,10 +33,12 @@ import {
   type SizeLabel,
 } from "@nuno/wardrobe";
 import { removeGarmentFromOutfits } from "@nuno/outfit";
+import { apiRequest, hasApiServer } from "../adapters/api-client";
 import { garmentMedia } from "../adapters/garment-media";
 import { pickPhoto, type PickedPhoto } from "../adapters/photo-picker";
 import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
+import { onAccountChange, sessionToken } from "./account";
 import { getDeviceDb } from "./device-db";
 
 /** 옷 카드가 그릴 그림 주소를 붙인 옷 */
@@ -92,6 +96,111 @@ export async function loadRecentGarments(): Promise<ClosetView> {
 export async function loadClosetCounts(): Promise<ClosetCounts> {
   const { db } = await getDeviceDb();
   return countCloset(db);
+}
+
+// ── 옷장 칸 상한 ─────────────────────────────────────────────
+// 상한의 정본은 서버 골드 원장이다(`GET /v1/closet-slots`). 가입 전에는 기본 100칸으로 본다.
+// 가입 뒤에는 마지막으로 받은 상한을 메모리에 둔다. 한 번도 받지 못했으면 옷 넣기를 막지 않는다.
+
+let slotLimit: number | null = null;
+let slotLimitLoading: Promise<number | null> | null = null;
+const slotLimitListeners = new Set<() => void>();
+
+function setSlotLimit(next: number | null): void {
+  slotLimit = next;
+  for (const listener of slotLimitListeners) listener();
+}
+
+// 로그인하거나 로그아웃하면 앞 계정의 상한을 버린다.
+onAccountChange(() => {
+  slotLimitLoading = null;
+  setSlotLimit(null);
+});
+
+export function onClosetSlotLimitChange(listener: () => void): () => void {
+  slotLimitListeners.add(listener);
+  return () => slotLimitListeners.delete(listener);
+}
+
+/** 「내 옷장 N / M칸」 의 M. 상한을 받지 못했으면 기본 칸 수를 보인다 */
+export function closetSlotLimitForLabel(): number {
+  return slotLimit ?? CLOSET_SLOT_LIMIT;
+}
+
+/** 서버 상한을 다시 읽는다. 가입 전이면 기본 칸 수, 읽지 못하면 null(마지막 값은 그대로 둔다) */
+export function refreshClosetSlotLimit(): Promise<number | null> {
+  slotLimitLoading ??= (async () => {
+    const token = hasApiServer() ? await sessionToken() : null;
+    if (!token) {
+      setSlotLimit(null);
+      return CLOSET_SLOT_LIMIT;
+    }
+    const result = await apiRequest<{ limit: number }>("/v1/closet-slots", { token });
+    if (!result.ok) return null;
+    setSlotLimit(result.data.limit);
+    return result.data.limit;
+  })().finally(() => {
+    slotLimitLoading = null;
+  });
+  return slotLimitLoading;
+}
+
+export interface ClosetRoom {
+  hasRoom: boolean;
+  /** 두 칸을 합친 옷 수 */
+  used: number;
+  limit: number;
+}
+
+/** 옷장에 adding 벌을 더 넣을 자리가 있나. 가입했는데 상한을 아직 받지 않았으면 한 번 읽어 본다 */
+export async function checkClosetRoom(adding: number): Promise<ClosetRoom> {
+  const { db } = await getDeviceDb();
+  const counts = await countCloset(db);
+  const used = counts.mine + counts.wanted;
+  const token = hasApiServer() ? await sessionToken() : null;
+  let limit: number | null = CLOSET_SLOT_LIMIT;
+  if (token) limit = slotLimit ?? (await refreshClosetSlotLimit());
+  return {
+    hasRoom: closetHasRoom(used, limit, adding),
+    used,
+    limit: limit ?? CLOSET_SLOT_LIMIT,
+  };
+}
+
+export type BuyClosetSlotsResult =
+  | { kind: "bought"; used: number; limit: number }
+  | { kind: "short" }
+  | { kind: "signedOut" }
+  | { kind: "mismatch" }
+  /** 서버에 닿지 못했거나 5xx. 같은 요청 ID 로 다시 보내도 된다 */
+  | { kind: "unreachable" }
+  | { kind: "failed" };
+
+/** 「옷장 칸 추가」 시트 하나의 요청 ID. 닿지 못해 다시 누르면 같은 ID 를 보내 서버가 한 번만 받는다 */
+export function newClosetSlotRequestId(): string {
+  return `slots-${uuidGenerator.next()}`;
+}
+
+/** 「4골드 사용」. requestId 는 시트가 열린 동안 같은 값을 넘긴다 */
+export async function buyClosetSlots(requestId: string): Promise<BuyClosetSlotsResult> {
+  const token = hasApiServer() ? await sessionToken() : null;
+  if (!token) return { kind: "signedOut" };
+  const result = await apiRequest<{ limit: number }>("/v1/closet-slots", {
+    method: "POST",
+    token,
+    body: { requestId },
+  });
+  if (!result.ok) {
+    if (result.error === "insufficient_gold") return { kind: "short" };
+    if (result.error === "request_mismatch") return { kind: "mismatch" };
+    return result.status === 0 || result.status >= 500
+      ? { kind: "unreachable" }
+      : { kind: "failed" };
+  }
+  setSlotLimit(result.data.limit);
+  const { db } = await getDeviceDb();
+  const counts = await countCloset(db);
+  return { kind: "bought", used: counts.mine + counts.wanted, limit: result.data.limit };
 }
 
 export async function toggleFavorite(id: string, favorite: boolean): Promise<void> {

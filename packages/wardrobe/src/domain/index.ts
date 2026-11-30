@@ -2,10 +2,18 @@
 export {
   CLOSET_LABELS,
   CLOSET_SLOT_LIMIT,
+  CLOSET_SLOT_PACK,
+  CLOSET_SLOT_PRICE_GOLD,
+  closetFullTitle,
+  closetHasRoom,
+  closetSlotOfferView,
+  closetSlotsAddedMessage,
   closetSlotsLabel,
   isClosetKey,
   saveButtonLabel,
   type ClosetKey,
+  type ClosetSlotOfferRow,
+  type ClosetSlotOfferView,
 } from "./closet";
 export {
   closetFilter,
