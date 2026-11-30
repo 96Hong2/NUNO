@@ -27,3 +27,18 @@ export async function requestAccountDeletion(
   if (!row || row.error_code || !row.deletion_due_at) return null;
   return { deletionDueAt: row.deletion_due_at.toISOString(), releasedJobs: row.released_jobs };
 }
+
+export interface DeletionPreview {
+  /** 유상 골드 잔액. 환불로 음수일 수 있다. 화면은 0 이하면 「충전한 골드 N」 줄을 숨긴다. */
+  paidBalance: number;
+}
+
+export async function deletionPreview(db: SqlClient, userId: string): Promise<DeletionPreview> {
+  const [row] = await db.query<{ balance: number }>(
+    `SELECT coalesce(sum(e.amount), 0)::int AS balance
+     FROM gold_accounts a LEFT JOIN gold_entries e ON e.account_id = a.id
+     WHERE a.user_id = $1 AND a.kind = 'paid_gold'`,
+    [userId],
+  );
+  return { paidBalance: row?.balance ?? 0 };
+}

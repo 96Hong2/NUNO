@@ -1,6 +1,6 @@
-/** 운영자에게 보내는 알림 한 건. ref 는 신고 ID 같은 기록 ID 이고, 사용자 ID 를 넣지 않는다. */
+/** 운영자에게 보내는 알림 한 건. ref 는 신고 ID, 권리 처리 기록 ID 같은 기록 ID 이고, 사용자 ID 를 넣지 않는다. */
 export interface OperatorAlertMessage {
-  kind: "report_hidden" | "report_overdue";
+  kind: "report_hidden" | "report_overdue" | "apple_revoke_failed";
   ref: string;
   message: string;
 }

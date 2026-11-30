@@ -69,7 +69,18 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 - 실제 공급사 어댑터는 트윈 기준 사진과 앱의 옷 사진 올리기가 갖춰지기 전에는 worker 에 꽂지 않는다.
 - worker 시험은 가장 오래된 접수 작업부터 선점한다. 그래서 `generation.db.test.ts` 는 다른 시험보다 이른 시각으로 접수한다.
   새 worker 시험은 2021~2029년에서 겹치지 않는 날짜를 맡는다. 2027년은 `upload.db.test.ts` 가 쓴다. 선점이 그 시각으로 상한 지난 앞선 작업을 끝내고 지나간다.
-  T8 배정: 계정 삭제 2025, 구매 대조 2026, 신고와 신고 밀림 2028, 알림 목록 2029. 옷장 칸과 차단은 2030 묶음.
+  T8 배정: 계정 삭제 2025(`account/deletion.db.test.ts`), 구매 대조 2026, 신고와 신고 밀림 2028, 알림 목록 2029. 옷장 칸과 차단은 2030 묶음.
+  확정 단계는 기한이 지난 모든 삭제 대기 사용자를 훑는다. 계정 삭제 시험은 사용자별로 단언하고, 덤프 복원본(test-b)에 남은 앞선 기록은 빼고 센다.
+
+## 계정 삭제
+
+- 신청(`nuno_request_account_deletion`, 판 13)은 상태와 7일 기한, 세션 철회, 기기 지우기, 접수 대기 작업 풀기, 결과 숨김을 한 번에 한다.
+- 기한 안의 로그인은 삭제를 취소한다(`deletionCancelled`). 기한이 지났거나 확정을 시작했으면 409 `account_deleted` 다.
+- 확정은 worker 단계 `confirmDueDeletions`(`account/worker.ts`)가 한 명씩 한다. 확정 시작, 준비(최종 대조, Apple 철회, 파일 지우기), DB 확정 순서다.
+- DB 확정 함수(`nuno_deletion_confirm`, 판 14)는 판 7 까지의 사용자 표만 차례로 지운다. 새 표의 `users` 외래 키는 만들 때 CASCADE 나 SET NULL 을 단다.
+  동작 없는 외래 키를 더하면 확정이 23503 으로 멈춘다. `deletion.db.test.ts` 의 외래 키 목록 시험이 먼저 깨진다.
+- 원장(`gold_*`)과 영수증은 지우지 않고 `nuno_gold_detach_user` 로 사용자 연결만 끊는다. 거래 UPDATE 는 이 함수 안에서만 통과한다.
+- `rights_records` 와 운영자 알림에는 사용자 ID 를 두지 않는다. 계정 삭제 알림의 ref 는 권리 처리 기록 ID 다.
 
 ## 로그인과 세션
 
@@ -91,7 +102,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 | `DATABASE_URL`, `PORT` | nuno_api 접속 주소, 서버 포트 |
 | `NUNO_DEV_ROUTES` | `1` 이면 개발 전용 주소를 단다. 운영에서는 넣지 않는다 |
 | `NUNO_WEB_ORIGINS` | CORS 로 받을 웹 출처(쉼표 목록). 없으면 CORS 머리글을 내지 않는다 |
-| `APPLE_BUNDLE_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_TOKEN_ENC_KEY` | Apple 로그인. 하나라도 없으면 `/v1/auth/apple` 이 503 `apple_not_configured` |
+| `APPLE_BUNDLE_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_TOKEN_ENC_KEY` | Apple 로그인과 토큰 철회. 하나라도 없으면 `/v1/auth/apple` 이 503 `apple_not_configured` 다. worker 도 같은 값을 읽어 계정 삭제 확정 때 철회하고, 없으면 Apple 자격이 있는 계정의 철회를 실패로 적는다 |
 | `NUNO_FILE_URL_SECRET` | 결과 사진 서명 주소 HMAC 키. 없으면 API 와 worker 가 시작하지 않는다 |
 | `NUNO_RESULT_DIR` | 로컬 결과 사진 폴더. 없으면 `apps/api/.local-results` |
 | `NUNO_PUBLIC_API_URL` | 서명 주소의 앞부분. 없으면 `http://localhost:<PORT>` |

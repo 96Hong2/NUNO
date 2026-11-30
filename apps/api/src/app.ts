@@ -104,7 +104,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
     return c.json({ switches: rows });
   });
 
-  app.route("/", accountRoutes({ db, now, apple }));
+  app.route("/", accountRoutes({ db, now, apple, alerts: alerts ?? NO_ALERTS }));
   app.route("/", goldRoutes({ db, now }));
   app.route("/", notificationRoutes({ db, now }));
   app.route("/", blockRoutes({ db, now }));

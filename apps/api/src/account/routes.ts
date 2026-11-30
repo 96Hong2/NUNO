@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import type { SqlClient } from "../db/sql-client.ts";
 import { badRequest, readJsonObject, text } from "../http/request-body.ts";
+import type { OperatorAlert } from "../safety/ports.ts";
 import type { AppleAuth } from "./apple.ts";
 import { CONSENT_KIND, consentProvider, consentState, currentProviderConfig } from "./consent.ts";
-import { requestAccountDeletion } from "./deletion.ts";
+import { deletionPreview, requestAccountDeletion } from "./deletion.ts";
 import { requireUser, type AuthEnv } from "./require-user.ts";
 import { ACCOUNT_DELETED, signIn } from "./session.ts";
 
@@ -12,12 +14,13 @@ export interface AccountDeps {
   now: () => Date;
   /** 없으면 Apple 설정 환경 변수가 빠진 것이다. */
   apple: AppleAuth | null;
+  alerts: OperatorAlert;
 }
 
 const PLATFORMS = new Set(["ios", "android"]);
 
 /** 로그인, 로그아웃, 내 정보, 동의, 푸시 기기, 계정 삭제 신청 주소. */
-export function accountRoutes({ db, now, apple }: AccountDeps): Hono<AuthEnv> {
+export function accountRoutes({ db, now, apple, alerts }: AccountDeps): Hono<AuthEnv> {
   const routes = new Hono<AuthEnv>();
   const auth = requireUser(db, now);
 
@@ -41,8 +44,21 @@ export function accountRoutes({ db, now, apple }: AccountDeps): Hono<AuthEnv> {
     if (!encrypted) return c.json({ error: "apple_exchange_failed" }, 502);
 
     const signedIn = await signIn(db, "apple", checked.subject, now());
-    // 삭제 기한이 지났거나 확정을 시작한 계정이다. 방금 받은 토큰은 저장하지 않는다.
-    if (signedIn === ACCOUNT_DELETED) return c.json({ error: ACCOUNT_DELETED }, 409);
+    // 삭제 기한이 지났거나 확정을 시작한 계정이다. 방금 받은 토큰은 저장하지 않고 바로 철회한다.
+    if (signedIn === ACCOUNT_DELETED) {
+      await apple.revokeRefreshToken(encrypted, now()).catch(async (error: unknown) => {
+        const ref = randomUUID();
+        console.error(`삭제된 계정 로그인의 Apple 토큰 철회 실패(알림 ${ref})`, error);
+        await alerts
+          .send({
+            kind: "apple_revoke_failed",
+            ref,
+            message: "삭제된 계정으로 Apple 로그인을 시도해 받은 토큰을 철회하지 못했어요",
+          })
+          .catch((caught: unknown) => console.error(`운영자 알림 실패(알림 ${ref})`, caught));
+      });
+      return c.json({ error: ACCOUNT_DELETED }, 409);
+    }
     await db.query("SELECT nuno_store_apple_credential($1, $2, $3)", [
       signedIn.userId,
       encrypted,
@@ -62,6 +78,11 @@ export function accountRoutes({ db, now, apple }: AccountDeps): Hono<AuthEnv> {
     if (!requested) return c.json({ error: "account_inactive" }, 403);
     return c.json(requested);
   });
+
+  // 「계정 삭제」 화면의 「충전한 골드 N」 줄. 유상 골드 잔액이다.
+  routes.get("/v1/account/deletion-preview", auth, async (c) =>
+    c.json(await deletionPreview(db, c.get("userId"))),
+  );
 
   routes.get("/v1/me", auth, async (c) => {
     const userId = c.get("userId");

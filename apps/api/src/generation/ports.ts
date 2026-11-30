@@ -9,6 +9,8 @@ export interface ResultStore {
   copy(fromKey: string, toKey: string): Promise<void>;
   /** 없는 키를 지워도 오류가 아니다. */
   remove(key: string): Promise<void>;
+  /** 접두어(`u/<사용자 ID>/` 꼴, 끝은 `/`) 아래 파일을 모두 지운다. 없는 접두어를 지워도 오류가 아니다. */
+  removePrefix(prefix: string): Promise<void>;
   /** 앱이 결과를 여는 주소. 기한은 `RESULT_URL_TTL_SECONDS` 이고, `notAfter` 가 더 이르면 그 시각이다. */
   signedUrl(key: string, now: Date, notAfter?: Date): Promise<{ url: string; expiresAt: string }>;
 }

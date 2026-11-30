@@ -7,6 +7,7 @@ import { createLogPushSender } from "../adapters/log-push.ts";
 import { createLogOperatorAlert } from "../adapters/operator-alert.ts";
 import { openPostgres } from "../adapters/postgres.ts";
 import { createRevenueCatSource } from "../adapters/revenuecat.ts";
+import { confirmDueDeletions } from "../account/worker.ts";
 import {
   devProviderMode,
   expireQueuedJobs,
@@ -20,6 +21,7 @@ import {
 } from "../generation/worker.ts";
 import { reconcileRecentPurchasers } from "../purchase/worker.ts";
 import { escalateOverdueReports } from "../safety/worker.ts";
+import { appleFromEnv } from "./apple.ts";
 import { openLocalResults } from "./local-results.ts";
 
 // 작업 worker 시작점. API 서버와 따로 돌고, 같은 DATABASE_URL(nuno_api)과 결과 폴더와 서명 키를 쓴다.
@@ -104,6 +106,16 @@ const purchaseDeps = {
 // 운영자 알림. 발송 수단이 정해지기 전까지 서버 로그에 남긴다.
 const operatorAlerts = createLogOperatorAlert();
 
+// 계정 삭제 확정. Apple 설정은 API 와 같은 환경 변수다. 없으면 Apple 자격이 있는 계정의 철회를 실패로 적는다.
+const deletionDeps = {
+  db,
+  now: () => new Date(),
+  store: deps.store,
+  purchases: purchaseDeps.source,
+  apple: appleFromEnv(env),
+  alerts: operatorAlerts,
+};
+
 // 예약 작업 단계. 선점 기한이 지난 작업을 먼저 끝내야 그 작업의 남은 예약을 같은 바퀴에서 정산한다.
 // 단계마다 따로 막아, 한 단계가 실패해도 같은 바퀴의 다음 단계는 돈다.
 const SWEEP_STEPS: { name: string; run: () => Promise<number>; done: (n: number) => string }[] = [
@@ -136,6 +148,11 @@ const SWEEP_STEPS: { name: string; run: () => Promise<number>; done: (n: number)
     name: "신고 밀림",
     run: () => escalateOverdueReports({ db, now: () => new Date(), alerts: operatorAlerts }),
     done: (n) => `24시간 넘게 처리하지 않은 신고 ${n}건을 운영자에게 알렸다`,
+  },
+  {
+    name: "계정 삭제 확정",
+    run: () => confirmDueDeletions(deletionDeps),
+    done: (n) => `기한이 지난 계정 ${n}개의 삭제를 확정했다`,
   },
 ];
 
