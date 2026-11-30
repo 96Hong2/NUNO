@@ -18,8 +18,8 @@ import { useAppToast } from "../../../src/ui/app-toast";
 import { FlowScreen, PrimaryButton } from "../../../src/ui/flow-screen";
 
 const OWNERSHIP = [
-  { closet: "wanted", label: "사고 싶은 옷", hint: "옷장의 담은 옷에 넣어요" },
-  { closet: "mine", label: "이미 가진 옷", hint: "옷장의 내 옷에 넣어요" },
+  { closet: "wanted", label: "사고 싶은 옷", hint: "옷장의 담은 옷에 추가해요" },
+  { closet: "mine", label: "이미 가진 옷", hint: "옷장의 내 옷에 추가해요" },
 ] as const;
 
 const INK = "#151314";
@@ -35,7 +35,7 @@ const MORE_FIELDS = [
 ] as const;
 
 // 3 / 4 「어떤 옷인가요?」: 종류, 가진 옷인지, 색(사진에서 미리 고름), 계절, 이름.
-// 브랜드, 가격, 판매처 링크는 접힌 「정보 더 넣기」 안에 둔다.
+// 브랜드, 가격, 판매처 링크는 접힌 「추가 정보 입력」 안에 둔다.
 export default function InfoScreen() {
   const router = useRouter();
   const toast = useAppToast();
@@ -109,7 +109,7 @@ export default function InfoScreen() {
   const filledMore = MORE_FIELDS.filter((field) => form[field.key].trim() !== "");
   const moreSub =
     filledMore.length > 0
-      ? `${filledMore.map((field) => field.label).join(", ")} 넣음`
+      ? `${filledMore.map((field) => field.label).join(", ")} 입력함`
       : "브랜드, 가격, 판매처 링크";
 
   const next = () => {
@@ -250,18 +250,18 @@ export default function InfoScreen() {
             onChangeText={(name) => change({ name, nameEdited: true })}
             style={styles.input}
           />
-          {nameError ? <Text style={styles.error}>이름을 적어 주세요</Text> : null}
+          {nameError ? <Text style={styles.error}>이름을 입력해 주세요</Text> : null}
         </View>
 
         <View style={styles.more}>
           <Pressable
             role="button"
-            aria-label="정보 더 넣기"
+            aria-label="추가 정보 입력"
             aria-expanded={moreOpen}
             onPress={() => setMoreOpen(!moreOpen)}
             style={styles.moreRow}
           >
-            <Text style={styles.moreTitle}>정보 더 넣기</Text>
+            <Text style={styles.moreTitle}>추가 정보 입력</Text>
             <Text style={styles.moreSub} numberOfLines={1}>
               {moreSub}
             </Text>
@@ -285,7 +285,7 @@ export default function InfoScreen() {
                 <View style={styles.inputBox}>
                   <TextInput
                     aria-label="가격"
-                    placeholder="숫자만 넣어요"
+                    placeholder="숫자만 입력해 주세요"
                     placeholderTextColor="#A8A59F"
                     inputMode="numeric"
                     value={form.price}

@@ -73,7 +73,7 @@ test("로그아웃한 뒤 다른 계정으로 로그인하면 앞 계정의 완�
   // 앞 계정: 코트 한 벌로 완성 룩을 하나 저장한다.
   await page.goto("/");
   await openFitting(page, "코디");
-  await expect(page.getByRole("button", { name: "옷 칸 크게 올리기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "옷 목록 크게 올리기" })).toBeVisible();
   await page.getByRole("button", { name: "옷 비우기" }).click();
   await expect(toast(page)).toContainText("옷을 모두 비웠어요");
   await expect(page.getByTestId("stage-piece")).toHaveCount(0);

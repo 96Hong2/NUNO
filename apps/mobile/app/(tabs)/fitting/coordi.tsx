@@ -252,7 +252,7 @@ export default function CoordiScreen() {
   const step = (direction: "undo" | "redo") =>
     void stepOutfit(direction).then((done) => {
       if (!done)
-        notify(direction === "undo" ? "되돌릴 코디가 없어요" : "앞으로 돌릴 코디가 없어요");
+        notify(direction === "undo" ? "이전 코디가 없어요" : "다음 코디가 없어요");
     });
 
   const takeOff = (piece: OutfitPiece) =>
@@ -390,7 +390,7 @@ export default function CoordiScreen() {
             </Pressable>
             {hint ? (
               <View pointerEvents="none" style={styles.hint}>
-                <Text style={styles.hintLabel}>옷을 누르면 빠져요</Text>
+                <Text style={styles.hintLabel}>입은 옷을 누르면 벗을 수 있어요</Text>
               </View>
             ) : null}
             <Pressable
@@ -412,7 +412,7 @@ export default function CoordiScreen() {
 
       {hiddenWorn.length > 0 ? (
         <Text style={styles.hiddenLine}>
-          {withTopic(hiddenWorn.map(nameOf).join(", "))} 미리보기에 안 보여요. 옷 칸에서 확인해요
+          {withTopic(hiddenWorn.map(nameOf).join(", "))} 미리보기에 안 보여요. 옷 목록에서 확인해요
         </Text>
       ) : null}
 
@@ -424,7 +424,7 @@ export default function CoordiScreen() {
       >
         <View
           role="button"
-          aria-label={expanded ? "옷 칸 내리고 트윈 크게 보기" : "옷 칸 크게 올리기"}
+          aria-label={expanded ? "옷 목록 내리고 트윈 크게 보기" : "옷 목록 크게 올리기"}
           style={styles.handleArea}
           {...handle.panHandlers}
         >
@@ -507,7 +507,7 @@ export default function CoordiScreen() {
           if (!menu) return;
           void deleteSaved(menu.id).then(() => {
             setMenu(null);
-            notify("코디를 지웠어요");
+            notify("코디를 삭제했어요");
           });
         }}
       />

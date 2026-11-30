@@ -81,7 +81,7 @@ export function GarmentCard(props: GarmentCardProps) {
       {props.onToggleFavorite && !picking ? (
         <Pressable
           role="button"
-          aria-label={favorite ? "즐겨찾기 풀기" : "즐겨찾기"}
+          aria-label={favorite ? "즐겨찾기 해제" : "즐겨찾기"}
           aria-pressed={favorite}
           onPress={props.onToggleFavorite}
           style={styles.star}

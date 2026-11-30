@@ -206,7 +206,7 @@ export function CoordiGarmentSheet(props: GarmentSheetProps) {
                     <OutfitCard
                       key={tab === "recent" ? (recents[index]?.id ?? index) : index}
                       title={title}
-                      badge={tab === "recent" ? "내가 입혀 봄" : "NUNO 추천"}
+                      badge={tab === "recent" ? "최근 입힘" : "NUNO 추천"}
                       wearing={sameOutfit(item, outfit)}
                       twinKey={twinKey}
                       outfit={item}

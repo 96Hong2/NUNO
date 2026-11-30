@@ -48,11 +48,11 @@ export default function ConsentScreen() {
   const rows = [
     {
       title: "트윈 그림과 고른 옷 사진을 AI 업체로 보내요",
-      sub: "보내는 것은 트윈 그림, 옷 사진, 만들기 지시문이에요",
+      sub: "보내는 것은 트윈 이미지, 옷 사진, 사진 생성 요청 내용이에요",
     },
     {
       title: `받는 곳은 ${receiver}예요`,
-      sub: ready ? `받은 자료는 ${load.retentionDays}일 두고 지워요` : null,
+      sub: ready ? `받은 자료는 ${load.retentionDays}일 보관한 뒤 삭제해요` : null,
     },
     { title: "AI 업체는 보낸 자료를 학습에 쓰지 않아요", sub: null },
   ];
@@ -125,7 +125,7 @@ export default function ConsentScreen() {
           </Pressable>
         ))}
         <Text style={styles.note}>
-          동의하지 않아도 무대에서 겹쳐 보기는 그대로 써요. 「이대로 입히기」 만 쓸 수 없어요
+          동의하지 않아도 「코디」에서 옷을 겹쳐 입혀 보는 기능은 그대로 쓸 수 있어요. 「이대로 입히기」 만 쓸 수 없어요
         </Text>
       </ScrollView>
       <View style={styles.bar}>

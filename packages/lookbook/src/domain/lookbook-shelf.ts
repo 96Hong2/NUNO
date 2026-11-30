@@ -1,17 +1,17 @@
-// 룩북 여러 권: 책장, 룩북 크게 보기의 즐겨찾기와 쪽 넘기기, 「다른 룩북에 넣기」 시트의 판정.
+// 룩북 여러 권: 책장, 룩북 크게 보기의 즐겨찾기와 쪽 넘기기, 「다른 룩북에 추가」 시트의 판정.
 // 「모든 룩」 은 서버 룩북 행이 아니라 저장한 룩을 모두 모은 기본 룩북이다. 여기서는 null 로 가리킨다.
 
 /** 룩북 이름 글자 수 상한. 서버 판 0003 의 lookbooks.title CHECK 와 같다 */
 export const LOOKBOOK_TITLE_MAX = 12;
 
-/** 서버 룩북 한 권. 책장 표지와 「다른 룩북에 넣기」 줄이 쓴다 */
+/** 서버 룩북 한 권. 책장 표지와 「다른 룩북에 추가」 줄이 쓴다 */
 export interface LookbookSummary {
   id: string;
   title: string;
   lookCount: number;
 }
 
-/** 「다른 룩북에 넣기」 줄 하나. 이미 그 룩이 든 룩북은 고르지 못한다 */
+/** 「다른 룩북에 추가」 줄 하나. 이미 그 룩이 든 룩북은 고르지 못한다 */
 export interface PutSheetRow {
   id: string;
   title: string;
@@ -40,7 +40,7 @@ export function putSheetRows(
 }
 
 export interface PutSheetState {
-  /** 「복사해서 넣기」 글자가 검정이다 */
+  /** 「복사해서 추가」 글자가 검정이다 */
   copyReady: boolean;
   /** 「옮기기」 가 검정 바탕이다. 「모든 룩」 에서는 늘 회색이다 */
   moveReady: boolean;
@@ -48,7 +48,7 @@ export interface PutSheetState {
   note: string;
 }
 
-const ALL_LOOKS_COPY_ONLY = "「모든 룩」에서는 복사해서 넣기만 할 수 있어요";
+const ALL_LOOKS_COPY_ONLY = "「모든 룩」에서는 복사해서 추가만 할 수 있어요";
 
 /** currentTitle 이 null 이면 「모든 룩」 이다 */
 export function putSheetState(currentTitle: string | null, picked: boolean): PutSheetState {
@@ -58,7 +58,7 @@ export function putSheetState(currentTitle: string | null, picked: boolean): Put
     moveReady: picked && !fromAll,
     note: fromAll
       ? ALL_LOOKS_COPY_ONLY
-      : `복사해서 넣으면 두 룩북에 다 있고, 옮기면 「${currentTitle}」에서 빠져요`,
+      : `복사해서 추가하면 두 룩북에 모두 남고, 옮기면 「${currentTitle}」에서는 사라져요`,
   };
 }
 
@@ -68,7 +68,7 @@ export function putBlockedMessage(
   currentTitle: string | null,
   picked: boolean,
 ): string | null {
-  if (kind === "copy") return picked ? null : "넣을 룩북을 먼저 골라 주세요";
+  if (kind === "copy") return picked ? null : "추가할 룩북을 먼저 골라 주세요";
   if (currentTitle === null) return ALL_LOOKS_COPY_ONLY;
   return picked ? null : "옮길 룩북을 먼저 골라 주세요";
 }

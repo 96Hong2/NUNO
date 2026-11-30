@@ -18,7 +18,7 @@ export async function loadBlocks(): Promise<BlockedUser[] | null> {
   return result.ok ? result.data.blocks : null;
 }
 
-/** 「차단 풀기」. 서버가 받으면 true 다. */
+/** 「차단 해제」. 서버가 받으면 true 다. */
 export async function unblockUser(userId: string): Promise<boolean> {
   const token = await sessionToken();
   if (!token) return false;

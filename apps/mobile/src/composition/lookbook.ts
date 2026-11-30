@@ -177,7 +177,7 @@ export interface BookView {
   id: string | null;
   title: string;
   looks: BookLook[];
-  /** 「다른 룩북에 넣기」 줄로 쓸 서버 룩북 */
+  /** 「다른 룩북에 추가」 줄로 쓸 서버 룩북 */
   books: LookbookSummary[];
 }
 
@@ -304,7 +304,7 @@ export async function setLookFavorite(lookId: string, on: boolean): Promise<bool
   return result.ok;
 }
 
-/** 「복사해서 넣기」. 이미 그 룩북에 있으면 already 다 */
+/** 「복사해서 추가」. 이미 그 룩북에 있으면 already 다 */
 export async function copyLook(
   lookId: string,
   lookbookId: string,

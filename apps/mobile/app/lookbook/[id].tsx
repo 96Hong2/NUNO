@@ -60,9 +60,9 @@ const sheetRowOf = (row: WornRow): WornSheetRow => {
 const wornCountOf = (look: BookLook) =>
   look.kind === "device" ? look.look.items.length : look.look.wornItems.length;
 
-// 룩북 크게 보기: id 는 `all`(「모든 룩」)이나 서버 룩북 ID 다. 룩을 한 장씩 넘겨 보고, 별과 「다른 룩북에 넣기」 를 쓴다.
+// 룩북 크게 보기: id 는 `all`(「모든 룩」)이나 서버 룩북 ID 다. 룩을 한 장씩 넘겨 보고, 별과 「다른 룩북에 추가」 를 쓴다.
 // 사진이나 오른쪽 아래 「입은 옷 N」 을 누르면 입은 옷 시트가 열린다. 아래 고정 줄은 「전체 보기」(룩북 격자)와 「트윈에 입혀 보기」 다.
-// 기기 견본 룩(온보딩 「첫 코디」)은 별과 「다른 룩북에 넣기」 가 없다.
+// 기기 견본 룩(온보딩 「첫 코디」)은 별과 「다른 룩북에 추가」 가 없다.
 export default function LookbookBookScreen() {
   const {
     id = "all",
@@ -162,7 +162,7 @@ export default function LookbookBookScreen() {
     setView({ ...book, looks });
     // 「즐겨찾기만」 에서 별을 풀면 그 룩이 바로 빠진다.
     if (favoritesOnly && !on) keepPosition(bookPages(looks, true));
-    notify(on ? "즐겨찾기에 넣었어요" : "즐겨찾기에서 뺐어요");
+    notify(on ? "즐겨찾기에 추가했어요" : "즐겨찾기를 해제했어요");
   };
 
   const openPut = () => {
@@ -181,7 +181,7 @@ export default function LookbookBookScreen() {
   const copy = async () => {
     const blocked = putBlockedMessage("copy", book.id === null ? null : book.title, !!pickedRow);
     if (blocked || !pickedRow || !server) {
-      notify(blocked ?? "넣을 룩북을 먼저 골라 주세요");
+      notify(blocked ?? "추가할 룩북을 먼저 골라 주세요");
       return;
     }
     if (busy) return;
@@ -189,14 +189,14 @@ export default function LookbookBookScreen() {
     const result = await copyLook(server.key, pickedRow.id);
     setBusy(false);
     if (!result.ok) {
-      notify("룩북에 넣지 못했어요. 잠시 후 다시 시도해 주세요");
+      notify("룩북에 추가하지 못했어요. 잠시 후 다시 시도해 주세요");
       return;
     }
     setSheet(null);
     toast.show(
       result.already
         ? `이미 「${pickedRow.title}」 룩북에 있어요`
-        : `「${pickedRow.title}」에도 넣었어요`,
+        : `「${pickedRow.title}」 룩북에도 추가했어요`,
     );
     void reload();
   };
@@ -245,7 +245,7 @@ export default function LookbookBookScreen() {
       notify("룩북을 만들지 못했어요. 잠시 후 다시 시도해 주세요");
       return;
     }
-    // 만든 뒤 「다른 룩북에 넣기」 로 돌아와 새 룩북을 골라 둔다. 넣는 것은 사용자가 고른다.
+    // 만든 뒤 「다른 룩북에 추가」 로 돌아와 새 룩북을 골라 둔다. 넣는 것은 사용자가 고른다.
     await reload();
     setPicked(made.id);
     setSheet("put");
@@ -384,7 +384,7 @@ export default function LookbookBookScreen() {
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>아직 룩이 없어요</Text>
             <Text style={styles.muted}>
-              「모든 룩」에서 룩을 크게 본 뒤 「다른 룩북에 넣기」를 누르면 여기에 모여요
+              「모든 룩」에서 룩을 크게 본 뒤 「다른 룩북에 추가」를 누르면 여기에 모여요
             </Text>
           </View>
         )
@@ -418,7 +418,7 @@ export default function LookbookBookScreen() {
             {server ? (
               <Pressable
                 role="button"
-                aria-label={server.isFavorite ? "즐겨찾기 풀기" : "즐겨찾기"}
+                aria-label={server.isFavorite ? "즐겨찾기 해제" : "즐겨찾기"}
                 onPress={() => void toggleStar()}
                 style={styles.starHit}
               >
@@ -462,7 +462,7 @@ export default function LookbookBookScreen() {
           {server ? (
             <View style={styles.actions}>
               <Pressable role="button" onPress={openPut} style={styles.action}>
-                <Text style={styles.actionLabel}>다른 룩북에 넣기</Text>
+                <Text style={styles.actionLabel}>다른 룩북에 추가</Text>
               </Pressable>
             </View>
           ) : null}

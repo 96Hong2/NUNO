@@ -19,10 +19,10 @@ const LINE = "#E4E1DC";
 const PLACEHOLDER = "#A8A49D";
 
 const LINK_REFUSALS = {
-  empty: "넣을 주소를 적어 주세요",
+  empty: "추가할 링크 주소를 입력해 주세요",
   invalid: "주소가 맞는지 확인해 주세요",
-  max: `링크는 ${PROFILE_LINKS_MAX}개까지 넣을 수 있어요`,
-  duplicate: "이미 넣은 링크예요",
+  max: `링크는 ${PROFILE_LINKS_MAX}개까지 추가할 수 있어요`,
+  duplicate: "이미 추가한 링크예요",
 } as const;
 
 /**
@@ -65,7 +65,7 @@ export function ProfileEditSheet({
       return;
     }
     onChange({ ...draft, profileLinks: result.links, linkInput: "" });
-    toast.show("링크를 넣었어요");
+    toast.show("링크를 추가했어요");
   };
 
   // 링크 칸에 적고 「링크 추가」 를 누르지 않았으면, 저장할 때 먼저 더해 본다. 더하지 못하면 저장하지 않는다.
@@ -85,7 +85,7 @@ export function ProfileEditSheet({
 
   const removeLink = (index: number) => {
     onChange({ ...draft, profileLinks: draft.profileLinks.filter((_, i) => i !== index) });
-    toast.show("링크를 뺐어요");
+    toast.show("링크를 삭제했어요");
   };
 
   return (
@@ -148,11 +148,11 @@ export function ProfileEditSheet({
               </Text>
               <Pressable
                 role="button"
-                aria-label={`${link} 빼기`}
+                aria-label={`${link} 삭제`}
                 hitSlop={8}
                 onPress={() => removeLink(index)}
               >
-                <Text style={styles.action}>빼기</Text>
+                <Text style={styles.action}>삭제</Text>
               </Pressable>
             </View>
           ))}

@@ -227,7 +227,7 @@ export default function FitScreen() {
     <FlowScreen
       step={edit ? undefined : "4 / 4"}
       title={edit ? "치수 수정" : "트윈에 맞춰 보세요"}
-      sub="치수는 넣지 않아도 돼요. 넣으면 더 정확하게 입혀요"
+      sub="치수는 입력하지 않아도 돼요. 입력하면 트윈에 더 정확하게 맞춰요"
       onBack={() => router.back()}
       footer={
         edit ? (

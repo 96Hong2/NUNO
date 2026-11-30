@@ -17,7 +17,7 @@ function BookIcon({ plus = false }: { plus?: boolean }) {
 }
 
 /**
- * 「새 룩북 만들기」 시트. 책장의 「새 룩북」 카드와 「다른 룩북에 넣기」 시트가 함께 쓴다.
+ * 「새 룩북 만들기」 시트. 책장의 「새 룩북」 카드와 「다른 룩북에 추가」 시트가 함께 쓴다.
  * 이름은 12자에서 잘린다. 비어 있으면 「만들기」 가 회색이고 누르면 알림을 띄운다.
  */
 export function NewLookbookSheet({
@@ -54,7 +54,7 @@ export function NewLookbookSheet({
       <Pressable
         role="button"
         aria-disabled={title === ""}
-        onPress={() => (title === "" ? notify("룩북 이름을 적어 주세요") : onCreate(title))}
+        onPress={() => (title === "" ? notify("룩북 이름을 입력해 주세요") : onCreate(title))}
         style={[styles.create, title === "" && styles.createOff]}
       >
         <Text style={[styles.createLabel, title === "" && styles.offLabel]}>만들기</Text>
@@ -67,7 +67,7 @@ export function NewLookbookSheet({
 }
 
 /**
- * 「다른 룩북에 넣기」 시트. 줄과 단추 상태는 lookbook 도메인 putSheetRows, putSheetState 가 정한다.
+ * 「다른 룩북에 추가」 시트. 줄과 단추 상태는 lookbook 도메인 putSheetRows, putSheetState 가 정한다.
  * 고르기 전 두 단추는 회색이어도 눌린다. 부르는 쪽이 putBlockedMessage 로 알림을 띄운다.
  */
 export function PutLookSheet({
@@ -94,7 +94,7 @@ export function PutLookSheet({
   onClose: () => void;
 }) {
   return (
-    <OverlaySheet visible={visible} title="다른 룩북에 넣기" onClose={onClose}>
+    <OverlaySheet visible={visible} title="다른 룩북에 추가" onClose={onClose}>
       <Text style={styles.subtitle} numberOfLines={1}>
         {lookTitle}
       </Text>
@@ -137,7 +137,7 @@ export function PutLookSheet({
           onPress={onCopy}
           style={[styles.half, styles.copy]}
         >
-          <Text style={[styles.halfLabel, !state.copyReady && styles.offLabel]}>복사해서 넣기</Text>
+          <Text style={[styles.halfLabel, !state.copyReady && styles.offLabel]}>복사해서 추가</Text>
         </Pressable>
         <Pressable
           role="button"

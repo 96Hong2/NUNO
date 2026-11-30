@@ -7,7 +7,7 @@ const card = (page: Page, name: string) =>
 async function openCoordi(page: Page) {
   await page.goto("/");
   await page.getByRole("tab", { name: "피팅룸" }).click();
-  await expect(page.getByRole("button", { name: "옷 칸 크게 올리기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "옷 목록 크게 올리기" })).toBeVisible();
 }
 
 test("기본 제공 아우터를 누르면 입고 다시 누르면 벗고, 옷 비우기는 되돌리기로 돌아온다", async ({

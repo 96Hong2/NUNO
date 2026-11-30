@@ -51,7 +51,7 @@ const stageButton = (page: Page) => page.getByRole("button", { name: "이대로 
 async function wearCoat(page: Page) {
   await page.goto("/");
   await page.getByRole("tab", { name: "피팅룸" }).click();
-  await expect(page.getByRole("button", { name: "옷 칸 크게 올리기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "옷 목록 크게 올리기" })).toBeVisible();
   await page.getByRole("button", { name: "옷 비우기" }).click();
   // 옷 비우기가 끝나면 「되돌리기」 알림이 뜬다. 알림이 들어오는 순간 누르면 클릭이 「되돌리기」 에 맞아
   // 원래 코디로 돌아간다. 알림이 뜬 뒤에 누르면 Playwright 가 알림이 옷 목록을 가리는 동안 기다린다.

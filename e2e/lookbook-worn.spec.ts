@@ -53,7 +53,7 @@ test("무대에 머물러도 「완성된 룩 보기」 가 남고, 알림은 �
   test.setTimeout(180_000);
   await page.goto("/");
   await page.getByRole("tab", { name: "피팅룸" }).click();
-  await expect(page.getByRole("button", { name: "옷 칸 크게 올리기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "옷 목록 크게 올리기" })).toBeVisible();
   await stripStage(page);
   await coatCard(page).click();
   // 코트가 무대에 오르기 전에 누르면 「옷을 담으면 만들 수 있어요」 만 뜬다.

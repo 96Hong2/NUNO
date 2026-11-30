@@ -15,7 +15,7 @@ const garmentList = (page: Page) => page.getByRole("list", { name: "옷 목록" 
 async function openCoordi(page: Page) {
   await page.goto("/");
   await page.getByRole("tab", { name: "피팅룸" }).click();
-  await expect(page.getByRole("button", { name: "옷 칸 크게 올리기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "옷 목록 크게 올리기" })).toBeVisible();
 }
 
 test("무대에 「옷 비우기」 와 「내 옷으로 추천」 이 있고 확대 단추가 없으며, ↶ ↷ 는 「전체, 즐겨찾기」 줄 오른쪽에 있다", async ({
@@ -109,8 +109,8 @@ test("하의를 입히면 칩이 「하의 ✓」 이고 입은 옷이 둘째 �
   const worn = cells.nth(1);
   await expect(worn).toHaveAccessibleName(name);
   await expect(worn).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("옷을 누르면 빠져요", { exact: true })).toBeVisible();
-  await expect(page.getByText("옷을 누르면 빠져요", { exact: true })).toHaveCount(0, {
+  await expect(page.getByText("입은 옷을 누르면 벗을 수 있어요", { exact: true })).toBeVisible();
+  await expect(page.getByText("입은 옷을 누르면 벗을 수 있어요", { exact: true })).toHaveCount(0, {
     timeout: 5000,
   });
 
@@ -119,7 +119,7 @@ test("하의를 입히면 칩이 「하의 ✓」 이고 입은 옷이 둘째 �
   expect(Math.abs(add.width - 84)).toBeLessThanOrEqual(1);
 
   // 손잡이를 누르면 옷 칸이 올라온다. 작은 무대 줄 80 의 왼쪽에 작은 「이대로 입히기」, 오른쪽에 「트윈 크게 보기」
-  await page.getByRole("button", { name: "옷 칸 크게 올리기" }).click();
+  await page.getByRole("button", { name: "옷 목록 크게 올리기" }).click();
   const back = page.getByRole("button", { name: "트윈 크게 보기", exact: true });
   await expect(back).toBeVisible();
   const mini = await box(page.getByTestId("coordi-stage"));

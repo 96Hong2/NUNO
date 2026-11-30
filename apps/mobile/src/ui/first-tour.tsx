@@ -96,7 +96,7 @@ export function FirstTour({
           <Text role="heading" aria-level={3} style={styles.title}>
             첫 코디를 룩북에 저장했어요
           </Text>
-          <Text style={styles.body}>자주 쓰는 곳만 짧게 알려 드릴게요</Text>
+          <Text style={styles.body}>자주 쓰는 기능만 짧게 안내해 드릴게요</Text>
           <View style={styles.actions}>
             <Pressable role="button" onPress={next} style={styles.next}>
               <Text style={styles.nextLabel}>둘러보기</Text>

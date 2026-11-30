@@ -10,7 +10,7 @@ const LINE = "#EDECEA";
 
 type Load = { kind: "loading" } | { kind: "ready"; blocks: BlockedUser[] } | { kind: "failed" };
 
-// 「설정」 의 「차단 목록」. 줄마다 「차단 풀기」 가 있다. 차단은 공유 받는 화면에서 만든다(T9).
+// 「설정」 의 「차단 목록」. 줄마다 「차단 해제」 가 있다. 차단은 공유 받는 화면에서 만든다(T9).
 export default function BlocksScreen() {
   const router = useRouter();
   const toast = useAppToast();
@@ -32,7 +32,7 @@ export default function BlocksScreen() {
     const done = await unblockUser(user.userId);
     setBusy(null);
     if (!done) {
-      toast.show("차단을 풀지 못했어요. 잠시 후 다시 시도해 주세요");
+      toast.show("차단을 해제하지 못했어요. 잠시 후 다시 시도해 주세요");
       return;
     }
     setLoad((current) =>
@@ -40,7 +40,7 @@ export default function BlocksScreen() {
         ? { kind: "ready", blocks: current.blocks.filter((row) => row.userId !== user.userId) }
         : current,
     );
-    toast.show("차단을 풀었어요");
+    toast.show("차단을 해제했어요");
   };
 
   return (
@@ -84,7 +84,7 @@ export default function BlocksScreen() {
                   </Text>
                   <Pressable
                     role="button"
-                    aria-label={`${name} 차단 풀기`}
+                    aria-label={`${name} 차단 해제`}
                     disabled={busy !== null}
                     onPress={() => void unblock(user)}
                     style={StyleSheet.flatten([
@@ -92,7 +92,7 @@ export default function BlocksScreen() {
                       busy === user.userId && styles.busy,
                     ])}
                   >
-                    <Text style={styles.unblockLabel}>차단 풀기</Text>
+                    <Text style={styles.unblockLabel}>차단 해제</Text>
                   </Pressable>
                 </View>
               );

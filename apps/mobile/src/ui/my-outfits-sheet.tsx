@@ -196,7 +196,7 @@ export function SavedMenuSheet({ saved, onClose, onRename, onDelete }: MenuSheet
         </Pressable>
       </View>
       <Pressable role="button" onPress={onDelete} style={styles.deleteButton}>
-        <Text style={styles.deleteLabel}>지우기</Text>
+        <Text style={styles.deleteLabel}>삭제</Text>
       </Pressable>
     </OverlaySheet>
   );

@@ -61,7 +61,7 @@ export function WornItemsSheet(props: WornItemsSheetProps) {
           onPress={() => onPick(allPicked ? [] : choosable)}
           style={styles.pickAll}
         >
-          <Text style={styles.pickAllLabel}>{allPicked ? "모두 풀기" : "모두 고르기"}</Text>
+          <Text style={styles.pickAllLabel}>{allPicked ? "전체 선택 해제" : "전체 선택"}</Text>
         </Pressable>
       }
     >

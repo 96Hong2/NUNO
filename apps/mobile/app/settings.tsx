@@ -100,7 +100,7 @@ export default function SettingsScreen() {
             >
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>완성 룩 만들기 동의</Text>
-                <Text style={styles.rowSub}>{agreed ? "동의함" : "동의 안 함"}</Text>
+                <Text style={styles.rowSub}>{agreed ? "동의함" : "동의하지 않음"}</Text>
               </View>
               <Text style={styles.chevron}>›</Text>
             </Pressable>
@@ -134,15 +134,15 @@ export default function SettingsScreen() {
 
       <ConfirmSheet
         visible={sheet === "withdraw"}
-        title="동의를 거둘까요?"
-        body="거두면 다음 「이대로 입히기」 때 다시 물어요. 이미 만든 완성 룩은 그대로예요"
-        action="동의 거두기"
+        title="동의를 철회할까요?"
+        body="철회하면 다음 「이대로 입히기」 때 다시 물어요. 이미 만든 완성 룩은 그대로예요"
+        action="동의 철회"
         busy={busy}
         onConfirm={() =>
           void confirm(
             withdrawConsent,
-            "동의를 거뒀어요",
-            "동의를 거두지 못했어요. 잠시 후 다시 시도해 주세요",
+            "동의를 철회했어요",
+            "동의를 철회하지 못했어요. 잠시 후 다시 시도해 주세요",
           )
         }
         onClose={() => setSheet(null)}
@@ -152,9 +152,7 @@ export default function SettingsScreen() {
         title="사진 보관 안내"
         onClose={() => setSheet(null)}
       >
-        <Text style={styles.sheetText}>
-          옷 추가에 쓴 원본 사진은 배경을 지운 뒤 기기에서 지워요.
-        </Text>
+        <Text style={styles.sheetText}>옷 추가에 쓴 원본 사진은 배경을 지운 뒤 기기에서 삭제해요.</Text>
         {retention.kind === "ready" ? (
           <Text style={styles.sheetText}>
             {`AI 업체 서버의 보관 기간은 ${retention.days}일이에요.`}
@@ -172,7 +170,7 @@ export default function SettingsScreen() {
           </View>
         ) : null}
         <Text style={styles.sheetText}>
-          옷 추가는 배경을 지운 옷 이미지만, 트윈은 고른 기본 모습만 저장해요.
+          옷은 배경을 지운 이미지만 저장해요. 트윈은 고른 기본 트윈만 저장해요.
         </Text>
       </OverlaySheet>
       <ConfirmSheet
