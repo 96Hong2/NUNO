@@ -1,4 +1,4 @@
-import { STYLE_TAGS, STYLE_TAGS_MAX, toggleStyleTag } from "@nuno/profile";
+import { STYLE_TAGS_MAX, toggleStyleTag } from "@nuno/profile";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -6,6 +6,7 @@ import { finishStyleStep, saveStyleChoice } from "../../src/composition/profile"
 import { useProfile } from "../../src/ui/profile-gate";
 import { OnboardingHead } from "../../src/ui/onboarding-head";
 import { useAppToast } from "../../src/ui/app-toast";
+import { StyleTagChips } from "../../src/ui/style-tag-chips";
 
 // 온보딩 2단계. 「다음」 은 고른 태그를 저장하고 3단계로, 「나중에 고를게요」 는 저장 없이 3단계로 간다.
 // 「건너뛰기」 는 온보딩을 끝내며, 프로필을 다시 읽으면 루트의 Stack.Protected 가 홈으로 보낸다.
@@ -64,23 +65,7 @@ export default function StyleScreen() {
         <Text style={styles.count}>
           {selected.length} / {STYLE_TAGS_MAX}
         </Text>
-        <View role="group" aria-label="스타일 해시태그" style={styles.chips}>
-          {STYLE_TAGS.map((tag) => {
-            const on = selected.includes(tag);
-            return (
-              <Pressable
-                key={tag}
-                role="checkbox"
-                aria-checked={on}
-                aria-label={`#${tag}`}
-                onPress={() => toggle(tag)}
-                style={StyleSheet.flatten([styles.chip, on && styles.chipOn])}
-              >
-                <Text style={[styles.chipLabel, on && styles.chipLabelOn]}>#{tag}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <StyleTagChips selected={selected} onToggle={toggle} />
         <Pressable
           role="button"
           onPress={() => router.navigate("/onboarding/outfit")}
@@ -107,17 +92,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 24, fontWeight: "700" },
   subtitle: { fontSize: 14, color: "#777" },
   count: { fontSize: 14, color: "#555" },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#d0d0d0",
-  },
-  chipOn: { backgroundColor: "#111", borderColor: "#111" },
-  chipLabel: { fontSize: 14, color: "#333" },
-  chipLabelOn: { color: "#fff" },
   later: { alignSelf: "center", paddingVertical: 8 },
   laterLabel: { fontSize: 14, color: "#777", textDecorationLine: "underline" },
   button: {

@@ -1,5 +1,5 @@
 import type { Migration } from "@nuno/device-db";
-import { createProfileTable } from "@nuno/profile";
+import { addProfileDetails, createProfileTable } from "@nuno/profile";
 import { createTwinChoiceTable } from "@nuno/twin";
 import { createLookTables } from "@nuno/lookbook";
 import { addGarmentSampleKey, createGarmentTables } from "@nuno/wardrobe";
@@ -16,6 +16,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 6, ...createLookTables },
   { version: 7, ...createGenerationRequestTable },
   { version: 8, ...addGenerationRequestLeft },
+  { version: 9, ...addProfileDetails },
 ];
 
 export const VERSION_TABLE = "schema_migrations";
