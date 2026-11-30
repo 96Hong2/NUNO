@@ -26,6 +26,7 @@ export interface GoldSummary {
 const LABELS: Record<string, string> = {
   hold: "완성 룩 1장",
   release: "완성 룩 환불",
+  closet_slot: "옷장 칸 추가",
   purchase: "충전",
   sandbox_grant: "충전",
   refund: "충전 환불",

@@ -5,9 +5,14 @@ import { categoryLabel, type GarmentCategory } from "@nuno/wardrobe";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { keepSamplesInCloset, loadLookbook } from "../../src/composition/lookbook";
+import {
+  countSamplesToKeep,
+  keepSamplesInCloset,
+  loadLookbook,
+} from "../../src/composition/lookbook";
 import { wearSamples } from "../../src/composition/outfit";
 import { useAppToast } from "../../src/ui/app-toast";
+import { useClosetSlotGuard } from "../../src/ui/closet-slot-sheets";
 import { LookImage } from "../../src/ui/look-image";
 import { SAMPLE_GARMENT_IMAGES } from "../../src/ui/sample-assets";
 import { WornItemsSheet } from "../../src/ui/worn-items-sheet";
@@ -20,6 +25,7 @@ export default function LookScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const toast = useAppToast();
+  const slots = useClosetSlotGuard();
   const [looks, setLooks] = useState<Look[] | null>(null);
   const [inCloset, setInCloset] = useState<Set<string>>(new Set());
   const [twinKey, setTwinKey] = useState<string | null>(null);
@@ -96,6 +102,14 @@ export default function LookScreen() {
     } finally {
       setBusy(false);
     }
+  };
+
+  // 담을 벌 수가 남은 칸보다 많으면 한 벌도 넣지 않고 「옷장 N칸이 다 찼어요」 를 연다.
+  const keepIfRoom = async () => {
+    if (busy) return;
+    const adding = await countSamplesToKeep(picked);
+    if (adding === 0) await keep();
+    else await slots.guard(adding, keep);
   };
 
   return (
@@ -175,11 +189,12 @@ export default function LookScreen() {
         }))}
         picked={picked}
         onPick={setPicked}
-        onKeep={() => void keep()}
+        onKeep={() => void keepIfRoom()}
         onWear={() => wear(picked, `${picked.length}벌을 트윈에 입혔어요`)}
         onNotice={notify}
         onClose={() => setSheet(false)}
       />
+      {slots.sheets}
     </View>
   );
 }

@@ -13,6 +13,7 @@ import {
 } from "@nuno/wardrobe";
 import { apiRequest, hasApiServer } from "../adapters/api-client";
 import { assetFileUri } from "../adapters/asset-file";
+import { exposeDevHook } from "../adapters/dev-hooks";
 import { garmentMedia } from "../adapters/garment-media";
 import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
@@ -76,6 +77,13 @@ export interface SampleToKeep {
   image: unknown;
 }
 
+/** 「옷장에 담기」 로 실제로 옷장에 들어갈 벌 수. 이미 옷장에 있는 견본 옷은 세지 않는다 */
+export async function countSamplesToKeep(sampleKeys: readonly string[]): Promise<number> {
+  const { db } = await getDeviceDb();
+  const inCloset = new Set(await listClosetSampleKeys(db));
+  return new Set(sampleKeys.filter((key) => !inCloset.has(key))).size;
+}
+
 /**
  * 「옷장에 담기」: 옷장에 없는 견본 옷을 「담은 옷」 칸에 담는다. 담은 수와 이미 있던 수를 돌려준다.
  * 그림은 설치 파일 견본 그림을 옷 폴더에 쓴다. 넣은 길은 sample, 견본 키를 함께 남긴다.
@@ -123,6 +131,51 @@ export async function keepSamplesInCloset(
   }
   if (missing.length > 0) notifyClosetChanged();
   return { added: missing.length, already: picked.length - missing.length };
+}
+
+/**
+ * 웹 개발 빌드 시험 함수 `nunoAddBuiltInGarments(count)` 를 건다. 옷장이 찬 화면을 e2e 가 만들 때 쓴다.
+ * 기본 제공 옷 그림을 차례로 돌려 「내 옷」 에 count 벌을 넣는다. 옷 추가와 같은 저장 함수(insertGarment)를 쓴다.
+ * 견본 키를 남기지 않아 입은 옷 시트의 「옷장에 있음」 에는 걸리지 않는다. 아이폰 설치 파일에서는 걸지 않는다.
+ */
+export function exposeBuiltInGarmentFiller(images: Readonly<Record<string, unknown>>): void {
+  exposeDevHook("nunoAddBuiltInGarments", async (count) => {
+    const keys = Object.keys(SAMPLE_GARMENTS).filter(isSampleGarmentKey);
+    const { db } = await getDeviceDb();
+    for (let index = 0; index < count; index += 1) {
+      const key = keys[index % keys.length];
+      if (!key) return;
+      const sample = SAMPLE_GARMENTS[key];
+      const id = uuidGenerator.next();
+      const files = await garmentMedia.storeImage(id, await assetFileUri(images[key]));
+      await db.transaction((tx) =>
+        insertGarment(
+          tx,
+          {
+            ...files,
+            id,
+            closet: "mine",
+            category: sample.category,
+            color: colorOf(sample.name),
+            name: sample.name,
+            brand: null,
+            seasons: [],
+            priceKrw: null,
+            linkUrl: null,
+            sizeLabel: null,
+            measurements: {},
+            placement: null,
+            cutoutSource: "fixture",
+            maskEdited: false,
+            method: "sample",
+            hadPerson: false,
+          },
+          nowIso(),
+        ),
+      );
+    }
+    notifyClosetChanged();
+  });
 }
 
 /** 영수증 카드의 오늘 날짜: 짧게 「11.25」, 길게 「11월 25일」(한국 날짜) */
