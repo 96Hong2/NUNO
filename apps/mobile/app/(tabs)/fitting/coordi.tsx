@@ -59,10 +59,10 @@ import { CoordiStage } from "../../../src/ui/coordi-stage";
 import { withObject, withTopic } from "../../../src/ui/korean-particle";
 import { PersonIcon } from "../../../src/ui/line-icon";
 import { MyOutfitsSheet, SavedFullSheet, SavedMenuSheet } from "../../../src/ui/my-outfits-sheet";
+import { MyTwinSheet } from "../../../src/ui/my-twin-sheet";
 import { drawnOnStage } from "../../../src/ui/stage-config";
 import { SuggestPanel } from "../../../src/ui/suggest-panel";
 import { TWIN_ASSETS } from "../../../src/ui/twin-assets";
-import { TwinSwitchSheet } from "../../../src/ui/twin-switch-sheet";
 import { useGenerateFlow } from "../../../src/ui/use-generate-flow";
 import { useStartGarment } from "../../../src/ui/use-start-garment";
 
@@ -639,10 +639,14 @@ export default function CoordiScreen() {
           });
         }}
       />
-      <TwinSwitchSheet
+      <MyTwinSheet
         visible={sheet === "twin"}
         current={twinKey}
         onPick={pickTwin}
+        onEdit={() => {
+          setSheet(null);
+          router.push("/twin/edit");
+        }}
         onClose={() => setSheet(null)}
       />
       <AddGarmentSheet

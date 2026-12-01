@@ -26,6 +26,12 @@ function countApi(page: Page): { count: number } {
   return counter;
 }
 
+// 홈 무대에도 같은 이름의 버튼이 있다. 지나간 홈 탭은 inert 로 남아, 보이는 탭 안의 버튼만 고른다.
+const twinEditButton = (page: Page) =>
+  page
+    .getByRole("button", { name: "트윈 꾸미기", exact: true })
+    .and(page.locator(":not([inert] *)"));
+
 const fittingCell = (page: Page, name: string) =>
   page.getByRole("tablist", { name: "피팅룸 칸" }).getByRole("tab", { name, exact: true });
 
@@ -103,7 +109,7 @@ test("D10, D12: 「코디」 에서 옷을 입혀도 「트윈」 칸 트윈은 
   await expect(rep).toBeVisible();
   await expect(rep.getByText("대표 트윈이에요")).toHaveCSS("color", "rgb(95, 92, 86)");
   await expect(page.getByText("대표 트윈으로 정하기")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "트윈 꾸미기", exact: true })).toBeVisible();
+  await expect(twinEditButton(page)).toBeVisible();
   await page.screenshot({ path: `${EVIDENCE}/D10-twin-cell-after-coordi.png` });
 
   await rep.click();
@@ -162,7 +168,7 @@ test("「트윈 꾸미기」: 「얼굴 폭」 을 밀면 서버 요청 없이 �
   const errors = watchErrors(page);
   const api = countApi(page);
   const cellBefore = await figureShot(page, await openTwinCell(page));
-  await page.getByRole("button", { name: "트윈 꾸미기", exact: true }).click();
+  await twinEditButton(page).click();
   await expect(page).toHaveURL("/twin/edit");
   await expect(page.getByRole("heading", { level: 1, name: "하린 꾸미기" })).toBeVisible();
   const figure = await readyFigure(page, "twin-edit-figure");

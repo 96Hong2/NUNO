@@ -96,7 +96,8 @@ test("홈 무대 왼쪽에 「트윈 바꾸기」, 「오늘 추천」, 「룩�
 }) => {
   await skipOnboardingAsHarin(page);
 
-  // 원 48, 왼쪽 열 가운데 x48, 오른쪽 열 가운데 x342. 「코디」 는 오른쪽 둘째 자리로 「오늘 추천」 과 높이가 같다.
+  // 원 48, 왼쪽 열 가운데 x48, 오른쪽 열 가운데 x342. 오른쪽 열은 와이어프레임 v31 처럼 「트윈 꾸미기」, 「코디」 순이다.
+  // 「트윈 꾸미기」 는 「트윈 바꾸기」 와, 「코디」 는 「오늘 추천」 과 높이가 같다.
   for (const name of ["트윈 바꾸기", "오늘 추천", "룩북"]) {
     const button = await box(page.getByRole("button", { name, exact: true }));
     expect(Math.round(button.x + button.width / 2)).toBe(48);
@@ -109,7 +110,10 @@ test("홈 무대 왼쪽에 「트윈 바꾸기」, 「오늘 추천」, 「룩�
   await expect(ink).toHaveCSS("background-color", "rgb(21, 19, 20)");
   const circle = await box(ink);
   expect(Math.round(circle.width)).toBe(48);
-  await expect(page.getByRole("button", { name: "트윈 꾸미기" })).toHaveCount(0);
+  const edit = await box(page.getByRole("button", { name: "트윈 꾸미기", exact: true }));
+  expect(Math.round(edit.x + edit.width / 2)).toBe(342);
+  const swap = await box(page.getByRole("button", { name: "트윈 바꾸기", exact: true }));
+  expect(Math.round(edit.y)).toBe(Math.round(swap.y));
 
   await page.getByRole("button", { name: "룩북", exact: true }).click();
   await expect(page).toHaveURL(/\/fitting\/lookbook$/);
