@@ -15,6 +15,7 @@ import { lookbookRoutes } from "./lookbook/routes.ts";
 import { blockRoutes } from "./safety/block-routes.ts";
 import type { OperatorAlert } from "./safety/ports.ts";
 import { reportRoutes } from "./safety/report-routes.ts";
+import { shareRoutes, type ShareDeps } from "./share/routes.ts";
 import type { PurchaseSource } from "./purchase/ports.ts";
 import type { WebhookSecrets } from "./purchase/webhook-auth.ts";
 import { devPurchaseRoutes, purchaseRoutes } from "./purchase/routes.ts";
@@ -47,6 +48,8 @@ export interface AppOptions {
   webhook?: WebhookSecrets | null;
   /** 운영자 알림. 없으면 보낼 곳이 없다는 경고만 로그에 남긴다. */
   alerts?: OperatorAlert | null;
+  /** 공유 링크 사본 만들기와 토큰. 없거나 결과 저장이 없으면 공유 링크 주소를 달지 않는다. */
+  share?: Omit<ShareDeps, "db" | "now" | "store"> | null;
 }
 
 const NO_ALERTS: OperatorAlert = {
@@ -71,6 +74,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
     purchases = null,
     webhook = null,
     alerts = null,
+    share = null,
   } = options;
   const app = new Hono();
 
@@ -116,6 +120,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
     app.route("/", generationRoutes({ db, now, store: results }));
     app.route("/", uploadRoutes({ db, now, store: results }));
     app.route("/", lookbookRoutes({ db, now, store: results }));
+    if (share) app.route("/", shareRoutes({ ...share, db, now, store: results }));
   }
   if (files) app.route("/", fileRoutes({ ...files, now }));
   if (devRoutes) {

@@ -70,7 +70,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 - worker 시험은 가장 오래된 접수 작업부터 선점한다. 그래서 `generation.db.test.ts` 는 다른 시험보다 이른 시각으로 접수한다.
   새 worker 시험은 2021~2029년에서 겹치지 않는 날짜를 맡는다. 2027년은 `upload.db.test.ts` 가 쓴다. 선점이 그 시각으로 상한 지난 앞선 작업을 끝내고 지나간다.
   T8 배정: 계정 삭제 2025(`account/deletion.db.test.ts`), 구매 대조 2026, 신고와 신고 밀림 2028, 알림 목록 2029. 옷장 칸과 차단은 2030 묶음.
-  T9 배정: 공유 링크 2031(`share/share.db.test.ts`).
+  T9 배정: 공유 링크 2031. `share/share.db.test.ts` 가 1~4월, `share/share-api.db.test.ts` 가 5월부터다.
   사용 이벤트(`usage/events.db.test.ts`)는 2019 다. 확정 단계를 부르므로 다른 시험의 삭제 대기 사용자보다 이른 해를 쓴다.
   확정 단계는 기한이 지난 모든 삭제 대기 사용자를 훑는다. 계정 삭제 시험은 사용자별로 단언하고, 덤프 복원본(test-b)에 남은 앞선 기록은 빼고 센다.
 
@@ -88,6 +88,11 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 
 - `share_links`(판 17)는 `nuno_api` 에 표 권한이 없다. 만들기, 지우기, 목록, 중지, 열기 판정, 신고, 차단 함수만 부른다.
 - 만들기는 행을 먼저 넣는다. 원본 키 `result_key` 가 온 호출만 사본을 쓰고, 실패하면 `nuno_discard_share_link` 를 부른다.
+- 만들기 주소 `POST /v1/share-links` 는 본문에서 `lookId`, `expiresInDays`, `clientRequestId` 만 읽는다.
+  사본은 서버에 저장된 그 룩 원본에 포트 `AiLabeler`(`share/ports.ts`)로 「AI 생성」 을 얹어 만든다.
+  어댑터는 `adapters/jpeg-ai-label.ts`(jpeg-js, pngjs), 시험 짝은 `fake-ai-label.ts` 다. JPEG 가 아니면 422 다.
+- 링크 행이 지워지면(룩이나 결과를 지운 CASCADE 포함) 판 18 트리거가 사본 키를 `share_copy_trash` 에 남긴다.
+  worker 단계 `sweepShareCopyTrash` 가 파일을 지운 뒤 그 줄을 지운다. 행을 지우는 길을 더해도 사본은 따로 지우지 않는다.
 - 받는 화면을 여는 주소는 매번 `nuno_view_share_link` 를 부른다. 열림 조건은 `nuno_open_share_link` 한 곳이고 토큰 신고도 쓴다.
   닫힌 까닭과 주인, 룩, 결과 ID 는 응답에 넣지 않는다. 조회 수는 `p_count` 가 참일 때만 오른다.
 - 링크를 닫는 함수를 더하거나 결과를 숨기는 함수를 고치면 `share_links.revoked_at` 도 함께 적는다.
@@ -122,7 +127,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 | `APPLE_BUNDLE_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_TOKEN_ENC_KEY` | Apple 로그인과 토큰 철회. 하나라도 없으면 `/v1/auth/apple` 이 503 `apple_not_configured` 다. worker 도 같은 값을 읽어 계정 삭제 확정 때 철회하고, 없으면 Apple 자격이 있는 계정의 철회를 실패로 적는다 |
 | `NUNO_FILE_URL_SECRET` | 결과 사진 서명 주소 HMAC 키. 없으면 API 와 worker 가 시작하지 않는다 |
 | `NUNO_RESULT_DIR` | 로컬 결과 사진 폴더. 없으면 `apps/api/.local-results` |
-| `NUNO_PUBLIC_API_URL` | 서명 주소의 앞부분. 없으면 `http://localhost:<PORT>` |
-| `NUNO_FAKE_RESULT_IMAGE` | 가짜 공급사가 결과로 줄 그림 파일. 없으면 1x1 흰 JPEG |
+| `NUNO_PUBLIC_API_URL` | 서명 주소와 공유 링크 주소(`/l/<토큰>`)의 앞부분. 없으면 `http://localhost:<PORT>` |
+| `NUNO_FAKE_RESULT_IMAGE` | 가짜 공급사가 결과로 줄 그림 파일. 없으면 1x1 흰 JPEG. 공유 사본은 JPEG 원본만 만든다 |
 | `REVENUECAT_SECRET_KEY` | RevenueCat 비밀 키. 구매 대조가 고객 구매 목록을 읽는다. `NUNO_DEV_ROUTES=1` 이면 가짜 구매 기록을 쓴다. 둘 다 없으면 `/v1/purchases/reconcile` 이 503 `purchases_not_configured`. worker 의 하루 구매 대조도 같은 값을 읽는다 |
 | `REVENUECAT_WEBHOOK_AUTH`, `REVENUECAT_WEBHOOK_HMAC_SECRET` | RevenueCat 웹훅의 Authorization 값과 HMAC 서명 비밀(선택). 인증 값이 없으면 `/v1/purchases/webhook` 이 503 `webhook_not_configured` |
