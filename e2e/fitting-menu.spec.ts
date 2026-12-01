@@ -329,13 +329,14 @@ test("만드는 중인 완성 룩이 있으면 「코디 메뉴」 의 「이대
   await expect(page.getByRole("button", { name: `무대의 ${COAT}` })).toBeVisible();
 });
 
-test("D32: 「트윈」 칸, 「트윈 바꾸기」 시트, 「피팅룸 + 메뉴」 에 새 트윈을 만드는 버튼이 없다", async ({
+test("D32: 「트윈」 칸, 「내 트윈」 시트, 「트윈 바꾸기」 시트, 「피팅룸 + 메뉴」 에 새 트윈을 만드는 버튼이 없다", async ({
   page,
 }) => {
-  await openCoordi(page);
   const newTwinButtons = page.getByRole("button", { name: /새 트윈|트윈 만들기|트윈 추가/ });
 
-  await twinFace(page).click();
+  // 홈 무대 「트윈 바꾸기」 시트는 기본 트윈 여섯만 고른다.
+  await page.goto("/");
+  await page.getByRole("button", { name: "트윈 바꾸기", exact: true }).click();
   await expect(page.getByRole("heading", { name: "트윈 바꾸기" })).toBeVisible();
   await expect(page.getByRole("radiogroup", { name: "트윈" }).getByRole("radio")).toHaveText(
     PRESET_NAMES,
@@ -349,6 +350,27 @@ test("D32: 「트윈」 칸, 「트윈 바꾸기」 시트, 「피팅룸 + 메�
   await page.screenshot({ path: `${EVIDENCE}/D32_트윈바꾸기_새트윈없음.png` });
   await page.getByRole("button", { name: "닫기" }).last().click();
   await expect(page.getByRole("heading", { name: "트윈 바꾸기" })).toHaveCount(0);
+
+  await openCoordi(page);
+
+  // 코디 칸 트윈 얼굴은 「내 트윈」 시트를 연다. 얼굴 여섯은 기본 트윈 여섯이다.
+  await twinFace(page).click();
+  const myTwin = page.getByRole("dialog", { name: "내 트윈" });
+  await expect(myTwin.getByRole("heading", { name: "내 트윈" })).toBeVisible();
+  await expect(myTwin.getByRole("group", { name: "트윈 목록" }).getByRole("button")).toHaveCount(
+    PRESET_NAMES.length,
+  );
+  for (const name of PRESET_NAMES)
+    await expect(myTwin.getByText(name, { exact: true })).toBeVisible();
+  await expect(newTwinButtons).toHaveCount(0);
+  await expect(page.getByText("새 트윈")).toHaveCount(0);
+  // 시트가 아래에서 다 올라온 뒤 찍는다.
+  await expect(myTwin.getByRole("button", { name: "트윈 꾸미기" })).toBeInViewport({ ratio: 1 });
+  await page.waitForTimeout(400);
+  await imagesLoaded(page);
+  await page.screenshot({ path: `${EVIDENCE}/D32_내트윈_새트윈없음.png` });
+  await myTwin.getByRole("button", { name: "닫기" }).click();
+  await expect(myTwin).toHaveCount(0);
 
   await plusBadge(page).click();
   await expect(plusMenu(page)).toBeVisible();

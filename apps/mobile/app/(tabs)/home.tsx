@@ -365,6 +365,11 @@ export default function HomeScreen() {
             </StageButton>
           </View>
           <View style={[styles.stageColumn, styles.stageRight]}>
+            <StageButton label="트윈 꾸미기" onPress={() => router.push("/twin/edit")}>
+              <View style={styles.circle}>
+                <WandIcon color={INK} />
+              </View>
+            </StageButton>
             <StageButton label="코디" strong buttonRef={coordiButton} onPress={openCoordi}>
               <View testID="stage-coordi-circle" style={[styles.circle, styles.circleInk]}>
                 <HangerIcon color="#fff" />
@@ -500,6 +505,18 @@ function BookIcon({ color }: { color: string }) {
   );
 }
 
+/** 「트윈 꾸미기」 요술봉: 비스듬한 막대와 끝의 반짝임 네 줄 */
+function WandIcon({ color }: { color: string }) {
+  return (
+    <View style={icon.box} aria-hidden>
+      <View style={[icon.bar, icon.wand, { backgroundColor: color }]} />
+      <View style={[icon.bar, icon.sparkH, { backgroundColor: color }]} />
+      <View style={[icon.bar, icon.sparkV, { backgroundColor: color }]} />
+      <View style={[icon.bar, icon.sparkDot, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
 function HangerIcon({ color }: { color: string }) {
   return (
     <View style={icon.box} aria-hidden>
@@ -547,6 +564,10 @@ const icon = StyleSheet.create({
   armLeft: { left: 0.5, top: 11.5, width: 12, transform: [{ rotate: "-41deg" }] },
   armRight: { left: 9.5, top: 11.5, width: 12, transform: [{ rotate: "41deg" }] },
   rail: { left: 2, top: 15.5, width: 18 },
+  wand: { left: 0.5, top: 13, width: 17, transform: [{ rotate: "-45deg" }] },
+  sparkH: { left: 13.5, top: 4.5, width: 7 },
+  sparkV: { left: 13.5, top: 4.5, width: 7, transform: [{ rotate: "90deg" }] },
+  sparkDot: { left: 18.5, top: 11, width: STROKE },
 });
 
 const styles = StyleSheet.create({
@@ -590,8 +611,8 @@ const styles = StyleSheet.create({
   // 단추 열 가운데는 왼쪽 x48, 오른쪽 x342, 위아래 간격 84(단추 70 + 14).
   stageColumn: { position: "absolute", top: 12, gap: 14 },
   stageLeft: { left: 12 },
-  // 「코디」 는 오른쪽 둘째 자리다. 첫째 자리(「트윈 꾸미기」, 아직 개발 안 됨)는 비워 둔다.
-  stageRight: { right: 12, paddingTop: 84 },
+  // 오른쪽 열은 「트윈 꾸미기」, 「코디」 순이다. 「코디」 는 「오늘 추천」 과 높이가 같다.
+  stageRight: { right: 12 },
   stageButton: { width: 72, height: 70, alignItems: "center", gap: 4 },
   circleBox: { width: 48, height: 48 },
   circle: {

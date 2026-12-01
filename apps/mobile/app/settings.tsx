@@ -1,8 +1,17 @@
 import { consentNeeded } from "@nuno/generation";
 import { shareLinksRowSub } from "@nuno/share";
+import type { PresetTwinKey } from "@nuno/twin";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import {
   loadAccount,
   loadPhotoRetention,
@@ -14,19 +23,27 @@ import {
 import { businessRows, legalInfo, openLink, openMail } from "../src/composition/legal";
 import { loadBlocks } from "../src/composition/safety";
 import { loadMyShareLinks, openLinkCount } from "../src/composition/share";
+import { loadCurrentTwin } from "../src/composition/twin";
 import { useAppToast } from "../src/ui/app-toast";
 import { ConfirmSheet } from "../src/ui/generate-sheets";
 import { useRestorePurchases } from "../src/ui/gold-charge";
 import { OverlaySheet } from "../src/ui/overlay-sheet";
+import { useProfile } from "../src/ui/profile-gate";
+import { TWIN_ASSETS } from "../src/ui/twin-assets";
+import { useProfileEditor } from "../src/ui/use-profile-editor";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
 
+/** 비공개 베타 기간이면 가입 뒤 「계정」 맨 위에 「비공개 베타 테스트 초대」 줄을 보인다. 정식 출시 때 false 로 내린다 */
+const PRIVATE_BETA = true;
+
 type RetentionLoad = { kind: "loading" } | { kind: "ready"; days: number } | { kind: "failed" };
 
-// 설정: 「개인정보와 안전」 의 완성 룩 만들기 동의, 사진 보관 안내, 내 공유 링크, 차단 목록, 개인정보 처리방침,
+// 설정: 맨 위 프로필 카드(가입 전후 모두, 누르면 「프로필 편집」 시트, 이름이 없으면 「이름 정하기」),
+// 「개인정보와 안전」 의 완성 룩 만들기 동의, 사진 보관 안내, 내 공유 링크, 차단 목록, 개인정보 처리방침,
 // 「계정」 의 구매 내역 복원, 로그아웃, 계정 삭제, 「약관과 사업자 정보」 의 이용약관, 사업자 정보, 운영자 연락처.
-// 가입 전에는 「약관과 사업자 정보」 만 보인다. 값이 없는 약관 줄은 이름만 보이고 눌리지 않는다.
+// 가입 전에는 프로필 카드와 「약관과 사업자 정보」 만 보인다. 값이 없는 약관 줄은 이름만 보이고 눌리지 않는다.
 // 「구매 내역 복원」 은 충전 스위치가 꺼져도 보인다. 이미 결제한 골드를 받는 길이다.
 export default function SettingsScreen() {
   const router = useRouter();
@@ -40,11 +57,15 @@ export default function SettingsScreen() {
   const [busy, setBusy] = useState(false);
   const [retention, setRetention] = useState<RetentionLoad>({ kind: "loading" });
   const { restore, busy: restoring } = useRestorePurchases();
+  const { profile } = useProfile();
+  const editor = useProfileEditor();
+  const [twin, setTwin] = useState<PresetTwinKey | null>(null);
 
   const [blockCount, setBlockCount] = useState<number | null>(null);
   const [openLinks, setOpenLinks] = useState<number | null>(null);
   const reload = useCallback(() => {
     void loadAccount().then(setAccount);
+    loadCurrentTwin().then(setTwin, () => setTwin(null));
     void loadBlocks().then((blocks) => setBlockCount(blocks ? blocks.length : null));
     void loadMyShareLinks().then((links) => setOpenLinks(links ? openLinkCount(links) : null));
   }, []);
@@ -87,6 +108,32 @@ export default function SettingsScreen() {
     toast.show(ok);
   };
 
+  const profileCard = (
+    <Pressable
+      role="button"
+      aria-label="프로필 편집"
+      onPress={editor.openEdit}
+      style={styles.profileCard}
+    >
+      <View testID="settings-twin-face" style={styles.profileFace}>
+        {twin ? (
+          <Image
+            testID="settings-twin-face-image"
+            source={TWIN_ASSETS[twin].base}
+            style={styles.profileFaceImage}
+          />
+        ) : null}
+      </View>
+      <View style={styles.rowText}>
+        <Text style={styles.profileName} numberOfLines={1}>
+          {profile.displayName || "이름 정하기"}
+        </Text>
+        <Text style={styles.rowSub}>프로필 편집</Text>
+      </View>
+      <Text style={styles.chevron}>›</Text>
+    </Pressable>
+  );
+
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
@@ -100,6 +147,7 @@ export default function SettingsScreen() {
       </View>
       {account?.signedIn ? (
         <ScrollView contentContainerStyle={styles.body}>
+          {profileCard}
           <Text style={styles.section}>개인정보와 안전</Text>
           <View style={styles.card}>
             <Pressable
@@ -152,7 +200,21 @@ export default function SettingsScreen() {
           </View>
           <Text style={styles.section}>계정</Text>
           <View style={styles.card}>
-            <Pressable role="button" disabled={restoring} onPress={restore} style={styles.row}>
+            {PRIVATE_BETA ? (
+              <View style={styles.row}>
+                <View style={styles.rowText}>
+                  <Text style={styles.rowTitle}>비공개 베타 테스트 초대</Text>
+                  <Text style={styles.rowSub}>초대 코드로 들어왔어요</Text>
+                </View>
+                <Text style={styles.pill}>참여 중</Text>
+              </View>
+            ) : null}
+            <Pressable
+              role="button"
+              disabled={restoring}
+              onPress={restore}
+              style={StyleSheet.flatten([styles.row, PRIVATE_BETA && styles.divider])}
+            >
               <Text style={[styles.rowTitle, styles.rowText]}>구매 내역 복원</Text>
               {restoring ? <ActivityIndicator color={INK} /> : null}
             </Pressable>
@@ -181,6 +243,7 @@ export default function SettingsScreen() {
       ) : null}
       {account && !account.signedIn ? (
         <ScrollView contentContainerStyle={styles.body}>
+          {profileCard}
           <LegalSection
             termsUrl={legal.termsUrl}
             operatorEmail={legal.operatorEmail}
@@ -259,6 +322,7 @@ export default function SettingsScreen() {
         }
         onClose={() => setSheet(null)}
       />
+      {editor.sheets}
     </View>
   );
 }
@@ -339,6 +403,36 @@ const styles = StyleSheet.create({
   rowValue: { fontSize: 14, color: SUB },
   chevron: { fontSize: 22, color: "#B5B2AC" },
   divider: { borderTopWidth: 1, borderTopColor: "#EDECEA" },
+  pill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    overflow: "hidden",
+    fontSize: 13,
+    fontWeight: "600",
+    color: INK,
+    backgroundColor: "#F4F3F1",
+  },
+  profileCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginTop: 4,
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#EDECEA",
+  },
+  profileFace: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    overflow: "hidden",
+    backgroundColor: "#F2F1EF",
+  },
+  // 홈 무대 얼굴 원(48)과 같은 자리를 보인다.
+  profileFaceImage: { position: "absolute", width: 219, height: 293, left: -85, top: -13 },
+  profileName: { fontSize: 17, fontWeight: "800", color: INK },
   sheetText: { fontSize: 14, lineHeight: 22, color: INK },
   infoRow: { flexDirection: "row", gap: 12, paddingVertical: 6 },
   infoLabel: { width: 128, fontSize: 14, lineHeight: 21, color: SUB },
