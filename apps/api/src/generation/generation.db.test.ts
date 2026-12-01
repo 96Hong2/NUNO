@@ -234,7 +234,7 @@ async function movements(jobId: string, kind: string): Promise<Record<string, nu
 }
 
 describe("worker 한 바퀴", () => {
-  it("가짜 공급사가 그림을 주면 succeeded 이고 결과 주소가 200, 「나가기」 뒤에는 같은 주소가 404 다", async () => {
+  it("가짜 공급사가 그림을 주면 succeeded 이고 결과 주소가 200 이다. 지운 「결과 버리기」 주소는 404 이고 결과는 그대로다", async () => {
     const { token, userId } = await readyUser();
     const { jobId, paymentKind, requestId } = await submit(token);
     expect(paymentKind).toBe("trial");
@@ -548,7 +548,7 @@ describe("선점 기한과 예약 작업(worker 가 도중에 죽은 경우)", (
 });
 
 describe("결과 저장과 남의 것", () => {
-  it("「내 룩북에 저장」 을 연타해도 룩은 하나이고 파일은 저장 자리로 옮겨지며, 저장한 결과는 나가기로 지우지 못한다", async () => {
+  it("「내 룩북에 저장」 을 연타해도 룩은 하나이고 파일은 저장 자리로 옮겨진다", async () => {
     const { token, userId } = await readyUser();
     const { jobId } = await submit(token);
     expect(await runJob(jobId)).toBe("succeeded");
@@ -585,7 +585,7 @@ describe("결과 저장과 남의 것", () => {
     expect((await app.request(url)).status).toBe(200);
   });
 
-  it("A 세션으로 B 의 작업을 조회, 저장, 나가기 하면 404 이고, A 의 룩을 B 의 룩북으로 옮기면 키 오류다", async () => {
+  it("A 세션으로 B 의 작업을 조회, 저장하면 404 이고, A 의 룩을 B 의 룩북으로 옮기면 키 오류다", async () => {
     const a = await readyUser();
     const b = await readyUser();
     const aJob = await submit(a.token);
