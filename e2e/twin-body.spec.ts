@@ -508,18 +508,21 @@ test("치수로 맞추기: 키를 넣고 저장하면 「트윈」 칸과 「코
   // 웹에서는 사진 자리 상자와 그 안의 img 가 같은 이름이다. 바깥 상자가 사진을 그리는 자리다.
   const lookPhoto = defaultStage.getByRole("img", { name: "코디를 입은 트윈 사진" }).first();
   await expect(lookPhoto).toBeVisible();
-  const stageRect = await defaultStage.boundingBox();
-  const photoRect = await lookPhoto.boundingBox();
-  if (!stageRect || !photoRect) throw new Error("「코디」 무대가 그려지지 않았어요");
-  // 하린 사진은 900 × 1205 다(assets/twins/harin/landmarks.json).
-  const photoAspect = 900 / 1205;
-  const fitWidth = Math.min(stageRect.width, stageRect.height * photoAspect);
-  expect(Math.abs(photoRect.width - fitWidth)).toBeLessThan(1);
-  expect(Math.abs(photoRect.height - fitWidth / photoAspect)).toBeLessThan(1);
-  expect(Math.abs(photoRect.x - (stageRect.x + (stageRect.width - fitWidth) / 2))).toBeLessThan(1);
-  expect(
-    Math.abs(photoRect.y - (stageRect.y + (stageRect.height - fitWidth / photoAspect) / 2)),
-  ).toBeLessThan(1);
+  // 무대 상자 크기를 잰 뒤에 사진 자리가 정해진다. 자리가 잡힐 때까지 같은 단언을 다시 잰다.
+  await expect(async () => {
+    const stageRect = await defaultStage.boundingBox();
+    const photoRect = await lookPhoto.boundingBox();
+    if (!stageRect || !photoRect) throw new Error("「코디」 무대가 그려지지 않았어요");
+    // 하린 사진은 900 × 1205 다(assets/twins/harin/landmarks.json).
+    const photoAspect = 900 / 1205;
+    const fitWidth = Math.min(stageRect.width, stageRect.height * photoAspect);
+    expect(Math.abs(photoRect.width - fitWidth)).toBeLessThan(1);
+    expect(Math.abs(photoRect.height - fitWidth / photoAspect)).toBeLessThan(1);
+    expect(Math.abs(photoRect.x - (stageRect.x + (stageRect.width - fitWidth) / 2))).toBeLessThan(1);
+    expect(
+      Math.abs(photoRect.y - (stageRect.y + (stageRect.height - fitWidth / photoAspect) / 2)),
+    ).toBeLessThan(1);
+  }).toPass({ timeout: 15_000 });
   let stage162 = 0;
   await expect(async () => {
     stage162 = await steadyTopHeight(page, defaultStage);
