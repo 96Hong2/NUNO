@@ -494,7 +494,7 @@ describe("웹 신고 양식", () => {
       [resultId],
     );
 
-  it("양식에서 「기타」 로 보내면 신고자 없이 web 신고가 남고, 숨기지 않으며, 다시 보내도 한 줄이다", async () => {
+  it("양식에서 「기타」 로 보내면 신고자 없이 web 신고가 남고, 숨기지 않으며, 같은 사유로 다시 보내면 한 줄, 다른 사유는 한 줄 더 남는다", async () => {
     const at = new Date("2031-11-02T01:00:00Z");
     const owner = await login(at);
     const link = await sharedLook(at, owner);
@@ -515,10 +515,16 @@ describe("웹 신고 양식", () => {
       { reporter_id: null, source: "web", reason: "other", seen_url: null },
     ]);
 
-    const again = await call(`/l/${link.token}/report`, { form: { reason: "sexual" } });
+    const again = await call(`/l/${link.token}/report`, { form: { reason: "other" } });
     expect(again.status).toBe(200);
     expect(await again.text()).toContain("신고를 보냈어요. 사람이 확인해요");
     expect(await reportsOf(link.resultId)).toHaveLength(1);
+
+    // 처리하지 않은 신고는 사유마다 한 줄이다(판 20). 두 줄의 시각이 같아 사유로 정렬해 본다.
+    const other = await call(`/l/${link.token}/report`, { form: { reason: "sexual" } });
+    expect(other.status).toBe(200);
+    const reasons = (await reportsOf(link.resultId)).map((row) => row.reason).sort();
+    expect(reasons).toEqual(["other", "sexual"]);
 
     // 웹 신고는 사유와 관계없이 바로 숨기지 않는다. 받는 화면은 열린 채다.
     const [result] = await admin.query<{ hidden_at: Date | null }>(

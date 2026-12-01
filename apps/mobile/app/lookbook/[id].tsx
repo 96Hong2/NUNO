@@ -33,6 +33,7 @@ import { CHERRY } from "../../src/ui/garment-card";
 import { withRo } from "../../src/ui/korean-particle";
 import { NewLookbookSheet, PutLookSheet } from "../../src/ui/lookbook-sheets";
 import { SAMPLE_GARMENT_IMAGES } from "../../src/ui/sample-assets";
+import { ShareLinkButton } from "../../src/ui/share-link-button";
 import { WornItemsSheet, type WornSheetRow } from "../../src/ui/worn-items-sheet";
 /** 끝 쪽에서 더 넘기면 쪽 알약 글자가 바뀌어 있는 시간 */
 const EDGE_MS = 1200;
@@ -485,6 +486,7 @@ export default function LookbookBookScreen() {
               <Pressable role="button" onPress={openPut} style={styles.action}>
                 <Text style={styles.actionLabel}>다른 룩북에 추가</Text>
               </Pressable>
+              <ShareLinkButton lookId={server.key} variant="chip" />
             </View>
           ) : null}
         </ScrollView>
@@ -630,7 +632,13 @@ const styles = StyleSheet.create({
   barWear: { flex: 2, backgroundColor: "#151314" },
   barWearLabel: { fontSize: 16, fontWeight: "700", color: "#fff" },
   title: { paddingHorizontal: 8, fontSize: 18, fontWeight: "800", color: "#151314" },
-  actions: { flexDirection: "row", gap: 8, paddingHorizontal: 8 },
+  actions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "flex-start",
+    gap: 8,
+    paddingHorizontal: 8,
+  },
   action: {
     paddingHorizontal: 16,
     paddingVertical: 11,

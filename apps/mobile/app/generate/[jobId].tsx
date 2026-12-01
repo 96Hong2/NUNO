@@ -37,6 +37,7 @@ import { CoordiStage, STAGE_PINK } from "../../src/ui/coordi-stage";
 import { LeaveResultSheet } from "../../src/ui/generate-sheets";
 import { CloseIcon } from "../../src/ui/line-icon";
 import { ReportSheet } from "../../src/ui/report-sheet";
+import { ShareLinkButton } from "../../src/ui/share-link-button";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -74,6 +75,8 @@ export default function GenerateJobScreen() {
   const [twinKey, setTwinKey] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<ReadonlyMap<string, CatalogItem>>(new Map());
   const [saveState, setSaveState] = useState<SaveState>("idle");
+  /** 저장한 룩 ID. 「공유 링크 만들기」 는 저장한 뒤에만 누를 수 있다 */
+  const [savedLookId, setSavedLookId] = useState<string | null>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -163,6 +166,7 @@ export default function GenerateJobScreen() {
       return;
     }
     setSaveState("saved");
+    setSavedLookId(lookId);
     setLeaveOpen(false);
     toast.show(
       "모든 룩에 저장했어요",
@@ -382,6 +386,7 @@ export default function GenerateJobScreen() {
             </Text>
           )}
         </Pressable>
+        <ShareLinkButton lookId={savedLookId} />
       </View>
       <LeaveResultSheet
         visible={leaveOpen}
@@ -520,7 +525,7 @@ const styles = StyleSheet.create({
   refundLabel: { fontSize: 15, fontWeight: "500", color: INK },
   refundValue: { fontSize: 16, fontWeight: "700", color: INK },
   // 목록 끝에 아래 고정 영역 높이만큼 빈 자리를 둔다
-  resultBody: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 140 },
+  resultBody: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 220 },
   photo: { aspectRatio: 3 / 4, overflow: "hidden", borderRadius: 12, backgroundColor: STAGE_PINK },
   fill: { width: "100%", height: "100%" },
   badge: {
