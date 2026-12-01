@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { REASON, commandReason, pathReason } from "./policy.mjs";
 
-const TEST = "packages/device-db/src/application/run-migrations.test.ts";
-const mainTests = new Set([TEST]);
-
 describe("pathReason: Edit 와 Write 로 고치는 파일", () => {
   it.each([
     [".github/workflows/verify.yml", ".github"],
@@ -11,13 +8,12 @@ describe("pathReason: Edit 와 Write 로 고치는 파일", () => {
     [".claude/settings.json", ".claude/settings.json"],
     [".claude/settings.local.json", ".claude/settings.local.json"],
   ])("%s 는 막는다", (rel, label) => {
-    expect(pathReason(rel, mainTests)).toBe(REASON.protectedPath(label));
+    expect(pathReason(rel)).toBe(REASON.protectedPath(label));
   });
 
-  it("main 에 있는 시험은 막고, 새 시험과 다른 파일은 통과한다", () => {
-    expect(pathReason(TEST, mainTests)).toBe(REASON.existingTest(TEST));
-    expect(pathReason("packages/device-db/src/application/new.test.ts", mainTests)).toBeNull();
-    expect(pathReason(".claude/rules/tests.md", mainTests)).toBeNull();
+  it("시험 파일과 다른 파일은 통과한다", () => {
+    expect(pathReason("packages/device-db/src/application/run-migrations.test.ts")).toBeNull();
+    expect(pathReason(".claude/rules/tests.md")).toBeNull();
   });
 });
 

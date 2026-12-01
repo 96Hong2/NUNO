@@ -1,6 +1,6 @@
-// PreToolUse: 판정은 policy.mjs 가 한다. 여기서는 입력을 읽어 저장소 경로와 main 시험 목록을 넘긴다.
+// PreToolUse: 판정은 policy.mjs 가 한다. 여기서는 입력을 읽어 저장소 기준 경로를 넘긴다.
 import { dirname, relative, resolve, sep } from "node:path";
-import { gitTopLevel, readHookInput, realPath, runGit } from "./hook-input.mjs";
+import { gitTopLevel, readHookInput, realPath } from "./hook-input.mjs";
 import { REASON, commandReason, pathReason } from "./policy.mjs";
 
 function deny(reason) {
@@ -29,9 +29,7 @@ function main() {
   const filePath = realPath(resolve(cwd, rawPath));
   const top = gitTopLevel(dirname(filePath));
   if (top === null) return;
-  const listed = runGit(top, ["ls-tree", "-r", "-z", "--name-only", "origin/main"]);
-  const mainTests = new Set(listed.status === 0 ? listed.stdout.split("\0") : []);
-  const reason = pathReason(relative(realPath(top), filePath).split(sep).join("/"), mainTests);
+  const reason = pathReason(relative(realPath(top), filePath).split(sep).join("/"));
   if (reason) deny(reason);
 }
 
