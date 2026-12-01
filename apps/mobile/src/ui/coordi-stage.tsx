@@ -78,11 +78,14 @@ export function CoordiStage({
   // 꾸민 트윈은 TwinFigure 와 같은 자리(아래 끝 맞춤)에 그리므로 옷 자리도 그 자리와 옮긴 몸 점으로 잡는다.
   const landmarks: Landmarks = custom && warped ? { ...photo, pose: warped } : photo;
   const aspect = photo.image.width / photo.image.height;
+  // 막대 값을 받은 무대(「코디」 칸)는 처음 값이어도 「트윈」 칸과 같은 키 배율 자리에 그린다.
+  // 막대 값이 없는 작은 카드와 온보딩 그림은 사진을 상자에 꽉 맞춘다.
+  const framed = twinParams !== undefined;
   const figure = twinFrame(size.width, size.height, photo.image, twinParams?.heightCm);
-  const photoWidth = custom ? figure.width : Math.min(size.width, size.height * aspect);
-  const photoHeight = custom ? figure.height : photoWidth / aspect;
-  const left = custom ? figure.left : (size.width - photoWidth) / 2;
-  const top = custom ? figure.top : (size.height - photoHeight) / 2;
+  const photoWidth = framed ? figure.width : Math.min(size.width, size.height * aspect);
+  const photoHeight = framed ? figure.height : photoWidth / aspect;
+  const left = framed ? figure.left : (size.width - photoWidth) / 2;
+  const top = framed ? figure.top : (size.height - photoHeight) / 2;
   const toPx = (box: Box) => ({
     left: left + box.x * photoWidth,
     top: top + box.y * photoHeight,
@@ -100,7 +103,12 @@ export function CoordiStage({
   };
 
   return (
-    <View onLayout={onLayout} style={styles.stage} pointerEvents={thumbnail ? "none" : "auto"}>
+    <View
+      testID="coordi-stage-box"
+      onLayout={onLayout}
+      style={styles.stage}
+      pointerEvents={thumbnail ? "none" : "auto"}
+    >
       {size.width > 0 ? (
         <>
           {custom ? (

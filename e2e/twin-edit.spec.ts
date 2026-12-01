@@ -97,7 +97,7 @@ test("D10, D12: 「코디」 에서 옷을 입혀도 「트윈」 칸 트윈은 
   // 트윈 그림은 막대 값만 그리고 입힌 옷 그림은 겹치지 않는다. 기본 사진이 회색 크롭 민소매와 쇼츠 차림이다.
   await expect(figure).toHaveAttribute("aria-label", DEFAULT_LABEL);
   await expect(page.getByRole("button", { name: "무대의 그레이 더블 울 하프코트" })).toHaveCount(0);
-  await expect(page.getByText("하린", { exact: true })).toBeVisible();
+  await expect(page.getByText("하린 162cm", { exact: true })).toBeVisible();
 
   const rep = page.getByRole("button", { name: "대표 트윈이에요", exact: true });
   await expect(rep).toBeVisible();

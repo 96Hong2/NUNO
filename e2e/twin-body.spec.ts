@@ -474,13 +474,15 @@ async function saveHeightAndMeasure(
   await expect(page).toHaveURL("/fitting/twin");
   const cellFigure = await readyFigure(page, "twin-cell-figure");
   await expect(cellFigure).toHaveAttribute("aria-label", label);
+  await expect(page.getByText(`하린 ${text}cm`, { exact: true })).toBeVisible();
   const cell = await steadyTopHeight(page, cellFigure);
   await page.screenshot({ path: `${EVIDENCE}/${evidence}-twin-cell.png` });
 
   await fittingCell(page, "코디").click();
   const stageFigure = await readyFigure(page, "coordi-stage-figure");
   await expect(stageFigure).toHaveAttribute("aria-label", label);
-  const stage = await steadyTopHeight(page, stageFigure);
+  // 처음 값 장면(사진)과 같은 상자로 재려고 무대 상자 전체를 잰다.
+  const stage = await steadyTopHeight(page, page.getByTestId("coordi-stage-box"));
   await page.screenshot({ path: `${EVIDENCE}/${evidence}-coordi-stage.png` });
   return { cell, stage };
 }
@@ -494,6 +496,20 @@ test("치수로 맞추기: 키를 넣고 저장하면 「트윈」 칸과 「코
   await expect(homeStage).toBeAttached();
   const homeBefore = await homeStage.getAttribute("src");
   expect(homeBefore).toBeTruthy();
+
+  // 처음 키 162cm 는 「코디」 무대가 꾸민 트윈 대신 사진을 그린다. 그 사진도 같은 키 배율 자리에 서야 한다.
+  await page.getByRole("tab", { name: "피팅룸" }).click();
+  await fittingCell(page, "코디").click();
+  const defaultStage = page.getByTestId("coordi-stage-box");
+  await expect(defaultStage.locator("img").first()).toBeAttached();
+  let stage162 = 0;
+  await expect(async () => {
+    stage162 = await steadyTopHeight(page, defaultStage);
+  }).toPass({ timeout: 15_000 });
+  await page.screenshot({ path: `${EVIDENCE}/M-height-162-coordi-stage.png` });
+  await fittingCell(page, "트윈").click();
+  await expect(page.getByText("하린 162cm", { exact: true })).toBeVisible();
+  const cell162 = await steadyTopHeight(page, await readyFigure(page, "twin-cell-figure"));
 
   const label = (height: number) =>
     `얼굴 폭 0, 눈 크기 0, 처음 체형, 어깨 폭 0, 좌우 100%, 위아래 100%, 키 ${height}cm`;
@@ -524,6 +540,18 @@ test("치수로 맞추기: 키를 넣고 저장하면 「트윈」 칸과 「코
   expect(stageRatio).toBeGreaterThan(expectedRatio - 0.03);
   expect(stageRatio).toBeLessThan(expectedRatio + 0.03);
   expect(Math.abs(cellRatio - stageRatio)).toBeLessThan(0.03);
+
+  // 처음 키 162cm 도 두 화면에서 145cm 대비 같은 배율이고, 크기는 145 < 162 < 185 순이다.
+  const defaultRatio = scale(162) / scale(145);
+  for (const [base, tallest, at162] of [
+    [short.cell, tall.cell, cell162],
+    [short.stage, tall.stage, stage162],
+  ] as const) {
+    expect(at162).toBeGreaterThan(base);
+    expect(at162).toBeLessThan(tallest);
+    expect(at162 / base).toBeGreaterThan(defaultRatio - 0.03);
+    expect(at162 / base).toBeLessThan(defaultRatio + 0.03);
+  }
 
   await page.getByRole("tab", { name: "홈" }).click();
   await expect(page.getByRole("img", { name: "하린 기본 코디" }).first()).toBeVisible();
