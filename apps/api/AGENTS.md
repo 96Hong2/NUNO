@@ -72,6 +72,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   T8 배정: 계정 삭제 2025(`account/deletion.db.test.ts`), 구매 대조 2026, 신고와 신고 밀림 2028, 알림 목록 2029. 옷장 칸과 차단은 2030 묶음.
   T9 배정: 공유 링크 2031. `share/share.db.test.ts` 가 1~4월, `share/share-api.db.test.ts` 가 5~7월,
   `share/share-page.db.test.ts` 가 8월부터다.
+  웹 신고 사유별 기록(`share/web-report.db.test.ts`)은 2032년 1월이다.
   사용 이벤트(`usage/events.db.test.ts`)는 2019 다. 확정 단계를 부르므로 다른 시험의 삭제 대기 사용자보다 이른 해를 쓴다.
   확정 단계는 기한이 지난 모든 삭제 대기 사용자를 훑는다. 계정 삭제 시험은 사용자별로 단언하고, 덤프 복원본(test-b)에 남은 앞선 기록은 빼고 센다.
 

@@ -26,6 +26,8 @@ const FEATURE_SDKS = [
   "expo-apple-authentication",
   "react-native-purchases",
   "@supabase/[^/]+",
+  // 「만들고 복사하기」 의 링크 복사(apps/mobile/src/adapters/clipboard.ts)
+  "expo-clipboard",
   // 공유 사본의 「AI 생성」 그림 처리(apps/api/src/adapters/jpeg-ai-label.ts)
   "jpeg-js",
   "pngjs",

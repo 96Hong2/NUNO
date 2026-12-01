@@ -51,6 +51,8 @@ export interface AccountState {
   generateOn: boolean;
   /** 서버 주소가 있고 charge_gold 스위치가 켜져 있고 이 빌드에 결제 창이 있다. 거짓이면 충전 버튼을 숨긴다 */
   chargeOn: boolean;
+  /** 서버 주소가 있고 create_share_link 스위치가 켜져 있다. 거짓이면 「공유 링크 만들기」 를 누를 수 없다 */
+  shareOn: boolean;
   signedIn: boolean;
   consent: ConsentState | null;
   gold: GoldSummary | null;
@@ -60,6 +62,7 @@ const SIGNED_OUT: AccountState = {
   server: false,
   generateOn: false,
   chargeOn: false,
+  shareOn: false,
   signedIn: false,
   consent: null,
   gold: null,
@@ -101,6 +104,7 @@ export async function forgetSession(): Promise<void> {
 interface Switches {
   generateOn: boolean;
   chargeOn: boolean;
+  shareOn: boolean;
 }
 
 /** 켜진 기능 스위치. 읽지 못하면 모두 꺼진 것으로 본다 */
@@ -110,7 +114,11 @@ async function loadSwitches(): Promise<Switches> {
   );
   const on = (key: string) =>
     result.ok && result.data.switches.some((row) => row.key === key && row.enabled);
-  return { generateOn: on("generate_look"), chargeOn: on("charge_gold") && hasPurchaseGateway() };
+  return {
+    generateOn: on("generate_look"),
+    chargeOn: on("charge_gold") && hasPurchaseGateway(),
+    shareOn: on("create_share_link"),
+  };
 }
 
 /**
@@ -124,6 +132,11 @@ export function hasPurchaseGateway(): boolean {
 /** 「이대로 입히기」 로 룩을 만들어 룩북에 저장할 수 있는지. 무대 단추를 보이는 조건과 같다 */
 export async function canGenerateLooks(): Promise<boolean> {
   return hasApiServer() && (await loadSwitches()).generateOn;
+}
+
+/** 「공유 링크 만들기」 를 누를 수 있는지. 서버가 없거나 스위치를 읽지 못하면 거짓이다 */
+export async function canCreateShareLinks(): Promise<boolean> {
+  return hasApiServer() && (await loadSwitches()).shareOn;
 }
 
 /** 무대 단추, 마이, 설정이 쓰는 계정 값. 서버가 없으면 모두 빈 값이다. */

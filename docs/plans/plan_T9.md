@@ -211,7 +211,7 @@
     - 닫힌 카드는 흐리게 보이고 「M월 D일 생성, 공유 종료된 링크」 와 「공유 종료」 배지를 단다. 만료된 카드는 「만료됨」 배지를 단다. 두 버튼은 숨긴다.
     - 빈 상태는 「아직 만든 공유 링크가 없어요」 와 「완성 룩 화면에서 「공유 링크 만들기」를 누르면 여기에 모여요」 다.
     - 「링크 복사」 버튼과 「만료됨」 배지는 와이어프레임에 없다. 다시 복사할 길과 만료를 구분할 길이 필요해 더한다(기획자 확인).
-    - 카드 상태 판정과 날짜 글자는 `packages/share` 도메인 함수가 맡는다. 지금 시각을 인자로 받고 날짜는 `@nuno/clock` 의 `toKstDateString` 으로 만든다. 받는 화면의 「M월 D일에 링크가 만료돼요」 도 같은 함수를 쓴다.
+    - 카드 상태 판정과 날짜 글자는 `packages/share` 도메인 함수가 맡는다. 지금 시각을 인자로 받고 날짜는 `@nuno/clock` 의 `toKstDateString` 으로 만든다. 받는 화면의 「M월 D일에 링크가 만료돼요」 는 `apps/api` 가 그리는 HTML 이라 이 함수를 쓰지 않는다. `apps/api` 는 node 로 TS 를 바로 돌려 확장자 없는 import 를 쓰는 `packages/*` 를 읽지 못한다. 받는 화면도 한국 날짜(UTC+9)로 계산한다.
 28. **「공유 중지」 는 확인 시트 없이 바로 중지한다(C74).** 누르면 카드가 흐려지고 「공유 종료」 배지와 알림 「공유를 중지했어요」 가 뜬다.
 
 ### 트윈 꾸미기와 체형 편집 (T9-3, T9-4)
@@ -294,6 +294,8 @@
 | 스위치가 꺼졌을 때 | 「지금은 공유 링크를 만들 수 없어요」 |
 | 복사 실패 | 「링크를 만들었어요. 「내 공유 링크」 에서 복사해 주세요」 |
 | 만들기 실패 | 「링크를 만들지 못했어요. 잠시 후 다시 시도해 주세요」 |
+| 다시 보내도 같은 만들기 거절(신고로 숨긴 결과, 쉬는 계정, 없는 룩, 받지 않는 그림) | 「이 룩은 공유 링크를 만들 수 없어요」 |
+| 만들기 중 세션이 끊김(401) | 「로그아웃됐어요. 로그인한 뒤 다시 만들어 주세요」 |
 | 「내 공유 링크」 카드 | 「링크 복사」, 배지 「만료됨」 |
 | 받는 화면 버튼(앱) | 차단 뒤 「차단했어요」 |
 | 웹 신고 완료 화면 | 「신고를 보냈어요. 사람이 확인해요」 |
@@ -312,7 +314,7 @@
 | A | 판 0017(`share_links`, 만들기, 중지, 목록, 열기 판정, 조회 수, `nuno_block`, `reports.source`, 신고와 삭제 신청 함수 다시 정의), `deletion.db.test.ts` 외래 키 목록, `share.db.test.ts` | D7, D8 의 DB 몫 | `shareLink`, `revokeReason` |
 | B | 로그인 주소(만들기, 목록, 중지), 사본 만들기 어댑터와 짝, `ai-label.png`, `FEATURE_SDKS`, 스위치 거절, `FAKE_RESULT_IMAGE` JPEG | D25, D26 의 API 몫 | 「AI 생성」 표시(`AiLabeler`, `ai-label.png`), 공유 사본(`copy_r2_key`, `share_copy_trash`, `sweepShareCopyTrash`) |
 | C | 공개 주소(HTML `/l/:token`, 그림, JSON, 웹 신고 양식), 봇 거르기, 사본 지우기 예약 단계, 토큰 신고와 차단 주소 | D3, D5, D7, D8, D20 | 「이 링크는 볼 수 없어요」, 받는 화면, 닫힌 링크 사본 지우기 |
-| D | `packages/share`, 기기 판 12, 「공유 링크 만들기」, 공유 전 안내, 「링크를 만들까요?」, 클립보드 어댑터, 진입점 둘, 스위치 | D1, D4, D26, D27 | 「공유 링크 만들기」, 「링크 만료일」, 「링크를 만들기 전에 꼭 알아 두세요」, 「링크를 만들까요?」 |
+| D | `packages/share`, 기기 판 13, 「공유 링크 만들기」, 공유 전 안내, 「링크를 만들까요?」, 클립보드 어댑터, 진입점 둘, 스위치, 웹 신고 사유별 기록 판 `0020_web_report_by_reason.sql` | D1, D4, D26, D27 | 「공유 링크 만들기」, 「링크 만료일」, 「링크를 만들기 전에 꼭 알아 두세요」, 「링크를 만들까요?」 |
 | E | 「내 공유 링크」, 「공유 중지」, 앱 안 받는 화면 `l/[token]`, 신고와 차단 버튼 | D2, D3 카드, D6, D9 | 「내 공유 링크」, 「공유 종료」, 받는 화면 |
 | F | `TwinParams`(키, 치수 칸 없음), 체형 칩 값 표, `warpMesh`, `warpPose` 와 단위 시험, `twin_params` 기기 표(판 13) | D13~D15 의 계산 몫 | `twinParams` 필드, 칩 이름 여섯 |
 | G | Skia 들이기, `canvaskit.wasm` 복사와 `playwright.config.ts`, `TwinFigure`(`-ready`), `ValueSlider`, 「트윈」 칸, 「트윈 꾸미기」(얼굴 폭, 눈 크기, 저장, 나가기 시트) | D10, D11, D12, D32 일부 | 「트윈 꾸미기」 탭 이름, `twin/edit` |
@@ -432,6 +434,7 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 - 「상품 상세」 대신 「옷 상세」 에 「유사 상품 비교」 를 둔다. 후보는 내 옷장과 기본 제공 옷이고, 「함께 입은 룩북」 은 두지 않는다(결정 46).
 - 「내 트윈」 시트는 1차 출시에 만들지 않는다(결정 47).
 - 새 문구(「화면 문구」 절).
+- 받는 화면의 「M월 D일에 링크가 만료돼요」 는 `packages/share` 함수를 쓰지 않고 `apps/api` 가 한국 날짜로 따로 만든다. `apps/api` 가 `packages/*` 를 읽지 못해서다(결정 27).
 
 ## 리뷰 반영
 
@@ -509,6 +512,9 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | J | 「유사 상품」 시트 「코디에 담기」 뒤 알림이 없음 | 반영. 「코디」 칸으로 가며 알림 「코디에 담았어요」. D28 e2e 에서 눌러 확인 |
 | J | 판정 표 D28, D31 날짜가 판정일과 다름 | 반영. 12/1 로 고침 |
 | J | 「검색」 이 맞춤 검사 전에 옷장 전체의 카드 그림 주소를 만듦 | 반영. 이름과 브랜드로 먼저 거르고 맞은 옷에만 그림 주소를 만듦(`searchGarmentCards`) |
+| D | 「만들고 복사하기」 가 다시 보내도 같은 거절과 401 을 모두 실패로 접어 시트가 열린 채 남음 | 반영. `shareRejectionOutcome` 으로 나눠 거절은 시트와 화면을 닫고 401 은 마이로 감. 단위 시험과 e2e 「만들기 거절」 추가(`evidence/T9/d-share-rejected.png`, `d-share-signed-out.png`) |
+| D | 웹 신고 사유별 기록 판이 PR 표 D 줄에 없고, PR C 와 같은 번호 0019 를 씀 | 반영. PR 표 D 줄에 판을 더함. PR C 가 먼저 머지되어 main 을 합치고 판을 0020 으로 옮김. PR C 시험 단언을 고치고 `pnpm test:db` 를 다시 돎 |
+| D | `shareExpiryLine` 을 부르는 곳이 없음. 받는 화면은 `apps/api` 가 따로 계산함 | 반영. `apps/api` 는 `packages/*` 를 읽지 못해 함수와 단언을 빼고 결정 27 을 실제 구조로 고침. 기획자 확인 줄에 더함 |
 | H | DoD 판정 표 D13~D16 의 판정 날짜가 실제 판정일(12/1)과 다른 12/2 로 적힘 | 반영. 네 줄의 날짜를 12/1 로 고침 |
 
 ## 구현 중 바뀐 것
@@ -553,15 +559,23 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 - PR C: User-Agent 가 없는 요청도 미리보기 봇처럼 조회 수에 넣지 않는다. HEAD 요청도 세지 않는다.
 - PR C: 웹 신고 양식은 사유 여덟과 「본 곳의 주소」 칸이다. 주소는 「앱 밖에서 봤어요」 일 때만 적고 다른 사유면 버린다.
 - PR C: 받는 화면 HTML 에는 `noindex`, `no-referrer`, 그림과 양식만 여는 CSP 를 단다. 사본 그림은 앱 웹도 띄우게 CORP `cross-origin` 이다.
+- PR D: 공유 안내 기기 판은 13 이다. 판 12 는 PR G 의 막대 값 표(`twin_params`)가 먼저 썼다(결정 2).
+- PR D: 「링크를 만들까요?」 시트는 「만들고 복사하기」 를 보내는 동안 다시 보내지 않는다. 같은 틱에 세 번 눌러도 만들기 요청은 1건이다. D2 시나리오의 「POST 2건 이상」 은 PR E 에서 같은 요청 ID 로 API 를 두 번 불러 보는 단계로 바꾼다. 서버의 연타 막기는 `share-api.db.test.ts` 가 이미 본다.
+- PR D: 서버에 닿지 못했거나 서버 오류(5xx)거나 409 `pending` 이면 시트를 둔 채 같은 요청 ID 로 다시 보낸다. 링크를 만들었거나 스위치가 꺼졌으면 시트를 닫는다(`shareCreateResult`).
+- PR D: 다시 보내도 같은 거절(403 `report_blocked`, 403 `account_inactive`, 404 `not_found`, 422 `unsupported_image`)은 시트와 「공유 링크 만들기」 화면을 닫고 「이 룩은 공유 링크를 만들 수 없어요」 를 띄운다. 401 은 기기 세션을 지우고 「로그아웃됐어요. 로그인한 뒤 다시 만들어 주세요」 와 함께 마이로 간다(`shareRejectionOutcome`).
+- PR D: 링크를 만들고 복사하면 알림을 띄우고 「공유 링크 만들기」 화면을 닫아 진입한 화면으로 돌아간다.
+- PR D: 웹의 `expo-clipboard` 는 `navigator.clipboard` 가 막혀도 `execCommand` 로 한 번 더 복사해, 권한 없는 컨텍스트에서도 복사 실패가 나지 않았다. 복사 실패 문구는 단위 시험 `share-link.test.ts` 로만 본다.
+- PR D: 「링크를 만들까요?」 시트는 와이어프레임처럼 두 버튼만 두고 머리의 ✕ 를 숨겼다. 바깥을 눌러도 시트만 닫힌다.
+- 웹 신고 기록(12/2, 기획자 판단): 판 17 은 같은 결과에 처리하지 않은 웹 신고가 있으면 사유가 달라도 새 행을 넣지 않아, 「기타」 뒤에 온 「아동 안전」 이 기록되지 않았다. 판 20 `0020_web_report_by_reason.sql` 이 `nuno_report_share_link` 를 다시 정의해 같은 결과, 같은 사유의 처리하지 않은 웹 신고가 있을 때만 행을 넣지 않는다. 시험은 `web-report.db.test.ts`(2032년 1월)다. PR C 가 판 19 로 먼저 머지되어 이 판을 20 으로 옮기고, PR C 시험 `share-page.db.test.ts` 의 「다른 사유로 다시 보내도 한 줄」 단언을 사유마다 한 줄로 고쳤다. 출시 권한 판은 0021 로 민다.
 
 ## DoD 판정
 
 | DoD | 판정 | 증거 |
 | --- | --- | --- |
-| D1 | | |
+| D1 | 통과 (12/2, PR D) | `e2e/share-links.spec.ts` 「D1: 안내에서 「알겠어요」 를 누르면…」. 룩북 크게 보기에서 열어 「링크 만료일」 의 「7일」 이 `aria-checked=true`, 「1일」 「30일」 은 false, 「내 트윈에 대보기」, 「내 프로필로 가기」 글자와 스위치 0개, 콘솔 오류 0. 그림 `evidence/T9/d1-share-make.png` |
 | D2 | | |
 | D3 | 서버 몫 통과 (12/1, PR C). 「내 공유 링크」 카드 「조회 1회」 화면 몫은 PR E | `share-page.db.test.ts` 「D3: 사람이 연 HTML 한 번에 1 오르고…」, e2e `share-web.spec.ts` 「D5, D3: …」 의 조회 수와 목록 `openCount`, 띄운 서버 curl, 출력은 `evidence/T9/commands.md` |
-| D4 | | |
+| D4 | 통과 (12/2, PR D) | `e2e/share-links.spec.ts` 「D4: 「7일」 로 「링크 만들기」 를…」. 시트 본문 끝 「7일 뒤 자동으로 만료돼요.」, 「취소」 뒤 같은 화면과 `share_links` 0행, 「만들고 복사하기」 세 번 누르기 뒤 알림 「링크를 복사했어요. 7일 뒤 만료돼요」, 클립보드가 `<API 주소>/l/<토큰>`, 그 룩 링크 1행, 만료가 만든 시각 + 7일. 그림 `evidence/T9/d4-share-confirm.png`, `d4-share-copied.png` |
 | D5 | 통과 (12/1, PR C) | e2e `share-web.spec.ts` 「D5, D3: 로그인 없는 브라우저로…」(그림 왼쪽 위 화소 차이 포함), 스크린숏 `evidence/T9/c-share-web-page.png`, `share-page.db.test.ts` 「D5: …」 두 건 |
 | D6 | | |
 | D7 | 통과 (12/1, PR C). DB 몫은 12/1 PR A | `share-page.db.test.ts` 「다섯 닫힘에서 받는 화면과 그림 주소」 여섯 시험(HTML, 그림, JSON 세 주소), `share.db.test.ts` 일곱 시험, e2e `share-web.spec.ts` 「D7, D20: …」, 스크린숏 `evidence/T9/c-share-web-closed.png`, 출력은 `evidence/T9/commands.md` |
@@ -583,8 +597,8 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | D23 | | |
 | D24 | | |
 | D25 | 통과 (12/1, PR B) | `share-api.db.test.ts` 「D25: 본문에 다른 사진, 다른 주소, 남의 결과 ID 를 넣어도…」 와 「D25: 실제 어댑터로 만든 사본은…」, 어댑터 시험 `jpeg-ai-label.test.ts`, 출력은 `evidence/T9/commands.md` |
-| D26 | API 몫 통과 (12/1, PR B). 버튼 몫은 PR D | `share-api.db.test.ts` 「D26: 「공유 링크 만들기」 스위치를 끄면 503 switch_off…」, 출력은 `evidence/T9/commands.md` |
-| D27 | | |
+| D26 | 통과 (12/2, PR D). API 몫은 PR B(12/1) | 버튼: `e2e/share-links.spec.ts` 「D26: 「공유 링크 만들기」 스위치를 끄면…」. 운영 명령으로 끈 뒤 룩북 크게 보기 버튼이 눌리지 않고 「지금은 공유 링크를 만들 수 없어요」, 같은 토큰의 만들기 API 503 `switch_off`, 행 0, 다시 켜면 버튼이 켜짐. 그림 `evidence/T9/d26-share-switch-off.png`. API: `share-api.db.test.ts` 「D26: …」, 출력은 `evidence/T9/commands.md` |
+| D27 | 통과 (12/2, PR D) | `e2e/share-links.spec.ts` 「D27: 처음 「공유 링크 만들기」 를 누르면…」. 빈 기기 DB 컨텍스트에서 안내 항목 넷과 「링크는 7일 뒤 자동으로 만료돼요」, 「뒤로」 나가 다시 누르면 「공유 링크 만들기」 화면이 바로 열림, 콘솔 오류 0. 결과 화면 진입점은 「완성 룩 결과 화면: 저장 전에는…」 시험. 그림 `evidence/T9/d27-share-notice.png`, `d-result-share-before-save.png`. 기기 표 규칙은 `share-notice-store.test.ts` |
 | D28 | 통과 (12/1, PR J) | `e2e/search-similar.spec.ts` 「D28: 옷 상세 「유사 상품 비교」…」. 옷 추가 화면으로 넣은 상의, 블랙 「검정 니트 A」, 「검정 니트 B」 에서 A 의 「유사 상품」 시트에 B 가 「내 옷」 카드로 보임. 이름 칸을 안 고친 「블랙 상의」 두 벌도 서로 후보로 보임. 「코디에 담기」 로 「코디」 칸과 알림 「코디에 담았어요」. 그림 `evidence/T9/d28-similar-sheet.jpg`, `d28-similar-same-name.jpg`. 점수 규칙은 `garment-search.test.ts` |
 | D29 | | |
 | D30 | | |
