@@ -385,8 +385,8 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | DoD | 지금 하는 부분 | 남은 조건 |
 | --- | --- | --- |
 | D17 | 웹에서 프리셋 여섯을 양 끝까지 밀어 눈, 턱선, 어깨 가장자리 스크린숏을 `evidence/T9/presets-extremes/` 에 둔다 | 애플 가입(관문 1 뒤), Xcode, 시험 기기 두 대, Instruments 60프레임 |
-| D18 | `release-flow.spec.ts` 가 가짜 성공 한 번으로 생년월일부터 「공유 중지」 까지 잇는다. 거절과 환급은 `generate.spec.ts` D10, D11 을 가리킨다 | 새로 설치한 아이폰, 실제 공급사 1회, 가짜 150초 지연 1회 |
-| D19 | 공유 종료 링크 공격, 남의 얼굴 앱 흐름 공격 | 실제 공급사와 출력 검사 키, 출시용 서버, 노출 옷 5건 |
+| D18 | `release-flow.spec.ts` 가 가짜 성공 한 번으로 생년월일부터 「공유 중지」 까지 잇는다. 거절과 환급은 `generate.spec.ts` D10, D11 을 가리킨다 | 새로 설치한 아이폰에서 같은 흐름, 실제 공급사 1회, 가짜 150초 지연 1회 |
+| D19 | 공유 종료 링크 공격(띄운 로컬 API), 남의 얼굴 앱 흐름 공격(웹), 노출 옷 5건을 출력 검사 대역으로 거절시키는 DB 시험 | 실제 이미지 검사 회사의 키로 실제 노출 옷 사진 5건을 거절시키기, 실제 공급사로 만든 결과, 출시용 서버에서 공격 1 다시 돌리기 |
 | D21 | 빈 시험 DB 에 판 전체 적용과 DB 시험, 출시 API 주소 판정 함수 `releaseApiUrlErrors` | 출시용 Postgres 판 확인, 출시 빌드 프로필(`eas.json`)과 출시 API 주소를 그 함수로 확인 |
 | D22 | 로컬에서 출시 설정 판정 단위 시험과 404 확인 | 출시용 서버에서 같은 확인, 실제 공급사와 출력 검사 어댑터를 꽂은 출시 설정 worker 시작 |
 | D23 | 없음 | 출시용과 개발용 R2 버킷, 버킷별 키, R2 PR |
@@ -606,6 +606,13 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 - PR E: 「링크 복사」 결과 알림은 「링크를 복사했어요」, 「링크를 복사하지 못했어요」, 「공유 중지」 실패는 「공유를 중지하지 못했어요. 잠시 후 다시 시도해 주세요」 다.
 - PR E: D2 연타 판정은 PR D 대로 바꿨다. 같은 틱 세 번 누르기 뒤, 앱이 보낸 요청 ID 로 API 를 두 번 더 불러 둘 다 200 `reused` 와 같은 주소인지 본다.
 
+- PR L: 공격 시험은 띄운 서버가 있어야 하는 둘(공유 종료 링크, 남의 얼굴)을 e2e `release-attacks.spec.ts` 에, 노출 옷 5건을 DB 시험 `generation/output-check.db.test.ts` 에 두었다. plan 「바꿀 것」 에는 `release-flow.spec.ts` 만 있었다. `pnpm e2e`, `pnpm test:db` 가 함께 돌린다.
+- PR L: plan 은 노출 옷 5건을 남은 조건으로 두었다. 실제 검사 회사 없이 할 수 있는 몫을 검사 대역(정한 그림만 떨어뜨림)과 받은 옷 그림을 결과로 돌려주는 공급사 대역으로 했다. 공개 저장소라 노출 사진 대신 견본 옷 사진 5장을 노출 옷 자리에 쓴다. 실제 노출 사진 5건과 실제 검사 회사 판정은 남은 조건이다.
+- PR L: 「만들지 못했어요」 화면 글은 `check_failed` 와 공급사 거절 `provider_refused` 가 같다(`lookFailureCopy`, `make-look-copy.test.ts`). 그래서 노출 옷 결과의 화면 몫은 작업 조회에 결과 주소가 없다는 DB 시험과 가짜 거절 화면 e2e(`generate.spec.ts` D10)로 판정했다.
+- PR L: 공격 1 은 plan 의 HTML, 그림에 앱 안 받는 화면 JSON(`/v1/share-links/:token/view`)과 토큰 끝 글자 바꾸기를 더했다. 신고로 숨긴 결과가 있는 계정은 링크를 만들 수 없어(403 `report_blocked`) 토큰 바꾸기 링크는 새 계정으로 만든다.
+- PR L: 남의 얼굴 공격에서 무대 「이대로 입히기」 는 가입 전에도 가입 시트를 열지 않고 알림부터 띄운다(`use-generate-flow.tsx` 의 `press`). plan 의 「업로드 요청 0건」 에 접수 요청 0건과 결과 폴더 전체 바이트 비교를 더했다.
+- PR L: 출력 검사 DB 시험은 2033년 1월을 쓴다(`apps/api/AGENTS.md` 해 배정).
+
 ## DoD 판정
 
 | DoD | 판정 | 증거 |
@@ -627,8 +634,8 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | D15 | 통과 (12/1, PR H, 웹). 「+」, 「−」 를 꺼질 때까지 눌러 좌우 115%, 85%, 위아래 108%, 90% 에서 멈춤. 손잡이를 멀리 끌어도 115%, 108% | `e2e/twin-body.spec.ts` 「D15: …」, `evidence/T9/D15-body-*.png` |
 | D16 | 통과 (12/1, PR H, 웹). 「트윈」 칸과 「코디」 무대 접근 이름이 같고, 홈 무대 그림 주소가 저장 전과 같음 | `e2e/twin-body.spec.ts` 「D16: …」, `evidence/T9/D16-body-saved-toast.png`, `D16-coordi-stage-same-body.png`, `D16-home-stage-unchanged.png` |
 | D17 | | |
-| D18 | | |
-| D19 | | |
+| D18 | 웹 몫 통과 (12/2, PR L, 웹). 새로 설치한 아이폰, 실제 공급사 1회, 가짜 150초 지연 1회는 남은 조건 | `e2e/release-flow.spec.ts` 「D18 웹 몫: …」. 빈 기기 저장소의 새 브라우저(390x844)에서 생년월일 `2001-07-21` 입력, 하린, 앨범 사진으로 「스트라이프 니트」 추가, 「이 옷으로 코디하기」, 가입 시트 「시험 계정으로 계속하기」, 동의, 「무료로 만들기」 가짜 성공(`generation_jobs` `succeeded trial`), 「내 룩북에 저장」, 안내 「알겠어요」 뒤 「7일」 로 「만들고 복사하기」, 다른 브라우저로 받는 화면 200 과 사본 그림, `open_count` 1, 「내 공유 링크」 「조회 1회」, 「공유 중지」 뒤 다른 브라우저 404 「이 링크는 볼 수 없어요」 와 그림 404, `revoke_reason` `owner`, 콘솔 오류 0. 그림 `evidence/T9/l-flow-01-birth-date.png` ~ `l-flow-14-guest-closed.png`. 가짜 거절 「만들지 못했어요」 는 `generate.spec.ts` D10, 골드 환급 「골드를 환불했어요」 와 「완성 룩 환불」 줄은 같은 파일 D11 이 같은 전체 e2e 에서 통과 |
+| D19 | 지금 몫 통과 (12/2, PR L, 웹). 실제 이미지 검사 회사와 실제 공급사, 출시용 서버 확인은 남은 조건 | 공격 1: `e2e/release-attacks.spec.ts` 「공격 1: …」. 띄운 로컬 API 에서 공유 중지, `sexual` 토큰 신고, 관리 계정 UPDATE 정지, 삭제 신청, 관리 계정 UPDATE 만료 다섯 링크의 HTML, 그림, 앱 JSON 이 닫기 전 200, 닫은 뒤 모두 404 와 `no-store, private`, HTML 에 「이 링크는 볼 수 없어요」, 응답에 닫힌 까닭 글자 없음. 토큰 끝 글자를 바꾼 주소도 세 주소 404. 공격 2: 같은 파일 「공격 2: …」. 사람 사진(`person-yuna.jpg`)으로 넣은 옷을 무대에 두고 가입 전과 가입 뒤 「이대로 입히기」 를 누르면 「사람이 함께 찍힌 옷 사진은 완성 룩으로 만들 수 없어요」, 올리기와 접수 요청 0건, 그 사용자 `uploads`, `generation_jobs` 0행, `job-in/<사용자>` 와 `u/<사용자>` 파일 0개, e2e 결과 폴더 전체에 원본과 누끼 바이트 0개. 그림 `evidence/T9/l-attack-person-crop.png`, `l-attack-person-blocked.png`. 공격 3: DB 시험 `generation/output-check.db.test.ts`. 노출 옷 자리의 견본 옷 사진 5장으로 접수하면 두 회차 모두 검사 대역이 떨어뜨려 `check_failed`, 결과 행 `deleted`, gen30 파일 둘 없음, 작업 조회 `result: null`, 저장 404, 「모든 룩」 0건, 알림은 `refund_trial` 하나, 결과 키로 새로 만든 서명 주소 404, 무료 장 그대로. 대조로 다른 옷 한 장은 통과해 결과 주소가 열림. 출력은 `evidence/T9/commands.md` 「PR L」 |
 | D20 | 통과 (12/1, PR C). 방식 1 을 고름(12/1 시험) | 띄운 서버에서 공유 중지 링크와 SQL 로 만료시킨 링크의 HTML, 그림 주소가 404 와 `no-store`(`evidence/T9/commands.md`), e2e `share-web.spec.ts` 「D7, D20: …」, `share-page.db.test.ts` 「D7, D20: …」 두 건, `evidence/T9/share-web-trial.md` |
 | D21 | 앞 문장 통과 (12/1, PR K, 로컬 출시 흉내). 새로 띄운 빈 test-a(`postgres:18.3-alpine`)에 판 1~21 을 처음부터 적용해 DB 시험 24파일 239건 통과, 덤프 복원 test-b 도 같은 수. 출시용 Postgres 판, `eas.json` 출시 프로필과 출시 API 주소는 남은 조건 | `pnpm test:db` 출력 「판 옮기기: 0 → 21」, 출시 빌드 주소 판정 함수 `releaseApiUrlErrors` 와 `release-config.test.ts`, 출력은 `evidence/T9/commands.md` 「PR K」 |
 | D22 | 지금 몫 통과 (12/1, PR K, 로컬 출시 흉내). `createApp` 기본값과 출시 꼴 앱에서 `/v1/dev/login`, `gold`, `provider`, `fake-purchases` 가 404. `NUNO_RELEASE=1` 과 `NUNO_DEV_ROUTES=1` 이면 API 가 시작하지 않고, 출시 설정 worker 는 가짜 공급사라 시작하지 않음. 출시 DB 꼴에서 nuno_api 의 시험 계정 로그인(`nuno_dev_sign_in`, `nuno_sign_in('dev', …)`)도 42501. 출시용 서버 확인은 남은 조건 | DB 시험 `release-routes.db.test.ts` 개발 주소 세 건, 단위 시험 `release-config.test.ts`, 띄운 서버 curl 404 넷과 시작 거절 출력은 `evidence/T9/commands.md` 「PR K」 |
