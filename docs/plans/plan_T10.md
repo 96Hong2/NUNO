@@ -330,6 +330,12 @@ e2e 서버는 띄우기 전에 프리셋 사진 넣기 명령을 돈다. 요청�
 - PR A: 정지나 삭제 대기 계정은 세션 확인에서 먼저 401 이다. 라우트의 `account_inactive` 는 그 사이 상태가 바뀐 경우뿐이라 D21 은 함수 결과와 401, 검사 호출 0회로 판정한다.
 - PR A: 모르는 프리셋은 404 `not_found`, 꼴이 틀린 `paramsHash` 는 400 `invalid_params_hash`, 큰 본문은 413 `twin_reference_too_large`, 그림이 아니면 415 `unsupported_format` 이다.
 - PR A: `createApp` 에 `imageCheck` 를 넘겨야 트윈 사진 주소를 단다. `looks.twin_version` 은 룩 복사가 값을 적는 PR B 전까지 NULL 을 받는다.
+- PR C: 정면 사진은 원본 크기로 그린 뒤 줄이지 않고, 폭 900 배율로 화면 밖 캔버스 하나에 바로 그린다. 텍스처 기준은 landmarks 크기 그대로다.
+- PR C: D19 의 웹 그리기 판정은 개발 화면 「정면 사진 보기」(`dev/twin-front`)와 `e2e/twin-front-render.spec.ts` 가 한다. 올라간 사진 비교는 PR D 의 `twin-reference.spec.ts` 가 한다.
+- PR C: 4% 기준은 꾸민 값이 빠진 사진도 통과한다(일부러 깨뜨려 본 값 1.06%). 그래서 꾸민 사진이 처음 값 무대보다 같은 값 무대에 더 가까운지도 본다.
+- PR C: 「위아래」 108 의 맨 위 2% 줄은 하린 하나가 아니라 프리셋 여섯을 다 본다. JPEG 흔들림 허용은 채널마다 8 이다.
+- PR C: 기기 이름 `renderTwinFront` 와 개발 화면 이름은 이 PR 에서 GLOSSARY 에 먼저 더했다.
+- PR C: `drawAsImage` 대신 `drawAsPicture` 로 받아 CPU 표면(`Skia.Surface.Make`)에 그리고, 쓴 Skia 객체를 모두 `dispose` 한다. 웹 `drawAsImage` 는 그릴 때마다 WebGL 문맥을 새로 만들고 풀지 않아, 한 화면에서 20번 그린 뒤에는 무대 그림을 뜨지 못했다(바꾸기 전 코드로 돌려 확인). 개발 화면에 `repeat` 를 두고 e2e 로 20번 그린 뒤 무대를 본다.
 
 ## DoD 판정
 
@@ -350,10 +356,10 @@ e2e 서버는 띄우기 전에 프리셋 사진 넣기 명령을 돈다. 요청�
 | D13 | | |
 | D14 | | |
 | D15 | | |
-| D16 | | |
+| D16 | 환경 없음(웹 몫 통과) | 웹 몫은 D19 와 같다. 아이폰의 `drawAsImage` 와 JPEG 바이트는 Xcode 와 시험 아이폰 대기 |
 | D17 | | |
 | D18 | | |
-| D19 | | |
+| D19 | 통과(웹 그리기, PR C) | `e2e/twin-front-render.spec.ts`, `evidence/T10/commands-front-render.md`. 무대 차이 최대 0.15%, 108 맨 위 줄 차이 0, -5, 5, base.jpg 해시 셋 다름. 올라간 사진 비교는 PR D |
 | D20 | | |
 | D21 | 통과(PR A) | 같은 파일 「판 번호 규칙」 다섯 시험. `account_inactive` 는 함수 결과와 401(검사 0회)로 판정. `commands.md` |
 | D22 | 통과(PR A) | `release-config.test.ts` 「출시 설정 API 에 가짜 이미지 검사를…」, `NUNO_RELEASE=1` 로 띄운 API 가 종료 코드 1. `commands.md` |
