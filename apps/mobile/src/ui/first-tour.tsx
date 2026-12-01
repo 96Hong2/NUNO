@@ -218,7 +218,8 @@ export function FirstTour({
               <View style={styles.countRow}>
                 <Text style={styles.count}>{tipCount("add")}</Text>
               </View>
-              <Text style={styles.body}>내 옷 사진을 추가하면 트윈에 입혀 볼 수 있어요</Text>
+              {/* 「입혀 볼 수 있어요」 가 동사 한가운데서 끊기지 않게 줄 바꿀 자리를 정해 둔다 */}
+              <Text style={styles.body}>{"내 옷 사진을 추가하면\n트윈에 입혀 볼 수 있어요"}</Text>
             </View>
           </View>
           <Pressable role="button" onPress={onAddGarment} style={styles.primary}>

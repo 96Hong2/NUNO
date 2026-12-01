@@ -48,7 +48,7 @@ export function useClosetSlotLimit(): number {
 type Step =
   | { kind: "full"; used: number; limit: number }
   | { kind: "join" }
-  | { kind: "offer"; balance: number; chargeOn: boolean }
+  | { kind: "offer"; balance: number; chargeOn: boolean; notice?: string | null }
   | { kind: "charging" }
   | null;
 
@@ -119,7 +119,9 @@ export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): Clo
   }, []);
 
   // 가입한 뒤: 상한을 다시 읽어 이미 칸이 남았으면 시트 없이 하던 옷 추가를 이어 간다.
-  const offerSignedIn = async () => {
+  // notice(「계정 삭제를 취소했어요」)는 「옷장 칸 추가」 시트로 이어 가면 그 시트 안에 보인다.
+  // 알림 띠로 띄우면 이 Modal 뒤에 가려진다. 시트 없이 끝나면 칸 시트를 닫은 뒤 알림으로 띄운다.
+  const offerSignedIn = async (notice: string | null = null) => {
     const current = pending.current;
     if (!current) return;
     if ((await refreshClosetSlotLimit()) === null) {
@@ -130,6 +132,7 @@ export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): Clo
     if (room.hasRoom) {
       close();
       await current.run();
+      if (notice) toast.show(notice);
       return;
     }
     const account = await loadAccount();
@@ -137,7 +140,7 @@ export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): Clo
       fail(GOLD_UNREAD);
       return;
     }
-    setStep({ kind: "offer", balance: account.gold.balance, chargeOn: account.chargeOn });
+    setStep({ kind: "offer", balance: account.gold.balance, chargeOn: account.chargeOn, notice });
   };
 
   const addSlots = () =>
@@ -154,18 +157,12 @@ export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): Clo
     void run(async () => {
       const outcome = await signInWithTestAccount();
       const notice = signInNotice(outcome);
-      if (outcome === "failed") {
+      // 실패와 삭제된 계정은 칸 시트와 옷 추가 시트를 모두 닫고 알린다. 열어 두면 알림이 Modal 뒤에 가려진다.
+      if (!isSignedIn(outcome)) {
         fail(notice ?? "");
         return;
       }
-      // 삭제된 계정이면 가입 단계를 먼저 닫고 알린다. 열어 두면 알림이 Modal 뒤에 가려진다.
-      if (!isSignedIn(outcome)) {
-        close();
-        if (notice) toast.show(notice);
-        return;
-      }
-      if (notice) toast.show(notice);
-      await offerSignedIn();
+      await offerSignedIn(notice);
     });
 
   const buy = () =>
@@ -249,6 +246,7 @@ export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): Clo
         {step?.kind === "offer" ? (
           <ClosetSlotOfferSheet
             balance={step.balance}
+            notice={step.notice ?? null}
             busy={busy}
             onBuy={buy}
             onCharge={step.chargeOn ? chargeAndContinue : undefined}
@@ -304,12 +302,15 @@ function ClosetFullSheet({
  */
 function ClosetSlotOfferSheet({
   balance,
+  notice,
   busy,
   onBuy,
   onCharge,
   onClose,
 }: {
   balance: number;
+  /** 가입하면서 생긴 알림(「계정 삭제를 취소했어요」). 시트 맨 위에 한 줄로 보인다 */
+  notice: string | null;
   busy: boolean;
   onBuy: () => void;
   onCharge?: (need: number) => void;
@@ -318,6 +319,11 @@ function ClosetSlotOfferSheet({
   const view = closetSlotOfferView(balance);
   return (
     <OverlaySheet visible title="옷장 칸 추가" onClose={onClose}>
+      {notice ? (
+        <Text role="status" style={styles.notice}>
+          {notice}
+        </Text>
+      ) : null}
       <Text style={styles.body}>{`옷장 칸을 ${CLOSET_SLOT_PACK}칸 추가해요`}</Text>
       <View style={styles.table}>
         {view.rows.map((row, index) => {
@@ -360,6 +366,15 @@ const styles = StyleSheet.create({
   layer: { flex: 1 },
   body: { fontSize: 15, lineHeight: 22, color: SUB },
   count: { fontSize: 14, fontWeight: "600", color: INK },
+  notice: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: INK,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: "#F4F3F1",
+  },
   table: { gap: 6 },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   rowLabel: { fontSize: 14, color: SUB },

@@ -366,10 +366,9 @@ export default function CoordiScreen() {
   };
 
   // 내 옷이 있으면 내 옷에서, 없으면 기본 제공 옷에서 고른다. 고를 옷이 없으면 칸을 열지 않고 알린다.
-  // 액세서리는 추천하지 않으므로 액세서리만 넣은 사람도 기본 제공 옷에서 고른다.
   const openSuggest = (seed: number) => {
     const { source, pool } = suggestionPool(
-      catalog.filter((item) => !item.sample && item.category !== "acc"),
+      catalog.filter((item) => !item.sample),
       catalog.filter((item) => item.sample),
     );
     const picks = suggestGarments(
@@ -388,6 +387,11 @@ export default function CoordiScreen() {
     // 옷 목록을 내린 채 열어도 칸이 화면 안에서 열리게 맨 위로 올린다.
     listRef.current?.scrollTo({ y: 0, animated: false });
   };
+  // 고정한 추천 목록에서 그사이 지운 옷은 빼고 그린다. 모두 지워졌으면 칸을 닫는다.
+  const livePicks = (suggest?.picks ?? [])
+    .map((item) => catalogMap.get(item.key))
+    .filter((item): item is CatalogItem => Boolean(item));
+  const suggestOpen = suggest !== null && livePicks.length > 0;
   const look = todayLookOf(twinKey);
   const today = look
     ? {
@@ -531,7 +535,7 @@ export default function CoordiScreen() {
           canUndo={state.canUndo}
           canRedo={state.canRedo}
           onStep={step}
-          showStrip={!expanded && suggest === null}
+          showStrip={!expanded && !suggestOpen}
           tab={tab}
           onTab={setTab}
           onWear={wear}
@@ -540,9 +544,9 @@ export default function CoordiScreen() {
           onPickOutfit={pickOutfit}
           listRef={listRef}
           suggestion={
-            suggest !== null ? (
+            suggest !== null && suggestOpen ? (
               <SuggestPanel
-                picks={suggest.picks}
+                picks={livePicks}
                 source={suggest.source}
                 isWorn={(item) => isWorn(outfit, item.ref)}
                 onWear={wear}

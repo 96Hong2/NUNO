@@ -38,12 +38,17 @@ export function suggestGarments(
 export type SuggestSource = "closet" | "samples";
 
 /**
- * 「내 옷으로 추천」 후보: 내 옷이 한 벌이라도 있으면 내 옷만, 0벌이면 기본 제공 옷에서 고른다.
- * 둘 다 0벌이면 빈 목록이다. 출처는 내 옷이 있을 때만 "closet" 이다.
+ * 「내 옷으로 추천」 후보: 추천하는 종류(액세서리 제외)의 내 옷이 한 벌이라도 있으면 내 옷만,
+ * 없으면 기본 제공 옷에서 고른다. 액세서리만 넣은 사람도 기본 제공 옷에서 고른다.
+ * 후보에는 추천하는 종류만 남긴다. 둘 다 없으면 빈 목록이다. 출처는 내 옷에서 고를 때만 "closet" 이다.
  */
-export function suggestionPool<T>(
+export function suggestionPool<T extends SuggestCandidate>(
   closet: readonly T[],
   samples: readonly T[],
 ): { source: SuggestSource; pool: readonly T[] } {
-  return closet.length > 0 ? { source: "closet", pool: closet } : { source: "samples", pool: samples };
+  const suggestable = (item: T) => ORDER.includes(item.category);
+  const mine = closet.filter(suggestable);
+  return mine.length > 0
+    ? { source: "closet", pool: mine }
+    : { source: "samples", pool: samples.filter(suggestable) };
 }

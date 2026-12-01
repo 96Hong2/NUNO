@@ -145,7 +145,10 @@ export function useSheetOpen(): boolean {
   return useContext(OpenSheetsContext) > 0;
 }
 
-/** 아래에 높이 54 이하 단추를 바닥 12 + safe area 위에 붙인 화면에서 알림을 그 단추 위로 띄울 거리 */
+/**
+ * 아래에 높이 54 이하 단추 하나만 바닥 12 + safe area 위에 붙인 화면에서 알림을 그 단추 위로 띄울 거리.
+ * 단추 위에 안내 글처럼 다른 줄이 더 있으면 이 값을 쓰지 않고 아래 칸 높이를 재서 그 위로 띄운다.
+ */
 export function toastAboveFooter(bottomInset: number): number {
   return 12 + bottomInset + 54 + 12;
 }

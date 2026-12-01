@@ -36,7 +36,12 @@ export default function TwinPickScreen() {
   const [saving, setSaving] = useState(false);
   const [zoomed, setZoomed] = useState<PresetTwinKey | null>(null);
   const insets = useSafeAreaInsets();
-  const toastAbove = { bottom: toastAboveFooter(insets.bottom) };
+  // 아래 칸은 단추 위에 안내 글 두 줄이 더 있다. 잰 높이 위로 알림을 띄워 안내 글을 가리지 않는다.
+  // 재기 전에는 단추 높이에 안내 글 두 줄(18 x 2)과 간격 10 을 더한 값을 쓴다.
+  const [footerHeight, setFooterHeight] = useState<number | null>(null);
+  const toastAbove = {
+    bottom: footerHeight !== null ? footerHeight + 8 : toastAboveFooter(insets.bottom) + 46,
+  };
 
   const save = async (task: () => Promise<void>) => {
     if (saving) return;
@@ -131,7 +136,10 @@ export default function TwinPickScreen() {
         </View>
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: 12 + insets.bottom }]}>
+      <View
+        onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
+        style={[styles.footer, { paddingBottom: 12 + insets.bottom }]}
+      >
         <Text style={styles.hint}>
           트윈, 키, 체형은 피팅룸 트윈 탭에서 바꿀 수 있어요{"\n"}몸 치수는 입력하지 않아도 돼요
         </Text>

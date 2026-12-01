@@ -92,7 +92,11 @@ test.describe("빈 저장소", () => {
     await expect(tour).toContainText("1 / 3");
     await expect(tour).toContainText("「코디」\u2060를 누르면 옷을 골라 트윈에 입힐 수 있어요");
     await expect(tour).toContainText("겹쳐 입혀 보기는 언제나 무료예요");
-    await page.screenshot({ path: `${EVIDENCE}/17_온보딩건너뛴사용자_홈_처음둘러보기_1of2.png` });
+    // 처음 둘러보기 창이 서서히 나타나는 움직임을 끝낸 모습으로 찍는다.
+    await page.screenshot({
+      path: `${EVIDENCE}/17_온보딩건너뛴사용자_홈_처음둘러보기_1of3.png`,
+      animations: "disabled",
+    });
   });
 });
 

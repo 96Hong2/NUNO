@@ -208,6 +208,22 @@ test.describe("빈 저장소", () => {
     await tour.getByRole("button", { name: "다음" }).click();
     await expect(tour).toContainText("3 / 3");
     await expect(tour).toContainText("내 옷 사진을 추가하면 트윈에 입혀 볼 수 있어요");
+    // 「트윈에 입혀 볼 수 있어요」 가 한 줄에 있다(「입혀」 와 「볼」 사이에서 줄이 바뀌지 않는다)
+    const thirdLines = await page.evaluate(`(() => {
+      const root = document.querySelector('[aria-label="처음 둘러보기"]');
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent || "";
+        const from = text.indexOf("트윈에 입혀");
+        if (from < 0) continue;
+        const range = document.createRange();
+        range.setStart(node, from);
+        range.setEnd(node, text.indexOf("있어요", from) + 3);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      }
+      return -1;
+    })()`);
+    expect(thirdLines).toBe(1);
     await expect(tour.getByRole("button", { name: "시작하기" })).toBeVisible();
     await expect(tour.getByRole("button", { name: "건너뛰기" })).toHaveCount(0);
     await page.screenshot({ path: `${EVIDENCE}/09-tour-3of3.png` });
@@ -372,7 +388,7 @@ async function addGarment(page: Page, file: string, name: string, category: stri
 test.describe("내 옷을 넣은 저장소", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("U29: 내 옷이 있으면 「내 옷장에서 골랐어요」 이고, 추천 칸 그 옷 그림을 누르면 옷 상세가 열린다", async ({
+  test("U29: 내 옷이 있으면 「내 옷장에서 골랐어요」 이고, 추천 칸 그 옷 그림을 누르면 옷 상세가 열리며, 거기서 삭제하면 추천 칸에서 빠진다", async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -389,6 +405,16 @@ test.describe("내 옷을 넣은 저장소", () => {
     await panel.getByRole("button", { name: `${knit} 상세` }).click();
     await expect(page).toHaveURL(/\/garment\//);
     await expect(page.getByText(knit).filter({ visible: true }).first()).toBeVisible();
+
+    // 상세에서 그 옷을 삭제하고 돌아오면 추천 칸에 지운 옷이 남지 않는다. 남은 추천이 없으면 칸이 닫힌다.
+    await page.getByRole("button", { name: "옷 삭제" }).click();
+    await page
+      .getByRole("dialog", { name: "이 옷을 삭제할까요?" })
+      .getByRole("button", { name: "삭제", exact: true })
+      .click();
+    await expect(page.getByRole("button", { name: "내 옷으로 추천" })).toBeVisible();
+    await expect(page.getByRole("button", { name: `${knit} 상세` })).toHaveCount(0);
+    await expect(panelOf(page)).toHaveCount(0);
   });
 
   test("U27: 무대에 안 그려지는 내 옷 액세서리가 든 「내 코디」 를 고르면 맨 앞 알림이 「되돌리기」 와 함께 한 번 뜨고 무대 아래 줄은 없다", async ({

@@ -57,7 +57,7 @@ test("코디를 바꾸면 최근 줄 맨 앞에 「입는 중」 이 붙고 새�
   await expect(sheet.getByRole("button", { name: /코디 입히기$/ })).toHaveCount(1);
 });
 
-test("무대 「내 옷으로 추천」 은 범위 창 없이 옷장에 있는 옷에서 고르고, 스토어 범위는 없다", async ({
+test("무대 「내 옷으로 추천」 은 범위 창 없이 내 옷이 없으면 기본 제공 옷에서 고르고, 스토어 범위는 없다", async ({
   page,
 }) => {
   await openCoordi(page);
