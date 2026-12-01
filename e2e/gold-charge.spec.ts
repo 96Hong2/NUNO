@@ -278,19 +278,30 @@ test("「완성 룩 만들기」 골드 부족 상태의 「골드 충전」 은
   page,
 }) => {
   test.setTimeout(120_000);
+  // 임시 진단: CI 에서만 앞 단계 하나가 2분 가까이 걸린다. 단계마다 걸린 시간을 로그로 남긴다.
+  const started = Date.now();
+  const mark = (step: string) => console.log(`진단: ${step} ${Date.now() - started}ms`);
   const token = await signIn(page);
+  mark("로그인");
   await useUpTrials(page, token);
+  mark("무료 장 소진");
 
   await page.goto("/");
+  mark("첫 화면");
   await page.getByRole("tab", { name: "피팅룸" }).click();
+  mark("피팅룸 탭");
   await expect(page.getByRole("button", { name: "옷 목록 크게 올리기" })).toBeVisible();
   await page.getByRole("button", { name: "옷 비우기" }).click();
+  mark("옷 비우기 누름");
   await expect(toast(page)).toContainText("옷을 모두 비웠어요");
+  mark("비움 알림");
   await page
     .getByRole("list", { name: "옷 목록" })
     .getByRole("button", { name: COAT.name, exact: true })
     .click();
+  mark("코트 누름");
   await page.getByRole("button", { name: "이대로 입히기" }).click();
+  mark("이대로 입히기 누름");
 
   const make = page.getByRole("dialog", { name: "완성 룩 만들기" });
   // 임시 진단: CI 에서만 이 단언이 실패한다. 실패하면 그때 화면 글자와 계정 응답을 로그로 남긴다.
