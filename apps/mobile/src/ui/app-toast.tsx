@@ -11,9 +11,12 @@ import {
 } from "react";
 import { useIsFocused } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ToastLayer } from "./app-toast-layer";
 
 // 화면을 옮겨 가도 남는 알림 띠. 「옷장에서 보기」, 「되돌리기」 같은 단추를 붙인다.
 // 옷 넣기처럼 다른 화면에서 끝난 일을 돌아온 화면에 알릴 때 쓴다.
+// 띠는 RN Modal 과 시트를 포함한 모든 화면보다 앞 층(ToastLayer)에 그린다.
 // 시트가 열려 있으면 띠를 화면 위쪽에 그린다. 띠를 띄운 뒤에 시트가 열려도 그릴 때 다시 정한다.
 // 띠에서 단추가 아닌 자리는 누름을 아래 화면으로 넘긴다(와이어프레임 pointer-events:none).
 
@@ -49,13 +52,14 @@ const PLAIN_MS = 2000;
 const WITH_ACTIONS_MS = 5000;
 /** 하단 탭 위 */
 const DEFAULT_BOTTOM = 96;
-/** 시트가 열려 있을 때 화면 위에서 띄울 거리(와이어프레임 v26 top 56px) */
+/** 시트가 열려 있을 때 화면 위(아이폰은 상태 표시줄 아래)에서 띄울 거리(와이어프레임 v26 top 56px) */
 const TOP_OVER_SHEET = 56;
 
 export function AppToastProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ToastState | null>(null);
   const [openSheets, setOpenSheets] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const insets = useSafeAreaInsets();
 
   const countSheet = useCallback(() => {
     setOpenSheets((count) => count + 1);
@@ -94,31 +98,35 @@ export function AppToastProvider({ children }: { children: ReactNode }) {
           <View style={styles.root}>
             {children}
             {state ? (
-              <View
-                role="alert"
-                pointerEvents="box-none"
-                style={[
-                  styles.toast,
-                  openSheets > 0 ? { top: TOP_OVER_SHEET } : { bottom: state.bottom },
-                ]}
-              >
-                <View pointerEvents="none" style={styles.textBox}>
-                  <Text style={styles.text}>{state.message}</Text>
+              <ToastLayer>
+                <View
+                  role="alert"
+                  pointerEvents="box-none"
+                  style={[
+                    styles.toast,
+                    openSheets > 0
+                      ? { top: insets.top + TOP_OVER_SHEET }
+                      : { bottom: state.bottom },
+                  ]}
+                >
+                  <View pointerEvents="none" style={styles.textBox}>
+                    <Text style={styles.text}>{state.message}</Text>
+                  </View>
+                  {state.actions.map((action) => (
+                    <Pressable
+                      key={action.label}
+                      role="button"
+                      hitSlop={8}
+                      onPress={() => {
+                        hide();
+                        action.onPress();
+                      }}
+                    >
+                      <Text style={styles.action}>{action.label}</Text>
+                    </Pressable>
+                  ))}
                 </View>
-                {state.actions.map((action) => (
-                  <Pressable
-                    key={action.label}
-                    role="button"
-                    hitSlop={8}
-                    onPress={() => {
-                      hide();
-                      action.onPress();
-                    }}
-                  >
-                    <Text style={styles.action}>{action.label}</Text>
-                  </Pressable>
-                ))}
-              </View>
+              </ToastLayer>
             ) : null}
           </View>
         </OpenSheetsContext.Provider>

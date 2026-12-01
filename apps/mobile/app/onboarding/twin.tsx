@@ -127,7 +127,7 @@ export default function TwinPickScreen() {
               selected={picked === twin.key}
               onPress={() => setPicked(twin.key)}
               onZoom={() => {
-                // 알림이 크게 보기 창 뒤에 남지 않게 걷는다.
+                // 「트윈을 하나 골라 주세요」 같은 앞서 뜬 알림은 크게 보기 위에 남기지 않는다.
                 toast.hide();
                 setZoomed(twin.key);
               }}

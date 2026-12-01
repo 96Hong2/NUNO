@@ -10,6 +10,7 @@ import {
   type ImageSourcePropType,
   type ViewInstance,
 } from "react-native";
+import { useToastOverSheet } from "./app-toast";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -71,6 +72,7 @@ export function FirstTour({
   const tips: Page[] = pages.filter((item) => item !== "lead");
   const tipCount = (target: Page) => `${tips.indexOf(target) + 1} / ${tips.length}`;
   const boxWidth = width - SIDE * 2;
+  useToastOverSheet(visible);
 
   useEffect(() => {
     if (!visible || page !== "coordi") return;
@@ -185,9 +187,9 @@ export function FirstTour({
                 <Text style={styles.count}>{tipCount("card")}</Text>
                 {skip}
               </View>
-              {/* 「이대로 입히기」를 은 한 줄에 둔다(사이는 줄을 바꾸지 않는 공백, 조사 앞은 WJ). */}
+              {/* 글 칸 폭(390 화면에서 206)에 맞춰 뜻 단위로 세 줄을 끊는다. 「이대로 입히기」로 는 한 줄에 둔다. */}
               <Text style={styles.body}>
-                {`마음에 드는 코디는 「이대로\u00A0입히기」${WJ}를 눌러 AI 완성 룩 사진으로 만들 수 있어요`}
+                {`마음에 드는 코디는\n「이대로\u00A0입히기」${WJ}로\nAI 완성 룩을 만들 수 있어요`}
               </Text>
             </View>
           </View>
@@ -236,6 +238,11 @@ export function FirstTour({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onDone}>
       <View role="dialog" aria-label="처음 둘러보기" style={styles.fill}>
+        {/* 2 / 3 의 완성 룩 사진을 앞 장에서 미리 불러 둔다. 웹은 사진을 처음 그릴 때 받아 와,
+            미리 받지 않으면 2 / 3 이 열린 뒤 한동안 빈 회색 상자로 보인다. */}
+        {photo && page !== "card" ? (
+          <Image aria-hidden source={photo} style={styles.preload} />
+        ) : null}
         {body}
       </View>
     </Modal>
@@ -295,6 +302,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#EFEDEA",
   },
   miniImage: { width: "100%", height: "100%" },
+  preload: { position: "absolute", width: 1, height: 1, opacity: 0 },
   addMini: {
     alignItems: "center",
     justifyContent: "center",

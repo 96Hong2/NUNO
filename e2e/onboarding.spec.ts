@@ -26,7 +26,7 @@ test("빈 저장소에서 생년월일, 세린, 「건너뛰기」 로 홈 무�
   await expect(tour).toContainText("겹쳐 입혀 보기는 언제나 무료예요");
   await tour.getByRole("button", { name: "다음" }).click();
   await expect(tour).toContainText("2 / 3");
-  await expect(tour).toContainText("AI 완성 룩 사진으로 만들 수 있어요");
+  await expect(tour).toContainText("AI 완성 룩을 만들 수 있어요");
   await tour.getByRole("button", { name: "다음" }).click();
   await expect(tour).toContainText("3 / 3");
   await expect(tour).toContainText("내 옷 사진을 추가하면 트윈에 입혀 볼 수 있어요");

@@ -1,4 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { API_URL } from "./server-looks";
 
 // 아이폰 실기기 1차 피드백. 기대값은 docs/plans/plan_UX1.md 의 DoD(U 번호)와 「화면 문구」 표에서 가져온다.
 const EVIDENCE = "docs/plans/evidence/UX1";
@@ -12,6 +14,27 @@ async function box(locator: Locator) {
 }
 
 const toast = (page: Page) => page.getByRole("alert");
+
+/**
+ * 처음 둘러보기 안에서 from 글자부터 to 글자 끝까지가 몇 줄에 그려졌는지 센다(글자 상자 윗변의 가짓수).
+ * e2e 는 DOM 타입 없이 돌아 문자열로 넘긴다.
+ */
+function tourLines(page: Page, from: string, to: string): Promise<number> {
+  return page.evaluate(`(() => {
+    const root = document.querySelector('[aria-label="처음 둘러보기"]');
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent || "";
+      const start = text.indexOf(${JSON.stringify(from)});
+      if (start < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, start);
+      range.setEnd(node, text.indexOf(${JSON.stringify(to)}, start) + ${to.length});
+      return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+    }
+    return -1;
+  })()`);
+}
 
 async function labelsOf(items: Locator): Promise<string[]> {
   const labels: string[] = [];
@@ -71,8 +94,12 @@ test.describe("빈 저장소", () => {
     await next.click();
 
     // U9: 1/4 문구
-    await expect(page.getByText("트윈은 나를 대신하는 가상 모델이에요", { exact: true })).toBeVisible();
-    await expect(page.getByText("트윈, 키, 체형은 피팅룸 트윈 탭에서 바꿀 수 있어요")).toBeVisible();
+    await expect(
+      page.getByText("트윈은 나를 대신하는 가상 모델이에요", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("트윈, 키, 체형은 피팅룸 트윈 탭에서 바꿀 수 있어요"),
+    ).toBeVisible();
     await expect(page.getByText("몸 치수는 입력하지 않아도 돼요")).toBeVisible();
     await expect(page.getByText("트윈은 나 대신 옷을 입어 볼 가상 모델이에요")).toHaveCount(0);
     await expect(page.getByText("나중에 피팅룸 트윈 탭에서 바꿀 수 있어요")).toHaveCount(0);
@@ -93,8 +120,32 @@ test.describe("빈 저장소", () => {
     await expect(preview).toBeVisible();
     await expect(harin).toHaveAttribute("aria-checked", "false");
     await expect(toast(page)).toHaveCount(0);
-    // 페이드가 끝난 뒤 찍는다.
+    // 페이드가 끝난 뒤 잰다.
     await page.waitForTimeout(500);
+    // 뒤 화면이 비치지 않는다: 창 바탕은 불투명한 흰색이고, 뒤 화면 「건너뛰기」 자리의 맨 위 요소도 이 창 안이다.
+    await expect(preview).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    const previewBox = await box(preview);
+    expect(previewBox.width).toBe(390);
+    expect(previewBox.height).toBe(844);
+    const behind = await box(page.getByRole("button", { name: "건너뛰기" }));
+    const coveredByPreview = await page.evaluate(
+      `document.elementFromPoint(${behind.x + behind.width / 2}, ${behind.y + behind.height / 2})
+        .closest('[aria-label="하린 사진"]') !== null`,
+    );
+    expect(coveredByPreview).toBe(true);
+    // 사진 틀은 머리 줄(56) 아래 8, 고르기 단추 위 8 안에 들어가고 가운데에 놓이며 사진 비율(900 / 1205)이다.
+    const photo = await box(preview.getByTestId("twin-preview-photo"));
+    const pick = await box(preview.getByRole("button", { name: "하린으로 고르기" }));
+    expect(photo.y).toBeGreaterThanOrEqual(56 + 8 - 1);
+    expect(photo.y + photo.height).toBeLessThanOrEqual(pick.y - 12 - 8 + 1);
+    expect(Math.abs(photo.x - (390 - photo.x - photo.width))).toBeLessThanOrEqual(1);
+    expect(Math.abs(photo.width / photo.height - 900 / 1205)).toBeLessThan(0.01);
+    // 이름과 「닫기」 는 머리 줄 한 줄에 세로 가운데가 같다.
+    const nameBox = await box(preview.getByText("하린", { exact: true }));
+    const closeBox = await box(preview.getByRole("button", { name: "닫기" }));
+    expect(
+      Math.abs(nameBox.y + nameBox.height / 2 - (closeBox.y + closeBox.height / 2)),
+    ).toBeLessThanOrEqual(1);
     await page.screenshot({ path: `${EVIDENCE}/03-twin-preview.png` });
     // U4: 「닫기」, 바깥 누르기는 고르지 않고 닫는다. 「하린으로 고르기」 는 고르고 닫는다
     await preview.getByRole("button", { name: "닫기" }).click();
@@ -112,7 +163,9 @@ test.describe("빈 저장소", () => {
     await page.getByRole("button", { name: "하린으로 시작" }).click();
 
     // U9: 2/4, 3/4 문구, 3/4 알림 위치
-    await expect(page.getByText("고른 스타일은 마이 프로필에 해시태그로 보여요", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("고른 스타일은 마이 프로필에 해시태그로 보여요", { exact: true }),
+    ).toBeVisible();
     await expect(page.getByText("고른 해시태그는 마이 프로필에 보여요")).toHaveCount(0);
     await page.getByRole("button", { name: "나중에 고를게요" }).click();
     await expect(page.getByText("아우터와 하의를 하나씩 골라 주세요")).toBeVisible();
@@ -177,53 +230,45 @@ test.describe("빈 저장소", () => {
     const second = tour.getByText("겹쳐 입혀 보기는 언제나 무료예요", { exact: true });
     await expect(first).toBeVisible();
     await expect(second).toBeVisible();
-    expect((await box(second)).y).toBeGreaterThanOrEqual((await box(first)).y + (await box(first)).height - 1);
+    expect((await box(second)).y).toBeGreaterThanOrEqual(
+      (await box(first)).y + (await box(first)).height - 1,
+    );
     await page.screenshot({ path: `${EVIDENCE}/07-tour-1of3.png` });
     await tour.getByRole("button", { name: "다음" }).click();
     await expect(tour).toContainText("2 / 3");
     await expect(tour).toContainText(
-      `마음에 드는 코디는 「이대로 입히기」${WJ}를 눌러 AI 완성 룩 사진으로 만들 수 있어요`,
+      `마음에 드는 코디는 「이대로 입히기」${WJ}로 AI 완성 룩을 만들 수 있어요`,
     );
     await expect(tour.getByRole("img", { name: "완성 룩 사진 예시" })).toBeVisible();
+    // 예시 사진이 실제로 그려졌다: 사진 파일을 받아 가로 픽셀이 있고, 칸 배경에 그 사진이 깔렸다.
+    await expect
+      .poll(() =>
+        page.evaluate(`(() => {
+          const photo = document.querySelector('[aria-label="완성 룩 사진 예시"]');
+          const img = photo && photo.querySelector("img");
+          const layer = photo && photo.querySelector("div");
+          if (!img || !layer || !img.complete) return 0;
+          return getComputedStyle(layer).backgroundImage.includes("looks/") ? img.naturalWidth : 0;
+        })()`),
+      )
+      .toBeGreaterThan(0);
     // U13: 처음 둘러보기 작은 사진에 「AI 생성」 이 없다
     await expect(tour.getByText("✦ AI 생성")).toHaveCount(0);
-    // 「「이대로 입히기」를」 이 한 줄에 있다
-    // 「이대로」 부터 「를」 까지 글자 상자의 윗변이 하나뿐이면 한 줄이다(e2e 는 DOM 타입 없이 돌아 문자열로 넘긴다).
-    const oneLine = await page.evaluate(`(() => {
-      const root = document.querySelector('[aria-label="처음 둘러보기"]');
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const text = node.textContent || "";
-        const from = text.indexOf("「이대로");
-        if (from < 0) continue;
-        const range = document.createRange();
-        range.setStart(node, from);
-        range.setEnd(node, text.indexOf("를", from) + 1);
-        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
-      }
-      return -1;
-    })()`);
-    expect(oneLine).toBe(1);
+    // 본문은 「마음에 드는 코디는」, 「「이대로 입히기」로」, 「AI 완성 룩을 만들 수 있어요」 세 줄이다.
+    // 390 과 375 폭 모두에서 줄마다 한 줄 안에 들어가고 「AI 완성 룩」 중간에서 줄이 바뀌지 않는다.
+    for (const width of [375, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await tourLines(page, "마음에", "있어요")).toBe(3);
+      expect(await tourLines(page, "마음에", "코디는")).toBe(1);
+      expect(await tourLines(page, "「이대로", "로")).toBe(1);
+      expect(await tourLines(page, "AI", "있어요")).toBe(1);
+    }
     await page.screenshot({ path: `${EVIDENCE}/08-tour-2of3.png` });
     await tour.getByRole("button", { name: "다음" }).click();
     await expect(tour).toContainText("3 / 3");
     await expect(tour).toContainText("내 옷 사진을 추가하면 트윈에 입혀 볼 수 있어요");
     // 「트윈에 입혀 볼 수 있어요」 가 한 줄에 있다(「입혀」 와 「볼」 사이에서 줄이 바뀌지 않는다)
-    const thirdLines = await page.evaluate(`(() => {
-      const root = document.querySelector('[aria-label="처음 둘러보기"]');
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const text = node.textContent || "";
-        const from = text.indexOf("트윈에 입혀");
-        if (from < 0) continue;
-        const range = document.createRange();
-        range.setStart(node, from);
-        range.setEnd(node, text.indexOf("있어요", from) + 3);
-        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
-      }
-      return -1;
-    })()`);
-    expect(thirdLines).toBe(1);
+    expect(await tourLines(page, "트윈에 입혀", "있어요")).toBe(1);
     await expect(tour.getByRole("button", { name: "시작하기" })).toBeVisible();
     await expect(tour.getByRole("button", { name: "건너뛰기" })).toHaveCount(0);
     await page.screenshot({ path: `${EVIDENCE}/09-tour-3of3.png` });
@@ -246,9 +291,14 @@ test.describe("빈 저장소", () => {
 
     // U8: 피팅룸 룩북의 「모든 룩」 에 그 룩이 있다
     await page.getByRole("tab", { name: "피팅룸" }).click();
-    await page.getByRole("tablist", { name: "피팅룸 칸" }).getByRole("tab", { name: "룩북" }).click();
+    await page
+      .getByRole("tablist", { name: "피팅룸 칸" })
+      .getByRole("tab", { name: "룩북" })
+      .click();
     await page.getByRole("button", { name: /^모든 룩 룩북 보기/ }).click();
-    await expect(page.getByTestId("lookbook-book").getByText("주말 코디", { exact: true })).toBeVisible();
+    await expect(
+      page.getByTestId("lookbook-book").getByText("주말 코디", { exact: true }),
+    ).toBeVisible();
   });
 
   test("U7: 제목을 모두 지우고 저장하면 「첫 코디」 로 저장된다", async ({ page }) => {
@@ -257,7 +307,10 @@ test.describe("빈 저장소", () => {
     await sheet.getByRole("textbox", { name: "제목" }).fill("");
     await expect(sheet.getByRole("img", { name: "첫 코디 사진" })).toBeVisible();
     await sheet.getByRole("button", { name: "내 룩북에 저장" }).click();
-    await page.getByRole("dialog", { name: "처음 둘러보기" }).getByRole("button", { name: "건너뛰기" }).click();
+    await page
+      .getByRole("dialog", { name: "처음 둘러보기" })
+      .getByRole("button", { name: "건너뛰기" })
+      .click();
     await expect(page.getByRole("button", { name: "첫 코디 룩 보기" })).toBeVisible();
   });
 });
@@ -357,7 +410,9 @@ test("U20: 코디 무대에 「아이보리 퍼 칼라 벨티드 롱패딩」 �
     .getByRole("list", { name: "옷 목록" })
     .getByRole("button", { name: "아이보리 퍼 칼라 벨티드 롱패딩", exact: true });
   await coat.click();
-  await expect(page.getByRole("button", { name: "무대의 아이보리 퍼 칼라 벨티드 롱패딩" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "무대의 아이보리 퍼 칼라 벨티드 롱패딩" }),
+  ).toBeVisible();
   await page.waitForTimeout(800);
   await page.getByTestId("coordi-stage").screenshot({ path: `${EVIDENCE}/web-stage-w02.png` });
 });
@@ -377,7 +432,9 @@ async function addGarment(page: Page, file: string, name: string, category: stri
   await page.getByRole("button", { name: "다음" }).click();
   await page.getByRole("textbox", { name: "이름" }).fill(name);
   // 종류 칩은 같은 칩을 다시 누르면 꺼진다. 다른 칩을 먼저 눌러 사진으로 채운 종류와 상관없이 고른다.
-  await page.getByRole("button", { name: category === "신발" ? "가방" : "신발", exact: true }).click();
+  await page
+    .getByRole("button", { name: category === "신발" ? "가방" : "신발", exact: true })
+    .click();
   await page.getByRole("button", { name: category, exact: true }).click();
   await page.getByRole("button", { name: "다음" }).click();
   await page.getByRole("button", { name: "내 옷에 추가", exact: true }).click();
@@ -436,10 +493,118 @@ test.describe("내 옷을 넣은 저장소", () => {
     await page.getByRole("button", { name: "옷 비우기" }).click();
     await expect(toast(page)).toContainText("옷을 모두 비웠어요");
     await page.getByRole("button", { name: "내 코디", exact: true }).click();
-    await my.getByRole("button", { name: /코디 입히기$/ }).first().click();
+    await my
+      .getByRole("button", { name: /코디 입히기$/ })
+      .first()
+      .click();
     await expect(toast(page)).toHaveText(`${beanie}는 미리보기에 안 보여요되돌리기`);
     await expect(toast(page).getByRole("button", { name: "되돌리기" })).toBeVisible();
     await expect(page.getByText("옷 목록에서 확인해요")).toHaveCount(0);
     await page.screenshot({ path: `${EVIDENCE}/16-hidden-toast.png` });
+  });
+});
+
+/** e2e DB 에 관리자 SQL 을 돈다. 계정 삭제 기한은 앱 흐름으로 지날 수 없어 이렇게 옮긴다 */
+function sql(query: string): string {
+  return execFileSync(
+    "docker",
+    [
+      "compose",
+      "exec",
+      "-T",
+      "postgres",
+      "psql",
+      "-U",
+      "postgres",
+      "-d",
+      "nuno_e2e",
+      "-t",
+      "-A",
+    ].concat(["-c", query]),
+    { encoding: "utf8" },
+  ).trim();
+}
+
+test.describe("시트 위 맨 앞 알림", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("U30: 「옷장 칸 추가」 가입 시트가 열린 채 「삭제된 계정이에요」 가 뜨면 알림이 시트보다 위에 보이고 시트는 열려 있다", async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    // 서버 계정을 만들어 기기에 로그인해 두고, 계정 삭제를 신청한 뒤 서버 기한을 지난 시각으로 옮긴다.
+    await page.goto("/");
+    await expect(page.getByRole("tab", { name: "홈" })).toBeVisible();
+    const subject = `e2e-ux1-${crypto.randomUUID()}`;
+    const login = await page.request.post(`${API_URL}/v1/dev/login`, { data: { subject } });
+    expect(login.ok()).toBe(true);
+    const { token, userId } = (await login.json()) as { token: string; userId: string };
+    await page.evaluate(
+      ([value, session]) => {
+        localStorage.setItem("nuno.dev-subject", value);
+        localStorage.setItem("nuno.session-token", session);
+      },
+      [subject, token] as const,
+    );
+    await page.reload();
+    await page.getByRole("tab", { name: "마이" }).click();
+    await page.getByRole("button", { name: "설정" }).click();
+    await page.getByRole("button", { name: "계정 삭제" }).click();
+    await page.getByRole("button", { name: "계정 삭제 신청" }).click();
+    await page
+      .getByRole("dialog", { name: "계정 삭제를 신청할까요?" })
+      .getByRole("button", { name: "계정 삭제 신청" })
+      .click();
+    await expect(toast(page)).toContainText("계정 삭제를 신청했어요");
+    sql(`UPDATE users SET deletion_due_at = now() - interval '1 minute' WHERE id = '${userId}'`);
+
+    // 옷장 100칸을 채우고 「옷 추가」 → 「사진 찍기」 → 「옷장 칸 추가」 로 가입 시트까지 연다.
+    await page.waitForFunction(() => "nunoAddBuiltInGarments" in globalThis);
+    await page.evaluate(async () => {
+      const add = (
+        globalThis as unknown as { nunoAddBuiltInGarments: (n: number) => Promise<void> }
+      ).nunoAddBuiltInGarments;
+      await add(100);
+    });
+    await page.getByRole("tab", { name: "피팅룸" }).click();
+    await page
+      .getByRole("tablist", { name: "피팅룸 칸" })
+      .getByRole("tab", { name: "옷장" })
+      .click();
+    await expect(page.getByRole("button", { name: /^내 옷 \d+$/ })).toHaveText(/내 옷 100/, {
+      timeout: 30_000,
+    });
+    await page.getByRole("button", { name: "옷 추가", exact: true }).first().click();
+    await page
+      .getByRole("dialog", { name: "옷을 어떻게 추가할까요?" })
+      .getByRole("button", { name: "사진 찍기" })
+      .click();
+    await page
+      .getByRole("dialog", { name: "옷장 100칸이 다 찼어요" })
+      .getByRole("button", { name: "옷장 칸 추가" })
+      .click();
+    const join = page.getByRole("dialog", { name: "골드를 쓰려면 가입해요" });
+    await expect(join).toBeVisible();
+
+    // 가입 시트(RN Modal 안)를 연 채 알림이 뜬다. 시트는 닫히지 않는다.
+    await join.getByRole("button", { name: "시험 계정으로 계속하기" }).click();
+    await expect(toast(page)).toContainText("삭제된 계정이에요");
+    await expect(join).toBeVisible();
+    // 알림 한가운데의 맨 위 요소가 알림이다. 알림은 누름을 아래로 넘기게 그려 두었으므로(pointer-events:none)
+    // 잴 때만 알림이 누름을 받게 하고, 그 자리에서 맨 위에 그려진 요소를 찾는다.
+    const alert = await box(toast(page));
+    const topIsToast = await page.evaluate(`(() => {
+      const style = document.createElement("style");
+      style.textContent = '[role="alert"], [role="alert"] * { pointer-events: auto !important; }';
+      document.head.appendChild(style);
+      const hit = document.elementFromPoint(${alert.x + alert.width / 2}, ${alert.y + alert.height / 2});
+      style.remove();
+      return hit !== null && hit.closest('[role="alert"]') !== null;
+    })()`);
+    expect(topIsToast).toBe(true);
+    // 시트가 열려 있으면 알림은 화면 위쪽(top 56)에 떠 시트 내용을 가리지 않는다.
+    expect(Math.round(alert.y)).toBe(56);
+    expect(alert.y + alert.height).toBeLessThan((await box(join)).y);
+    await page.screenshot({ path: `${EVIDENCE}/17-toast-over-sheet.png` });
   });
 });

@@ -48,7 +48,7 @@ export function useClosetSlotLimit(): number {
 type Step =
   | { kind: "full"; used: number; limit: number }
   | { kind: "join" }
-  | { kind: "offer"; balance: number; chargeOn: boolean; notice?: string | null }
+  | { kind: "offer"; balance: number; chargeOn: boolean }
   | { kind: "charging" }
   | null;
 
@@ -70,7 +70,7 @@ interface ClosetSlotGuard {
 /**
  * 옷장이 찼는지 보고, 찼으면 「옷장 N칸이 다 찼어요」 → (가입 전이면 가입 시트) → 「옷장 칸 추가」 로 잇는다.
  * onNotice 는 칸 시트 흐름이 알림으로 끝날 때(추가 성공, 실패) 알림을 띄우기 직전에 부른다.
- * 옷 추가 시트처럼 알림을 가리는 Modal 을 닫을 때 쓴다. 닫지 않으면 알림이 그 시트 뒤에 가려진다.
+ * 칸 시트 흐름이 끝나면 옷 추가 시트도 함께 닫을 때 쓴다.
  */
 export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): ClosetSlotGuard {
   const toast = useAppToast();
@@ -119,9 +119,7 @@ export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): Clo
   }, []);
 
   // 가입한 뒤: 상한을 다시 읽어 이미 칸이 남았으면 시트 없이 하던 옷 추가를 이어 간다.
-  // notice(「계정 삭제를 취소했어요」)는 「옷장 칸 추가」 시트로 이어 가면 그 시트 안에 보인다.
-  // 알림 띠로 띄우면 이 Modal 뒤에 가려진다. 시트 없이 끝나면 칸 시트를 닫은 뒤 알림으로 띄운다.
-  const offerSignedIn = async (notice: string | null = null) => {
+  const offerSignedIn = async () => {
     const current = pending.current;
     if (!current) return;
     if ((await refreshClosetSlotLimit()) === null) {
@@ -132,7 +130,6 @@ export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): Clo
     if (room.hasRoom) {
       close();
       await current.run();
-      if (notice) toast.show(notice);
       return;
     }
     const account = await loadAccount();
@@ -140,7 +137,7 @@ export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): Clo
       fail(GOLD_UNREAD);
       return;
     }
-    setStep({ kind: "offer", balance: account.gold.balance, chargeOn: account.chargeOn, notice });
+    setStep({ kind: "offer", balance: account.gold.balance, chargeOn: account.chargeOn });
   };
 
   const addSlots = () =>
@@ -157,12 +154,14 @@ export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): Clo
     void run(async () => {
       const outcome = await signInWithTestAccount();
       const notice = signInNotice(outcome);
-      // 실패와 삭제된 계정은 칸 시트와 옷 추가 시트를 모두 닫고 알린다. 열어 두면 알림이 Modal 뒤에 가려진다.
-      if (!isSignedIn(outcome)) {
+      // 삭제된 계정이면 알림만 띄우고 가입 시트를 열어 둔다. 그 밖의 실패만 시트를 닫는다.
+      if (outcome === "failed") {
         fail(notice ?? "");
         return;
       }
-      await offerSignedIn(notice);
+      if (notice) toast.show(notice);
+      if (!isSignedIn(outcome)) return;
+      await offerSignedIn();
     });
 
   const buy = () =>
@@ -193,7 +192,7 @@ export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): Clo
     });
 
   // 「N골드 충전하고 계속하기」: 충전이 끝나면 칸 추가를 이어 간다. 결제 없이 닫으면 「옷장 칸 추가」 로 돌아온다.
-  // 취소, 늦어짐, 실패는 칸 시트를 닫고 충전 알림을 보인다(이 Modal 이 열려 있으면 알림이 가려진다).
+  // 취소, 늦어짐, 실패는 칸 시트를 닫고 충전 알림을 보인다.
   const chargeAndContinue = (need: number) => {
     setStep({ kind: "charging" });
     charge.open({
@@ -246,7 +245,6 @@ export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): Clo
         {step?.kind === "offer" ? (
           <ClosetSlotOfferSheet
             balance={step.balance}
-            notice={step.notice ?? null}
             busy={busy}
             onBuy={buy}
             onCharge={step.chargeOn ? chargeAndContinue : undefined}
@@ -302,15 +300,12 @@ function ClosetFullSheet({
  */
 function ClosetSlotOfferSheet({
   balance,
-  notice,
   busy,
   onBuy,
   onCharge,
   onClose,
 }: {
   balance: number;
-  /** 가입하면서 생긴 알림(「계정 삭제를 취소했어요」). 시트 맨 위에 한 줄로 보인다 */
-  notice: string | null;
   busy: boolean;
   onBuy: () => void;
   onCharge?: (need: number) => void;
@@ -319,11 +314,6 @@ function ClosetSlotOfferSheet({
   const view = closetSlotOfferView(balance);
   return (
     <OverlaySheet visible title="옷장 칸 추가" onClose={onClose}>
-      {notice ? (
-        <Text role="status" style={styles.notice}>
-          {notice}
-        </Text>
-      ) : null}
       <Text style={styles.body}>{`옷장 칸을 ${CLOSET_SLOT_PACK}칸 추가해요`}</Text>
       <View style={styles.table}>
         {view.rows.map((row, index) => {
@@ -366,15 +356,6 @@ const styles = StyleSheet.create({
   layer: { flex: 1 },
   body: { fontSize: 15, lineHeight: 22, color: SUB },
   count: { fontSize: 14, fontWeight: "600", color: INK },
-  notice: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: INK,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: "#F4F3F1",
-  },
   table: { gap: 6 },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   rowLabel: { fontSize: 14, color: SUB },
