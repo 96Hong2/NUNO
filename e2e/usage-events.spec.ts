@@ -49,6 +49,11 @@ async function saveOutfit(page: Page, toast: string) {
   const sheet = page.getByRole("dialog", { name: "내 코디" });
   await sheet.getByRole("button", { name: "지금 코디 담기", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(toast);
+  // 이벤트는 저장 알림 뒤에 기기에 적힌다. 바로 새로고침하면 그 기록이 끊겨 「첫 코디 저장」 이 빠진다.
+  await page.waitForFunction(() => "nunoUsageSettled" in globalThis);
+  await page.evaluate(() =>
+    (globalThis as unknown as { nunoUsageSettled: () => Promise<void> }).nunoUsageSettled(),
+  );
 }
 
 /** 그 ID 들의 서버 행 수. user 를 주면 그 사용자 행만 센다 */

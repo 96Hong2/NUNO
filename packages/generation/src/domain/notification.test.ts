@@ -9,9 +9,9 @@ import {
 
 // 기대값은 plan_T8 설계 결정의 알림 문구와 시각 표기다.
 describe("알림 글자와 갈 곳", () => {
-  it("성공은 「완성 룩이 다 됐어요. 눌러서 보기」 이고 결과 화면을 연다", () => {
+  it("성공은 「완성 룩을 만들었어요. 눌러서 보기」 이고 결과 화면을 연다", () => {
     expect(notificationText({ kind: "look_ready", amount: null })).toBe(
-      "완성 룩이 다 됐어요. 눌러서 보기",
+      "완성 룩을 만들었어요. 눌러서 보기",
     );
     expect(notificationTarget({ kind: "look_ready", jobId: "job-1", resultGone: false })).toEqual({
       kind: "job",
@@ -28,7 +28,7 @@ describe("알림 글자와 갈 곳", () => {
 
   it("골드를 돌려받은 실패는 그 골드 수를 적고 「내 골드」 를 연다", () => {
     expect(notificationText({ kind: "refund_gold", amount: 4 })).toBe(
-      "완성 룩을 만들지 못해 4골드를 돌려드렸어요",
+      "완성 룩을 만들지 못해 4골드를 환불했어요",
     );
     expect(notificationTarget({ kind: "refund_gold", jobId: "job-2", resultGone: false })).toEqual({
       kind: "gold",
@@ -37,7 +37,7 @@ describe("알림 글자와 갈 곳", () => {
 
   it("무료 장을 돌려받은 실패는 무료 1장이고 그 작업의 실패 화면을 연다", () => {
     expect(notificationText({ kind: "refund_trial", amount: null })).toBe(
-      "완성 룩을 만들지 못해 무료 1장을 돌려드렸어요",
+      "완성 룩을 만들지 못해 무료 1장을 복구했어요",
     );
     expect(notificationTarget({ kind: "refund_trial", jobId: "job-3", resultGone: false })).toEqual(
       { kind: "job", jobId: "job-3" },

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { API_URL, signInWithGold } from "./server-looks";
 
@@ -9,9 +10,9 @@ test.use({ viewport: { width: 390, height: 844 } });
 
 const TERMS_URL = "https://example.com/nuno/terms";
 const PRIVACY_URL = "https://example.com/nuno/privacy";
-const LOOK_READY = "완성 룩이 다 됐어요. 눌러서 보기";
-const GOLD_REFUND = "완성 룩을 만들지 못해 4골드를 돌려드렸어요";
-const TRIAL_REFUND = "완성 룩을 만들지 못해 무료 1장을 돌려드렸어요";
+const LOOK_READY = "완성 룩을 만들었어요. 눌러서 보기";
+const GOLD_REFUND = "완성 룩을 만들지 못해 4골드를 환불했어요";
+const TRIAL_REFUND = "완성 룩을 만들지 못해 무료 1장을 복구했어요";
 const EMPTY = "새 알림이 오면 여기에 보여요";
 
 const toast = (page: Page) => page.getByRole("alert");
@@ -171,7 +172,15 @@ test("무료 장 실패 알림은 실패 화면을 열고, 사진이 삭제된 �
   const token = await signInWithGold(page, 4);
   await finishJob(page, token, "trial", "failed");
   const discarded = await finishJob(page, token, "gold", "succeeded");
-  await api(page, token, `/v1/generation-jobs/${discarded}/discard`, {});
+  // 사진이 지워진 완성 룩은 30일 정리가 만드는 상태와 같게 관리자 SQL 로 적는다.
+  execFileSync(
+    "docker",
+    [
+      "compose", "exec", "-T", "postgres", "psql", "-U", "postgres", "-d", "nuno_e2e", "-c",
+      `UPDATE generation_results SET storage_state = 'deleted', deleted_at = now() WHERE job_id = '${discarded}'`,
+    ],
+    { encoding: "utf8" },
+  );
 
   await page.reload();
   await openNotifications(page);
@@ -185,7 +194,7 @@ test("무료 장 실패 알림은 실패 화면을 열고, 사진이 삭제된 �
 
   await rows(page).nth(1).click();
   await expect(
-    page.getByRole("heading", { name: "만들지 못했어요. 무료 1장을 돌려드렸어요", level: 2 }),
+    page.getByRole("heading", { name: "만들지 못했어요. 무료 1장을 복구했어요", level: 2 }),
   ).toBeVisible();
   await page.getByRole("button", { name: "뒤로" }).click();
   await expect(heading(page, "알림")).toBeVisible();

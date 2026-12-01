@@ -153,12 +153,12 @@ test("무료 장 작업을 가짜 공급사가 안전 기준으로 거절하면 
   await agree(page);
   await makeSheet(page).getByRole("button", { name: "무료로 만들기" }).click();
 
-  await expect(page.getByText("무료 1장을 돌려드렸어요", { exact: false })).toBeVisible({
+  await expect(page.getByText("무료 1장을 복구했어요", { exact: false })).toBeVisible({
     timeout: 20_000,
   });
   const title = page.getByRole("heading", { level: 2 });
   await expect(title).toContainText("만들지 못했어요.");
-  await expect(title).toContainText("무료 1장을 돌려드렸어요");
+  await expect(title).toContainText("무료 1장을 복구했어요");
   await expect(page.getByText("안전 기준을 통과하지 못했어요", { exact: true })).toBeVisible();
   await expect(page.getByText("돌려받은 무료 사진", { exact: true })).toBeVisible();
   await expect(page.getByText("+1장", { exact: true })).toBeVisible();
@@ -197,7 +197,7 @@ test("무료 장을 다 쓰면 「1장 4골드」 와 골드 상태 시트, 골�
 
   await sheet.getByRole("button", { name: "4골드 사용" }).click();
   const title = page.getByRole("heading", { level: 2 });
-  await expect(title).toContainText("골드를 돌려드렸어요", { timeout: 20_000 });
+  await expect(title).toContainText("골드를 환불했어요", { timeout: 20_000 });
   await expect(title).toContainText("만들지 못했어요.");
   await expect(page.getByText("돌려받은 골드", { exact: true })).toBeVisible();
   await expect(page.getByText("+4골드", { exact: true })).toBeVisible();

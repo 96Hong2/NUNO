@@ -258,9 +258,9 @@
 | 사용 이벤트 이름 | `birth_date_entered`, `twin_chosen`, `garment_added`, `garment_add_abandoned`, `outfit_saved`, `first_outfit_saved`, `try_on_requested`, `app_opened` | 생년월일 입력 완료, 트윈 선택, 옷 추가 완료, 옷 추가 중단, 코디 저장, 첫 코디 저장, 「이대로 입히기」 요청, 앱 열기 |
 | 알림 | `notification`, `LookNotification` | 완성 룩 완료와 실패 환급 알림. 서버가 그 사용자의 끝난 작업으로 만든다 |
 | 알림 목록 | `notifications`, `GET /v1/notifications`, `loadNotifications` | 종 버튼이 여는 화면. 30일 안에 끝난 작업을 끝난 시각 최근 순으로 50개까지 보인다. 신고로 숨긴 결과의 알림은 빠진다 |
-| 「완성 룩이 다 됐어요. 눌러서 보기」 | `look_ready` | 성공 알림. 누르면 그 완성 룩 결과 화면이 열린다. 「나가기」 로 떠난 결과도 남는다 |
-| 「완성 룩을 만들지 못해 N골드를 돌려드렸어요」 | `refund_gold` | 골드로 만든 작업의 실패 알림. N 은 돌려준 골드다. 누르면 「내 골드」 가 열린다 |
-| 「완성 룩을 만들지 못해 무료 1장을 돌려드렸어요」 | `refund_trial` | 무료 장으로 만든 작업의 실패 알림. 누르면 그 작업의 실패 화면이 열린다 |
+| 「완성 룩을 만들었어요. 눌러서 보기」 | `look_ready` | 성공 알림. 누르면 그 완성 룩 결과 화면이 열린다. 「나가기」 로 떠난 결과도 남는다 |
+| 「완성 룩을 만들지 못해 N골드를 환불했어요」 | `refund_gold` | 골드로 만든 작업의 실패 알림. N 은 돌려준 골드다. 누르면 「내 골드」 가 열린다 |
+| 「완성 룩을 만들지 못해 무료 1장을 복구했어요」 | `refund_trial` | 무료 장으로 만든 작업의 실패 알림. 누르면 그 작업의 실패 화면이 열린다 |
 | 「사진이 삭제된 완성 룩이에요」 | `RESULT_GONE_NOTICE`, `resultGone` | 결과 사진이 삭제된 성공 알림을 누르면 결과 화면 대신 뜨는 알림 띠 |
 | 「모두 읽음」 | `markRead` | 알림 목록 머리 오른쪽 버튼. 목록의 알림을 모두 읽음 처리한다. 읽지 않은 알림이 없으면 회색이다 |
 | 읽지 않은 알림 점 | `notification_reads`, `hasUnreadNotification` | 읽지 않은 알림 줄 앞의 점. 읽은 알림 ID 와 끝난 시각은 기기 판 10 의 `notification_reads` 에 둔다. 30일 창 밖 줄과 로그아웃 때 모든 줄을 삭제한다 |
