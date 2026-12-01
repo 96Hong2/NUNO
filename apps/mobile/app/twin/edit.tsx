@@ -96,12 +96,17 @@ export default function TwinEditScreen() {
     go();
   };
 
-  // 바꾸기 전 값을 「되돌리기」 목록에 쌓는다. 막대는 손을 댈 때 한 번만 쌓는다.
+  // 바꾸기 전 값을 「되돌리기」 목록에 쌓는다. 막대는 한 번 밀 때 값이 처음 바뀌기 직전에 한 번만 쌓는다.
+  // 값을 바꾸면 「처음과 비교」 를 끈다. 켠 채로 두면 바꾼 값이 무대에 보이지 않는다.
   const remember = () => setHistory((items) => [...items, draft]);
-  const change = (patch: Partial<TwinParams>) => setDraft((current) => ({ ...current, ...patch }));
+  const change = (patch: Partial<TwinParams>) => {
+    setComparing(false);
+    setDraft((current) => ({ ...current, ...patch }));
+  };
   const undo = () => {
     const previous = history.at(-1);
     if (!previous) return;
+    setComparing(false);
     setHistory((items) => items.slice(0, -1));
     setDraft(previous);
   };

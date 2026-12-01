@@ -14,15 +14,16 @@ import { useEffect, useMemo } from "react";
 import type { TwinFrame } from "./twin-figure-frame";
 import { TWIN_ASSETS } from "./twin-assets";
 
-// 격자 칸 수. 얼굴과 어깨 곡선이 각지지 않을 만큼 잘게 나누되 꼭짓점이 1000개를 넘지 않게 둔다.
-const GRID = { cols: 24, rows: 32 } as const;
+// 격자 칸 수. 몸은 어깨 곡선이 각지지 않을 만큼만 나누고, 얼굴 둘레는 눈 크기 변형이 걸리도록
+// 48칸을 더 긋는다. 꼭짓점은 6천 개 안팎이다.
+const GRID = { cols: 24, rows: 32, face: 48 } as const;
 
 export interface TwinFigureCanvasProps {
   twinKey: PresetTwinKey;
   params: TwinParams;
   frame: TwinFrame;
   background: string;
-  /** 사진과 마스크를 읽어 처음 그린 뒤 한 번 부른다 */
+  /** 사진과 마스크를 읽어 처음 그린 뒤 한 번 부른다. 트윈이 바뀌면 부르는 쪽이 캔버스를 새로 띄운다 */
   onReady: () => void;
 }
 
@@ -80,7 +81,8 @@ export default function TwinFigureCanvas({
   const imageRect = { x: 0, y: 0, width: imageW, height: imageH };
   return (
     <Canvas style={{ width: frame.boxWidth, height: frame.boxHeight }}>
-      <Fill color={background} />
+      {/* 그림 두 장을 받기 전에는 아무것도 그리지 않아 아래 기본 사진이 비친다 */}
+      {loaded ? <Fill color={background} /> : null}
       {loaded ? (
         <Group layer>
           <Vertices vertices={vertices} textures={textures} indices={mesh.indices} mode="triangles">

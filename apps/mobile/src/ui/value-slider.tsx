@@ -27,7 +27,10 @@ interface ValueSliderProps {
   highLabel: string;
   /** 미는 동안 값이 바뀔 때마다 부른다. 한 칸은 1 이다 */
   onChange: (value: number) => void;
-  /** 손을 대거나 화살표 키를 누르기 직전에 한 번 부른다. 「되돌리기」 가 민 앞 값을 기억할 때 쓴다 */
+  /**
+   * 한 번 밀 때 값이 처음 바뀌기 직전에 한 번 부른다. 값이 그대로면 부르지 않는다.
+   * 「되돌리기」 가 민 앞 값을 기억할 때 쓴다.
+   */
   onSlideStart?: () => void;
 }
 
@@ -49,6 +52,8 @@ export function ValueSlider({
   const latest = useRef({ trackWidth, value, min, max, onChange, onSlideStart });
   latest.current = { trackWidth, value, min, max, onChange, onSlideStart };
   const startX = useRef(0);
+  // 이번 손대기에서 아직 값이 바뀌지 않았으면 true. 처음 바뀔 때 onSlideStart 를 부르고 false 로 둔다.
+  const untouched = useRef(false);
 
   const responder = useMemo(() => {
     const valueAt = (x: number) => {
@@ -59,14 +64,19 @@ export function ValueSlider({
     };
     const set = (x: number) => {
       const next = valueAt(x);
-      if (next !== latest.current.value) latest.current.onChange(next);
+      if (next === latest.current.value) return;
+      if (untouched.current) {
+        untouched.current = false;
+        latest.current.onSlideStart?.();
+      }
+      latest.current.onChange(next);
     };
     return PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (event: GestureResponderEvent) => {
-        latest.current.onSlideStart?.();
+        untouched.current = true;
         startX.current = event.nativeEvent.locationX;
         set(startX.current);
       },

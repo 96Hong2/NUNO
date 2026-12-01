@@ -84,7 +84,9 @@ export function TwinFigure({
       )}
       {size.width > 0 && size.height > 0 ? (
         <View style={styles.canvas} pointerEvents="none">
+          {/* 트윈이 바뀌면 캔버스를 새로 띄워, 앞 트윈 그림을 새 트윈 그물로 그리지 않게 한다 */}
           <TwinFigureHost
+            key={twinKey}
             twinKey={twinKey}
             params={params}
             frame={frame}

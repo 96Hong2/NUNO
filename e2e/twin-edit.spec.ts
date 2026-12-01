@@ -161,7 +161,7 @@ test("「트윈 꾸미기」: 「얼굴 폭」 을 밀면 서버 요청 없이 �
 }) => {
   const errors = watchErrors(page);
   const api = countApi(page);
-  await openTwinCell(page);
+  const cellBefore = await figureShot(page, await openTwinCell(page));
   await page.getByRole("button", { name: "트윈 꾸미기", exact: true }).click();
   await expect(page).toHaveURL("/twin/edit");
   await expect(page.getByRole("heading", { level: 1, name: "하린 꾸미기" })).toBeVisible();
@@ -194,10 +194,32 @@ test("「트윈 꾸미기」: 「얼굴 폭」 을 밀면 서버 요청 없이 �
   await expect(page.getByText("저장한 모습", { exact: true })).toHaveCount(0);
   await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 5,/);
 
-  // 「되돌리기」 는 민 앞 값으로 돌린다. 막대를 한 번 밀면 되돌리기 한 번에 처음 값이다.
-  await page.getByRole("button", { name: "되돌리기" }).click();
+  // 비교를 켠 채로 「되돌리기」 를 누르면 비교가 꺼지고, 되돌린 값이 무대에 보인다.
+  // 막대를 한 번 밀었으므로 되돌리기 한 번에 처음 값이다.
+  await compare.click();
+  await expect(compare).toHaveAttribute("aria-pressed", "true");
+  const undoButton = page.getByRole("button", { name: "되돌리기" });
+  await undoButton.click();
+  await expect(compare).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("저장한 모습", { exact: true })).toHaveCount(0);
   await expect(slider).toHaveAttribute("aria-valuenow", "0");
   await expect(figure).toHaveAttribute("aria-label", DEFAULT_LABEL);
+
+  // 비교를 켠 채로 막대를 밀면 비교가 꺼지고, 민 값이 무대에 보인다.
+  await compare.click();
+  await expect(compare).toHaveAttribute("aria-pressed", "true");
+  await slider.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(compare).toHaveAttribute("aria-pressed", "false");
+  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 -1,/);
+
+  // 손잡이를 눌렀다 떼기만 하면 값이 그대로라 「되돌리기」 목록에 쌓이지 않는다.
+  // 그래서 「되돌리기」 한 번에 -1 을 민 앞 값인 0 으로 돌아간다.
+  await dragSlider(page, slider, 0.4);
+  await expect(slider).toHaveAttribute("aria-valuenow", "-1");
+  await undoButton.click();
+  await expect(figure).toHaveAttribute("aria-label", DEFAULT_LABEL);
+  await expect.poll(async () => (await figureShot(page, figure)).equals(before)).toBe(true);
 
   // 「눈」 탭의 「눈 크기」 를 화살표 키로 두 칸 민다.
   await page.getByRole("tablist", { name: "꾸미기 항목" }).getByRole("tab", { name: "눈" }).click();
@@ -207,6 +229,8 @@ test("「트윈 꾸미기」: 「얼굴 폭」 을 밀면 서버 요청 없이 �
   await page.keyboard.press("ArrowRight");
   await expect(eye).toHaveAttribute("aria-valuenow", "2");
   await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 0, 눈 크기 2,/);
+  // 눈은 그림에서 작아도 눈 크기 2 칸이면 화소가 달라져야 한다(결정 39).
+  await expect.poll(async () => (await figureShot(page, figure)).equals(before)).toBe(false);
   expect(api.count).toBe(requestsBefore);
 
   // 저장하지 않고 「뒤로」 를 누르면 묻는다. 「계속 꾸미기」 는 시트만 닫는다.
@@ -232,6 +256,9 @@ test("「트윈 꾸미기」: 「얼굴 폭」 을 밀면 서버 요청 없이 �
     "aria-label",
     /^얼굴 폭 0, 눈 크기 2,/,
   );
+  // 「트윈」 칸도 처음 모습과 다르게 그린다.
+  const cellAfter = await readyFigure(page, "twin-cell-figure");
+  await expect.poll(async () => (await figureShot(page, cellAfter)).equals(cellBefore)).toBe(false);
   await page.screenshot({ path: `${EVIDENCE}/twin-cell-saved-eye-2.png` });
   expect(errors).toEqual([]);
 });
