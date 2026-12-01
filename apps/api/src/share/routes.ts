@@ -17,6 +17,8 @@ export interface ShareDeps {
   newId: () => string;
   /** 받는 화면 주소의 앞부분. 링크 주소는 `<앞부분>/l/<토큰>` 이다. */
   publicUrl: string;
+  /** 웹 받는 화면의 「NUNO 에서 나도 입어 보기」 가 가는 주소. 없으면 앱 주소 방식 `nuno://` 다. */
+  appIntroUrl?: string;
 }
 
 /** 앱이 보내는 요청 ID 글자 수 상한. 판 17 의 `share_links.client_request_id` CHECK 와 같다. */

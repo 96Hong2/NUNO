@@ -306,7 +306,7 @@
 | 시험 | T9-1 공유 웹 두 방식 2시간씩, `evidence/T9/share-web-trial.md`. 방식 2 브랜치는 머지하지 않음 | D20 의 방식 고르기 | 없음 |
 | A | 판 0017(`share_links`, 만들기, 중지, 목록, 열기 판정, 조회 수, `nuno_block`, `reports.source`, 신고와 삭제 신청 함수 다시 정의), `deletion.db.test.ts` 외래 키 목록, `share.db.test.ts` | D7, D8 의 DB 몫 | `shareLink`, `revokeReason` |
 | B | 로그인 주소(만들기, 목록, 중지), 사본 만들기 어댑터와 짝, `ai-label.png`, `FEATURE_SDKS`, 스위치 거절, `FAKE_RESULT_IMAGE` JPEG | D25, D26 의 API 몫 | 「AI 생성」 표시(`AiLabeler`, `ai-label.png`), 공유 사본(`copy_r2_key`, `share_copy_trash`, `sweepShareCopyTrash`) |
-| C | 공개 주소(HTML `/l/:token`, 그림, JSON, 웹 신고 양식), 봇 거르기, 사본 지우기 예약 단계, 토큰 신고와 차단 주소 | D3, D5, D7, D8, D20 | 「이 링크는 볼 수 없어요」 |
+| C | 공개 주소(HTML `/l/:token`, 그림, JSON, 웹 신고 양식), 봇 거르기, 사본 지우기 예약 단계, 토큰 신고와 차단 주소 | D3, D5, D7, D8, D20 | 「이 링크는 볼 수 없어요」, 받는 화면, 닫힌 링크 사본 지우기 |
 | D | `packages/share`, 기기 판 12, 「공유 링크 만들기」, 공유 전 안내, 「링크를 만들까요?」, 클립보드 어댑터, 진입점 둘, 스위치 | D1, D4, D26, D27 | 「공유 링크 만들기」, 「링크 만료일」, 「링크를 만들기 전에 꼭 알아 두세요」, 「링크를 만들까요?」 |
 | E | 「내 공유 링크」, 「공유 중지」, 앱 안 받는 화면 `l/[token]`, 신고와 차단 버튼 | D2, D3 카드, D6, D9 | 「내 공유 링크」, 「공유 종료」, 받는 화면 |
 | F | `TwinParams`(키, 치수 칸 없음), 체형 칩 값 표, `warpMesh`, `warpPose` 와 단위 시험, `twin_params` 기기 표(판 13) | D13~D15 의 계산 몫 | `twinParams` 필드, 칩 이름 여섯 |
@@ -524,6 +524,14 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 - PR G: `warpMesh` 의 `grid.face` 는 얼굴 둘레 상자에 선을 48칸 더 긋는다. 눈 변형 반경이 고른 격자 한 칸보다 작아서, 이 선이 없으면 「눈 크기」 를 끝까지 밀어도 그림이 거의 그대로였다.
 - PR G: 막대 끝(±5)의 변형 폭을 얼굴 폭 ±15%, 눈 크기 ±40% 로 키웠다. 처음 값(얼굴 폭 ±10%, 눈 ±15%)은 무대 크기에서 차이가 화면 2pt 안팎이라 보이지 않았다.
 - PR G: 「처음과 비교」 를 켠 채 막대를 밀거나 「되돌리기」, 「기본값으로」 를 누르면 비교가 꺼진다. 막대는 값이 실제로 바뀐 손대기만 「되돌리기」 목록에 쌓는다.
+- PR C: 닫힌 링크 사본 지우기(결정 20)는 판 19(`0019_share_copy_sweep.sql`)가 썼다. 출시 권한 판은 0020 으로 민다.
+- PR C: 앱 안 받는 화면 JSON 은 `GET /v1/share-links/:token/view` 이고 로그인이 있어야 한다. 차단한 사람에게 닫히게 보는 사람 ID 를 넘긴다.
+- PR C: 서버는 `@nuno/*` 패키지를 쓰지 않는다. 그래서 받는 화면의 룩 제목(앱 룩북과 같은 규칙), 「M월 D일」(한국 시각),
+  분류 이름, 신고 사유 글자를 `share/page.ts` 에 따로 두었다. `packages/share` 날짜 함수는 PR D 에서 앱이 쓴다.
+- PR C: 웹 받는 화면의 「NUNO 에서 나도 입어 보기」 는 앱 소개 주소가 없어 환경 변수 `NUNO_APP_INTRO_URL` 로 받는다. 없으면 `nuno://` 다.
+- PR C: User-Agent 가 없는 요청도 미리보기 봇처럼 조회 수에 넣지 않는다. HEAD 요청도 세지 않는다.
+- PR C: 웹 신고 양식은 사유 여덟과 「본 곳의 주소」 칸이다. 주소는 「앱 밖에서 봤어요」 일 때만 적고 다른 사유면 버린다.
+- PR C: 받는 화면 HTML 에는 `noindex`, `no-referrer`, 그림과 양식만 여는 CSP 를 단다. 사본 그림은 앱 웹도 띄우게 CORP `cross-origin` 이다.
 
 ## DoD 판정
 
@@ -531,12 +539,12 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | --- | --- | --- |
 | D1 | | |
 | D2 | | |
-| D3 | | |
+| D3 | 통과 (12/2, PR C). 카드 「조회 1회」 화면은 PR E | `share-page.db.test.ts` 「D3: 사람이 연 HTML 한 번에 1 오르고…」, e2e `share-web.spec.ts` 「D5, D3: …」 의 조회 수와 목록 `openCount`, 띄운 서버 curl, 출력은 `evidence/T9/commands.md` |
 | D4 | | |
-| D5 | | |
+| D5 | 통과 (12/2, PR C) | e2e `share-web.spec.ts` 「D5, D3: 로그인 없는 브라우저로…」(그림 왼쪽 위 화소 차이 포함), 스크린숏 `evidence/T9/c-share-web-page.png`, `share-page.db.test.ts` 「D5: …」 두 건 |
 | D6 | | |
-| D7 | DB 몫 통과 (12/1, PR A). HTML, 그림 주소 몫은 PR C | `share.db.test.ts` 「받는 화면 열기 판정과 다섯 닫힘」 일곱 시험, 출력은 `evidence/T9/commands.md` |
-| D8 | DB 몫 통과 (12/1, PR A). 주소 응답 몫은 PR C | `share.db.test.ts` 「D8: 토큰 끝 글자를 바꾸거나…」, 「D8: 받는 화면 응답에는 입은 옷의 이름과 분류만…」, 출력은 `evidence/T9/commands.md` |
+| D7 | 통과 (12/2, PR C). DB 몫은 12/1 PR A | `share-page.db.test.ts` 「다섯 닫힘에서 받는 화면과 그림 주소」 여섯 시험(HTML, 그림, JSON 세 주소), `share.db.test.ts` 일곱 시험, e2e `share-web.spec.ts` 「D7, D20: …」, 스크린숏 `evidence/T9/c-share-web-closed.png`, 출력은 `evidence/T9/commands.md` |
+| D8 | 통과 (12/2, PR C). DB 몫은 12/1 PR A | `share-page.db.test.ts` 「D8: 토큰 끝 글자를 바꾸거나…」, 「D8: HTML 과 JSON 에 누끼 주소…」, `share.db.test.ts` D8 두 건, 띄운 서버 HTML 문자열 검사, 출력은 `evidence/T9/commands.md` |
 | D9 | | |
 | D10 | 통과 (12/1, PR G, 웹) | `e2e/twin-edit.spec.ts` 「D10, D12: …」, `evidence/T9/D10-twin-cell-after-coordi.png` |
 | D11 | 통과 (12/1, PR G, 웹). 「체형」 은 체형 편집 화면이 열리는 데까지(결정 36). 체형 편집 안 동작은 PR H | `e2e/twin-edit.spec.ts` 「D11, D32: …」 |
@@ -548,7 +556,7 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | D17 | | |
 | D18 | | |
 | D19 | | |
-| D20 | 방식 고르기 끝 (12/1, 시험). 고른 방식의 판정은 PR C | `evidence/T9/share-web-trial.md` |
+| D20 | 통과 (12/2, PR C). 방식 1 을 고름(12/1 시험) | 띄운 서버에서 공유 중지 링크와 SQL 로 만료시킨 링크의 HTML, 그림 주소가 404 와 `no-store`(`evidence/T9/commands.md`), e2e `share-web.spec.ts` 「D7, D20: …」, `share-page.db.test.ts` 「D7, D20: …」 두 건, `evidence/T9/share-web-trial.md` |
 | D21 | | |
 | D22 | | |
 | D23 | | |
