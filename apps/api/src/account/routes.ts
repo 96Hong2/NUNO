@@ -93,11 +93,6 @@ export function accountRoutes({ db, now, apple, alerts }: AccountDeps): Hono<Aut
     c.json(await consentProvider(db)),
   );
 
-  // 설정 「사진 보관 안내」 와 동의 화면이 읽는 AI 업체 서버의 자료 보관 기간. 켜 둔 공급사가 없으면 null.
-  routes.get("/v1/consents/generation-transfer/retention", auth, async (c) =>
-    c.json({ retentionDays: (await currentProviderConfig(db))?.retentionDays ?? null }),
-  );
-
   routes.post("/v1/consents", auth, async (c) => {
     const body = await readJsonObject(c);
     if (body?.kind !== CONSENT_KIND) return badRequest(c, "unknown_consent_kind");

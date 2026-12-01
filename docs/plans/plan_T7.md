@@ -648,6 +648,7 @@ PR 2b (D33, D23 e2e, D32 e2e)
     - `GET /v1/consents/generation-transfer` 응답에 `retentionDays` 를 더한다. 동의 화면과 사진 보관 안내 시트가 같은 주소를 읽는다.
     - 기존 `account.db.test.ts:265-269` 가 응답을 `toEqual` 로 본다. 기획자 승인 뒤에 한 줄을 더한다.
     - 승인이 없으면 새 주소 `GET /v1/consents/generation-transfer/retention` 으로 따로 준다.
+    - 기획자 결정(2026-11-28)으로 동의 응답에 합치고 따로 두던 주소는 거뒀다(2026-12-01).
     - 「사진 보관 안내」 줄은 설정이 보이는 가입 뒤에만 있다. 지금 설정 화면은 가입 전에 톱니를 숨긴다.
 
 ### 순서와 PR
