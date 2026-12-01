@@ -516,21 +516,31 @@ export default function CoordiScreen() {
           if (!menu) return;
           setMenu(null);
           setSheet(null);
-          void wearOutfitOnTwin(key, menu.outfit).then(() =>
-            notify(`${presetTwin(key).name}에게 입혔어요`),
+          void wearOutfitOnTwin(key, menu.outfit).then(
+            () => notify(`${presetTwin(key).name}에게 입혔어요`),
+            () => notify("다른 트윈에 입히지 못했어요. 잠시 후 다시 시도해 주세요"),
           );
         }}
-        onGenerate={() => {
-          if (!menu) return;
-          setMenu(null);
-          setSheet(null);
-          void changeOutfit(menu.outfit, { remember: false })
-            .then(loadCoordi)
-            .then((next) => {
-              setState(next);
-              setPendingMake(true);
-            });
-        }}
+        onGenerate={
+          generate.available
+            ? () => {
+                if (!menu) return;
+                setMenu(null);
+                setSheet(null);
+                // 만드는 중이거나 저장하지 않은 결과가 있으면 무대 코디를 바꾸지 않고 그 결과부터 보게 한다.
+                if (generate.hasPendingJob) {
+                  notify("만든 완성 룩을 먼저 확인해 주세요");
+                  return;
+                }
+                void changeOutfit(menu.outfit, { remember: false })
+                  .then(loadCoordi)
+                  .then((next) => {
+                    setState(next);
+                    setPendingMake(true);
+                  });
+              }
+            : null
+        }
         onDelete={() => {
           if (!menu) return;
           void deleteSaved(menu.id).then(() => {

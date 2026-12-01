@@ -173,7 +173,8 @@ interface MenuSheetProps {
   onClose: () => void;
   onRename: (title: string) => void;
   onWearOnTwin: (twinKey: PresetTwinKey) => void;
-  onGenerate: () => void;
+  /** 무대 「이대로 입히기」 단추가 숨는 조건이면 null 이고, 메뉴에도 그 줄을 두지 않는다 */
+  onGenerate: (() => void) | null;
   onDelete: () => void;
 }
 
@@ -242,10 +243,12 @@ export function SavedMenuSheet({
             ))}
           </View>
         ) : null}
-        <Pressable role="button" onPress={onGenerate} style={styles.menuRow}>
-          <Text style={styles.menuRowLabel}>이대로 입히기</Text>
-          <Text style={styles.menuRowSub}>완성 룩 만들기</Text>
-        </Pressable>
+        {onGenerate ? (
+          <Pressable role="button" onPress={onGenerate} style={styles.menuRow}>
+            <Text style={styles.menuRowLabel}>이대로 입히기</Text>
+            <Text style={styles.menuRowSub}>완성 룩 만들기</Text>
+          </Pressable>
+        ) : null}
         <Pressable role="button" onPress={onDelete} style={styles.menuRow}>
           <Text style={styles.menuRowLabel}>삭제</Text>
         </Pressable>

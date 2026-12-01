@@ -31,14 +31,14 @@ import {
   type SavedOutfit,
 } from "@nuno/outfit";
 import { insertLook, type Look } from "@nuno/lookbook";
-import type { PresetTwinKey } from "@nuno/twin";
+import { chooseTwin, type PresetTwinKey } from "@nuno/twin";
 import { finishOnboarding } from "@nuno/profile";
 import type { SqlExecutor } from "@nuno/device-db";
 import { listCloset, readGarment } from "@nuno/wardrobe";
 import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
 import { getDeviceDb } from "./device-db";
-import { loadCurrentTwin, switchTwin } from "./twin";
+import { loadCurrentTwin, twinChanged } from "./twin";
 import { recordOutfitSaved, trackUsageWork } from "./usage";
 import { onClosetChange } from "./wardrobe";
 
@@ -263,8 +263,13 @@ export async function renameSaved(id: string, title: string): Promise<void> {
  */
 export function wearOutfitOnTwin(twinKey: PresetTwinKey, outfit: Outfit): Promise<void> {
   return inLine(async () => {
-    await switchTwin(twinKey);
-    await writeOutfit(twinKey, outfit);
+    const { db } = await getDeviceDb();
+    // 트윈만 바뀌고 코디는 안 옮겨지는 반쪽 저장이 없게 한 트랜잭션에서 쓰고, 커밋한 뒤에 알린다.
+    await db.transaction(async (tx) => {
+      await chooseTwin(tx, twinKey);
+      await writeOutfitTx(tx, twinKey, outfit);
+    });
+    twinChanged();
     changed();
   });
 }

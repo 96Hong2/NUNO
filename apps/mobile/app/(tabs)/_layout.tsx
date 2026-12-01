@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef } from "rea
 import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadCurrentTwin, onTwinChange } from "../../src/composition/twin";
-import { useAppToast } from "../../src/ui/app-toast";
+import { useAppToast, useSheetOpen } from "../../src/ui/app-toast";
 import { FittingPlusMenu, PLUS_BADGE_COLOR, PlusMark } from "../../src/ui/fitting-plus-menu";
 import { HomeIcon, PersonIcon } from "../../src/ui/line-icon";
 import { TWIN_ASSETS } from "../../src/ui/twin-assets";
@@ -36,6 +36,7 @@ export default function TabsLayout() {
   const pathname = usePathname();
   const router = useRouter();
   const toast = useAppToast();
+  const sheetOpen = useSheetOpen();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [twin, setTwin] = useState<PresetTwinKey | null>(null);
@@ -136,7 +137,8 @@ export default function TabsLayout() {
         onAddGarment={addGarment}
         onNewLookbook={newLookbook}
       />
-      {inFitting && faceBox ? (
+      {/* 피팅룸 화면 안 시트(「내 코디」, 「코디 메뉴」 등)가 열려 있으면 배지가 시트 위에 겹치지 않게 숨긴다 */}
+      {inFitting && faceBox && !sheetOpen ? (
         <Pressable
           role="button"
           aria-label="피팅룸 + 메뉴 열기"

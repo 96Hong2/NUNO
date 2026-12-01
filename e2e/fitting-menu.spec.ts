@@ -136,6 +136,8 @@ test("D30: 「내 코디」 카드의 메뉴 버튼은 그 코디 이름이 제�
 
   const menu = page.getByRole("dialog", { name: title, exact: true });
   await expect(menu.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  // 화면 안 시트가 열려 있는 동안 + 배지는 시트 위에 겹치지 않게 숨는다.
+  await expect(plusBadge(page)).toHaveCount(0);
   await expect(menu.getByRole("textbox", { name: "코디 이름" })).toHaveValue(title);
   await imagesLoaded(page);
   await expect(menu.getByRole("button", { name: "닫기" })).toBeVisible();
@@ -157,6 +159,11 @@ test("D30: 「내 코디」 카드의 메뉴 버튼은 그 코디 이름이 제�
   await expect(mySheet.getByText(NEW_NAME, { exact: true })).toBeVisible();
   await expect(mySheet.getByRole("button", { name: `${title} 메뉴`, exact: true })).toHaveCount(0);
   await page.screenshot({ path: `${EVIDENCE}/D30_이름바꾼_내코디카드.png` });
+
+  // 「내 코디」 시트를 닫으면 + 배지가 다시 보인다.
+  await mySheet.getByRole("button", { name: "닫기" }).first().click();
+  await expect(mySheet).toHaveCount(0);
+  await expect(plusBadge(page)).toBeVisible();
 
   // 새로고침해도 바꾼 이름이 남는다.
   await page.reload();
@@ -228,6 +235,85 @@ test("「코디 메뉴」 의 「이대로 입히기」 는 그 코디를 무대
     page.getByRole("dialog", { name: "완성 룩을 만들려면 가입이 필요해요" }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "옷 비우기" })).toBeVisible();
+});
+
+test("「이대로 입히기」 스위치가 꺼져 무대 단추가 숨으면 「코디 메뉴」 에도 「이대로 입히기」 줄이 없다", async ({
+  page,
+}) => {
+  // 이 브라우저에만 스위치가 꺼진 응답을 준다. 서버 스위치를 바꾸면 나란히 도는 다른 시험이 흔들린다.
+  await page.route("**/v1/feature-switches", (route) =>
+    route.fulfill({
+      json: {
+        switches: [
+          { key: "generate_look", enabled: false },
+          { key: "charge_gold", enabled: true },
+        ],
+      },
+    }),
+  );
+  await openCoordi(page);
+  await expect(page.getByRole("button", { name: "이대로 입히기", exact: true })).toHaveCount(0);
+  const title = await saveCurrentOutfit(page);
+  await page
+    .getByRole("dialog", { name: "내 코디" })
+    .getByRole("button", { name: `${title} 메뉴`, exact: true })
+    .click();
+  const menu = page.getByRole("dialog", { name: title, exact: true });
+  await expect(menu.getByRole("button").filter({ hasText: /\S/ })).toHaveText([
+    "이름 바꾸기",
+    "다른 트윈에 입히기",
+    "삭제",
+  ]);
+  await imagesLoaded(page);
+  await page.screenshot({ path: `${EVIDENCE}/D30_코디메뉴_스위치꺼짐.png` });
+});
+
+test("만드는 중인 완성 룩이 있으면 「코디 메뉴」 의 「이대로 입히기」 는 무대 코디를 바꾸지 않고 알림만 띄운다", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await openCoordi(page);
+  // 기본 코디를 「내 코디」 에 담아 두고, 무대에는 코트 한 벌만 입힌다.
+  const title = await saveCurrentOutfit(page);
+  const mySheet = page.getByRole("dialog", { name: "내 코디" });
+  await mySheet.getByRole("button", { name: "닫기" }).first().click();
+  await page.getByRole("button", { name: "옷 비우기" }).click();
+  await expect(page.getByRole("alert")).toContainText("옷을 모두 비웠어요");
+  await expect(page.getByTestId("stage-piece")).toHaveCount(0);
+  await garmentCard(page, COAT).click();
+  await expect(page.getByRole("button", { name: `무대의 ${COAT}` })).toBeVisible();
+
+  // 가입하고 동의한 뒤 무료 장으로 접수하고, 만드는 화면을 닫아 무대로 돌아온다.
+  await page.getByRole("button", { name: "이대로 입히기", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "완성 룩을 만들려면 가입이 필요해요" })
+    .getByRole("button", { name: "시험 계정으로 계속하기" })
+    .click();
+  await page.getByRole("button", { name: "모두 동의하기" }).click();
+  await page.getByRole("button", { name: "동의하고 만들기" }).click();
+  await page
+    .getByRole("dialog", { name: "완성 룩 만들기" })
+    .getByRole("button", { name: "무료로 만들기" })
+    .click();
+  await expect(page.getByRole("progressbar", { name: "만드는 중" })).toBeVisible();
+  await page.getByRole("button", { name: "닫기" }).click();
+  await expect(
+    page.getByRole("button", { name: /^(완성 룩 만드는 중|완성된 룩 보기)$/ }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "내 코디", exact: true }).click();
+  await mySheet.getByRole("button", { name: `${title} 메뉴`, exact: true }).click();
+  await page
+    .getByRole("dialog", { name: title, exact: true })
+    .getByRole("button", { name: /^이대로 입히기/ })
+    .click();
+
+  await expect(page.getByRole("alert")).toContainText("만든 완성 룩을 먼저 확인해 주세요");
+  await expect(page).toHaveURL("/fitting/coordi");
+  await expect(page.getByRole("dialog", { name: "완성 룩 만들기" })).toHaveCount(0);
+  // 무대 코디는 코트 한 벌 그대로다.
+  await expect(page.getByTestId("stage-piece")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: `무대의 ${COAT}` })).toBeVisible();
 });
 
 test("D32: 「트윈」 칸, 「트윈 바꾸기」 시트, 「피팅룸 + 메뉴」 에 새 트윈을 만드는 버튼이 없다", async ({
