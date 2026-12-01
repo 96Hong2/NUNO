@@ -483,6 +483,13 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 
 ## 구현 중 바뀐 것
 
+- 공유 웹 방식 시험(12/1): 두 방식 모두 기준 셋을 통과했고, 배포할 곳이 늘지 않는 방식 1 을 골랐다(`evidence/T9/share-web-trial.md`).
+- PR A: 사본 키를 API 가 정해 만들기 함수에 넘긴다(`p_link_id`, `p_copy_key`). 사본을 먼저 쓰고 행을 넣어, 사본 없는 링크가 생기지 않는다.
+- PR A: 사본을 만들기 전에 원본 키를 읽는 함수 `nuno_share_source` 를 더했다. 만들기 함수는 같은 조건을 다시 본다.
+- PR A: 열기 판정은 `nuno_view_share_link(토큰, 보는 사람, 셀지, 시각)` 이다. 보는 사람이 주인을 차단했으면 닫힌다(결정 19).
+- PR A: 토큰 신고는 DB 함수 `nuno_report_share_link` 하나가 앱 신고와 웹 신고를 함께 받는다. `nuno_block` 은 차단 시각 `p_now` 를 더 받는다.
+- PR A: 만료일이 1, 7, 30 이 아니면 `invalid_expiry` 다.
+
 ## DoD 판정
 
 | DoD | 판정 | 증거 |
@@ -493,8 +500,8 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | D4 | | |
 | D5 | | |
 | D6 | | |
-| D7 | | |
-| D8 | | |
+| D7 | DB 몫 통과 (12/1, PR A). HTML, 그림 주소 몫은 PR C | `share.db.test.ts` 「받는 화면 열기 판정과 다섯 닫힘」 일곱 시험, 출력은 `evidence/T9/commands.md` |
+| D8 | DB 몫 통과 (12/1, PR A). 주소 응답 몫은 PR C | `share.db.test.ts` 「D8: 토큰 끝 글자를 바꾸거나…」, 「D8: 받는 화면 응답에는 입은 옷의 이름과 분류만…」, 출력은 `evidence/T9/commands.md` |
 | D9 | | |
 | D10 | | |
 | D11 | | |
@@ -506,7 +513,7 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | D17 | | |
 | D18 | | |
 | D19 | | |
-| D20 | | |
+| D20 | 방식 고르기 끝 (12/1, 시험). 고른 방식의 판정은 PR C | `evidence/T9/share-web-trial.md` |
 | D21 | | |
 | D22 | | |
 | D23 | | |
