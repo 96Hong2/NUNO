@@ -45,6 +45,8 @@ export interface TwinParams {
   stretchX: number;
   /** 「직접 늘려 맞추기」 위아래 % */
   stretchY: number;
+  /** 「치수로 맞추기」 의 키(cm). 무대 안 트윈 크기를 정한다 */
+  heightCm: number;
 }
 
 export type TwinParamsNumberKey = Exclude<keyof TwinParams, "bodyPreset">;
@@ -61,6 +63,7 @@ export const TWIN_PARAM_RANGES: Readonly<Record<TwinParamsNumberKey, ParamRange>
   shoulderWidth: { min: -5, max: 5 },
   stretchX: { min: 85, max: 115 },
   stretchY: { min: 90, max: 108 },
+  heightCm: { min: 145, max: 185 },
 };
 
 /** 「직접 늘려 맞추기」 의 「−」, 「+」 한 번에 바뀌는 % */
@@ -74,6 +77,7 @@ export const DEFAULT_TWIN_PARAMS: Readonly<TwinParams> = {
   shoulderWidth: 0,
   stretchX: 100,
   stretchY: 100,
+  heightCm: 162,
 };
 
 export function isBodyPreset(value: unknown): value is BodyPreset {
@@ -89,7 +93,7 @@ export function clampParam(key: TwinParamsNumberKey, value: unknown): number {
 
 /**
  * 저장소에서 읽었거나 화면에서 받은 값을 막대 범위 안의 TwinParams 로 만든다.
- * 빠졌거나 잘못된 칸은 처음 값으로 채운다.
+ * 빠졌거나 잘못된 칸은 처음 값으로 채운다. 키 칸이 생기기 전에 적은 판은 키 162cm 로 읽는다.
  */
 export function clampTwinParams(input: unknown): TwinParams {
   const source = typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
@@ -100,6 +104,7 @@ export function clampTwinParams(input: unknown): TwinParams {
     shoulderWidth: clampParam("shoulderWidth", source.shoulderWidth),
     stretchX: clampParam("stretchX", source.stretchX),
     stretchY: clampParam("stretchY", source.stretchY),
+    heightCm: clampParam("heightCm", source.heightCm),
   };
 }
 
@@ -111,7 +116,8 @@ export function isDefaultTwinParams(params: TwinParams): boolean {
     params.bodyPreset === DEFAULT_TWIN_PARAMS.bodyPreset &&
     params.shoulderWidth === DEFAULT_TWIN_PARAMS.shoulderWidth &&
     params.stretchX === DEFAULT_TWIN_PARAMS.stretchX &&
-    params.stretchY === DEFAULT_TWIN_PARAMS.stretchY
+    params.stretchY === DEFAULT_TWIN_PARAMS.stretchY &&
+    params.heightCm === DEFAULT_TWIN_PARAMS.heightCm
   );
 }
 
@@ -123,13 +129,14 @@ export function sameTwinParams(a: TwinParams, b: TwinParams): boolean {
     a.bodyPreset === b.bodyPreset &&
     a.shoulderWidth === b.shoulderWidth &&
     a.stretchX === b.stretchX &&
-    a.stretchY === b.stretchY
+    a.stretchY === b.stretchY &&
+    a.heightCm === b.heightCm
   );
 }
 
 /**
  * 트윈 그림의 접근 이름. 화면 읽기 도구와 e2e 가 캔버스 안 모습을 이 글로 읽는다.
- * 예: 「얼굴 폭 0, 눈 크기 2, 처음 체형, 어깨 폭 3, 좌우 104%, 위아래 100%」
+ * 예: 「얼굴 폭 0, 눈 크기 2, 처음 체형, 어깨 폭 3, 좌우 104%, 위아래 100%, 키 162cm」
  */
 export function describeTwinParams(params: TwinParams): string {
   return [
@@ -139,5 +146,6 @@ export function describeTwinParams(params: TwinParams): string {
     `어깨 폭 ${params.shoulderWidth}`,
     `좌우 ${params.stretchX}%`,
     `위아래 ${params.stretchY}%`,
+    `키 ${params.heightCm}cm`,
   ].join(", ");
 }

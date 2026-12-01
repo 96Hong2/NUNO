@@ -48,8 +48,8 @@ export function TwinFigure({
   const assets = TWIN_ASSETS[twinKey];
   const landmarks = assets.landmarks as TwinLandmarks;
   const frame = useMemo(
-    () => twinFrame(size.width, size.height, landmarks.image),
-    [size.width, size.height, landmarks],
+    () => twinFrame(size.width, size.height, landmarks.image, params.heightCm),
+    [size.width, size.height, landmarks, params.heightCm],
   );
   const ready = readyKey === twinKey;
   const markReady = useCallback(() => setReadyKey(twinKey), [twinKey]);

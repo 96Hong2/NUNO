@@ -66,6 +66,21 @@ describe("막대 값 표", () => {
     ).rejects.toThrow();
   });
 
+  it("키 칸이 생기기 전에 적은 판은 키 162cm 로 읽고, 키를 바꿔 저장하면 다음 판에 적는다", async () => {
+    const oldParams = { faceWidth: 1, eyeSize: 0, bodyPreset: "curvy", shoulderWidth: 3, stretchX: 104, stretchY: 100 };
+    await db.run(
+      "INSERT INTO twin_params (preset_key, version, params, created_at) VALUES ('harin', 1, ?, ?)",
+      [JSON.stringify(oldParams), NOW],
+    );
+    const read = await currentTwinParams(db, "harin");
+    expect(read).toEqual({ ...oldParams, heightCm: 162 });
+    expect(await saveTwinParams(db, "harin", { ...read, heightCm: 175 }, NOW)).toBe(2);
+    expect(await readTwinParams(db, "harin")).toEqual({
+      version: 2,
+      params: { ...oldParams, heightCm: 175 },
+    });
+  });
+
   it("params 칸이 깨졌으면 처음 값으로 읽는다", async () => {
     await db.run(
       "INSERT INTO twin_params (preset_key, version, params, created_at) VALUES ('serin', 1, 'not json', ?)",

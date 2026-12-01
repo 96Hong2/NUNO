@@ -23,5 +23,6 @@ export {
   STRETCH_STEP,
   TWIN_PARAM_RANGES,
 } from "./twin-params";
+export { heightScale, parseHeightCm, stageHeightScale } from "./twin-height";
 export type { LandmarkPoints, MeshGrid, TwinLandmarks, TwinMesh, TwinPoint } from "./twin-warp";
 export { warpMesh, warpPose } from "./twin-warp";

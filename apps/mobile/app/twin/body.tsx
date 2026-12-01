@@ -4,6 +4,7 @@ import {
   BODY_PRESETS,
   clampParam,
   DEFAULT_TWIN_PARAMS,
+  parseHeightCm,
   presetTwin,
   sameTwinParams,
   STRETCH_STEP,
@@ -23,6 +24,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   useWindowDimensions,
   View,
   type LayoutChangeEvent,
@@ -42,7 +44,7 @@ const LINE = "#E7E6E3";
 const CARD = "#F6F5F3";
 const ACCENT = "#B8233F";
 
-type BodyKey = "bodyPreset" | "shoulderWidth" | "stretchX" | "stretchY";
+type BodyKey = "bodyPreset" | "shoulderWidth" | "stretchX" | "stretchY" | "heightCm";
 type StretchKey = "stretchX" | "stretchY";
 
 const bodyOf = (params: TwinParams): Pick<TwinParams, BodyKey> => ({
@@ -50,7 +52,11 @@ const bodyOf = (params: TwinParams): Pick<TwinParams, BodyKey> => ({
   shoulderWidth: params.shoulderWidth,
   stretchX: params.stretchX,
   stretchY: params.stretchY,
+  heightCm: params.heightCm,
 });
+
+const HEIGHT_RANGE = TWIN_PARAM_RANGES.heightCm;
+const HEIGHT_GUIDE = `키는 ${HEIGHT_RANGE.min}~${HEIGHT_RANGE.max}cm 사이 숫자로 넣어 주세요`;
 
 /** 「처음과 비교」 의 처음 체형. 얼굴 막대는 지금 값 그대로 두고 체형 칸만 처음 값이다 */
 const originalBody = (params: TwinParams): TwinParams => ({
@@ -88,6 +94,12 @@ export default function TwinBodyScreen() {
   const [saving, setSaving] = useState(false);
   const [stage, setStage] = useState({ width: 0, height: 0 });
   const [pose, setPose] = useState<number[][] | null>(null);
+  // 키 칸에 넣는 중인 글자. null 이면 지금 키를 그대로 보인다. 맞는 키가 되는 글자만 트윈에 반영한다.
+  const [heightText, setHeightText] = useState<string | null>(null);
+  const [heightLeft, setHeightLeft] = useState(false);
+  const heightInvalid = heightText !== null && parseHeightCm(heightText) === null;
+  // 안내 글은 세 자리를 다 넣었거나 칸을 떠난 뒤에 보인다. 넣는 중인 「17」 에는 띄우지 않는다.
+  const heightGuide = heightInvalid && (heightLeft || (heightText?.length ?? 0) >= 3);
 
   useEffect(() => {
     let live = true;
@@ -119,6 +131,7 @@ export default function TwinBodyScreen() {
     const previous = history.at(-1);
     if (!previous) return;
     setComparing(false);
+    setHeightText(null);
     setHistory((items) => items.slice(0, -1));
     setDraft(previous);
   };
@@ -135,8 +148,27 @@ export default function TwinBodyScreen() {
     change({ [key]: next });
   };
 
+  const typeHeight = (text: string) => {
+    const digits = text.replace(/[^0-9]/g, "").slice(0, 3);
+    setHeightText(digits);
+    setHeightLeft(false);
+    const heightCm = parseHeightCm(digits);
+    if (heightCm === null || heightCm === draft.heightCm) return;
+    remember();
+    change({ heightCm });
+  };
+  const stepHeight = (delta: number) => {
+    setHeightText(null);
+    step("heightCm", delta);
+  };
+
   const save = async () => {
     if (!loaded || saving) return;
+    if (heightInvalid) {
+      setHeightLeft(true);
+      toast.show(HEIGHT_GUIDE);
+      return;
+    }
     if (!dirty) {
       toast.show("바뀐 것이 없어요");
       return;
@@ -146,6 +178,7 @@ export default function TwinBodyScreen() {
       await saveTwinLook(loaded.twinKey, bodyOf(draft));
       setLoaded({ ...loaded, saved: draft });
       setHistory([]);
+      setHeightText(null);
       toast.show("체형을 저장했어요. 옷 핏 미리보기에 바로 써요");
       back();
     } catch {
@@ -167,7 +200,7 @@ export default function TwinBodyScreen() {
   // 손잡이 틀은 옮긴 몸 점을 둘러싼다. 늘리면 틀도 함께 커진다.
   const bodyBox = useMemo<Box | null>(() => {
     if (!landmarks || !pose || stage.width === 0) return null;
-    const frame = twinFrame(stage.width, stage.height, landmarks.image);
+    const frame = twinFrame(stage.width, stage.height, landmarks.image, draft.heightCm);
     const xs = pose.map((point) => frame.left + (point[0] ?? 0.5) * frame.width);
     const ys = pose.map((point) => frame.top + (point[1] ?? 0.5) * frame.height);
     const left = Math.min(...xs) - 10;
@@ -176,7 +209,7 @@ export default function TwinBodyScreen() {
     const top = Math.min(...ys) - frame.height * 0.07;
     const bottom = Math.max(...ys) + 4;
     return { left, top, width: right - left, height: bottom - top };
-  }, [landmarks, pose, stage.width, stage.height]);
+  }, [landmarks, pose, stage.width, stage.height, draft.heightCm]);
 
   const stageHeight = Math.min(360, Math.max(260, screenHeight * 0.42));
 
@@ -240,6 +273,9 @@ export default function TwinBodyScreen() {
             </View>
           </>
         ) : null}
+        <View style={styles.heightPill} pointerEvents="none">
+          <Text style={styles.pillText}>키 {draft.heightCm}cm</Text>
+        </View>
         {handles && bodyBox ? (
           <StretchHandles
             box={bodyBox}
@@ -323,6 +359,51 @@ export default function TwinBodyScreen() {
               onPress={() => step("shoulderWidth", 1)}
             />
           </View>
+        </View>
+
+        <Text style={styles.section}>치수로 맞추기</Text>
+        <View style={styles.card}>
+          <View style={styles.stretchRow}>
+            <Text style={styles.rowName}>키</Text>
+            <View style={styles.stepper}>
+              <StepButton
+                label="키 줄이기"
+                sign="−"
+                disabled={!heightInvalid && draft.heightCm <= HEIGHT_RANGE.min}
+                onPress={() => stepHeight(-1)}
+              />
+              <View style={styles.heightField}>
+                <TextInput
+                  aria-label="키"
+                  aria-invalid={heightInvalid}
+                  aria-describedby={heightGuide ? "twin-height-guide" : undefined}
+                  value={heightText ?? String(draft.heightCm)}
+                  onChangeText={typeHeight}
+                  onBlur={() => {
+                    if (heightInvalid) setHeightLeft(true);
+                    else setHeightText(null);
+                  }}
+                  inputMode="numeric"
+                  keyboardType="number-pad"
+                  maxLength={3}
+                  selectTextOnFocus
+                  style={[styles.heightInput, heightGuide && styles.heightInputBad]}
+                />
+                <Text style={styles.heightUnit}>cm</Text>
+              </View>
+              <StepButton
+                label="키 늘리기"
+                sign="+"
+                disabled={!heightInvalid && draft.heightCm >= HEIGHT_RANGE.max}
+                onPress={() => stepHeight(1)}
+              />
+            </View>
+          </View>
+          {heightGuide ? (
+            <Text nativeID="twin-height-guide" style={styles.heightGuide}>
+              {HEIGHT_GUIDE}
+            </Text>
+          ) : null}
         </View>
 
         <Text style={styles.section}>직접 늘려 맞추기</Text>
@@ -682,5 +763,31 @@ const styles = StyleSheet.create({
     borderColor: LINE,
   },
   handleToggleLabel: { fontSize: 14, fontWeight: "700", color: INK },
+  heightPill: {
+    position: "absolute",
+    left: 12,
+    bottom: 12,
+    height: 26,
+    paddingHorizontal: 10,
+    borderRadius: 13,
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.9)",
+  },
+  heightField: { flexDirection: "row", alignItems: "center", gap: 4 },
+  heightInput: {
+    width: 56,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: LINE,
+    backgroundColor: "#fff",
+    textAlign: "center",
+    fontSize: 15,
+    fontWeight: "700",
+    color: INK,
+  },
+  heightInputBad: { borderColor: ACCENT },
+  heightUnit: { fontSize: 14, fontWeight: "600", color: SUB },
+  heightGuide: { marginTop: -4, marginBottom: 8, fontSize: 13, lineHeight: 19, color: ACCENT },
   note: { marginTop: 18, fontSize: 13, lineHeight: 19, color: SUB },
 });

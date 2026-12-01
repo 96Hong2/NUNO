@@ -55,7 +55,15 @@ function extremeParams(preset: BodyPreset): TwinParams[] {
       for (const shoulderWidth of ends("shoulderWidth"))
         for (const stretchX of ends("stretchX"))
           for (const stretchY of ends("stretchY"))
-            out.push({ faceWidth, eyeSize, bodyPreset: preset, shoulderWidth, stretchX, stretchY });
+            out.push({
+              faceWidth,
+              eyeSize,
+              bodyPreset: preset,
+              shoulderWidth,
+              stretchX,
+              stretchY,
+              heightCm: DEFAULT_TWIN_PARAMS.heightCm,
+            });
   return out;
 }
 

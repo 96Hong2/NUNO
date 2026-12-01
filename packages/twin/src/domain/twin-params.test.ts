@@ -15,20 +15,22 @@ const NUMBER_KEYS: TwinParamsNumberKey[] = [
   "shoulderWidth",
   "stretchX",
   "stretchY",
+  "heightCm",
 ];
 
 describe("막대 값 범위", () => {
-  it("얼굴 폭, 눈 크기, 어깨 폭은 -5~5, 좌우는 85~115%, 위아래는 90~108% 다", () => {
+  it("얼굴 폭, 눈 크기, 어깨 폭은 -5~5, 좌우는 85~115%, 위아래는 90~108%, 키는 145~185cm 다", () => {
     expect(TWIN_PARAM_RANGES).toEqual({
       faceWidth: { min: -5, max: 5 },
       eyeSize: { min: -5, max: 5 },
       shoulderWidth: { min: -5, max: 5 },
       stretchX: { min: 85, max: 115 },
       stretchY: { min: 90, max: 108 },
+      heightCm: { min: 145, max: 185 },
     });
   });
 
-  it("처음 값은 막대 0, 처음 체형, 좌우와 위아래 100% 다", () => {
+  it("처음 값은 막대 0, 처음 체형, 좌우와 위아래 100%, 키 162cm 다", () => {
     expect(DEFAULT_TWIN_PARAMS).toEqual({
       faceWidth: 0,
       eyeSize: 0,
@@ -36,6 +38,7 @@ describe("막대 값 범위", () => {
       shoulderWidth: 0,
       stretchX: 100,
       stretchY: 100,
+      heightCm: 162,
     });
     expect(isDefaultTwinParams(clampTwinParams({}))).toBe(true);
   });
@@ -64,6 +67,7 @@ describe("막대 값 범위", () => {
         shoulderWidth: bad,
         stretchX: bad,
         stretchY: bad,
+        heightCm: bad,
         bodyPreset: bad,
       });
       expect(params).toEqual(DEFAULT_TWIN_PARAMS);
@@ -85,6 +89,7 @@ describe("막대 값 범위", () => {
   it("처음 값과 하나라도 다르면 처음 값이 아니다", () => {
     expect(isDefaultTwinParams({ ...DEFAULT_TWIN_PARAMS, stretchX: 102 })).toBe(false);
     expect(isDefaultTwinParams({ ...DEFAULT_TWIN_PARAMS, bodyPreset: "curvy" })).toBe(false);
+    expect(isDefaultTwinParams({ ...DEFAULT_TWIN_PARAMS, heightCm: 163 })).toBe(false);
   });
 });
 
