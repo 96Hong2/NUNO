@@ -275,7 +275,7 @@ test("만들기 거절: 신고로 숨긴 결과가 있는 계정이 「만들고
   await expect(
     page
       .getByRole("alert")
-      .filter({ hasText: "로그아웃됐어요. 로그인한 뒤 다시 만들어 주세요" }),
+      .filter({ hasText: "로그아웃됐어요. 다시 로그인한 뒤 공유 링크를 만들어 주세요" }),
   ).toBeVisible();
   await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL(/\/my$/);

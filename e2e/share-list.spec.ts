@@ -234,7 +234,7 @@ test("D6: 「공유 중지」 를 누르면 확인 시트 없이 카드가 흐�
   await expect(page.getByRole("alert").filter({ hasText: "공유를 중지했어요" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(card.getByText("공유 종료", { exact: true })).toBeVisible();
-  await expect(card.getByText(/ 생성, 공유 종료된 링크$/)).toBeVisible();
+  await expect(card.getByText(/ 생성, \d+월 \d+일 공유 중지$/)).toBeVisible();
   await expect(card.getByRole("button", { name: "공유 중지" })).toHaveCount(0);
   await expect(card.getByRole("button", { name: "링크 복사" })).toHaveCount(0);
   await expect(card).toHaveCSS("opacity", "0.5");
@@ -401,7 +401,7 @@ test("앱 안 받는 화면: 보는 사이 링크가 닫히면 신고는 닫힌 
   expect(errors.filter((message) => !induced.test(message))).toEqual([]);
 });
 
-test("앱 안 받는 화면: 로그인하지 않은 Expo 웹으로 열린 링크를 열면 닫힌 링크 문구 대신 「로그인하면 볼 수 있어요」 와 「로그인」 이 보이고, 누르면 마이로 간다", async ({
+test("앱 안 받는 화면: 로그인하지 않은 Expo 웹으로 열린 링크를 열면 닫힌 링크 문구 대신 「로그인하면 공유된 룩을 볼 수 있어요」 와 「로그인」 이 보이고, 누르면 마이로 간다", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -412,7 +412,7 @@ test("앱 안 받는 화면: 로그인하지 않은 Expo 웹으로 열린 링크
 
   await page.goto(`/l/${link.token}`);
   await expect(
-    page.getByRole("heading", { name: "로그인하면 볼 수 있어요", level: 1 }),
+    page.getByRole("heading", { name: "로그인하면 공유된 룩을 볼 수 있어요", level: 1 }),
   ).toBeVisible();
   await expect(page.getByText("앱에서 공유 링크를 열려면 로그인이 필요해요.")).toBeVisible();
   await expect(page.getByText("이 링크는 볼 수 없어요")).toHaveCount(0);
