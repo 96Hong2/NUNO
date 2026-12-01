@@ -21,6 +21,7 @@ import {
 } from "../generation/worker.ts";
 import { reconcileRecentPurchasers } from "../purchase/worker.ts";
 import { escalateOverdueReports } from "../safety/worker.ts";
+import { sweepShareCopyTrash } from "../share/worker.ts";
 import { appleFromEnv } from "./apple.ts";
 import { openLocalResults } from "./local-results.ts";
 
@@ -148,6 +149,11 @@ const SWEEP_STEPS: { name: string; run: () => Promise<number>; done: (n: number)
     name: "신고 밀림",
     run: () => escalateOverdueReports({ db, now: () => new Date(), alerts: operatorAlerts }),
     done: (n) => `24시간 넘게 처리하지 않은 신고 ${n}건을 운영자에게 알렸다`,
+  },
+  {
+    name: "공유 사본 지우기",
+    run: () => sweepShareCopyTrash(deps),
+    done: (n) => `행이 지워진 공유 링크의 사본 ${n}개를 지웠다`,
   },
   {
     name: "계정 삭제 확정",

@@ -36,6 +36,7 @@ import {
   stepOutfit,
   takeOutfitNotice,
   todayLookOf,
+  wearOutfitOnTwin,
   wearTodayLook,
   type CoordiState,
 } from "../../../src/composition/outfit";
@@ -96,6 +97,8 @@ export default function CoordiScreen() {
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [sheet, setSheet] = useState<"my" | "full" | "twin" | "add" | null>(null);
   const [menu, setMenu] = useState<SavedOutfit | null>(null);
+  // 「코디 메뉴」 의 「이대로 입히기」: 그 코디를 무대에 올려 다시 읽은 뒤 무대 단추를 누른 것처럼 흐름을 연다.
+  const [pendingMake, setPendingMake] = useState(false);
   const [suggestSeed, setSuggestSeed] = useState<number | null>(null);
   const [hint, setHint] = useState(false);
   const [stageBottom, setStageBottom] = useState<number | null>(null);
@@ -118,6 +121,12 @@ export default function CoordiScreen() {
   const catalogMap = useMemo(() => new Map(catalog.map((item) => [item.key, item])), [catalog]);
 
   const generate = useGenerateFlow(state?.twinKey ?? "", state?.outfit ?? null, catalogMap);
+  const startGenerate = generate.start;
+  useEffect(() => {
+    if (!pendingMake || !state) return;
+    setPendingMake(false);
+    startGenerate();
+  }, [pendingMake, state, startGenerate]);
 
   // 옷 칸이 내려와 있으면 알림을 옷 칸 시트 바로 위, 무대 아래쪽에 띄운다.
   const notify = (message: string, actions?: ToastAction[]) =>
@@ -251,8 +260,7 @@ export default function CoordiScreen() {
 
   const step = (direction: "undo" | "redo") =>
     void stepOutfit(direction).then((done) => {
-      if (!done)
-        notify(direction === "undo" ? "이전 코디가 없어요" : "다음 코디가 없어요");
+      if (!done) notify(direction === "undo" ? "이전 코디가 없어요" : "다음 코디가 없어요");
     });
 
   const takeOff = (piece: OutfitPiece) =>
@@ -495,6 +503,7 @@ export default function CoordiScreen() {
       />
       <SavedMenuSheet
         saved={menu}
+        currentTwin={twinKey}
         onClose={() => setMenu(null)}
         onRename={(title) => {
           if (!menu) return;
@@ -503,6 +512,35 @@ export default function CoordiScreen() {
             notify("이름을 바꿨어요");
           });
         }}
+        onWearOnTwin={(key) => {
+          if (!menu) return;
+          setMenu(null);
+          setSheet(null);
+          void wearOutfitOnTwin(key, menu.outfit).then(
+            () => notify(`${presetTwin(key).name}에게 입혔어요`),
+            () => notify("다른 트윈에 입히지 못했어요. 잠시 후 다시 시도해 주세요"),
+          );
+        }}
+        onGenerate={
+          generate.available
+            ? () => {
+                if (!menu) return;
+                setMenu(null);
+                setSheet(null);
+                // 만드는 중이거나 저장하지 않은 결과가 있으면 무대 코디를 바꾸지 않고 그 결과부터 보게 한다.
+                if (generate.hasPendingJob) {
+                  notify("만든 완성 룩을 먼저 확인해 주세요");
+                  return;
+                }
+                void changeOutfit(menu.outfit, { remember: false })
+                  .then(loadCoordi)
+                  .then((next) => {
+                    setState(next);
+                    setPendingMake(true);
+                  });
+              }
+            : null
+        }
         onDelete={() => {
           if (!menu) return;
           void deleteSaved(menu.id).then(() => {

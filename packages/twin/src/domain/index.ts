@@ -16,8 +16,10 @@ export {
   clampParam,
   clampTwinParams,
   DEFAULT_TWIN_PARAMS,
+  describeTwinParams,
   isBodyPreset,
   isDefaultTwinParams,
+  sameTwinParams,
   STRETCH_STEP,
   TWIN_PARAM_RANGES,
 } from "./twin-params";

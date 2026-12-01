@@ -255,3 +255,43 @@ describe("얼굴 막대", () => {
     expect(span(params({ eyeSize: -5 }))).toBeLessThan(span(DEFAULT_TWIN_PARAMS));
   });
 });
+
+describe("얼굴 둘레 잔 격자", () => {
+  const DETAIL = { cols: 24, rows: 32, face: 48 };
+  const movedBy = (p: TwinParams) => {
+    const base = warpMesh(LANDMARKS, DEFAULT_TWIN_PARAMS, DETAIL);
+    const mesh = warpMesh(LANDMARKS, p, DETAIL);
+    const shifts = mesh.positions.map((q, i) =>
+      Math.hypot(
+        (q.x - base.positions[i]!.x) * LANDMARKS.image.width,
+        (q.y - base.positions[i]!.y) * LANDMARKS.image.height,
+      ),
+    );
+    return { count: shifts.filter((d) => d > 0.01).length, max: Math.max(...shifts) };
+  };
+
+  it("처음 값이면 잔 격자의 꼭짓점도 사진 자리 그대로다", () => {
+    const mesh = warpMesh(LANDMARKS, DEFAULT_TWIN_PARAMS, DETAIL);
+    expect(mesh.positions).toEqual(mesh.textures);
+    expect(mesh.cols).toBeGreaterThan(DETAIL.cols);
+    expect(mesh.rows).toBeGreaterThan(DETAIL.rows);
+  });
+
+  it("눈 크기 끝값은 고른 격자 한 칸보다 작은 눈 둘레에서도 꼭짓점 여럿을 1화소 넘게 옮긴다", () => {
+    for (const eyeSize of [5, -5]) {
+      const { count, max } = movedBy(params({ eyeSize }));
+      expect(count).toBeGreaterThanOrEqual(20);
+      expect(max).toBeGreaterThan(1);
+    }
+  });
+
+  it("양 끝값을 모두 섞어도 삼각형이 뒤집히지 않고 꼭짓점 순서가 그대로다", () => {
+    for (const preset of BODY_PRESETS) {
+      for (const p of extremeParams(preset)) {
+        const mesh = warpMesh(LANDMARKS, p, DETAIL);
+        expect(trianglesKeepOrientation(mesh)).toBe(true);
+        expect(vertexOrderKept(mesh)).toBe(true);
+      }
+    }
+  });
+});

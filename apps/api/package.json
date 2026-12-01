@@ -13,7 +13,9 @@
   "dependencies": {
     "@hono/node-server": "2.1.8",
     "hono": "4.13.18",
-    "pg": "8.23.1"
+    "jpeg-js": "0.4.4",
+    "pg": "8.23.1",
+    "pngjs": "7.0.0"
   },
   "devDependencies": {
     "@types/pg": "8.23.1"

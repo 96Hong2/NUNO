@@ -41,6 +41,8 @@ interface AppToast {
 const ToastContext = createContext<AppToast | null>(null);
 /** 열린 시트 하나를 센다. 돌려준 함수를 부르면 센 수에서 뺀다 */
 const SheetCountContext = createContext<(() => () => void) | null>(null);
+/** 지금 앞 화면에 열린 시트 수 */
+const OpenSheetsContext = createContext(0);
 
 /** 단추가 없으면 2초, 있으면 누를 틈을 주려고 5초 뒤에 사라진다. */
 const PLAIN_MS = 2000;
@@ -88,36 +90,38 @@ export function AppToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       <SheetCountContext.Provider value={countSheet}>
-        <View style={styles.root}>
-          {children}
-          {state ? (
-            <View
-              role="alert"
-              pointerEvents="box-none"
-              style={[
-                styles.toast,
-                openSheets > 0 ? { top: TOP_OVER_SHEET } : { bottom: state.bottom },
-              ]}
-            >
-              <View pointerEvents="none" style={styles.textBox}>
-                <Text style={styles.text}>{state.message}</Text>
+        <OpenSheetsContext.Provider value={openSheets}>
+          <View style={styles.root}>
+            {children}
+            {state ? (
+              <View
+                role="alert"
+                pointerEvents="box-none"
+                style={[
+                  styles.toast,
+                  openSheets > 0 ? { top: TOP_OVER_SHEET } : { bottom: state.bottom },
+                ]}
+              >
+                <View pointerEvents="none" style={styles.textBox}>
+                  <Text style={styles.text}>{state.message}</Text>
+                </View>
+                {state.actions.map((action) => (
+                  <Pressable
+                    key={action.label}
+                    role="button"
+                    hitSlop={8}
+                    onPress={() => {
+                      hide();
+                      action.onPress();
+                    }}
+                  >
+                    <Text style={styles.action}>{action.label}</Text>
+                  </Pressable>
+                ))}
               </View>
-              {state.actions.map((action) => (
-                <Pressable
-                  key={action.label}
-                  role="button"
-                  hitSlop={8}
-                  onPress={() => {
-                    hide();
-                    action.onPress();
-                  }}
-                >
-                  <Text style={styles.action}>{action.label}</Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-        </View>
+            ) : null}
+          </View>
+        </OpenSheetsContext.Provider>
       </SheetCountContext.Provider>
     </ToastContext.Provider>
   );
@@ -134,6 +138,11 @@ export function useToastOverSheet(open: boolean): void {
     () => (open && focused && countSheet ? countSheet() : undefined),
     [open, focused, countSheet],
   );
+}
+
+/** 앞 화면에 열린 시트가 하나라도 있으면 true. 탭 막대 위에 따로 얹은 단추가 시트 위에 겹치지 않게 숨길 때 쓴다 */
+export function useSheetOpen(): boolean {
+  return useContext(OpenSheetsContext) > 0;
 }
 
 export function useAppToast(): AppToast {

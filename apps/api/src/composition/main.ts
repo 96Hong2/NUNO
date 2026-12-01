@@ -1,5 +1,7 @@
 import { serve } from "@hono/node-server";
+import { randomBytes, randomUUID } from "node:crypto";
 import { createFakePurchaseSource } from "../adapters/fake-purchase-source.ts";
+import { createJpegAiLabeler } from "../adapters/jpeg-ai-label.ts";
 import { createLogOperatorAlert } from "../adapters/operator-alert.ts";
 import { openPostgres } from "../adapters/postgres.ts";
 import { createRevenueCatSource } from "../adapters/revenuecat.ts";
@@ -48,6 +50,13 @@ const app = createApp(db, {
   purchases,
   webhook,
   alerts: createLogOperatorAlert(),
+  // 공유 링크 주소의 앞부분은 서명 주소와 같다. 받는 화면이 이 API 서버에 있다.
+  share: {
+    labeler: createJpegAiLabeler(),
+    newToken: () => randomBytes(24).toString("base64url"),
+    newId: randomUUID,
+    publicUrl: env.NUNO_PUBLIC_API_URL ?? `http://localhost:${port}`,
+  },
 });
 serve({ fetch: app.fetch, port });
 console.log(`API 서버: http://localhost:${port}`);
