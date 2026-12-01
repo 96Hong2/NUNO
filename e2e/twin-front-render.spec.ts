@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
-// 기대값은 로드맵 T10 의 plan_T10 DoD D19 와 결정 15, 16 에서 가져온다.
+// 기대값은 로드맵 T10 의 정면 사진 판정(무대와 4% 이하, 맨 위 2% 분홍, 폭 900)에서 가져온다.
 // 개발 화면 「정면 사진 보기」 가 같은 막대 값으로 무대 그림과 정면 사진을 함께 그린다.
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -11,9 +11,9 @@ const EVIDENCE = "docs/plans/evidence/T10";
 const PRESETS = ["yuna", "harin", "serin", "moa", "lulu", "noel"] as const;
 // 무대 분홍 바탕(apps/mobile/src/ui/stage-config.ts 의 STAGE_PINK, #CDB7B9)
 const PINK = [0xcd, 0xb7, 0xb9] as const;
-// D19: 채널 평균 절대 차이는 255 의 4% 이하
+// 무대 그림과의 채널 평균 절대 차이는 255 의 4% 이하
 const MAX_MEAN_DIFF = 0.04;
-// D19: 「위아래」 108 사진의 맨 위 2% 줄
+// 「위아래」 108 사진에서 바탕 분홍이어야 하는 맨 위 2% 줄
 const TOP_SHARE = 0.02;
 // JPEG 압축이 단색 바탕에 남기는 흔들림. 머리카락 색은 이보다 훨씬 멀다.
 const PINK_TOLERANCE = 8;
@@ -58,10 +58,11 @@ async function drawFront(
   page: Page,
   twin: string,
   params: object,
-  stage = true,
+  { stage = true, repeat = 1 }: { stage?: boolean; repeat?: number } = {},
 ): Promise<DevResult> {
   const query = new URLSearchParams({ twin, params: JSON.stringify(params) });
   if (!stage) query.set("stage", "0");
+  if (repeat > 1) query.set("repeat", String(repeat));
   await page.goto(`/dev/twin-front?${query.toString()}`);
   await expect(page.getByTestId("dev-twin-front-done")).toBeVisible({ timeout: 60_000 });
   const result = await page.evaluate(
@@ -222,7 +223,7 @@ test("꾸민 트윈 정면 사진이 같은 값의 무대 그림과 맞고, 꾸�
     return { result, measured, photo };
   };
 
-  // 판정 2: 프리셋 여섯의 처음 값 사진과 꾸민 값 사진
+  // 프리셋 여섯의 처음 값 사진과 꾸민 값 사진이 같은 값 무대와 맞는지
   for (const twin of PRESETS) {
     const plain = await run(`${twin}-default`, twin, {});
     const decorated = await run(`${twin}-decorated`, twin, DECORATED);
@@ -230,7 +231,7 @@ test("꾸민 트윈 정면 사진이 같은 값의 무대 그림과 맞고, 꾸�
       ["default", plain],
       ["decorated", decorated],
     ] as const) {
-      // 폭은 프리셋 기본 사진(base.jpg) 폭 900 이다(결정 15).
+      // 폭은 프리셋 기본 사진(base.jpg) 폭 900 이다.
       expect(measured.photoWidth, `${twin} ${label} 사진 폭`).toBe(900);
       expect(measured.meanDiff, `${twin} ${label} 무대와의 차이`).toBeLessThanOrEqual(
         MAX_MEAN_DIFF,
@@ -249,7 +250,7 @@ test("꾸민 트윈 정면 사진이 같은 값의 무대 그림과 맞고, 꾸�
     ).toBeLessThan(againstPlain.meanDiff);
   }
 
-  // 판정 1: 「얼굴 폭」 -5 와 5 사진은 서로 다르고 base.jpg 와도 다르다.
+  // 「얼굴 폭」 -5, 5 사진의 바이트 비교: 서로 다르고 base.jpg 와도 다르다.
   const narrow = await run("harin-face-5", "harin", { faceWidth: -5 });
   const wide = await run("harin-face+5", "harin", { faceWidth: 5 });
   writeFileSync(`${EVIDENCE}/front-harin-face-5.jpg`, narrow.photo);
@@ -264,12 +265,12 @@ test("꾸민 트윈 정면 사진이 같은 값의 무대 그림과 맞고, 꾸�
     expect(measured.meanDiff).toBeLessThanOrEqual(MAX_MEAN_DIFF);
   }
 
-  // 무대를 띄우지 않아 canvaskit 이 실리지 않은 화면에서도 같은 사진을 그린다(plan 위험 1).
-  const alone = await drawFront(page, "harin", { faceWidth: 5 }, false);
+  // 무대가 없어 canvaskit 이 실리지 않은 화면에서도 LoadSkiaWeb 길로 같은 사진을 그린다.
+  const alone = await drawFront(page, "harin", { faceWidth: 5 }, { stage: false });
   expect(alone.stage).toBe("");
   expect(sha256(Buffer.from(alone.photo, "base64"))).toBe(sha256(wide.photo));
 
-  // 판정 3: 「위아래」 108 사진의 맨 위 2% 줄은 모두 바탕 분홍이다. 머리 높이가 트윈마다 달라 여섯 다 본다.
+  // 「위아래」 108 사진의 머리 잘림: 맨 위 2% 줄은 모두 바탕 분홍이다. 머리 높이가 트윈마다 달라 여섯 다 본다.
   for (const twin of PRESETS) {
     const tall = await run(`${twin}-stretch108`, twin, { stretchY: 108 });
     if (twin === "harin") writeFileSync(`${EVIDENCE}/front-harin-stretch108.jpg`, tall.photo);
@@ -281,5 +282,28 @@ test("꾸민 트윈 정면 사진이 같은 값의 무대 그림과 맞고, 꾸�
     `${EVIDENCE}/front-render-metrics.json`,
     `${JSON.stringify({ baseSha256: sha256(base), rows }, null, 2)}\n`,
   );
+  expect(errors).toEqual([]);
+});
+
+test("한 화면에서 정면 사진을 20번 연달아 그려도 무대 그림이 남고 WebGL 경고가 없다", async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const errors = watchErrors(page);
+  const webglWarnings: string[] = [];
+  page.on("console", (message) => {
+    if (/webgl/i.test(message.text())) webglWarnings.push(message.text());
+  });
+  // Chrome 은 활성 WebGL 문맥이 16개를 넘으면 오래된 문맥을 잃게 한다. 그보다 많이 그린다.
+  const result = await drawFront(page, "harin", DECORATED, { repeat: 20 });
+  const measured = await measure(page, result);
+  mkdirSync(EVIDENCE, { recursive: true });
+  writeFileSync(
+    `${EVIDENCE}/front-compare-harin-repeat20.jpg`,
+    Buffer.from(measured.composite, "base64"),
+  );
+  expect(measured.photoWidth).toBe(900);
+  expect(measured.meanDiff, "20번 그린 뒤 뜬 무대와의 차이").toBeLessThanOrEqual(MAX_MEAN_DIFF);
+  expect(webglWarnings).toEqual([]);
   expect(errors).toEqual([]);
 });
