@@ -385,7 +385,7 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | D21 | 빈 시험 DB 에 판 전체 적용과 DB 시험, 출시 API 주소 판정 함수 `releaseApiUrlErrors` | 출시용 Postgres 판 확인, 출시 빌드 프로필(`eas.json`)과 출시 API 주소를 그 함수로 확인 |
 | D22 | 로컬에서 출시 설정 판정 단위 시험과 404 확인 | 출시용 서버에서 같은 확인, 실제 공급사와 출력 검사 어댑터를 꽂은 출시 설정 worker 시작 |
 | D23 | 없음 | 출시용과 개발용 R2 버킷, 버킷별 키, R2 PR |
-| D24 | 출시 DB 꼴 `nuno_release_check` 에서 42501 | 출시용 DB 에서 같은 확인 |
+| D24 | 출시 DB 꼴 `nuno_release_check` 에서 시험용 함수 셋, 시험용 표 둘, 시험 계정 로그인 둘이 42501 | 출시용 DB 에서 같은 확인 |
 
 - 아이폰 판정의 150초 지연: 개발 서버에서 `dev provider` 에 `delayMs` 를 시한(150초)보다 길게 주고 「이대로 입히기」 를 누른다. 4분까지 기다려 「만들지 못했어요」 와 「골드를 환불했어요」, 골드 잔액이 접수 전 값으로 돌아온 것을 본다.
 - 남은 조건이 있는 DoD 는 Task 완료 판정에서 빼고 로드맵 「iOS 와 사람 확인 대기」 에 옮긴다.
@@ -516,9 +516,9 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | D | 웹 신고 사유별 기록 판이 PR 표 D 줄에 없고, PR C 와 같은 번호 0019 를 씀 | 반영. PR 표 D 줄에 판을 더함. PR C 가 먼저 머지되어 main 을 합치고 판을 0020 으로 옮김. PR C 시험 단언을 고치고 `pnpm test:db` 를 다시 돎 |
 | D | `shareExpiryLine` 을 부르는 곳이 없음. 받는 화면은 `apps/api` 가 따로 계산함 | 반영. `apps/api` 는 `packages/*` 를 읽지 못해 함수와 단언을 빼고 결정 27 을 실제 구조로 고침. 기획자 확인 줄에 더함 |
 | H | DoD 판정 표 D13~D16 의 판정 날짜가 실제 판정일(12/1)과 다른 12/2 로 적힘 | 반영. 네 줄의 날짜를 12/1 로 고침 |
-| K | 판 21 이 시험 계정 로그인을 DB 에서 거두지 않아, 출시 DB 에서도 nuno_api 가 provider 'dev' 로 가입하고 세션을 받음 | 반영. 판 21 이 로그인 본문을 `nuno_sign_in_any` 로 바꿔 거두고, `nuno_sign_in` 은 'dev' 를 42501 로 거절함. 시험 계정은 `nuno_dev_sign_in` 으로만 들어가고 그 권한은 `dev-grants.sql` 만 줌. 출시 DB 꼴 확인에 두 호출을 더해 42501 확인 |
-| K | `commands.md` 의 주소 판정 시험 수가 단언 수(14)로 적힘 | 반영. vitest 출력대로 13건으로 고침 |
-| K | 두 AGENTS.md 의 test:db, db:local, api:rds, migrate 줄이 시험 장치 권한과 출시 DB 꼴 확인을 적지 않음 | 반영. 두 표의 줄과 `test-db.mjs` 머리 주석을 고침. 바로 아래 dev-grants 줄과 규칙 절에 이미 있어 실행이 막히지는 않았음 |
+| K | 판 21 이 시험 계정 로그인을 DB 에서 거두지 않아, 출시 DB 에서도 nuno_api 가 provider 'dev' 로 가입하고 세션을 받음 | 반영. 판 21 이 로그인 본문을 `nuno_sign_in_any` 로 바꿔 거두고, `nuno_sign_in` 은 'dev' 를 42501 로 거절함. 시험 계정은 `nuno_dev_sign_in` 으로만 들어가고 그 권한은 `dev-grants.sql` 만 줌. 출시 DB 꼴 확인에 두 호출을 더해 42501 확인. 개발 DB 에서 `nuno_dev_sign_in` 가입이 되고 `nuno_sign_in('dev')` 는 42501 인 것을 DB 시험 두 건으로 봄 |
+| K | `commands.md` 의 `release-config.test.ts` 시험 수가 vitest 가 세는 수와 다름 | 반영. vitest 출력대로 19건(`releaseConfigErrors` 6건, `releaseApiUrlErrors` 13건)으로 고침 |
+| K | 두 AGENTS.md 의 test:db, db:local, api:rds, migrate 줄이 시험 장치 권한과 출시 DB 꼴 확인을 적지 않음 | 반영. 두 표의 줄(test-a 에 dev-grants, 마지막 출시 DB 꼴 확인, migrate 뒤 dev-grants)과 `test-db.mjs` 머리 주석을 고침. 바로 아래 dev-grants 줄과 규칙 절에 이미 있어 실행이 막히지는 않았음 |
 
 ## 구현 중 바뀐 것
 
@@ -604,10 +604,10 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | D18 | | |
 | D19 | | |
 | D20 | 통과 (12/1, PR C). 방식 1 을 고름(12/1 시험) | 띄운 서버에서 공유 중지 링크와 SQL 로 만료시킨 링크의 HTML, 그림 주소가 404 와 `no-store`(`evidence/T9/commands.md`), e2e `share-web.spec.ts` 「D7, D20: …」, `share-page.db.test.ts` 「D7, D20: …」 두 건, `evidence/T9/share-web-trial.md` |
-| D21 | 앞 문장 통과 (12/1, PR K, 로컬 출시 흉내). 지운 빈 test-a(`postgres:18.3-alpine`)에 판 1~21 을 처음부터 적용해 DB 시험 23파일 235건 통과, 덤프 복원 test-b 도 같은 수. 출시용 Postgres 판, `eas.json` 출시 프로필과 출시 API 주소는 남은 조건 | `pnpm test:db` 출력 「판 옮기기: 0 → 21」, 출시 빌드 주소 판정 함수 `releaseApiUrlErrors` 와 `release-config.test.ts`, 출력은 `evidence/T9/commands.md` 「PR K」 |
-| D22 | 지금 몫 통과 (12/1, PR K, 로컬 출시 흉내). `createApp` 기본값과 출시 꼴 앱에서 `/v1/dev/login`, `gold`, `provider`, `fake-purchases` 가 404. `NUNO_RELEASE=1` 과 `NUNO_DEV_ROUTES=1` 이면 API 가 시작하지 않고, 출시 설정 worker 는 가짜 공급사라 시작하지 않음. 출시 DB 꼴에서 nuno_api 의 시험 계정 로그인(`nuno_dev_sign_in`, `nuno_sign_in('dev', …)`)도 42501. 출시용 서버 확인은 남은 조건 | DB 시험 `release-routes.db.test.ts` 세 건, 단위 시험 `release-config.test.ts`, 띄운 서버 curl 404 넷과 시작 거절 출력은 `evidence/T9/commands.md` 「PR K」 |
+| D21 | 앞 문장 통과 (12/1, PR K, 로컬 출시 흉내). 새로 띄운 빈 test-a(`postgres:18.3-alpine`)에 판 1~21 을 처음부터 적용해 DB 시험 24파일 239건 통과, 덤프 복원 test-b 도 같은 수. 출시용 Postgres 판, `eas.json` 출시 프로필과 출시 API 주소는 남은 조건 | `pnpm test:db` 출력 「판 옮기기: 0 → 21」, 출시 빌드 주소 판정 함수 `releaseApiUrlErrors` 와 `release-config.test.ts`, 출력은 `evidence/T9/commands.md` 「PR K」 |
+| D22 | 지금 몫 통과 (12/1, PR K, 로컬 출시 흉내). `createApp` 기본값과 출시 꼴 앱에서 `/v1/dev/login`, `gold`, `provider`, `fake-purchases` 가 404. `NUNO_RELEASE=1` 과 `NUNO_DEV_ROUTES=1` 이면 API 가 시작하지 않고, 출시 설정 worker 는 가짜 공급사라 시작하지 않음. 출시 DB 꼴에서 nuno_api 의 시험 계정 로그인(`nuno_dev_sign_in`, `nuno_sign_in('dev', …)`)도 42501. 출시용 서버 확인은 남은 조건 | DB 시험 `release-routes.db.test.ts` 개발 주소 세 건, 단위 시험 `release-config.test.ts`, 띄운 서버 curl 404 넷과 시작 거절 출력은 `evidence/T9/commands.md` 「PR K」 |
 | D23 | | |
-| D24 | 지금 몫 통과 (12/1, PR K, 로컬 출시 흉내). 역할과 판만 적용한 `nuno_release_check` 에서 nuno_api 로 `nuno_grant_test_gold`, `nuno_dev_set_provider_mode`, `nuno_dev_add_fake_purchase` 와 표 `dev_provider_modes`, `dev_fake_purchases` 가 모두 42501. 같은 계정으로 기능 스위치는 읽힘. 출시용 DB 확인은 남은 조건 | 판 `0021_release_grants.sql`, `pnpm test:db` 마지막 단계, 일부러 dev-grants 를 돌려 깨뜨린 확인, 출력은 `evidence/T9/commands.md` 「PR K」 |
+| D24 | 지금 몫 통과 (12/1, PR K, 로컬 출시 흉내). 역할과 판만 적용한 `nuno_release_check` 에서 nuno_api 로 `nuno_grant_test_gold`, `nuno_dev_set_provider_mode`, `nuno_dev_add_fake_purchase` 와 표 `dev_provider_modes`, `dev_fake_purchases` 가 모두 42501. 출시 DB 꼴에서 시험 계정 로그인 둘(`nuno_dev_sign_in`, `nuno_sign_in('dev', …)`)도 42501. 같은 계정으로 기능 스위치는 읽힘. dev-grants 를 돌린 시험 DB 에서는 `nuno_dev_sign_in` 가입이 됨. 출시용 DB 확인은 남은 조건 | 판 `0021_release_grants.sql`, `pnpm test:db` 마지막 단계, `release-routes.db.test.ts` 「D24: 시험 계정 로그인 함수의 DB 권한」 두 건, 일부러 dev-grants 를 돌려 깨뜨린 확인, 출력은 `evidence/T9/commands.md` 「PR K」 |
 | D25 | 통과 (12/1, PR B) | `share-api.db.test.ts` 「D25: 본문에 다른 사진, 다른 주소, 남의 결과 ID 를 넣어도…」 와 「D25: 실제 어댑터로 만든 사본은…」, 어댑터 시험 `jpeg-ai-label.test.ts`, 출력은 `evidence/T9/commands.md` |
 | D26 | 통과 (12/2, PR D). API 몫은 PR B(12/1) | 버튼: `e2e/share-links.spec.ts` 「D26: 「공유 링크 만들기」 스위치를 끄면…」. 운영 명령으로 끈 뒤 룩북 크게 보기 버튼이 눌리지 않고 「지금은 공유 링크를 만들 수 없어요」, 같은 토큰의 만들기 API 503 `switch_off`, 행 0, 다시 켜면 버튼이 켜짐. 그림 `evidence/T9/d26-share-switch-off.png`. API: `share-api.db.test.ts` 「D26: …」, 출력은 `evidence/T9/commands.md` |
 | D27 | 통과 (12/2, PR D) | `e2e/share-links.spec.ts` 「D27: 처음 「공유 링크 만들기」 를 누르면…」. 빈 기기 DB 컨텍스트에서 안내 항목 넷과 「링크는 7일 뒤 자동으로 만료돼요」, 「뒤로」 나가 다시 누르면 「공유 링크 만들기」 화면이 바로 열림, 콘솔 오류 0. 결과 화면 진입점은 「완성 룩 결과 화면: 저장 전에는…」 시험. 그림 `evidence/T9/d27-share-notice.png`, `d-result-share-before-save.png`. 기기 표 규칙은 `share-notice-store.test.ts` |

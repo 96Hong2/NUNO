@@ -283,8 +283,7 @@ garments/: 0
 
 ### D21 앞 문장, D24: `pnpm test:db`
 
-출시 권한 판은 0021 이다. PR 66 이 판 0020(`0020_web_report_by_reason.sql`)을 먼저 넣는다.
-PR 66 이 아직 머지되지 않아, 그 판 파일과 그 판을 보는 DB 시험 두 파일을 작업 트리에 잠시 두고 돌렸다(커밋하지 않음).
+출시 권한 판은 0021 이다. PR 66 이 판 0020(`0020_web_report_by_reason.sql`)을 먼저 넣었고, main 을 받은 뒤 돌렸다.
 test-a 는 시험 컨테이너를 새로 띄운 빈 DB 에 판 1~21 을 처음부터 적용한다(「판 옮기기: 0 → 21」).
 출시 DB 꼴 `nuno_release_check` 는 역할(`setup.sql`)과 판만 적용하고 dev-grants 를 돌리지 않는다.
 DB 시험 수에는 `release-routes.db.test.ts` 다섯 건(개발 주소 넷 404 세 건, 시험 계정 로그인 권한 두 건)이 들어 있다.
@@ -296,11 +295,11 @@ $ node scripts/test-db.mjs
 DB 시험 1/2: 판을 옮긴 test-a
  Test Files  24 passed (24)
       Tests  239 passed (239)
-   Duration  12.42s (tests 92%, import 6%, transform 1%, worker 1%)
+   Duration  11.89s (tests 91%, import 6%, transform 2%)
 DB 시험 2/2: 역할만 만든 test-b 에 test-a 덤프를 넣음(판 21), 판 옮기기 없이
  Test Files  24 passed (24)
       Tests  239 passed (239)
-   Duration  12.28s (tests 93%, import 6%)
+   Duration  11.69s (tests 93%, import 6%)
 출시 DB 꼴 확인: 역할과 판만 적용한 새 DB, dev-grants 없이
 판 옮기기: 0 → 21
 출시 DB 꼴 nuno_release_check: nuno_api 로 기능 스위치 4줄을 읽음
@@ -403,7 +402,21 @@ $ curl -X POST http://localhost:9105/v1/dev/fake-purchases
 ✓   7 [chromium] › e2e/fitting-menu.spec.ts:274:1 › 만드는 중인 완성 룩이 있으면 「코디 메뉴」 의 「이대로 입히기」 는 무대 코디를 바꾸지 않고 알림만 띄운다 (2.0s)
 ✓  14 [chromium] › e2e/fitting-menu.spec.ts:274:1 › 만드는 중인 완성 룩이 있으면 「코디 메뉴」 의 「이대로 입히기」 는 무대 코디를 바꾸지 않고 알림만 띄운다 (1.9s)
 ✓  21 [chromium] › e2e/fitting-menu.spec.ts:274:1 › 만드는 중인 완성 룩이 있으면 「코디 메뉴」 의 「이대로 입히기」 는 무대 코디를 바꾸지 않고 알림만 띄운다 (1.9s)
-✓  28 [chromium] › e2e/fitting-menu.spec.ts:274:1 › 만드는 중인 완성 룩이 있으면 「코디 메뉴」 의 「이대로 입히기」 는 무대 코디를 바꾸지 않고 알림만 띄운다 (2.0s)
-✓  35 [chromium] › e2e/fitting-menu.spec.ts:274:1 › 만드는 중인 완성 룩이 있으면 「코디 메뉴」 의 「이대로 입히기」 는 무대 코디를 바꾸지 않고 알림만 띄운다 (2.0s)
+✓  28 [chromium] › e2e/fitting-menu.spec.ts:274:1 › 만드는 중인 완성 룩이 있으면 「코디 메뉴」 의 「이대로 입히기」 는 무대 코디를 바꾸지 않고 알림만 띄운다 (1.9s)
+✓  35 [chromium] › e2e/fitting-menu.spec.ts:274:1 › 만드는 중인 완성 룩이 있으면 「코디 메뉴」 의 「이대로 입히기」 는 무대 코디를 바꾸지 않고 알림만 띄운다 (1.9s)
 36 passed (1.1m)
+```
+
+판 번호를 0021 로 옮긴 뒤 다시 돌린 결과다. 다섯 번 모두 「만드는 중」 진행 막대를 거친 뒤 메뉴의 알림을 확인했다.
+
+### PR K 마지막 검사 (main 의 판 0020 을 받은 뒤)
+
+```
+$ pnpm verify:fast
+ Test Files  50 passed (50)
+      Tests  280 passed (280)
+$ pnpm test:db
+DB 시험 1/2, 2/2: 각각 Test Files 24 passed, Tests 239 passed. 출시 DB 꼴 시험 장치 7가지 모두 권한 오류
+$ pnpm e2e
+  112 passed (7.7m)
 ```
