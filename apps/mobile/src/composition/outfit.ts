@@ -38,7 +38,7 @@ import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
 import { getDeviceDb } from "./device-db";
 import { loadCurrentTwin } from "./twin";
-import { recordOutfitSaved } from "./usage";
+import { recordOutfitSaved, trackUsageWork } from "./usage";
 import { onClosetChange } from "./wardrobe";
 
 // 피팅룸 「코디」 무대의 상태. 지금 코디와 최근 코디 줄, 내 코디는 기기 판 4 에 쓰고,
@@ -209,7 +209,7 @@ export function saveCurrentOutfit(): Promise<SaveResult> {
     const slot = firstFreeSlot(state.saved.map((item) => item.slot));
     if (slot === null) return { kind: "full" };
     await putSaved(state.twinKey, state.outfit, slot, savedOutfitTitle(today()));
-    void recordSavedOutfit(state.outfit);
+    trackUsageWork(recordSavedOutfit(state.outfit));
     return { kind: "saved", count: state.saved.length + 1 };
   });
 }
@@ -219,7 +219,7 @@ export function overwriteSavedSlot(slot: number): Promise<void> {
   return inLine(async () => {
     const state = await loadCoordi();
     await putSaved(state.twinKey, state.outfit, slot, savedOutfitTitle(today()));
-    void recordSavedOutfit(state.outfit);
+    trackUsageWork(recordSavedOutfit(state.outfit));
   });
 }
 

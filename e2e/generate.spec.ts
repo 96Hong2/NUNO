@@ -242,7 +242,7 @@ test("D10: 무료 장 작업을 가짜 공급사가 거절하면 「만들지 �
   await expect(page.getByText("만들지 못했어요.", { exact: false }).first()).toBeVisible({
     timeout: 20_000,
   });
-  await expect(page.getByText("무료 1장을 돌려드렸어요")).toBeVisible();
+  await expect(page.getByText("무료 1장을 복구했어요")).toBeVisible();
   await expect(page.getByText("+1장")).toBeVisible();
   // 실패 화면에는 반환 줄 하나만 있고 지금 남은 장 줄은 없다.
   await expect(page.getByText("지금 남은", { exact: false })).toHaveCount(0);
@@ -275,7 +275,7 @@ test("D11: 무료 장을 다 쓴 뒤 골드로 만든 작업이 거절되면 4�
   await expect(makeSheet(page).getByText("20골드", { exact: true })).toBeVisible();
   await makeSheet(page).getByRole("button", { name: "4골드 사용" }).click();
 
-  await expect(page.getByText("골드를 돌려드렸어요")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("골드를 환불했어요")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("+4골드")).toBeVisible();
   await expect(page.getByText("지금 남은", { exact: false })).toHaveCount(0);
 

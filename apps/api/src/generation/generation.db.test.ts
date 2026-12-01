@@ -234,7 +234,7 @@ async function movements(jobId: string, kind: string): Promise<Record<string, nu
 }
 
 describe("worker 한 바퀴", () => {
-  it("가짜 공급사가 그림을 주면 succeeded 이고 결과 주소가 200, 「나가기」 뒤에는 같은 주소가 404 다", async () => {
+  it("가짜 공급사가 그림을 주면 succeeded 이고 결과 주소가 200 이다. 지운 「결과 버리기」 주소는 404 이고 결과는 그대로다", async () => {
     const { token, userId } = await readyUser();
     const { jobId, paymentKind, requestId } = await submit(token);
     expect(paymentKind).toBe("trial");
@@ -258,13 +258,15 @@ describe("worker 한 바퀴", () => {
     expect(await movements(jobId, "capture")).toEqual({ hold: -4, promo_used: 4 });
     expect(await gold(token)).toMatchObject({ trialCount: 1, balance: 0 });
 
+    // 「결과 버리기」 주소와 DB 함수는 지웠다. 저장하지 않은 결과는 30일 정리만 지운다.
     const discard = await call(`/v1/generation-jobs/${jobId}/discard`, token, { method: "POST" });
-    expect(discard.status).toBe(204);
-    expect((await app.request(url)).status).toBe(404);
-    expect((await job(token, jobId)).result).toBeNull();
-    expect(
-      (await call(`/v1/generation-jobs/${jobId}/discard`, token, { method: "POST" })).status,
-    ).toBe(404);
+    expect(discard.status).toBe(404);
+    expect((await app.request(url)).status).toBe(200);
+    expect((await job(token, jobId)).result).not.toBeNull();
+    const [fn] = await admin.query<{ fn: string | null }>(
+      "SELECT to_regprocedure('nuno_discard_result(uuid, uuid, timestamptz)')::text AS fn",
+    );
+    expect(fn).toEqual({ fn: null });
   });
 
   it("무료 장 작업을 공급사가 거절하면 failed 와 풀기이고 무료 장과 골드는 그대로다", async () => {
@@ -546,7 +548,7 @@ describe("선점 기한과 예약 작업(worker 가 도중에 죽은 경우)", (
 });
 
 describe("결과 저장과 남의 것", () => {
-  it("「내 룩북에 저장」 을 연타해도 룩은 하나이고 파일은 저장 자리로 옮겨지며, 저장한 결과는 나가기로 지우지 못한다", async () => {
+  it("「내 룩북에 저장」 을 연타해도 룩은 하나이고 파일은 저장 자리로 옮겨진다", async () => {
     const { token, userId } = await readyUser();
     const { jobId } = await submit(token);
     expect(await runJob(jobId)).toBe("succeeded");
@@ -581,13 +583,9 @@ describe("결과 저장과 남의 것", () => {
     const url = (await job(token, jobId)).result?.url ?? "";
     expect(url).toContain(`/v1/files/u/${userId}/looks/`);
     expect((await app.request(url)).status).toBe(200);
-    expect(
-      (await call(`/v1/generation-jobs/${jobId}/discard`, token, { method: "POST" })).status,
-    ).toBe(404);
-    expect((await app.request(url)).status).toBe(200);
   });
 
-  it("A 세션으로 B 의 작업을 조회, 저장, 나가기 하면 404 이고, A 의 룩을 B 의 룩북으로 옮기면 키 오류다", async () => {
+  it("A 세션으로 B 의 작업을 조회, 저장하면 404 이고, A 의 룩을 B 의 룩북으로 옮기면 키 오류다", async () => {
     const a = await readyUser();
     const b = await readyUser();
     const aJob = await submit(a.token);
@@ -603,10 +601,6 @@ describe("결과 저장과 남의 것", () => {
       body: { wornItems: [] },
     });
     expect(keep.status).toBe(404);
-    const discard = await call(`/v1/generation-jobs/${bJob.jobId}/discard`, a.token, {
-      method: "POST",
-    });
-    expect(discard.status).toBe(404);
     expect((await job(b.token, bJob.jobId)).result).not.toBeNull();
 
     const kept = await call(`/v1/generation-jobs/${aJob.jobId}/keep`, a.token, {
