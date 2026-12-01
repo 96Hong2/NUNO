@@ -21,7 +21,7 @@ import {
 } from "../generation/worker.ts";
 import { reconcileRecentPurchasers } from "../purchase/worker.ts";
 import { escalateOverdueReports } from "../safety/worker.ts";
-import { sweepShareCopyTrash } from "../share/worker.ts";
+import { sweepShareCopies, sweepShareCopyTrash } from "../share/worker.ts";
 import { appleFromEnv } from "./apple.ts";
 import { openLocalResults } from "./local-results.ts";
 
@@ -154,6 +154,11 @@ const SWEEP_STEPS: { name: string; run: () => Promise<number>; done: (n: number)
     name: "공유 사본 지우기",
     run: () => sweepShareCopyTrash(deps),
     done: (n) => `행이 지워진 공유 링크의 사본 ${n}개를 지웠다`,
+  },
+  {
+    name: "닫힌 공유 링크 사본 지우기",
+    run: () => sweepShareCopies(deps),
+    done: (n) => `닫힌 공유 링크의 사본 ${n}개를 지웠다`,
   },
   {
     name: "계정 삭제 확정",
