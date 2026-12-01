@@ -26,6 +26,7 @@ export {
   heightScale,
   isBodyPreset,
   isDefaultTwinParams,
+  isDefaultTwinPhoto,
   isPresetTwinKey,
   parseHeightCm,
   PRESET_TWIN_KEYS,
@@ -35,6 +36,7 @@ export {
   stageHeightScale,
   STRETCH_STEP,
   TWIN_PARAM_RANGES,
+  twinPhotoSource,
   warpMesh,
   warpPose,
 } from "./domain";

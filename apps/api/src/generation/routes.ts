@@ -6,6 +6,7 @@ import { badRequest, readJsonObject } from "../http/request-body.ts";
 import { keepResult } from "../lookbook/keep-result.ts";
 import type { ResultStore } from "./ports.ts";
 import { requestHash } from "./request-hash.ts";
+import { manifestTwin, twinReferenceRow } from "./twin-reference.ts";
 import { manifestUploadIds } from "./upload-check.ts";
 import { QUEUE_WAIT_SECONDS } from "./worker.ts";
 import { isPastRetention } from "./result-retention.ts";
@@ -124,12 +125,23 @@ export function generationRoutes({ db, now, store }: GenerationDeps): Hono<AuthE
     // worker 는 선점 시각으로 다시 본다. 접수는 대기 상한만큼 뒤의 시각으로 봐, 받은 작업이 기한에 걸리지 않게 한다.
     const uploadIds = manifestUploadIds(manifest);
     if (!uploadIds) return c.json({ error: "invalid_upload" }, 422);
-    if (uploadIds.length > 0 && !(await hasJob(db, c.get("userId"), requestId))) {
-      const owned = await db.query<{ id: string }>(
-        "SELECT id FROM nuno_job_uploads($1, $2, $3)",
-        [c.get("userId"), uploadIds, new Date(now().getTime() + QUEUE_WAIT_SECONDS * 1000)],
-      );
-      if (owned.length !== uploadIds.length) return c.json({ error: "invalid_upload" }, 422);
+    // 트윈 판 번호는 그 사용자가 쓸 수 있는 판이어야 한다(1 은 프리셋 기본, 2 이상은 자기 판).
+    // 남의 번호, 없는 번호, 다른 프리셋의 번호는 같은 답이고 골드를 묶기 전에 끝난다.
+    // `twin` 칸이 없는 목록은 여기서 막지 않는다. worker 가 공급사를 부르지 않고 input_invalid 로 끝낸다.
+    const twin = manifestTwin(manifest);
+    if (twin === null) return c.json({ error: "invalid_twin" }, 422);
+    const checkTwin = twin !== "absent";
+    if ((uploadIds.length > 0 || checkTwin) && !(await hasJob(db, c.get("userId"), requestId))) {
+      if (uploadIds.length > 0) {
+        const owned = await db.query<{ id: string }>(
+          "SELECT id FROM nuno_job_uploads($1, $2, $3)",
+          [c.get("userId"), uploadIds, new Date(now().getTime() + QUEUE_WAIT_SECONDS * 1000)],
+        );
+        if (owned.length !== uploadIds.length) return c.json({ error: "invalid_upload" }, 422);
+      }
+      if (checkTwin && !(await twinReferenceRow(db, c.get("userId"), twin))) {
+        return c.json({ error: "invalid_twin" }, 422);
+      }
     }
     // 앱 번들 문구가 지금 공급사 설정 줄의 판과 다르면 동의 주소와 같은 409 를 준다.
     // 그사이 판이 바뀌면 접수 함수가 같은 코드로 한 번 더 막는다.

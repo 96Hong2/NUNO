@@ -4,9 +4,20 @@
     "slug": "nuno",
     "scheme": "nuno",
     "version": "0.0.0",
+    "icon": "./assets/brand/icon.png",
+    "ios": {
+      "icon": "./assets/brand/icon.png"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/brand/adaptive-icon.png",
+        "backgroundColor": "#F9E8E8"
+      }
+    },
     "web": {
       "output": "single",
-      "bundler": "metro"
+      "bundler": "metro",
+      "favicon": "./assets/brand/favicon.png"
     },
     "plugins": [
       [

@@ -13,6 +13,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 | `pnpm --filter api ops switch <키> on\|off --reason <까닭>` | `DATABASE_ADMIN_URL` 로 붙어 `nuno_ops` 로 기능 스위치를 바꾼다. 기록은 `moderation_events` |
 | `pnpm --filter api trial run <요청 목록.json> <호출 장부.csv> <채점 폴더> --provider fake` | 반증 실험 호출. 모델별 상한(`MODEL_CALL_CAPS`)에 닿으면 멈추고 종료 코드 2. `check`, `report` 는 plan_T6 참고 |
 | `pnpm --filter api start` | `DATABASE_URL`(nuno_api) 로 서버를 띄운다. 포트는 `PORT`, 없으면 8787 |
+| `pnpm --filter api seed-preset-twins` | 프리셋 트윈 여섯의 기본 사진(앱 `assets/twins/<프리셋>/base.jpg`)을 저장소 `preset/<프리셋>/1.jpg` 에 넣는다. 판 번호 1 작업의 입력이라 서버마다 한 번 돌린다 |
 | `pnpm --filter api worker` | 작업 worker 를 띄운다. API 와 같은 `DATABASE_URL`, 결과 폴더, 서명 키를 쓴다 |
 | `pnpm api:dev` (루트) | 로컬 DB `nuno_dev` 에 판을 옮기고 개발 전용 주소를 켠 API 와 worker 를 8787 에 띄운다. e2e 는 같은 스크립트가 `nuno_e2e` 로 띄운다 |
 | `node scripts/e2e-api.mjs [--dev] --only=api` 또는 `--only=worker` | API 나 worker 하나만 띄운다. 터미널 둘에서 하나씩 띄우면 한쪽만 내렸다 띄울 수 있다. DB 를 지우지 않는다 |
@@ -62,9 +63,19 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   - PUT 은 그 사용자의 줄인지 본 뒤 본문을 받는다. 크기 `UPLOAD_MAX_BYTES`, 형식 PNG, JPEG 를 검사하고 `job-in/` 에 둔다.
   - 확정한 줄에 다시 올리면 파일을 다시 쓰지 않는다. 해시가 같으면 200, 다르면 409 다.
   - 한 작업의 올린 옷 사진은 `MAX_UPLOADS_PER_JOB` 까지다. 접수는 대기 상한 뒤 시각으로 확정 뒤 23시간 기한을 본다.
-  - 앱 전체 본문 상한(`MAX_BODY_BYTES`)은 이 PUT 한 주소만 빼고 건다. 큰 본문을 받는 주소를 더할 때는 같은 자리에서 뺀다.
+  - 앱 전체 본문 상한(`MAX_BODY_BYTES`)은 이 PUT 과 트윈 사진 PUT 두 주소만 빼고 건다. 큰 본문을 받는 주소를 더할 때는 같은 자리에서 뺀다.
   - 접수와 worker 는 `nuno_job_uploads` 가 준 그 사용자의 줄만 쓴다. worker 는 해시가 확정 때와 다르면 `input_invalid` 다.
   - `job-in/` 파일은 `/v1/files` 서명 주소로 내보내지 않는다(`signed-url.ts` 의 결과 키 꼴).
+- 트윈 기준 사진은 판 0022 `twin_reference_sets` 다. 판 번호 1 은 프리셋 기본 행(`preset/<프리셋>/1.jpg`)이다.
+  - 앱은 `GET /v1/twin-references/:preset/latest` 로 마지막 판의 꾸민 값 해시를 보고, 다르면 `PUT …?paramsHash=` 로 올린다.
+  - PUT 은 계정 상태, 하루 상한 `TWIN_REFERENCES_PER_DAY`, 같은 꾸민 값을 본문을 읽기 전에 본다. 이미지 검사는 그 뒤 한 번이다.
+  - 사진 키는 `u/<사용자>/twin/<프리셋>/<해시>` 라 계정 삭제의 `u/` 접두어 삭제가 지운다. 서명 주소로 내보내지 않는다.
+  - API 의 이미지 검사는 `createApp` 의 `imageCheck` 다. 없으면 트윈 사진 주소를 달지 않는다. 출시 설정은 가짜 검사를 막는다.
+  - 접수는 입력 목록 `twin {preset, version}` 을 `nuno_twin_reference` 로 확인한다. 쓸 수 없는 판이면 골드를 묶기 전에 422 `invalid_twin`.
+    번호 칸이 없으면 판 1 이다. 읽기 규칙은 `twin-reference.ts` 의 `manifestTwin` 하나를 접수와 worker 가 함께 쓴다.
+  - worker 는 그 판 사진을 읽어 공급사에 넘긴다. 행이나 파일이 없거나 사용자 판의 해시가 다르면 공급사를 부르지 않고 `input_invalid`.
+  - 프리셋 기본 사진이 없으면 판 1 작업이 모두 `input_invalid` 다. worker 를 돌리는 DB 시험은 결과 폴더에 `seedPresetTwins` 를 먼저 넣는다.
+    `scripts/e2e-api.mjs` 는 띄우기 전에 넣는다.
 - 숨긴 결과(`generation_results.hidden_at`)는 룩북, 룩 상세, 작업 조회, 알림 목록에서 빠지고 저장과 복사가 404 다.
   결과를 읽는 조회를 더할 때는 같은 조건을 건다. 신고 대상으로는 숨긴 결과도 있는 것으로 본다.
 - 실제 공급사 어댑터는 트윈 기준 사진과 앱의 옷 사진 올리기가 갖춰지기 전에는 worker 에 꽂지 않는다.
@@ -75,6 +86,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   `share/share-page.db.test.ts` 가 8월부터다.
   웹 신고 사유별 기록(`share/web-report.db.test.ts`)은 2032년 1월이다.
   출시 전 공격 시험의 노출 옷 출력 검사(`generation/output-check.db.test.ts`)는 2033년 1월이다.
+  T10 배정: 트윈 기준 사진(`generation/twin-reference.db.test.ts`)은 2034년이다.
   사용 이벤트(`usage/events.db.test.ts`)는 2019 다. 확정 단계를 부르므로 다른 시험의 삭제 대기 사용자보다 이른 해를 쓴다.
   확정 단계는 기한이 지난 모든 삭제 대기 사용자를 훑는다. 계정 삭제 시험은 사용자별로 단언하고, 덤프 복원본(test-b)에 남은 앞선 기록은 빼고 센다.
 

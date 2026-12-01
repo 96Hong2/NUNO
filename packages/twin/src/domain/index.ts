@@ -19,9 +19,11 @@ export {
   describeTwinParams,
   isBodyPreset,
   isDefaultTwinParams,
+  isDefaultTwinPhoto,
   sameTwinParams,
   STRETCH_STEP,
   TWIN_PARAM_RANGES,
+  twinPhotoSource,
 } from "./twin-params";
 export { heightScale, parseHeightCm, stageHeightScale } from "./twin-height";
 export type { LandmarkPoints, MeshGrid, TwinLandmarks, TwinMesh, TwinPoint } from "./twin-warp";

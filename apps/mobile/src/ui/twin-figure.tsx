@@ -5,7 +5,8 @@ import {
   type TwinLandmarks,
   type TwinParams,
 } from "@nuno/twin";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import type { CanvasRef } from "@shopify/react-native-skia";
+import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
 import {
   Image,
   StyleSheet,
@@ -29,6 +30,10 @@ interface TwinFigureProps {
   background?: string;
   /** 막대 값대로 옮긴 몸 점(사진 대비 0~1). 옷 그림을 꾸민 트윈에 맞춰 놓을 때 쓴다 */
   onPose?: (pose: number[][]) => void;
+  /** 캔버스가 처음 그린 뒤 부른다 */
+  onReady?: () => void;
+  /** 개발 화면이 무대 그림을 makeImageSnapshot 으로 뜰 때 쓴다 */
+  canvasRef?: RefObject<CanvasRef | null>;
 }
 
 /**
@@ -42,6 +47,8 @@ export function TwinFigure({
   style,
   background = STAGE_PINK,
   onPose,
+  onReady,
+  canvasRef,
 }: TwinFigureProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [readyKey, setReadyKey] = useState<PresetTwinKey | null>(null);
@@ -56,7 +63,10 @@ export function TwinFigure({
     [size.width, size.height, landmarks, params.heightCm, params.stretchY],
   );
   const ready = readyKey === twinKey;
-  const markReady = useCallback(() => setReadyKey(twinKey), [twinKey]);
+  const markReady = useCallback(() => {
+    setReadyKey(twinKey);
+    onReady?.();
+  }, [twinKey, onReady]);
 
   useEffect(() => {
     onPose?.(warpPose(landmarks, params));
@@ -96,6 +106,7 @@ export function TwinFigure({
             frame={frame}
             background={background}
             onReady={markReady}
+            canvasRef={canvasRef}
           />
         </View>
       ) : null}

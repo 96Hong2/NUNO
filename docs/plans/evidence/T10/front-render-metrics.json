@@ -1,0 +1,307 @@
+{
+  "baseSha256": "86707a31ac998ff913a061a97dd6a8a45275bf290cd167409e846ed33de3b6c2",
+  "rows": [
+    {
+      "name": "yuna-default",
+      "twin": "yuna",
+      "params": {},
+      "photoSize": "900x1301",
+      "photoSha256": "cecd1bb150cc3e03c431368d4efede4b7c774a72170b3b065a464942602cab08",
+      "comparedWidth": 357,
+      "meanDiffPercent": 0.1,
+      "topRows": 27,
+      "topMaxChannelDiff": 0
+    },
+    {
+      "name": "yuna-decorated",
+      "twin": "yuna",
+      "params": {
+        "faceWidth": 3,
+        "eyeSize": 2,
+        "bodyPreset": "curvy",
+        "shoulderWidth": 2,
+        "stretchX": 104,
+        "stretchY": 104
+      },
+      "photoSize": "900x1301",
+      "photoSha256": "e9c9b4cf63b744acc40ffcf50436f3442dc391d78eb13a04deba7a6223d6e1e0",
+      "comparedWidth": 357,
+      "meanDiffPercent": 0.1,
+      "topRows": 27,
+      "topMaxChannelDiff": 0
+    },
+    {
+      "name": "yuna-decorated-vs-default-stage",
+      "meanDiffPercent": 1.07
+    },
+    {
+      "name": "harin-default",
+      "twin": "harin",
+      "params": {},
+      "photoSize": "900x1301",
+      "photoSha256": "47b699ba2af6195e5746b75dbcd4cc9fb1540906f7db2fbaf6837db0e7968390",
+      "comparedWidth": 357,
+      "meanDiffPercent": 0.14,
+      "topRows": 27,
+      "topMaxChannelDiff": 0
+    },
+    {
+      "name": "harin-decorated",
+      "twin": "harin",
+      "params": {
+        "faceWidth": 3,
+        "eyeSize": 2,
+        "bodyPreset": "curvy",
+        "shoulderWidth": 2,
+        "stretchX": 104,
+        "stretchY": 104
+      },
+      "photoSize": "900x1301",
+      "photoSha256": "055c9011137d6f8755e624adc36a8f25575616e19c53586ddb22a661ae55847d",
+      "comparedWidth": 357,
+      "meanDiffPercent": 0.14,
+      "topRows": 27,
+      "topMaxChannelDiff": 0
+    },
+    {
+      "name": "harin-decorated-vs-default-stage",
+      "meanDiffPercent": 1.36
+    },
+    {
+      "name": "serin-default",
+      "twin": "serin",
+      "params": {},
+      "photoSize": "900x1296",
+      "photoSha256": "07e5cb7f2bb98d341be3c267b3c96ff49f963b9fa40d0f7fa054e224670d1ad1",
+      "comparedWidth": 359,
+      "meanDiffPercent": 0.1,
+      "topRows": 26,
+      "topMaxChannelDiff": 0
+    },
+    {
+      "name": "serin-decorated",
+      "twin": "serin",
+      "params": {
+        "faceWidth": 3,
+        "eyeSize": 2,
+        "bodyPreset": "curvy",
+        "shoulderWidth": 2,
+        "stretchX": 104,
+        "stretchY": 104
+      },
+      "photoSize": "900x1296",
+      "photoSha256": "7c963b64f4c3637de1b14895b308f19904402e420facc8a56d548438ad777a20",
+      "comparedWidth": 359,
+      "meanDiffPercent": 0.1,
+      "topRows": 26,
+      "topMaxChannelDiff": 0
+    },
+    {
+      "name": "serin-decorated-vs-default-stage",
+      "meanDiffPercent": 1.15
+    },
+    {
+      "name": "moa-default",
+      "twin": "moa",
+      "params": {},
+      "photoSize": "900x1294",
+      "photoSha256": "52de73a4ada119d792009e96580af792092d77318d56646267e7cb288603f7af",
+      "comparedWidth": 359,
+      "meanDiffPercent": 0.08,
+      "topRows": 26,
+      "topMaxChannelDiff": 0
+    },
+    {
+      "name": "moa-decorated",
+      "twin": "moa",
+      "params": {
+        "faceWidth": 3,
+        "eyeSize": 2,
+        "bodyPreset": "curvy",
+        "shoulderWidth": 2,
+        "stretchX": 104,
+        "stretchY": 104
+      },
+      "photoSize": "900x1294",
+      "photoSha256": "92edc0580cc68bc034e859c9ca71f5c33801a09ecdd1df1abb0612559b90a86c",
+      "comparedWidth": 359,
+      "meanDiffPercent": 0.09,
+      "topRows": 26,
+      "topMaxChannelDiff": 0
+    },
+    {
+      "name": "moa-decorated-vs-default-stage",
+      "meanDiffPercent": 1.24
+    },
+    {
+      "name": "lulu-default",
+      "twin": "lulu",
+      "params": {},
+      "photoSize": "900x1303",
+      "photoSha256": "2451999ed53c7e0136e5d9cf700be7e7a925873a974d56c014f3388d9f93f709",
+      "comparedWidth": 357,
+      "meanDiffPercent": 0.11,
+      "topRows": 27,
+      "topMaxChannelDiff": 0
+    },
+    {
+      "name": "lulu-decorated",
+      "twin": "lulu",
+      "params": {
+        "faceWidth": 3,
+        "eyeSize": 2,
+        "bodyPreset": "curvy",
+        "shoulderWidth": 2,
+        "stretchX": 104,
+        "stretchY": 104
+      },
+      "photoSize": "900x1303",
+      "photoSha256": "c104370b83ffcaf0bbf0e05f2aeb99de94a98e8d8c09201c94296c8f68ba6cc8",
+      "comparedWidth": 357,
+      "meanDiffPercent": 0.11,
+      "topRows": 27,
+      "topMaxChannelDiff": 0
+    },
+    {
+      "name": "lulu-decorated-vs-default-stage",
+      "meanDiffPercent": 1.75
+    },
+    {
+      "name": "noel-default",
+      "twin": "noel",
+      "params": {},
+      "photoSize": "900x1294",
+      "photoSha256": "b95d857e4bd75be38cce8a21a9b7bea9b1c0a89439e3276be9c4fcedeb77a89d",
+      "comparedWidth": 359,
+      "meanDiffPercent": 0.08,
+      "topRows": 26,
+      "topMaxChannelDiff": 0
+    },
+    {
+      "name": "noel-decorated",
+      "twin": "noel",
+      "params": {
+        "faceWidth": 3,
+        "eyeSize": 2,
+        "bodyPreset": "curvy",
+        "shoulderWidth": 2,
+        "stretchX": 104,
+        "stretchY": 104
+      },
+      "photoSize": "900x1294",
+      "photoSha256": "97605203cff8dec40f4311854f682ab09a3c15e0d7ef77f5cfe17ee1610a96cf",
+      "comparedWidth": 359,
+      "meanDiffPercent": 0.08,
+      "topRows": 26,
+      "topMaxChannelDiff": 0
+    },
+    {
+      "name": "noel-decorated-vs-default-stage",
+      "meanDiffPercent": 1.28
+    },
+    {
+      "name": "harin-face-5",
+      "twin": "harin",
+      "params": {
+        "faceWidth": -5
+      },
+      "photoSize": "900x1301",
+      "photoSha256": "b00ab0712cc57bf5fb4df1b040e6e23ef3b943ecf25ee53d577743bda67db4fe",
+      "comparedWidth": 357,
+      "meanDiffPercent": 0.13,
+      "topRows": 27,
+      "topMaxChannelDiff": 0
+    },
+    {
+      "name": "harin-face+5",
+      "twin": "harin",
+      "params": {
+        "faceWidth": 5
+      },
+      "photoSize": "900x1301",
+      "photoSha256": "29f76a4393f0e027064ff172bdc49ab63c7405fbeca9ce22097614771856ea98",
+      "comparedWidth": 357,
+      "meanDiffPercent": 0.14,
+      "topRows": 27,
+      "topMaxChannelDiff": 0
+    },
+    {
+      "name": "yuna-stretch108",
+      "twin": "yuna",
+      "params": {
+        "stretchY": 108
+      },
+      "photoSize": "900x1301",
+      "photoSha256": "7bdd273a45a74553eba21c3ba4c66075f514fb3e4be37a6b2b9a2555d39d172e",
+      "comparedWidth": 357,
+      "meanDiffPercent": 0.1,
+      "topRows": 27,
+      "topMaxChannelDiff": 0
+    },
+    {
+      "name": "harin-stretch108",
+      "twin": "harin",
+      "params": {
+        "stretchY": 108
+      },
+      "photoSize": "900x1301",
+      "photoSha256": "6fae40484073f7501fc659250154b1a0c47b5b230003e77a21aece348f8e266c",
+      "comparedWidth": 357,
+      "meanDiffPercent": 0.15,
+      "topRows": 27,
+      "topMaxChannelDiff": 0
+    },
+    {
+      "name": "serin-stretch108",
+      "twin": "serin",
+      "params": {
+        "stretchY": 108
+      },
+      "photoSize": "900x1296",
+      "photoSha256": "497644c02a7407a00deaabfa57a1f00d2094b7d77253453bd9603998c855b4cb",
+      "comparedWidth": 359,
+      "meanDiffPercent": 0.1,
+      "topRows": 26,
+      "topMaxChannelDiff": 0
+    },
+    {
+      "name": "moa-stretch108",
+      "twin": "moa",
+      "params": {
+        "stretchY": 108
+      },
+      "photoSize": "900x1294",
+      "photoSha256": "b4cbb98681e25f6239313c6e66e5a7f2b3479c1fc6b2c9ad9f330c32b1b41085",
+      "comparedWidth": 359,
+      "meanDiffPercent": 0.09,
+      "topRows": 26,
+      "topMaxChannelDiff": 0
+    },
+    {
+      "name": "lulu-stretch108",
+      "twin": "lulu",
+      "params": {
+        "stretchY": 108
+      },
+      "photoSize": "900x1303",
+      "photoSha256": "e6efa88493634af7137f6dda7646a4fde61ff2034c22bea19afcab79450c3728",
+      "comparedWidth": 357,
+      "meanDiffPercent": 0.11,
+      "topRows": 27,
+      "topMaxChannelDiff": 0
+    },
+    {
+      "name": "noel-stretch108",
+      "twin": "noel",
+      "params": {
+        "stretchY": 108
+      },
+      "photoSize": "900x1294",
+      "photoSha256": "33277747711f4a4ecff5ebb9c6fa09c36bba083fc2ecfd8d32d0498e889dae72",
+      "comparedWidth": 359,
+      "meanDiffPercent": 0.08,
+      "topRows": 26,
+      "topMaxChannelDiff": 0
+    }
+  ]
+}

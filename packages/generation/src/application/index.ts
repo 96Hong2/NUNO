@@ -22,3 +22,12 @@ export {
   markNotificationsRead,
   pruneNotificationReads,
 } from "./notification-read-store";
+export { createTwinReferenceGate } from "./twin-reference";
+export type {
+  TwinReferenceCall,
+  TwinReferenceError,
+  TwinReferenceGate,
+  TwinReferenceLatest,
+  TwinReferencePorts,
+  TwinReferenceResult,
+} from "./twin-reference";
