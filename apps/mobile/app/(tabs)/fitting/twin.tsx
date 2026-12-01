@@ -82,7 +82,7 @@ export default function TwinScreen() {
           style={StyleSheet.absoluteFill}
         />
         <View style={styles.nameChip} pointerEvents="none">
-          <Text style={styles.name}>{name}</Text>
+          <Text style={styles.name}>{`${name} ${loaded.params.heightCm}cm`}</Text>
         </View>
       </View>
       <View style={styles.quickRow}>
