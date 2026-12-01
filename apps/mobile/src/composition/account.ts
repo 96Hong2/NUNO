@@ -105,6 +105,8 @@ interface Switches {
   generateOn: boolean;
   chargeOn: boolean;
   shareOn: boolean;
+  /** 꾸민 트윈 정면 사진 올리기. 꺼져 있으면 「이대로 입히기」 는 프리셋 기본 사진 판 1 을 보낸다 */
+  twinUploadOn: boolean;
 }
 
 /** 켜진 기능 스위치. 읽지 못하면 모두 꺼진 것으로 본다 */
@@ -118,6 +120,7 @@ async function loadSwitches(): Promise<Switches> {
     generateOn: on("generate_look"),
     chargeOn: on("charge_gold") && hasPurchaseGateway(),
     shareOn: on("create_share_link"),
+    twinUploadOn: on("twin_reference_upload"),
   };
 }
 
@@ -137,6 +140,11 @@ export async function canGenerateLooks(): Promise<boolean> {
 /** 「공유 링크 만들기」 를 누를 수 있는지. 서버가 없거나 스위치를 읽지 못하면 거짓이다 */
 export async function canCreateShareLinks(): Promise<boolean> {
   return hasApiServer() && (await loadSwitches()).shareOn;
+}
+
+/** 꾸민 트윈 정면 사진을 올려도 되는지. 서버가 없거나 스위치를 읽지 못하면 거짓이다 */
+export async function canUploadTwinReference(): Promise<boolean> {
+  return hasApiServer() && (await loadSwitches()).twinUploadOn;
 }
 
 /** 무대 단추, 마이, 설정이 쓰는 계정 값. 서버가 없으면 모두 빈 값이다. */

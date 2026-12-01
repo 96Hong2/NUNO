@@ -11,6 +11,7 @@ import {
 } from "@nuno/twin";
 import { systemClock } from "../adapters/system-clock";
 import { getDeviceDb } from "./device-db";
+import { uploadTwinReferenceAfterSave } from "./generation";
 import { recordUsage } from "./usage";
 
 const twinListeners = new Set<() => void>();
@@ -69,6 +70,7 @@ export async function loadTwinParams(key: PresetTwinKey): Promise<TwinParams> {
 /**
  * 「트윈 꾸미기」 와 체형 편집의 「저장」. 그 화면이 고치는 칸만 받아 지금 판에 덮고 새 판으로 더한다.
  * 체형 편집이 「트윈 꾸미기」 위에 열려 있다 저장해도, 두 화면이 서로의 칸을 옛 값으로 덮지 않는다.
+ * 가입한 상태면 저장 뒤 꾸민 정면 사진을 바로 올린다(기다리지 않음).
  */
 export async function saveTwinLook(key: PresetTwinKey, patch: Partial<TwinParams>): Promise<void> {
   const { db } = await getDeviceDb();
@@ -78,4 +80,5 @@ export async function saveTwinLook(key: PresetTwinKey, patch: Partial<TwinParams
     await saveTwinParams(tx, key, { ...current, ...patch }, now);
   });
   twinChanged();
+  uploadTwinReferenceAfterSave(key);
 }

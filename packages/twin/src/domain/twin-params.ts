@@ -149,3 +149,30 @@ export function describeTwinParams(params: TwinParams): string {
     `키 ${params.heightCm}cm`,
   ].join(", ");
 }
+
+/** 정면 사진 그리기 방식의 판. 같은 꾸민 값이라도 그리는 코드가 바뀌어 사진이 달라지면 올린다. */
+export const TWIN_PHOTO_DRAW_VERSION = 1;
+
+/** 정면 사진에 영향을 주는 막대. 키(`heightCm`)는 무대 안 크기만 바꾸고 사진은 원본 크기로 그려 뺀다. */
+const PHOTO_PARAM_KEYS = [
+  "bodyPreset",
+  "eyeSize",
+  "faceWidth",
+  "shoulderWidth",
+  "stretchX",
+  "stretchY",
+] as const satisfies readonly (keyof TwinParams)[];
+
+/**
+ * 꾸민 값 해시의 재료. 프리셋 키, 그리기 판, 사진을 바꾸는 막대 값을 이름 순으로 잇는다.
+ * 예: 「harin|draw1|bodyPreset=original;eyeSize=0;faceWidth=3;shoulderWidth=0;stretchX=100;stretchY=100」
+ */
+export function twinPhotoSource(preset: string, params: TwinParams): string {
+  const values = PHOTO_PARAM_KEYS.map((key) => `${key}=${String(params[key])}`).join(";");
+  return `${preset}|draw${TWIN_PHOTO_DRAW_VERSION}|${values}`;
+}
+
+/** 정면 사진이 프리셋 기본 사진과 같은지. `twinPhotoSource` 와 같은 칸만 본다(키만 바꾼 트윈은 기본이다). */
+export function isDefaultTwinPhoto(params: TwinParams): boolean {
+  return PHOTO_PARAM_KEYS.every((key) => params[key] === DEFAULT_TWIN_PARAMS[key]);
+}
