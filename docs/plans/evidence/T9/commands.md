@@ -275,3 +275,148 @@ garments/: 0
 - 그림 주소로 받은 사본과 원본(앱이 받는 서명 주소)을 캔버스로 풀어, 표시 자리(왼쪽 위 3% 여백, 140x44) 평균 화소 차이가 20 보다 크고 가운데 20% 영역은 6 보다 작은 것을 보았다.
 - 웹 신고: 「이 콘텐츠 신고하기」 → 「기타」 → 「신고 보내기」 → 「신고를 보냈어요. 사람이 확인해요」(`c-share-web-report-done.png`). `reports` 에 신고자 없는 web 신고 1줄, 받는 화면은 열린 채다.
 - 닫힌 링크 화면은 `c-share-web-closed.png` 다.
+
+## PR K: 출시 권한 판, 출시 설정 판정, 출시 DB 꼴 확인 (2026-12-01, 브랜치 app/t9-release-config)
+
+출시용 서버, DB, R2, 실제 공급사는 아직 정하지 않았다. 아래는 로컬에서 출시 설정을 흉내 낸 확인이다(결정 K10, K32).
+시험 Postgres 는 `postgres:18.3-alpine`(PostgreSQL 18.3)이다.
+
+### D21 앞 문장, D24: `pnpm test:db`
+
+출시 권한 판은 0021 이다. PR 66 이 판 0020(`0020_web_report_by_reason.sql`)을 먼저 넣었고, main 을 받은 뒤 돌렸다.
+test-a 는 시험 컨테이너를 새로 띄운 빈 DB 에 판 1~21 을 처음부터 적용한다(「판 옮기기: 0 → 21」).
+출시 DB 꼴 `nuno_release_check` 는 역할(`setup.sql`)과 판만 적용하고 dev-grants 를 돌리지 않는다.
+DB 시험 수에는 `release-routes.db.test.ts` 다섯 건(개발 주소 넷 404 세 건, 시험 계정 로그인 권한 두 건)이 들어 있다.
+
+```
+$ node scripts/test-db.mjs
+판 옮기기: 0 → 21
+시험 장치 권한을 nuno_api 에 주었다(db/dev-grants.sql)
+DB 시험 1/2: 판을 옮긴 test-a
+ Test Files  24 passed (24)
+      Tests  239 passed (239)
+   Duration  11.89s (tests 91%, import 6%, transform 2%)
+DB 시험 2/2: 역할만 만든 test-b 에 test-a 덤프를 넣음(판 21), 판 옮기기 없이
+ Test Files  24 passed (24)
+      Tests  239 passed (239)
+   Duration  11.69s (tests 93%, import 6%)
+출시 DB 꼴 확인: 역할과 판만 적용한 새 DB, dev-grants 없이
+판 옮기기: 0 → 21
+출시 DB 꼴 nuno_release_check: nuno_api 로 기능 스위치 4줄을 읽음
+  권한 오류: SELECT * FROM nuno_dev_sign_in('release-check', '\x00'::bytea, now(), now())
+    ERROR:  42501: permission denied for function nuno_dev_sign_in
+  권한 오류: SELECT * FROM nuno_sign_in('dev', 'release-check', '\x00'::bytea, now(), now())
+    ERROR:  42501: dev 신원은 nuno_dev_sign_in 으로만 로그인한다
+  권한 오류: SELECT nuno_grant_test_gold(gen_random_uuid(), 1, now())
+    ERROR:  42501: permission denied for function nuno_grant_test_gold
+  권한 오류: SELECT nuno_dev_set_provider_mode(gen_random_uuid(), 'succeed', 0, false)
+    ERROR:  42501: permission denied for function nuno_dev_set_provider_mode
+  권한 오류: SELECT nuno_dev_add_fake_purchase(gen_random_uuid(), 'gold_10', 0, false, now())
+    ERROR:  42501: permission denied for function nuno_dev_add_fake_purchase
+  권한 오류: SELECT count(*) FROM dev_provider_modes
+    ERROR:  42501: permission denied for table dev_provider_modes
+  권한 오류: SELECT count(*) FROM dev_fake_purchases
+    ERROR:  42501: permission denied for table dev_fake_purchases
+```
+
+개발 DB 쪽은 `release-routes.db.test.ts` 「D24: 시험 계정 로그인 함수의 DB 권한」 두 건이 본다.
+dev-grants 를 돌린 test-a 에서 nuno_api 가 `nuno_dev_sign_in` 으로 'dev' 신원에 가입한다.
+같은 DB 에서도 `nuno_sign_in` 에 'dev' 를 넘기면 42501 이다.
+
+### 출시 DB 꼴 확인을 일부러 깨뜨려 본 확인
+
+`scripts/test-db.mjs` 를 잠시 고쳐 `nuno_release_check` 에도 dev-grants 를 돌렸다(DB 시험 두 번은 건너뜀). 확인 단계가 다섯 줄 모두 「새어 나감」 으로 잡고 종료 코드 1 로 멈췄다. 확인 뒤 파일을 되돌렸다. 시험 계정 로그인 두 줄을 목록에 더하기 전, 판 번호가 20 이던 때의 확인이다.
+
+```
+출시 DB 꼴 nuno_release_check: nuno_api 로 기능 스위치 4줄을 읽음
+  새어 나감: SELECT nuno_grant_test_gold(gen_random_uuid(), 1, now())
+    f
+  새어 나감: SELECT nuno_dev_set_provider_mode(gen_random_uuid(), 'succeed', 0, false)
+    ERROR:  23503: insert or update on table "dev_provider_modes" violates foreign key constraint "dev_provider_modes_user_id_fkey"
+  새어 나감: SELECT nuno_dev_add_fake_purchase(gen_random_uuid(), 'gold_10', 0, false, now())
+    ERROR:  23503: insert or update on table "dev_fake_purchases" violates foreign key constraint "dev_fake_purchases_user_id_fkey"
+  새어 나감: SELECT count(*) FROM dev_provider_modes
+    0
+  새어 나감: SELECT count(*) FROM dev_fake_purchases
+    0
+출시 DB 꼴에서 nuno_api 가 시험 장치를 썼다: SELECT nuno_grant_test_gold(gen_random_uuid(), 1, now()), SELECT nuno_dev_set_provider_mode(gen_random_uuid(), 'succeed', 0, false), SELECT nuno_dev_add_fake_purchase(gen_random_uuid(), 'gold_10', 0, false, now()), SELECT count(*) FROM dev_provider_modes, SELECT count(*) FROM dev_fake_purchases
+종료 코드 1
+```
+
+### D22: `NUNO_RELEASE=1` 로 API 와 worker 를 실제로 띄워 본 결과
+
+DB `nuno_release_run` 은 로컬 개발 Postgres(`pnpm db:local`)에 새로 만들고 역할과 판만 적용했다(dev-grants 없음). 공개 주소는 예약된 예시 도메인이다. 출시 권한 판 번호를 0021 로 옮기기 전에 띄워, 아래 `schemaVersion` 은 20 이다.
+
+```
+모든 명령의 공통 환경: NUNO_RELEASE=1, DATABASE_URL=nuno_api@로컬 nuno_release_run, NUNO_FILE_URL_SECRET=로컬 값, PORT=9105
+
+$ NUNO_DEV_ROUTES=1 NUNO_PUBLIC_API_URL=https://api.example.com node apps/api/src/composition/main.ts
+출시 설정(NUNO_RELEASE=1)으로 API 를 시작하지 않는다:
+- NUNO_DEV_ROUTES 가 있다. 출시 설정에서는 시험 계정 로그인, 시험 골드 지급, 가짜 공급사 선택, 가짜 구매 주소를 달지 않는다
+종료 코드 1
+
+$ NUNO_PUBLIC_API_URL=http://localhost:9105 node apps/api/src/composition/main.ts
+출시 설정(NUNO_RELEASE=1)으로 API 를 시작하지 않는다:
+- NUNO_PUBLIC_API_URL: 출시 API 주소가 https 가 아니다: http:
+- NUNO_PUBLIC_API_URL: 출시 API 주소가 공개 호스트 이름이 아니다: localhost
+종료 코드 1
+
+$ node apps/api/src/composition/worker.ts
+출시 설정(NUNO_RELEASE=1)으로 worker 를 시작하지 않는다:
+- worker 에 실제 생성 공급사 어댑터가 없다(가짜 공급사)
+- worker 에 실제 출력 검사 어댑터가 없다(가짜 검사)
+종료 코드 1
+
+$ NUNO_DEV_ROUTES=1 NUNO_FAKE_RESULT_IMAGE=apps/mobile/assets/twins/harin/base.jpg node apps/api/src/composition/worker.ts
+출시 설정(NUNO_RELEASE=1)으로 worker 를 시작하지 않는다:
+- NUNO_DEV_ROUTES 가 있다. 출시 설정에서는 시험 계정 로그인, 시험 골드 지급, 가짜 공급사 선택, 가짜 구매 주소를 달지 않는다
+- worker 에 실제 생성 공급사 어댑터가 없다(가짜 공급사)
+- worker 에 실제 출력 검사 어댑터가 없다(가짜 검사)
+- NUNO_FAKE_RESULT_IMAGE 가 있다. 가짜 공급사 결과 그림은 출시 설정에서 쓰지 않는다
+종료 코드 1
+
+$ NUNO_PUBLIC_API_URL=https://api.example.com node apps/api/src/composition/main.ts   (DB nuno_release_run: 역할과 판만, dev-grants 없음)
+API 서버: http://localhost:9105
+Apple 설정 환경 변수가 없어 /v1/auth/apple 은 503 을 낸다
+구매 목록 설정(REVENUECAT_SECRET_KEY)이 없어 구매 대조는 503 을 낸다
+웹훅 인증 값(REVENUECAT_WEBHOOK_AUTH)이 없어 웹훅은 503 을 낸다
+$ curl http://localhost:9105/v1/health
+{"ok":true,"schemaVersion":20}  → 200
+$ curl -X POST http://localhost:9105/v1/dev/login
+404 Not Found  → 404
+$ curl -X POST http://localhost:9105/v1/dev/gold
+404 Not Found  → 404
+$ curl -X POST http://localhost:9105/v1/dev/provider
+404 Not Found  → 404
+$ curl -X POST http://localhost:9105/v1/dev/fake-purchases
+404 Not Found  → 404
+```
+
+- 출시 설정 worker 는 실제 생성 공급사와 실제 출력 검사 어댑터가 없어 시작하지 않는다. 지금은 이것이 맞는 동작이다(결정 48).
+- 단위 시험 `composition/release-config.test.ts` 는 vitest 가 19건으로 센다(`releaseConfigErrors` 6건, `releaseApiUrlErrors` 13건). `pnpm verify:fast` 에서 돈다.
+- DB 시험 `composition/release-routes.db.test.ts` 는 5건이다(개발 주소 넷 404 세 건, 시험 계정 로그인 권한 두 건). `pnpm test:db` 에서 돈다.
+
+### 흔들린 e2e 고친 뒤 `pnpm exec playwright test e2e/fitting-menu.spec.ts --repeat-each 5`
+
+```
+✓   7 [chromium] › e2e/fitting-menu.spec.ts:274:1 › 만드는 중인 완성 룩이 있으면 「코디 메뉴」 의 「이대로 입히기」 는 무대 코디를 바꾸지 않고 알림만 띄운다 (2.0s)
+✓  14 [chromium] › e2e/fitting-menu.spec.ts:274:1 › 만드는 중인 완성 룩이 있으면 「코디 메뉴」 의 「이대로 입히기」 는 무대 코디를 바꾸지 않고 알림만 띄운다 (1.9s)
+✓  21 [chromium] › e2e/fitting-menu.spec.ts:274:1 › 만드는 중인 완성 룩이 있으면 「코디 메뉴」 의 「이대로 입히기」 는 무대 코디를 바꾸지 않고 알림만 띄운다 (1.9s)
+✓  28 [chromium] › e2e/fitting-menu.spec.ts:274:1 › 만드는 중인 완성 룩이 있으면 「코디 메뉴」 의 「이대로 입히기」 는 무대 코디를 바꾸지 않고 알림만 띄운다 (1.9s)
+✓  35 [chromium] › e2e/fitting-menu.spec.ts:274:1 › 만드는 중인 완성 룩이 있으면 「코디 메뉴」 의 「이대로 입히기」 는 무대 코디를 바꾸지 않고 알림만 띄운다 (1.9s)
+36 passed (1.1m)
+```
+
+판 번호를 0021 로 옮긴 뒤 다시 돌린 결과다. 다섯 번 모두 「만드는 중」 진행 막대를 거친 뒤 메뉴의 알림을 확인했다.
+
+### PR K 마지막 검사 (main 의 판 0020 을 받은 뒤)
+
+```
+$ pnpm verify:fast
+ Test Files  50 passed (50)
+      Tests  280 passed (280)
+$ pnpm test:db
+DB 시험 1/2, 2/2: 각각 Test Files 24 passed, Tests 239 passed. 출시 DB 꼴 시험 장치 7가지 모두 권한 오류
+$ pnpm e2e
+  112 passed (7.7m)
+```
