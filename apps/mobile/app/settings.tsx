@@ -1,4 +1,5 @@
 import { consentNeeded } from "@nuno/generation";
+import { shareLinksRowSub } from "@nuno/share";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -12,6 +13,7 @@ import {
 } from "../src/composition/account";
 import { businessRows, legalInfo, openLink, openMail } from "../src/composition/legal";
 import { loadBlocks } from "../src/composition/safety";
+import { loadMyShareLinks, openLinkCount } from "../src/composition/share";
 import { useAppToast } from "../src/ui/app-toast";
 import { ConfirmSheet } from "../src/ui/generate-sheets";
 import { useRestorePurchases } from "../src/ui/gold-charge";
@@ -22,7 +24,7 @@ const SUB = "#5F5C56";
 
 type RetentionLoad = { kind: "loading" } | { kind: "ready"; days: number } | { kind: "failed" };
 
-// 설정: 「개인정보와 안전」 의 완성 룩 만들기 동의, 사진 보관 안내, 차단 목록, 개인정보 처리방침,
+// 설정: 「개인정보와 안전」 의 완성 룩 만들기 동의, 사진 보관 안내, 내 공유 링크, 차단 목록, 개인정보 처리방침,
 // 「계정」 의 구매 내역 복원, 로그아웃, 계정 삭제, 「약관과 사업자 정보」 의 이용약관, 사업자 정보, 운영자 연락처.
 // 가입 전에는 「약관과 사업자 정보」 만 보인다. 값이 없는 약관 줄은 이름만 보이고 눌리지 않는다.
 // 「구매 내역 복원」 은 충전 스위치가 꺼져도 보인다. 이미 결제한 골드를 받는 길이다.
@@ -40,9 +42,11 @@ export default function SettingsScreen() {
   const { restore, busy: restoring } = useRestorePurchases();
 
   const [blockCount, setBlockCount] = useState<number | null>(null);
+  const [openLinks, setOpenLinks] = useState<number | null>(null);
   const reload = useCallback(() => {
     void loadAccount().then(setAccount);
     void loadBlocks().then((blocks) => setBlockCount(blocks ? blocks.length : null));
+    void loadMyShareLinks().then((links) => setOpenLinks(links ? openLinkCount(links) : null));
   }, []);
   useFocusEffect(reload);
   useEffect(() => onAccountChange(reload), [reload]);
@@ -115,6 +119,20 @@ export default function SettingsScreen() {
             </Pressable>
             <Pressable role="button" onPress={openRetention} style={[styles.row, styles.divider]}>
               <Text style={[styles.rowTitle, styles.rowText]}>사진 보관 안내</Text>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+            <Pressable
+              role="button"
+              aria-label="내 공유 링크"
+              onPress={() => router.push("/share-links")}
+              style={[styles.row, styles.divider]}
+            >
+              <View style={styles.rowText}>
+                <Text style={styles.rowTitle}>내 공유 링크</Text>
+                {openLinks === null ? null : (
+                  <Text style={styles.rowSub}>{shareLinksRowSub(openLinks)}</Text>
+                )}
+              </View>
               <Text style={styles.chevron}>›</Text>
             </Pressable>
             <Pressable

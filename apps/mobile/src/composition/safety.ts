@@ -45,3 +45,34 @@ export async function sendResultReport(
   if (!result.ok && result.status === 401) await forgetSession();
   return reportOutcomeOf(result.ok, result.ok ? null : result.error);
 }
+
+/** 앱 안 받는 화면의 「이 콘텐츠 신고하기」. 토큰이 가리키는 완성 룩을 신고한다 */
+export async function sendShareLinkReport(
+  linkToken: string,
+  draft: ReportDraft,
+): Promise<ReportOutcome> {
+  const token = await sessionToken();
+  if (!token) return "failed";
+  const result = await apiRequest(`/v1/share-links/${encodeURIComponent(linkToken)}/report`, {
+    method: "POST",
+    token,
+    body: reportPayload(draft),
+  });
+  if (!result.ok && result.status === 401) await forgetSession();
+  return reportOutcomeOf(result.ok, result.ok ? null : result.error);
+}
+
+/** 「이 사용자 차단」: 공유 링크 주인을 차단한다. 내 링크면 self 다 */
+export async function blockShareLinkOwner(
+  linkToken: string,
+): Promise<"blocked" | "self" | "failed"> {
+  const token = await sessionToken();
+  if (!token) return "failed";
+  const result = await apiRequest(`/v1/share-links/${encodeURIComponent(linkToken)}/block`, {
+    method: "POST",
+    token,
+  });
+  if (result.ok) return "blocked";
+  if (result.status === 401) await forgetSession();
+  return result.error === "self" ? "self" : "failed";
+}

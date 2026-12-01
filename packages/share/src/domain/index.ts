@@ -4,7 +4,12 @@ export {
   expiryLabel,
   SAVE_TO_SHARE_NOTE,
   SHARE_EXPIRY_DAYS,
+  SHARE_DEAD_BODY,
+  SHARE_DEAD_TITLE,
   SHARE_LINK_NOTE,
+  SHARE_LINKS_EMPTY_BODY,
+  SHARE_LINKS_EMPTY_TITLE,
+  SHARE_LINKS_NOTE,
   SHARE_NOTICE_ITEMS,
   SHARE_REJECTED_NOTE,
   SHARE_SIGNED_OUT_NOTE,
@@ -15,6 +20,10 @@ export {
   shareConfirmBody,
   shareCreateResult,
   shareDateLabel,
+  shareExpiryNotice,
+  shareLinksRowSub,
+  shareOpenCountLabel,
+  openShareLinkCount,
   shareRejectionOutcome,
 } from "./share-link";
 export type {

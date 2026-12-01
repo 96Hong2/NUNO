@@ -567,20 +567,26 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 - PR D: 웹의 `expo-clipboard` 는 `navigator.clipboard` 가 막혀도 `execCommand` 로 한 번 더 복사해, 권한 없는 컨텍스트에서도 복사 실패가 나지 않았다. 복사 실패 문구는 단위 시험 `share-link.test.ts` 로만 본다.
 - PR D: 「링크를 만들까요?」 시트는 와이어프레임처럼 두 버튼만 두고 머리의 ✕ 를 숨겼다. 바깥을 눌러도 시트만 닫힌다.
 - 웹 신고 기록(12/2, 기획자 판단): 판 17 은 같은 결과에 처리하지 않은 웹 신고가 있으면 사유가 달라도 새 행을 넣지 않아, 「기타」 뒤에 온 「아동 안전」 이 기록되지 않았다. 판 20 `0020_web_report_by_reason.sql` 이 `nuno_report_share_link` 를 다시 정의해 같은 결과, 같은 사유의 처리하지 않은 웹 신고가 있을 때만 행을 넣지 않는다. 시험은 `web-report.db.test.ts`(2032년 1월)다. PR C 가 판 19 로 먼저 머지되어 이 판을 20 으로 옮기고, PR C 시험 `share-page.db.test.ts` 의 「다른 사유로 다시 보내도 한 줄」 단언을 사유마다 한 줄로 고쳤다. 출시 권한 판은 0021 로 민다.
+- PR E: 「내 공유 링크」 목록 응답에 룩 제목이 없어 카드 제목은 앱이 룩북 「모든 룩」 에서 같은 룩 ID 의 제목을 찾아 쓴다. 카드 그림은 목록 응답의 원본 서명 주소다.
+- PR E: 앱 안 받는 화면 그림은 서버 사본(`/l/<토큰>/image.jpg`)이라 「AI 생성」 이 그림에 이미 들어 있다. 앱 배지를 겹치지 않고 그림 접근 이름을 「AI 생성 완성 룩 사진」 으로 했다.
+- PR E: 「이 사용자 차단」 은 와이어프레임처럼 신고 알림의 버튼으로 두고, 알림이 사라진 뒤에도 누를 수 있게 「이 콘텐츠 신고하기」 옆에도 둔다(신고했거나 이미 신고했을 때만). 확인 시트는 「이 사용자를 차단할까요?」, 「서로의 게시물이 보이지 않아요」, 「차단하기」 다. 서버가 주인 이름을 주지 않아 와이어프레임의 「하린님을」 자리를 「이 사용자를」 로 썼다. 차단하면 버튼이 「차단했어요」 로 바뀌고 알림 「차단했어요. 설정의 차단 목록에서 해제할 수 있어요」 를 띄운다. 내 링크면 「내 링크는 차단할 수 없어요」 다.
+- PR E: 앱 안 받는 화면은 로그인이 없으면 볼 수 없어 「이 링크는 볼 수 없어요」 를 보인다. 서버에 닿지 못하면 「룩을 불러오지 못했어요」 와 「다시 불러오기」 다. 닫힌 화면 버튼 「NUNO 둘러보기」 와 「NUNO 에서 나도 입어 보기」 는 홈으로 간다(결정 18).
+- PR E: 「링크 복사」 결과 알림은 「링크를 복사했어요」, 「링크를 복사하지 못했어요」, 「공유 중지」 실패는 「공유를 중지하지 못했어요. 잠시 후 다시 시도해 주세요」 다.
+- PR E: D2 연타 판정은 PR D 대로 바꿨다. 같은 틱 세 번 누르기 뒤, 앱이 보낸 요청 ID 로 API 를 두 번 더 불러 둘 다 200 `reused` 와 같은 주소인지 본다.
 
 ## DoD 판정
 
 | DoD | 판정 | 증거 |
 | --- | --- | --- |
 | D1 | 통과 (12/2, PR D) | `e2e/share-links.spec.ts` 「D1: 안내에서 「알겠어요」 를 누르면…」. 룩북 크게 보기에서 열어 「링크 만료일」 의 「7일」 이 `aria-checked=true`, 「1일」 「30일」 은 false, 「내 트윈에 대보기」, 「내 프로필로 가기」 글자와 스위치 0개, 콘솔 오류 0. 그림 `evidence/T9/d1-share-make.png` |
-| D2 | | |
-| D3 | 서버 몫 통과 (12/1, PR C). 「내 공유 링크」 카드 「조회 1회」 화면 몫은 PR E | `share-page.db.test.ts` 「D3: 사람이 연 HTML 한 번에 1 오르고…」, e2e `share-web.spec.ts` 「D5, D3: …」 의 조회 수와 목록 `openCount`, 띄운 서버 curl, 출력은 `evidence/T9/commands.md` |
+| D2 | 통과 (12/2, PR E) | `e2e/share-list.spec.ts` 「D2, D3: 「1일」 로 만든 링크는…」. 룩북 크게 보기에서 「1일」 로 「만들고 복사하기」 를 세 번 누름, 같은 요청 ID 로 API 를 두 번 더 불러 둘 다 200 `reused` 와 같은 주소, 그 룩 `share_links` 1행, 만료 − 생성 = 1일, 「설정」 「내 공유 링크」 카드 1장에 「M월 D일 생성, M월 D일 만료 예정」(DB 시각의 한국 날짜), 「조회 0회」, 콘솔 오류 0. 그림 `evidence/T9/e-share-links-d2.png` |
+| D3 | 통과 (12/2, PR E). 서버 몫은 12/1 PR C | 카드: `e2e/share-list.spec.ts` 「D2, D3: …」. 로그인 없는 브라우저로 받는 화면을 한 번 열면 `open_count` 1, 그림 주소와 미리보기 봇 User-Agent 로 HTML 을 열어도 1, 「내 공유 링크」 를 다시 열면 카드에 「조회 1회」, 줄 부제 「링크 1개 열려 있어요」. 그림 `evidence/T9/e-share-links-d3-opened.png`. 서버: `share-page.db.test.ts` 「D3: 사람이 연 HTML 한 번에 1 오르고…」, e2e `share-web.spec.ts` 「D5, D3: …」, 출력은 `evidence/T9/commands.md` |
 | D4 | 통과 (12/2, PR D) | `e2e/share-links.spec.ts` 「D4: 「7일」 로 「링크 만들기」 를…」. 시트 본문 끝 「7일 뒤 자동으로 만료돼요.」, 「취소」 뒤 같은 화면과 `share_links` 0행, 「만들고 복사하기」 세 번 누르기 뒤 알림 「링크를 복사했어요. 7일 뒤 만료돼요」, 클립보드가 `<API 주소>/l/<토큰>`, 그 룩 링크 1행, 만료가 만든 시각 + 7일. 그림 `evidence/T9/d4-share-confirm.png`, `d4-share-copied.png` |
 | D5 | 통과 (12/1, PR C) | e2e `share-web.spec.ts` 「D5, D3: 로그인 없는 브라우저로…」(그림 왼쪽 위 화소 차이 포함), 스크린숏 `evidence/T9/c-share-web-page.png`, `share-page.db.test.ts` 「D5: …」 두 건 |
-| D6 | | |
+| D6 | 통과 (12/2, PR E) | `e2e/share-list.spec.ts` 「D6: 「공유 중지」 를 누르면…」. 확인 시트(dialog) 0개, 알림 「공유를 중지했어요」, 카드 「공유 종료」 배지와 「M월 D일 생성, 공유 종료된 링크」, 두 버튼 사라짐, 카드 불투명도 0.5, `revoke_reason` `owner`, 로그인 없는 브라우저로 같은 주소 404 와 「이 링크는 볼 수 없어요」, 앱 안 `/l/<토큰>` 도 같은 글자, 「설정」 줄 부제 「링크 0개 열려 있어요」. 그림 `evidence/T9/e-share-links-d6-revoked.png`, `e-share-links-d6-dead-web.png` |
 | D7 | 통과 (12/1, PR C). DB 몫은 12/1 PR A | `share-page.db.test.ts` 「다섯 닫힘에서 받는 화면과 그림 주소」 여섯 시험(HTML, 그림, JSON 세 주소), `share.db.test.ts` 일곱 시험, e2e `share-web.spec.ts` 「D7, D20: …」, 스크린숏 `evidence/T9/c-share-web-closed.png`, 출력은 `evidence/T9/commands.md` |
 | D8 | 통과 (12/1, PR C). DB 몫은 12/1 PR A | `share-page.db.test.ts` 「D8: 토큰 끝 글자를 바꾸거나…」, 「D8: HTML 과 JSON 에 누끼 주소…」, `share.db.test.ts` D8 두 건, 띄운 서버 HTML 문자열 검사, 출력은 `evidence/T9/commands.md` |
-| D9 | | |
+| D9 | 통과 (12/2, PR E) | `e2e/share-list.spec.ts` 「D9: 로그인한 Expo 웹에서 남의 공유 링크 경로를 열면…」. 다른 계정 링크를 `/l/<토큰>` 으로 열어 제목, 「M월 D일에 링크가 만료돼요」, 「아우터」, 사본 그림(`/l/<토큰>/image.jpg`) 확인, 「기타」 로 신고하면 알림 「신고를 보냈어요. 사람이 확인해요」 와 그 안의 「이 사용자 차단」, `reports` 1행(`other`, `app`), 링크는 열린 채, 다시 열어 신고하면 「이미 신고한 게시물이에요」 와 행 1개 그대로. 끝에 차단하면 「차단했어요」, 다시 열면 「이 링크는 볼 수 없어요」. 그림 `evidence/T9/e-shared-look-d9.png`, `e-shared-look-d9-reported.png`, `e-shared-look-d9-already.png` |
 | D10 | 통과 (12/1, PR G, 웹) | `e2e/twin-edit.spec.ts` 「D10, D12: …」, `evidence/T9/D10-twin-cell-after-coordi.png` |
 | D11 | 통과 (12/1, PR G, 웹). 「체형」 은 체형 편집 화면이 열리는 데까지(결정 36). 체형 편집 안 동작은 PR H | `e2e/twin-edit.spec.ts` 「D11, D32: …」 |
 | D12 | 통과 (12/1, PR G, 웹) | `e2e/twin-edit.spec.ts` 「D10, D12: …」, `evidence/T9/D10-twin-cell-after-coordi.png` |

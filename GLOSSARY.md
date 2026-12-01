@@ -268,6 +268,7 @@
 | 공유 사본 | `copy_r2_key`, `share_copy_trash`, `sweepShareCopyTrash` | 링크마다 서버가 만드는 표시 붙은 그림. 링크 행이 지워지면 키를 표에 남기고 예약 단계가 사본을 지운다 |
 | 공유 중지 까닭 | `revokeReason`, `revoke_reason` | 링크가 닫힌 까닭. 「공유 중지」 를 누른 주인 `owner`, 바로 숨기는 신고 `report`, 계정 삭제 신청 `deletion`. 계정 정지와 만료는 까닭을 적지 않고 받는 화면을 열 때 닫힌 것으로 본다 |
 | 받는 화면 | `publicShareRoutes`, `sharePage`, `/l/<토큰>` | 링크를 받은 사람이 로그인 없이 여는 룩 화면. 「AI 생성」 그림, 만료일, 입은 옷, 「NUNO 에서 나도 입어 보기」, 「이 콘텐츠 신고하기」 |
+| 앱 안 받는 화면 | `l/[token]`, `loadSharedLook` | 로그인한 앱에서 공유 링크 경로를 열면 뜨는 받는 화면. 웹 받는 화면 구성에 신고 뒤 「이 사용자 차단」 이 더해지고, 차단하면 「차단했어요」 로 바뀐다. 닫힌 링크는 「이 링크는 볼 수 없어요」 와 「NUNO 둘러보기」 다 |
 | 「이 링크는 볼 수 없어요」 | `deadPage` | 닫혔거나 없는 링크를 열면 뜨는 받는 화면(404). 닫힌 까닭은 보이지 않는다 |
 | 닫힌 링크 사본 지우기 | `sweepShareCopies`, `copy_deleted_at` | 중지, 신고, 삭제 신청, 만료, 주인 정지로 닫힌 링크의 사본을 예약 단계가 지운다 |
 | 「차단 목록」 | `blocks`, `loadBlocks` | 「설정」 의 「개인정보와 안전」 줄과 화면. 줄 오른쪽에 「N명」, 화면에는 차단한 사람 이름과 「차단 해제」. 비면 「차단한 사람이 없어요」 |
@@ -295,7 +296,9 @@
 | 「링크 만료일」 | `ShareExpiryDays`, `expiresInDays` | 「공유 링크 만들기」 의 칸 「1일」, 「7일」, 「30일」. 기본은 「7일」 이다 |
 | 「링크를 만들기 전에 꼭 알아 두세요」 | `share/notice`, `share_notice`, `SHARE_NOTICE_ITEMS` | 공유 전 안내. 이 기기에서 처음 「공유 링크 만들기」 를 누를 때 한 번 연다. 여는 순간 기기 표 `share_notice` 에 본 시각을 적고, 「알겠어요」 는 「공유 링크 만들기」 화면으로 바꿔 간다 |
 | 「링크를 만들까요?」 | `ShareConfirmSheet`, `clientRequestId` | 「링크 만들기」 를 누르면 뜨는 시트. 「만들고 복사하기」 는 링크를 만들어 주소를 복사하고 「링크를 복사했어요. N일 뒤 만료돼요」 를 띄운다. 「취소」 는 시트만 닫는다. 시트를 열 때 만든 요청 ID 를 닫힐 때까지 다시 보낸다 |
-| 「공유 중지」, 「공유 종료」 | `revokeShareLink` | 공유 링크를 바로 닫는다. 카드에 「공유 종료」 배지가 붙는다 |
+| 「내 공유 링크」 | `share-links`, `loadMyShareLinks`, `MyShareLink` | 「설정」 「개인정보와 안전」 의 줄과 화면. 줄 부제는 「링크 N개 열려 있어요」 다. 카드마다 룩 그림, 제목, 「M월 D일 생성, M월 D일 만료 예정」, 「조회 N회」, 「링크 복사」, 「공유 중지」 가 있다 |
+| 「공유 중지」, 「공유 종료」 | `revokeShareLink`, `revokeMyShareLink` | 공유 링크를 확인 시트 없이 바로 닫는다. 카드가 흐려지고 「공유 종료」 배지와 「M월 D일 생성, 공유 종료된 링크」 가 보이며 알림 「공유를 중지했어요」 가 뜬다 |
+| 「만료됨」 | `ShareCardState` `expired` | 만료일이 지난 「내 공유 링크」 카드의 배지. 「링크 복사」 와 「공유 중지」 는 숨긴다 |
 | 기능 스위치 | `featureSwitch` | 서버에서 기능을 켜고 끈다. 「이대로 입히기」 `generate_look`, 골드 충전 `charge_gold`, 공유 링크 만들기 `create_share_link`, 공유 링크 열람 `view_share_link` 넷이다 |
 | 운영 명령 | `ops switch` | 운영자가 관리 계정으로 기능 스위치를 바꾸는 명령. 바꾼 기록은 `moderation_events` 에 남는다 |
 | 사용 이벤트 | `UsageEvent`, `recordUsage`, 기기 `device_events`, 서버 `events` | 화면에 보이지 않는 사용 기록 여덟. 기기 표에 먼저 적고 세션이 있을 때 `POST /v1/events` 로 올린다. 가입 전에는 서버로 보내지 않는다 |
