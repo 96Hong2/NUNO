@@ -20,6 +20,7 @@
     "@nuno/usage": "workspace:*",
     "@nuno/wardrobe": "workspace:*",
     "@react-native-community/datetimepicker": "9.2.1",
+    "@shopify/react-native-skia": "2.14.0",
     "expo": "~58.0.26",
     "expo-asset": "~58.0.21",
     "expo-constants": "~58.0.16",

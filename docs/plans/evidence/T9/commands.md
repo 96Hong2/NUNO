@@ -71,3 +71,24 @@ pnpm exec vitest run -c vitest.db.config.ts --reporter=verbose apps/api/src/shar
 - `nuno_create_share_link` 의 결과 행 `FOR SHARE OF g` 를 빼고 `pnpm test:db` 를 돌렸다.
 - 「신고가 결과를 숨기는 중에 만든 링크는…」 과 「링크를 만드는 중에 들어온 바로 숨기는 신고는…」 두 시험이 실패했다(2 failed, 202 passed).
 - 잠금을 되돌린 뒤 test-a, test-b 모두 204건 통과했다.
+
+## PR G: Skia 트윈 그림, 「트윈」 칸, 「트윈 꾸미기」 (2026-12-01, 브랜치 app/t9-twin-edit)
+
+포트 환경: `COMPOSE_PROJECT_NAME=nuno-t9g NUNO_DB_PORT=55991 NUNO_TEST_DB_PORT=55992 NUNO_TEST_RESTORE_PORT=55993 NUNO_E2E_API_PORT=8987 NUNO_E2E_PORT=8597`
+
+1. `pnpm verify:fast`: 타입 검사 14개, 린트, 경계 검사(536모듈), 패키지 모양, 단위 시험 42파일 231건, 룰 색인 모두 통과.
+2. `pnpm e2e`: 89건 통과(6.4분). 새 파일 `e2e/twin-edit.spec.ts` 4건이 포함된 숫자다.
+3. 화면 증거(390x844): `D10-twin-cell-after-coordi.png`, `D11-twin-body-open.png`, `twin-edit-face-width-5.png`, `twin-edit-compare.png`, `twin-edit-leave-sheet.png`, `twin-edit-base-locked.png`, `twin-cell-saved-eye-2.png`.
+
+### canvaskit.wasm 이 없을 때 웹 서버가 뜨지 않는지 확인
+
+`node_modules/canvaskit-wasm/bin/full/canvaskit.wasm` 을 잠시 다른 이름으로 옮기고 `pnpm web` 을 돌렸다.
+
+```
+$ node apps/mobile/scripts/copy-canvaskit.mjs && pnpm --filter mobile exec expo start --port 8090
+canvaskit.wasm 을 찾지 못했다. pnpm install 을 다시 돌린다. (Cannot find module '.../node_modules/canvaskit-wasm/bin/full/canvaskit.wasm')
+[ELIFECYCLE] Command failed with exit code 1.
+```
+
+복사 단계가 1 로 끝나 Expo 웹 서버가 뜨지 않았다. 파일을 되돌린 뒤 같은 명령은 복사하고 서버를 띄웠다.
+`playwright.config.ts` 의 웹 서버 명령도 같은 `&&` 줄이다.

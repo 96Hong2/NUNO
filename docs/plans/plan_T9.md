@@ -499,6 +499,11 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 - PR A: 열기 판정은 `nuno_view_share_link(토큰, 보는 사람, 셀지, 시각)` 이다. 보는 사람이 주인을 차단했으면 닫힌다(결정 19).
 - PR A: 토큰 신고는 DB 함수 `nuno_report_share_link` 하나가 앱 신고와 웹 신고를 함께 받는다. 받는 화면이 열리는 링크만 받는다. `nuno_block` 은 차단 시각 `p_now` 를 더 받는다.
 - PR A: 만료일이 1, 7, 30 이 아니면 `invalid_expiry` 다.
+- PR G: 「처음과 비교」 는 누를 때마다 저장한 모습과 고친 모습을 오가는 버튼이다. 와이어프레임은 누르고 있는 동안만 비교한다. 화면 읽기 도구와 e2e 가 상태(`aria-pressed`)를 읽게 하려고 바꿨다.
+- PR G: 「트윈 꾸미기」 에는 결정 36 의 「되돌리기」, 「기본값으로」, 「처음과 비교」, 「저장」 만 두었다. 와이어프레임의 「다시 하기」, 「처음으로」, 「랜덤」, 「얼굴」, 「전신」 전환, 확대 버튼은 두지 않았다.
+- PR G: 체형 편집 `twin/body` 는 머리 줄 「<트윈 이름> 체형」, 트윈 그림, 안내 글만 두었다. 칩, 「어깨 폭」, 「직접 늘려 맞추기」, 「저장」 은 PR H 에서 더한다.
+- PR G: 「트윈」 칸 이름표는 이름만 보인다. 키 글자는 PR M(`heightCm`), 이름 바꾸기는 1차 출시 범위 밖이다.
+- PR G: `TwinFigure` 는 `warpMesh` 로 그리고, `warpPose` 로 옮긴 몸 점을 `onPose` 로 넘긴다. 「코디」 무대가 PR H 에서 이 점으로 옷 자리를 잡는다.
 
 ## DoD 판정
 
@@ -513,9 +518,9 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | D7 | DB 몫 통과 (12/1, PR A). HTML, 그림 주소 몫은 PR C | `share.db.test.ts` 「받는 화면 열기 판정과 다섯 닫힘」 일곱 시험, 출력은 `evidence/T9/commands.md` |
 | D8 | DB 몫 통과 (12/1, PR A). 주소 응답 몫은 PR C | `share.db.test.ts` 「D8: 토큰 끝 글자를 바꾸거나…」, 「D8: 받는 화면 응답에는 입은 옷의 이름과 분류만…」, 출력은 `evidence/T9/commands.md` |
 | D9 | | |
-| D10 | | |
-| D11 | | |
-| D12 | | |
+| D10 | 통과 (12/1, PR G, 웹) | `e2e/twin-edit.spec.ts` 「D10, D12: …」, `evidence/T9/D10-twin-cell-after-coordi.png` |
+| D11 | 통과 (12/1, PR G, 웹). 「체형」 은 체형 편집 화면이 열리는 데까지(결정 36). 체형 편집 안 동작은 PR H | `e2e/twin-edit.spec.ts` 「D11, D32: …」 |
+| D12 | 통과 (12/1, PR G, 웹) | `e2e/twin-edit.spec.ts` 「D10, D12: …」, `evidence/T9/D10-twin-cell-after-coordi.png` |
 | D13 | | |
 | D14 | | |
 | D15 | | |
@@ -535,4 +540,4 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | D29 | | |
 | D30 | | |
 | D31 | | |
-| D32 | | |
+| D32 | 「트윈」 칸, 「트윈 꾸미기」 몫 통과 (12/1, PR G). 「트윈 바꾸기」 시트와 「피팅룸 + 메뉴」 몫은 PR I. 「내 트윈」 시트는 만들지 않는다(결정 47) | `e2e/twin-edit.spec.ts` 「D11, D32: …」 |

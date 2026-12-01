@@ -69,8 +69,111 @@ export function TagIcon({ color, testID }: LineIconProps) {
   );
 }
 
+/** 「트윈」 칸 「얼굴형」 의 달걀꼴 얼굴 */
+export function FaceShapeIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={styles.box} aria-hidden>
+      <View style={[styles.faceOval, { borderColor: color }]} />
+    </View>
+  );
+}
+
+/** 「트윈」 칸 「눈」 의 눈 */
+export function EyeIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={styles.box} aria-hidden>
+      <View style={[styles.eyeLid, { borderColor: color }]} />
+      <View style={[styles.eyePupil, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
+/** 「트윈」 칸 「체형」 의 몸통 */
+export function BodyIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={styles.box} aria-hidden>
+      <View style={[styles.bodyHead, { borderColor: color }]} />
+      <View style={[styles.bodyTorso, { borderColor: color }]} />
+    </View>
+  );
+}
+
+/** 「트윈 꾸미기」 머리 줄 「되돌리기」 의 왼쪽으로 꺾인 화살표 */
+export function UndoIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={styles.box} aria-hidden>
+      <View style={[styles.undoArc, { borderColor: color }]} />
+      <View style={[styles.undoHead, { borderColor: color }]} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   box: { width: SIZE, height: SIZE },
+  faceOval: {
+    position: "absolute",
+    left: 6,
+    top: 3,
+    width: 12,
+    height: 18,
+    borderWidth: STROKE,
+    borderTopLeftRadius: 6,
+    borderTopRightRadius: 6,
+    borderBottomLeftRadius: 7,
+    borderBottomRightRadius: 7,
+  },
+  eyeLid: {
+    position: "absolute",
+    left: 3,
+    top: 7,
+    width: 18,
+    height: 10,
+    borderWidth: STROKE,
+    borderRadius: 9,
+  },
+  eyePupil: { position: "absolute", left: 10, top: 10, width: 4, height: 4, borderRadius: 2 },
+  bodyHead: {
+    position: "absolute",
+    left: 9,
+    top: 2,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    borderWidth: STROKE,
+  },
+  bodyTorso: {
+    position: "absolute",
+    left: 6,
+    top: 9.5,
+    width: 12,
+    height: 12.5,
+    borderWidth: STROKE,
+    borderTopLeftRadius: 4,
+    borderTopRightRadius: 4,
+    borderBottomLeftRadius: 2,
+    borderBottomRightRadius: 2,
+  },
+  undoArc: {
+    position: "absolute",
+    left: 6,
+    top: 7,
+    width: 13,
+    height: 11,
+    borderWidth: STROKE,
+    borderLeftWidth: 0,
+    borderTopRightRadius: 6,
+    borderBottomRightRadius: 6,
+  },
+  undoHead: {
+    position: "absolute",
+    left: 4,
+    top: 4.5,
+    width: 6,
+    height: 6,
+    borderLeftWidth: STROKE,
+    borderBottomWidth: STROKE,
+    transform: [{ rotate: "45deg" }],
+  },
   bellDome: {
     position: "absolute",
     left: 6,

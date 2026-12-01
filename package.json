@@ -23,7 +23,7 @@
     "verify:fast": "pnpm typecheck && pnpm lint && pnpm depcruise && pnpm check:packages && pnpm test && pnpm check:rules",
     "verify": "pnpm verify:fast && pnpm test:db && pnpm e2e",
     "new:context": "node scripts/new-context.mjs",
-    "web": "pnpm --filter mobile exec expo start --port 8090",
+    "web": "node apps/mobile/scripts/copy-canvaskit.mjs && pnpm --filter mobile exec expo start --port 8090",
     "e2e": "playwright test",
     "test:db": "node scripts/test-db.mjs",
     "db:local": "node scripts/test-db.mjs --local",

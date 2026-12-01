@@ -2,10 +2,14 @@ import { finishOnboarding } from "@nuno/profile";
 import {
   chooseTwin,
   currentTwin,
+  currentTwinParams,
   DEFAULT_PRESET_TWIN,
   readTwinChoice,
+  saveTwinParams,
   type PresetTwinKey,
+  type TwinParams,
 } from "@nuno/twin";
+import { systemClock } from "../adapters/system-clock";
 import { getDeviceDb } from "./device-db";
 import { recordUsage } from "./usage";
 
@@ -53,4 +57,17 @@ export async function switchTwin(key: PresetTwinKey): Promise<void> {
 export async function loadCurrentTwin(): Promise<PresetTwinKey> {
   const { db } = await getDeviceDb();
   return currentTwin(db);
+}
+
+/** 「트윈」 칸과 「트윈 꾸미기」 가 그릴 막대 값. 저장한 판이 없으면 프리셋 처음 값이다. */
+export async function loadTwinParams(key: PresetTwinKey): Promise<TwinParams> {
+  const { db } = await getDeviceDb();
+  return currentTwinParams(db, key);
+}
+
+/** 「트윈 꾸미기」 의 「저장」. 그 프리셋의 막대 값을 새 판으로 더한다. */
+export async function saveTwinLook(key: PresetTwinKey, params: TwinParams): Promise<void> {
+  const { db } = await getDeviceDb();
+  await saveTwinParams(db, key, params, systemClock.now().toISOString());
+  twinChanged();
 }

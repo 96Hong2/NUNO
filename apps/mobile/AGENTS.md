@@ -27,6 +27,8 @@ Expo SDK 58 과 Expo Router 앱이다. 워크스페이스 필터 이름은 `mobi
 ## 웹 확인
 
 - `pnpm web` 이 http://localhost:8090 에 Metro 웹 서버를 띄운다. 브라우저는 저절로 열리지 않는다.
+- `pnpm web` 과 `pnpm e2e` 는 먼저 `scripts/copy-canvaskit.mjs` 로 Skia 웹의 `canvaskit.wasm` 을 `public` 에 복사한다.
+- 트윈 그림은 wasm 을 받은 뒤 그린다. e2e 는 testID 끝의 `-ready` 를 기다린 뒤 화면을 찍는다.
 - Claude 브라우저 창은 `.claude/launch.json` 의 `mobile-web` 으로 연다. 기기 DB(OPFS)는 localhost 에서만 저장된다.
 - 같은 DB 를 탭 둘이 열면 잠긴다. 「저장소 보기」 는 탭 하나에서만 본다.
 - `pnpm e2e` 는 8091(`NUNO_E2E_PORT`)에 이 체크아웃의 서버를 따로 띄운다. 떠 있는 서버를 다시 쓰지 않는다.

@@ -42,7 +42,8 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `pnpm --filter mobile exec expo start --port ${PORT}`,
+      // Skia 웹의 canvaskit.wasm 을 먼저 복사한다. 원본이 없으면 웹 서버가 뜨지 않는다.
+      command: `node apps/mobile/scripts/copy-canvaskit.mjs && pnpm --filter mobile exec expo start --port ${PORT}`,
       url: WEB_URL,
       env: { EXPO_PUBLIC_API_URL: API_URL },
       timeout: 180_000,
