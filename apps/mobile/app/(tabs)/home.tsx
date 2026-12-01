@@ -308,7 +308,6 @@ export default function HomeScreen() {
                   </View>
                 ),
           headerTitleAlign: "left",
-          headerTitleStyle: styles.wordmark,
           headerTitleContainerStyle: styles.wordmarkBox,
           headerStyle: StyleSheet.flatten([styles.header, { height: HEADER_HEIGHT + insets.top }]),
           headerShadowVisible: false,
