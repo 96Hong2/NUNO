@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeImageCheck } from "../adapters/fake-image-check.ts";
 import { createFakeProvider } from "../adapters/fake-provider.ts";
 import { createLocalResultStore, type LocalResultStore } from "../adapters/local-result-store.ts";
+import { seedPresetTwins } from "../composition/seed-preset-twins.ts";
 import { createMemoryOperatorAlert } from "../adapters/operator-alert.ts";
 import { openPostgres } from "../adapters/postgres.ts";
 import { CONSENT_KIND, CONSENT_TEXT_VERSION } from "../account/consent.ts";
@@ -48,6 +49,7 @@ async function switchOn(key: string): Promise<boolean> {
 beforeAll(async () => {
   resultDir = await mkdtemp(join(tmpdir(), "nuno-report-"));
   store = createLocalResultStore({ dir: resultDir, secret: SECRET, publicUrl: "http://api.test" });
+  await seedPresetTwins(store);
   await setSwitch("generate_look", true);
   await admin.query(
     `INSERT INTO provider_configs

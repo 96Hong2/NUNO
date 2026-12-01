@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeImageCheck } from "../adapters/fake-image-check.ts";
 import { createFakeProvider } from "../adapters/fake-provider.ts";
 import { createLocalResultStore, type LocalResultStore } from "../adapters/local-result-store.ts";
+import { seedPresetTwins } from "../composition/seed-preset-twins.ts";
 import { openPostgres } from "../adapters/postgres.ts";
 import { CONSENT_KIND, CONSENT_TEXT_VERSION } from "../account/consent.ts";
 import { createApp, MAX_BODY_BYTES } from "../app.ts";
@@ -35,6 +36,7 @@ let store: LocalResultStore;
 beforeAll(async () => {
   resultDir = await mkdtemp(join(tmpdir(), "nuno-upload-"));
   store = createLocalResultStore({ dir: resultDir, secret: "db-test", publicUrl: "http://api.test" });
+  await seedPresetTwins(store);
   await setSwitch(true);
   await admin.query(
     `INSERT INTO provider_configs
