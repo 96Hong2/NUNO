@@ -1,0 +1,248 @@
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  searchDevice,
+  wearSearchOutfit,
+  wearSearchSample,
+  type SearchOutfitHit,
+  type SearchProductHit,
+  type SearchResult,
+} from "../src/composition/search";
+import { BackIcon, SearchIcon } from "../src/ui/line-icon";
+import { SAMPLE_GARMENT_IMAGES } from "../src/ui/sample-assets";
+
+const INK = "#151314";
+const SUB = "#5F5C56";
+const LINE = "#E7E6E3";
+const CARD = "#F2F1EF";
+const PAPER = "#FCFBFA";
+
+type Tab = "outfits" | "products";
+
+const OUTFIT_KIND: Record<SearchOutfitHit["kind"], string> = {
+  saved: "내 코디",
+  look: "저장한 룩",
+  recommended: "추천 코디",
+};
+
+const PRODUCT_SUBLINE = (hit: SearchProductHit) =>
+  hit.kind === "sample" ? "기본 제공 옷" : hit.closet === "mine" ? "내 옷" : "담은 옷";
+
+// 「검색」: 피팅룸 「옷장」 머리 줄의 돋보기로 연다. 1차 출시는 기기에 있는 「내 코디」, 저장한 룩, 추천 코디와
+// 옷장 옷, 기본 제공 옷만 찾는다. 「검색」 버튼이나 자판의 완료로 찾고, 결과는 「코디 N」, 「상품 N」 두 탭이다.
+export default function SearchScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const [text, setText] = useState("");
+  const [searched, setSearched] = useState<{ query: string; result: SearchResult } | null>(null);
+  const [tab, setTab] = useState<Tab>("outfits");
+
+  const close = () => (router.canGoBack() ? router.back() : router.replace("/fitting/closet"));
+
+  const run = async () => {
+    const query = text.trim();
+    if (query === "") return;
+    const result = await searchDevice(query);
+    setSearched({ query, result });
+    setTab(result.outfits.length === 0 && result.products.length > 0 ? "products" : "outfits");
+  };
+
+  const toCoordi = () => {
+    if (router.canDismiss()) router.dismissAll();
+    router.navigate("/fitting/coordi");
+  };
+
+  const openOutfit = (hit: SearchOutfitHit) => {
+    if (hit.kind === "look") router.push("/lookbook/all");
+    else void wearSearchOutfit(hit.outfit).then(toCoordi);
+  };
+
+  const openProduct = (hit: SearchProductHit) => {
+    if (hit.kind === "closet") router.push(`/garment/${hit.id}`);
+    else void wearSearchSample(hit.sampleKey).then(toCoordi);
+  };
+
+  const outfits = searched?.result.outfits ?? [];
+  const products = searched?.result.products ?? [];
+  const shownCount = tab === "outfits" ? outfits.length : products.length;
+
+  return (
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <Text role="heading" aria-level={1} style={styles.hiddenHeading}>
+        검색
+      </Text>
+      <View style={styles.header}>
+        <Pressable role="button" aria-label="뒤로" onPress={close} style={styles.back}>
+          <BackIcon color={INK} />
+        </Pressable>
+        <View style={styles.field}>
+          <SearchIcon color={SUB} />
+          <TextInput
+            aria-label="검색어"
+            value={text}
+            onChangeText={setText}
+            onSubmitEditing={() => void run()}
+            placeholder="숏패딩 코디, 롱코트"
+            placeholderTextColor="#A8A59F"
+            returnKeyType="search"
+            autoFocus
+            style={styles.input}
+          />
+        </View>
+        <Pressable role="button" onPress={() => void run()} style={styles.go}>
+          <Text style={styles.goLabel}>검색</Text>
+        </Pressable>
+      </View>
+
+      {searched ? (
+        <>
+          <View role="tablist" aria-label="검색 결과" style={styles.tabs}>
+            {(
+              [
+                ["outfits", `코디 ${outfits.length}`],
+                ["products", `상품 ${products.length}`],
+              ] as const
+            ).map(([key, label]) => {
+              const on = key === tab;
+              return (
+                <Pressable
+                  key={key}
+                  role="tab"
+                  aria-selected={on}
+                  onPress={() => setTab(key)}
+                  style={StyleSheet.flatten([styles.tab, on && styles.tabOn])}
+                >
+                  <Text style={[styles.tabLabel, on && styles.tabLabelOn]}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <ScrollView contentContainerStyle={styles.body}>
+            {shownCount === 0 ? (
+              <Text style={styles.none}>「{searched.query}」 결과가 없어요.</Text>
+            ) : tab === "outfits" ? (
+              outfits.map((hit) => (
+                <Pressable
+                  key={hit.key}
+                  role="button"
+                  aria-label={`${OUTFIT_KIND[hit.kind]} ${hit.name}`}
+                  onPress={() => openOutfit(hit)}
+                  style={styles.row}
+                >
+                  <Text style={styles.rowKind}>{OUTFIT_KIND[hit.kind]}</Text>
+                  <Text style={styles.rowName} numberOfLines={1}>
+                    {hit.name}
+                  </Text>
+                </Pressable>
+              ))
+            ) : (
+              <View style={styles.grid}>
+                {products.map((hit) => (
+                  <View key={hit.key} style={styles.cell}>
+                    <Pressable role="button" aria-label={hit.name} onPress={() => openProduct(hit)}>
+                      <View style={styles.photo}>
+                        <Image
+                          source={
+                            hit.kind === "closet"
+                              ? { uri: hit.thumbUri }
+                              : SAMPLE_GARMENT_IMAGES[hit.sampleKey]
+                          }
+                          resizeMode="contain"
+                          style={styles.image}
+                        />
+                      </View>
+                      <Text style={styles.name} numberOfLines={2}>
+                        {hit.name}
+                      </Text>
+                      <Text style={styles.subline}>{PRODUCT_SUBLINE(hit)}</Text>
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            )}
+          </ScrollView>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: PAPER },
+  hiddenHeading: { position: "absolute", width: 1, height: 1, opacity: 0, overflow: "hidden" },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 6,
+    paddingLeft: 4,
+    paddingRight: 12,
+  },
+  back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  field: {
+    flex: 1,
+    minWidth: 0,
+    height: 42,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: CARD,
+  },
+  input: { flex: 1, minWidth: 0, height: 42, fontSize: 15, color: INK },
+  go: { height: 42, paddingLeft: 10, paddingRight: 4, justifyContent: "center" },
+  goLabel: { fontSize: 15, fontWeight: "700", color: INK },
+  tabs: {
+    flexDirection: "row",
+    borderBottomWidth: 1,
+    borderBottomColor: LINE,
+    paddingHorizontal: 4,
+  },
+  tab: {
+    flex: 1,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: -1,
+    borderBottomWidth: 2,
+    borderBottomColor: "transparent",
+  },
+  tabOn: { borderBottomColor: INK },
+  tabLabel: { fontSize: 14, fontWeight: "600", color: SUB },
+  tabLabelOn: { fontWeight: "700", color: INK },
+  body: { paddingBottom: 40 },
+  none: { marginTop: 16, marginHorizontal: 16, fontSize: 14, lineHeight: 21, color: INK },
+  row: {
+    minHeight: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: LINE,
+  },
+  rowKind: { width: 60, fontSize: 12, color: SUB },
+  rowName: { flex: 1, fontSize: 15, color: INK },
+  grid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    paddingTop: 12,
+    paddingHorizontal: 10,
+    rowGap: 18,
+  },
+  cell: { width: "50%", paddingHorizontal: 6 },
+  photo: {
+    aspectRatio: 3 / 4,
+    borderRadius: 12,
+    backgroundColor: CARD,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  image: { width: "76%", height: "76%" },
+  name: { marginTop: 6, fontSize: 13, lineHeight: 18, fontWeight: "600", color: INK },
+  subline: { marginTop: 2, fontSize: 12, color: SUB },
+});

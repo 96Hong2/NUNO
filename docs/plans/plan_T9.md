@@ -531,8 +531,8 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | D25 | | |
 | D26 | | |
 | D27 | | |
-| D28 | | |
+| D28 | 통과 (12/2, PR J) | `e2e/search-similar.spec.ts` 「D28: 옷 상세 「유사 상품 비교」…」. 옷 추가 화면으로 넣은 상의, 블랙 「검정 니트 A」, 「검정 니트 B」 에서 A 의 「유사 상품」 시트에 B 가 「내 옷」 카드로 보임. 그림 `evidence/T9/d28-similar-sheet.jpg`. 점수 규칙은 `garment-search.test.ts` |
 | D29 | | |
 | D30 | | |
-| D31 | | |
+| D31 | 통과 (12/2, PR J) | `e2e/search-similar.spec.ts` 「D31: 옷장 머리 줄 「검색」…」. 「니트 a」 로 「상품 1」 탭에 「검정 니트 A」, 「없는검색어zz」 로 「「없는검색어zz」 결과가 없어요.」, 콘솔 오류 0. 그림 `evidence/T9/d31-closet-search-button.jpg`, `d31-search-result.jpg`, `d31-search-none.jpg`. 맞춤 규칙은 세 패키지 `*-search.test.ts` |
 | D32 | | |

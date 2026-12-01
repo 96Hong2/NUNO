@@ -18,6 +18,7 @@ export {
   type OutfitSlot,
 } from "./outfit";
 export { MAX_RECENT, recordRecent, type RecentOutfit } from "./recent";
+export { searchOutfits } from "./outfit-search";
 export { firstFreeSlot, SAVED_SLOTS, savedOutfitTitle } from "./saved";
 export { MAX_SUGGESTIONS, suggestGarments, type SuggestCandidate } from "./suggest";
 export {

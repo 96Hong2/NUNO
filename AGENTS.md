@@ -28,6 +28,7 @@
 | 룩북과 룩, 입은 옷 사본 | `packages/lookbook`: T5 에서 new:context 로 만든다 |
 | 「이대로 입히기」 화면 글자, 접수 거절 판정, 기기 생성 요청 표, 알림 문구와 읽은 알림 표 | `packages/generation`: T7 에서 new:context 로 만들었다 |
 | 골드 원장, 묶음 | `apps/api/src/gold`(서버 업무 코드 자리, ADR 0002) |
+| 「검색」 맞춤 규칙, 「유사 상품」 점수 | 규칙은 `packages/wardrobe`, `packages/outfit`, `packages/lookbook` 도메인, 잇기는 `apps/mobile/src/composition/search.ts` |
 | 옷장 칸 상한과 「옷장 칸 추가」 | 문구와 자리 검사 `packages/wardrobe`, 주소 `apps/api/src/gold`, 시트 `apps/mobile/src/ui/closet-slot-sheets.tsx` |
 | 충전, 구매 대조, 웹훅 | `apps/api/src/purchase`. RevenueCat 은 `adapters/revenuecat.ts`, 개발 가짜는 `adapters/fake-purchase-source.ts` |
 | 가입, 동의, 계정 삭제 | `apps/api/src/account`(서버 업무 코드 자리, ADR 0002) |

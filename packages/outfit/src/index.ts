@@ -19,6 +19,7 @@ export {
   sameRef,
   samplePiece,
   savedOutfitTitle,
+  searchOutfits,
   slotOf,
   suggestGarments,
   todayLook,

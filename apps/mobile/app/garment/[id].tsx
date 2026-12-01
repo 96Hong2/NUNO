@@ -4,15 +4,18 @@ import { useCallback, useRef, useState } from "react";
 import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   loadGarment,
+  loadSimilarGarments,
   moveToCloset,
   onClosetChange,
   removeGarment,
   type GarmentDetail,
+  type SimilarItem,
 } from "../../src/composition/wardrobe";
 import { wearGarment } from "../../src/composition/outfit";
 import { useAppToast } from "../../src/ui/app-toast";
 import { CHERRY, formatPrice } from "../../src/ui/garment-card";
 import { withObject } from "../../src/ui/korean-particle";
+import { SimilarGarmentsSheet } from "../../src/ui/similar-garments-sheet";
 
 /** 아래 단추 묶음을 재기 전에 쓰는 알림 높이. 단추 두 줄과 여백을 더한 값이다 */
 const FOOTER_FALLBACK = 150;
@@ -20,12 +23,15 @@ const FOOTER_FALLBACK = 150;
 // 옷 상세: 옷장 카드를 누르면 탭 위로 덮어 연다.
 // 아래 윗줄 왼쪽 단추는 옷이 든 칸에 따라 「내 옷으로 옮기기」(담은 옷)나 「내 옷에 있어요」(내 옷)다.
 // 내 옷 칸 옷이면 그 오른쪽 「트윈에 입혀 보기」 로 지금 코디에 입히고 코디 화면을 연다. 「상품 보기」 는 아랫줄이다.
+// 치수 묶음 아래 「유사 상품 비교」 는 같은 분류의 비슷한 옷을 「유사 상품」 시트로 보인다(앱에 상품 상세가 없어 여기에 둔다).
 export default function GarmentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const toast = useAppToast();
   const [garment, setGarment] = useState<GarmentDetail | null | undefined>(undefined);
   const [confirming, setConfirming] = useState(false);
+  // 「유사 상품」 시트. null 이면 닫혀 있고, items 가 null 이면 후보를 읽는 중이다.
+  const [similar, setSimilar] = useState<{ items: SimilarItem[] | null } | null>(null);
   const [footerHeight, setFooterHeight] = useState(FOOTER_FALLBACK);
   // 알림은 아래 단추 묶음 바로 위에 띄워 단추를 가리지 않는다.
   const overFooter = { bottom: footerHeight + 8 };
@@ -72,6 +78,16 @@ export default function GarmentDetailScreen() {
       ],
       overFooter,
     );
+  };
+
+  const goCoordi = () => {
+    if (router.canDismiss()) router.dismissAll();
+    router.navigate("/fitting/coordi");
+  };
+
+  const openSimilar = () => {
+    setSimilar({ items: null });
+    void loadSimilarGarments(garment.id).then((items) => setSimilar({ items }));
   };
 
   const remove = async () => {
@@ -156,6 +172,9 @@ export default function GarmentDetailScreen() {
               <Text style={styles.fitNote}>치수가 없어 사진으로 크기를 계산해요</Text>
             ) : null}
           </View>
+          <Pressable role="button" onPress={openSimilar} style={styles.similar}>
+            <Text style={styles.similarLabel}>유사 상품 비교 ›</Text>
+          </Pressable>
           <Pressable role="button" onPress={() => setConfirming(true)} style={styles.delete}>
             <Text style={styles.deleteLabel}>옷 삭제</Text>
           </Pressable>
@@ -183,12 +202,7 @@ export default function GarmentDetailScreen() {
           {garment.closet === "mine" ? (
             <Pressable
               role="button"
-              onPress={() =>
-                void wearGarment(garment.id).then(() => {
-                  if (router.canDismiss()) router.dismissAll();
-                  router.navigate("/fitting/coordi");
-                })
-              }
+              onPress={() => void wearGarment(garment.id).then(goCoordi)}
               style={styles.wear}
             >
               <Text style={styles.wearLabel}>트윈에 입혀 보기</Text>
@@ -207,6 +221,29 @@ export default function GarmentDetailScreen() {
           </Pressable>
         ) : null}
       </View>
+
+      <SimilarGarmentsSheet
+        visible={similar !== null}
+        garment={{
+          name: garment.name,
+          thumbUri: garment.thumbUri,
+          closetLabel: garment.closet === "mine" ? "내 옷" : "담은 옷",
+        }}
+        items={similar?.items ?? null}
+        onWear={
+          garment.closet === "mine"
+            ? () => {
+                setSimilar(null);
+                void wearGarment(garment.id).then(goCoordi);
+              }
+            : undefined
+        }
+        onOpenGarment={(id) => {
+          setSimilar(null);
+          router.push(`/garment/${id}`);
+        }}
+        onClose={() => setSimilar(null)}
+      />
 
       <Modal
         visible={confirming}
@@ -265,6 +302,8 @@ const styles = StyleSheet.create({
   },
   fitEditLabel: { fontSize: 13, fontWeight: "600", color: "#151314" },
   fitNote: { fontSize: 13, color: "#5F5C56" },
+  similar: { alignSelf: "flex-start", minHeight: 40, justifyContent: "center" },
+  similarLabel: { fontSize: 14, fontWeight: "600", color: "#151314" },
   delete: { alignSelf: "flex-start", paddingVertical: 10 },
   deleteLabel: { fontSize: 14, color: "#5F5C56", textDecorationLine: "underline" },
   // 화면 바탕을 깔아 뒤의 글자가 단추 사이로 비치지 않게 한다.
