@@ -66,9 +66,16 @@ export async function loadTwinParams(key: PresetTwinKey): Promise<TwinParams> {
   return currentTwinParams(db, key);
 }
 
-/** 「트윈 꾸미기」 의 「저장」. 그 프리셋의 막대 값을 새 판으로 더한다. */
-export async function saveTwinLook(key: PresetTwinKey, params: TwinParams): Promise<void> {
+/**
+ * 「트윈 꾸미기」 와 체형 편집의 「저장」. 그 화면이 고치는 칸만 받아 지금 판에 덮고 새 판으로 더한다.
+ * 체형 편집이 「트윈 꾸미기」 위에 열려 있다 저장해도, 두 화면이 서로의 칸을 옛 값으로 덮지 않는다.
+ */
+export async function saveTwinLook(key: PresetTwinKey, patch: Partial<TwinParams>): Promise<void> {
   const { db } = await getDeviceDb();
-  await saveTwinParams(db, key, params, systemClock.now().toISOString());
+  const now = systemClock.now().toISOString();
+  await db.transaction(async (tx) => {
+    const current = await currentTwinParams(tx, key);
+    await saveTwinParams(tx, key, { ...current, ...patch }, now);
+  });
   twinChanged();
 }

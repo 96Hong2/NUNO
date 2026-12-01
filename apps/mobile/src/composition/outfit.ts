@@ -31,14 +31,14 @@ import {
   type SavedOutfit,
 } from "@nuno/outfit";
 import { insertLook, type Look } from "@nuno/lookbook";
-import { chooseTwin, type PresetTwinKey } from "@nuno/twin";
+import { chooseTwin, type PresetTwinKey, type TwinParams } from "@nuno/twin";
 import { finishOnboarding } from "@nuno/profile";
 import type { SqlExecutor } from "@nuno/device-db";
 import { listCloset, readGarment } from "@nuno/wardrobe";
 import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
 import { getDeviceDb } from "./device-db";
-import { loadCurrentTwin, twinChanged } from "./twin";
+import { loadCurrentTwin, loadTwinParams, twinChanged } from "./twin";
 import { recordOutfitSaved, trackUsageWork } from "./usage";
 import { onClosetChange } from "./wardrobe";
 
@@ -54,6 +54,8 @@ export interface CoordiState {
   recents: RecentOutfit[];
   /** 내 코디 칸(1~5). 모든 트윈의 것이다. */
   saved: SavedOutfit[];
+  /** 지금 트윈의 저장한 막대 값. 처음 값이 아니면 무대가 꾸민 트윈에 옷을 겹친다 */
+  twinParams: TwinParams;
 }
 
 const now = () => systemClock.now().toISOString();
@@ -99,10 +101,11 @@ onClosetChange(changed);
 export async function loadCoordi(): Promise<CoordiState> {
   const twinKey = await loadCurrentTwin();
   const { db } = await getDeviceDb();
-  const [stored, recents, saved] = await Promise.all([
+  const [stored, recents, saved, twinParams] = await Promise.all([
     readCurrentOutfit(db, twinKey),
     listRecentOutfits(db),
     listSavedOutfits(db),
+    loadTwinParams(twinKey),
   ]);
   const history = histories.get(twinKey) ?? EMPTY_HISTORY;
   return {
@@ -112,6 +115,7 @@ export async function loadCoordi(): Promise<CoordiState> {
     canRedo: history.future.length > 0,
     recents: recents.filter((item) => item.twinKey === twinKey),
     saved,
+    twinParams,
   };
 }
 
