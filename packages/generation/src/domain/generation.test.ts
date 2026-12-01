@@ -13,8 +13,8 @@ describe("「이대로 입히기」 화면 글자", () => {
   it("만드는 중 단계는 작업 상태로 고른다", () => {
     expect(progressStep("queued")).toEqual({ percent: 33, label: "옷을 입히고 있어요" });
     expect(progressStep("generating")).toEqual({ percent: 67, label: "앞모습을 그리고 있어요" });
-    expect(progressStep("checking")).toEqual({ percent: 100, label: "다 됐어요" });
-    expect(progressStep("succeeded")).toEqual({ percent: 100, label: "다 됐어요" });
+    expect(progressStep("checking")).toEqual({ percent: 100, label: "완성했어요" });
+    expect(progressStep("succeeded")).toEqual({ percent: 100, label: "완성했어요" });
   });
 
   it("무대 단추는 무료 장이 있으면 남은 장 수, 없으면 4골드다", () => {

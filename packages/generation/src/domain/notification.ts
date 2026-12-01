@@ -25,11 +25,11 @@ export const NOTIFICATION_DAYS = 30;
 export function notificationText(notification: Pick<LookNotification, "kind" | "amount">): string {
   switch (notification.kind) {
     case "look_ready":
-      return "완성 룩이 다 됐어요. 눌러서 보기";
+      return "완성 룩을 만들었어요. 눌러서 보기";
     case "refund_gold":
-      return `완성 룩을 만들지 못해 ${notification.amount ?? 0}골드를 돌려드렸어요`;
+      return `완성 룩을 만들지 못해 ${notification.amount ?? 0}골드를 환불했어요`;
     case "refund_trial":
-      return "완성 룩을 만들지 못해 무료 1장을 돌려드렸어요";
+      return "완성 룩을 만들지 못해 무료 1장을 복구했어요";
   }
 }
 

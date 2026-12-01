@@ -88,7 +88,7 @@ export interface ProgressStep {
 export function progressStep(status: string): ProgressStep {
   if (status === "queued") return { percent: 33, label: "옷을 입히고 있어요" };
   if (status === "generating") return { percent: 67, label: "앞모습을 그리고 있어요" };
-  return { percent: 100, label: "다 됐어요" };
+  return { percent: 100, label: "완성했어요" };
 }
 
 /** 무대 「이대로 입히기」 옆 작은 글. freeLooks 는 `freeLooksNow` 값이다 */
@@ -221,7 +221,7 @@ export function lookFailureCopy(
   const safety = failureCode !== null && SAFETY_FAILURES.has(failureCode);
   return {
     headline: "만들지 못했어요.",
-    title: kind === "gold" ? "골드를 돌려드렸어요" : "무료 1장을 돌려드렸어요",
+    title: kind === "gold" ? "골드를 환불했어요" : "무료 1장을 복구했어요",
     body: safety ? "안전 기준을 통과하지 못했어요" : "이미지를 만드는 중에 오류가 났어요",
     refund:
       kind === "gold"
