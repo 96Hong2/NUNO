@@ -96,4 +96,11 @@ describe("카드 상태와 날짜 글자", () => {
       "3월 1일 생성, 공유 종료된 링크",
     );
   });
+
+  // 와이어프레임 v31 카드 날짜 줄은 열린 링크가 아니면 모두 「공유 종료된 링크」 다. 만료와 중지는 배지로 나눈다(plan_T9 결정 27).
+  it("만료된 링크도 날짜 줄은 「공유 종료된 링크」 이고, 상태는 만료됨이다", () => {
+    const now = fixedClock("2031-03-08T00:00:00.000Z").now();
+    expect(shareCardState(link, now)).toBe("expired");
+    expect(shareCardDates(link, now)).toBe("3월 1일 생성, 공유 종료된 링크");
+  });
 });

@@ -174,3 +174,7 @@ export const shareExpiryNotice = (expiresAt: string): string =>
 /** 닫힌 링크를 열었을 때. 닫힌 까닭은 알리지 않는다 */
 export const SHARE_DEAD_TITLE = "이 링크는 볼 수 없어요";
 export const SHARE_DEAD_BODY = "기간이 지났거나 만든 사람이 공유를 중지했어요.";
+
+/** 로그인하지 않은 기기에서 앱 안 받는 화면을 열었을 때. 링크가 닫혔는지는 알 수 없어 닫힘 문구를 쓰지 않는다 */
+export const SHARE_SIGNED_OUT_TITLE = "로그인하면 볼 수 있어요";
+export const SHARE_SIGNED_OUT_BODY = "앱에서 공유 링크를 열려면 로그인이 필요해요.";

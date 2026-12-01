@@ -46,11 +46,14 @@ export async function sendResultReport(
   return reportOutcomeOf(result.ok, result.ok ? null : result.error);
 }
 
-/** 앱 안 받는 화면의 「이 콘텐츠 신고하기」. 토큰이 가리키는 완성 룩을 신고한다 */
+/**
+ * 앱 안 받는 화면의 「이 콘텐츠 신고하기」. 토큰이 가리키는 완성 룩을 신고한다.
+ * 서버는 링크가 닫혔으면 신고를 받지 않고 404 다. 다시 보내도 같으므로 closed 로 따로 돌려준다.
+ */
 export async function sendShareLinkReport(
   linkToken: string,
   draft: ReportDraft,
-): Promise<ReportOutcome> {
+): Promise<ReportOutcome | "closed"> {
   const token = await sessionToken();
   if (!token) return "failed";
   const result = await apiRequest(`/v1/share-links/${encodeURIComponent(linkToken)}/report`, {
@@ -58,8 +61,10 @@ export async function sendShareLinkReport(
     token,
     body: reportPayload(draft),
   });
-  if (!result.ok && result.status === 401) await forgetSession();
-  return reportOutcomeOf(result.ok, result.ok ? null : result.error);
+  if (result.ok) return "sent";
+  if (result.status === 401) await forgetSession();
+  if (result.status === 404) return "closed";
+  return reportOutcomeOf(false, result.error);
 }
 
 /** 「이 사용자 차단」: 공유 링크 주인을 차단한다. 내 링크면 self 다 */

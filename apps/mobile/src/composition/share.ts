@@ -167,21 +167,30 @@ export interface SharedLook {
   wornItems: { name: string; category: string | null }[];
 }
 
+/** 앱 안 받는 화면을 불러온 결과 */
+export type SharedLookLoad =
+  | { kind: "ready"; look: SharedLook }
+  | { kind: "closed" }
+  | { kind: "signed_out" }
+  | { kind: "failed" };
+
 /**
- * 받는 화면을 열 때마다 서버가 다섯 닫힘과 차단을 본다. 닫혔으면 closed 다(까닭은 알 수 없다).
- * 서버에 닿지 못했거나 서버 오류면 failed 다. 로그인이 없으면 볼 수 없어 closed 로 본다.
+ * 받는 화면을 열 때마다 서버가 다섯 닫힘과 차단을 본다. 서버가 404 를 주면 closed 다(까닭은 알 수 없다).
+ * 기기에 세션이 없거나 서버가 세션을 받지 않으면(401) signed_out 이다. 링크가 열려 있어도 로그인해야 본다.
+ * 서버에 닿지 못했거나 그 밖의 오류면 failed 다.
  */
-export async function loadSharedLook(
-  linkToken: string,
-): Promise<{ kind: "ready"; look: SharedLook } | { kind: "closed" } | { kind: "failed" }> {
+export async function loadSharedLook(linkToken: string): Promise<SharedLookLoad> {
   const token = await sessionToken();
-  if (!token) return { kind: "closed" };
+  if (!token) return { kind: "signed_out" };
   const result = await apiRequest<SharedLook>(
     `/v1/share-links/${encodeURIComponent(linkToken)}/view`,
     { token },
   );
   if (result.ok) return { kind: "ready", look: result.data };
-  if (result.status === 401) await forgetSession();
-  if (result.status === 0 || result.status >= 500) return { kind: "failed" };
-  return { kind: "closed" };
+  if (result.status === 401) {
+    await forgetSession();
+    return { kind: "signed_out" };
+  }
+  if (result.status === 404) return { kind: "closed" };
+  return { kind: "failed" };
 }

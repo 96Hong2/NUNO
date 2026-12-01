@@ -1,5 +1,11 @@
 import { EMPTY_REPORT_DRAFT, reportOutcomeMessage, type ReportDraft } from "@nuno/safety";
-import { SHARE_DEAD_BODY, SHARE_DEAD_TITLE, shareExpiryNotice } from "@nuno/share";
+import {
+  SHARE_DEAD_BODY,
+  SHARE_DEAD_TITLE,
+  SHARE_SIGNED_OUT_BODY,
+  SHARE_SIGNED_OUT_TITLE,
+  shareExpiryNotice,
+} from "@nuno/share";
 import { GARMENT_CATEGORIES } from "@nuno/wardrobe";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -13,7 +19,7 @@ import {
   View,
 } from "react-native";
 import { blockShareLinkOwner, sendShareLinkReport } from "../../src/composition/safety";
-import { loadSharedLook, type SharedLook } from "../../src/composition/share";
+import { loadSharedLook, type SharedLookLoad } from "../../src/composition/share";
 import { useAppToast } from "../../src/ui/app-toast";
 import { STAGE_PINK } from "../../src/ui/coordi-stage";
 import { ConfirmSheet } from "../../src/ui/generate-sheets";
@@ -25,15 +31,12 @@ const LINE = "#EDECEA";
 /** 알림 띠를 아래 버튼 둘 위로 띄운다 */
 const TOAST_OVER_FOOTER = { bottom: 136 };
 
-type Load =
-  | { kind: "loading" }
-  | { kind: "ready"; look: SharedLook }
-  | { kind: "closed" }
-  | { kind: "failed" };
+type Load = { kind: "loading" } | SharedLookLoad;
 
 // 앱 안 받는 화면: 로그인한 채 공유 링크 경로(/l/<토큰>)를 열면 뜬다.
 // 룩 그림(서버 사본, 왼쪽 위 「AI 생성」 이 그림에 들어 있다), 제목, 만료일, 입은 옷, 「NUNO 에서 나도 입어 보기」,
 // 「이 콘텐츠 신고하기」 순서다. 신고한 뒤에는 「이 사용자 차단」 이 생긴다. 닫힌 링크는 「이 링크는 볼 수 없어요」 다.
+// 로그인하지 않았으면 링크가 열려 있어도 볼 수 없어, 로그인 안내와 마이로 가는 버튼을 보인다.
 export default function SharedLookScreen() {
   const { token } = useLocalSearchParams<{ token: string }>();
   const router = useRouter();
@@ -58,6 +61,11 @@ export default function SharedLookScreen() {
     if (router.canDismiss()) router.dismissAll();
     router.navigate("/home");
   };
+  // 로그인 자리는 마이에 있다
+  const goMy = () => {
+    if (router.canDismiss()) router.dismissAll();
+    router.navigate("/my");
+  };
 
   const openReport = () => {
     setDraft(EMPTY_REPORT_DRAFT);
@@ -65,6 +73,7 @@ export default function SharedLookScreen() {
   };
 
   // 보냈거나 이미 신고했으면 시트를 닫고 「이 사용자 차단」 을 보인다. 보내지 못하면 시트를 둔 채 알린다.
+  // 그 사이 링크가 닫혔으면(404) 다시 보내도 같으므로 시트를 닫고 닫힌 화면으로 바꾼다.
   const sendReport = async () => {
     if (reporting) return;
     setReporting(true);
@@ -75,12 +84,22 @@ export default function SharedLookScreen() {
       return;
     }
     setReportOpen(false);
+    if (outcome === "closed") {
+      setLoad({ kind: "closed" });
+      return;
+    }
     setReported(true);
     toast.show(
       reportOutcomeMessage(outcome),
       blocked ? [] : [{ label: "이 사용자 차단", onPress: () => setBlockOpen(true) }],
       TOAST_OVER_FOOTER,
     );
+    // 바로 숨기는 사유인지는 서버가 정한다. 다시 읽어 서버가 숨겼으면 닫힌 화면으로 바꾼다.
+    if (outcome === "sent") {
+      void loadSharedLook(token).then((next) => {
+        if (next.kind === "closed") setLoad(next);
+      });
+    }
   };
 
   const block = async () => {
@@ -130,6 +149,18 @@ export default function SharedLookScreen() {
           <Text style={styles.deadBody}>{SHARE_DEAD_BODY}</Text>
           <Pressable role="button" onPress={goHome} style={styles.secondary}>
             <Text style={styles.secondaryLabel}>NUNO 둘러보기</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {load.kind === "signed_out" ? (
+        <View style={styles.center}>
+          <Text style={styles.deadIcon}>🔒</Text>
+          <Text role="heading" aria-level={1} style={styles.deadTitle}>
+            {SHARE_SIGNED_OUT_TITLE}
+          </Text>
+          <Text style={styles.deadBody}>{SHARE_SIGNED_OUT_BODY}</Text>
+          <Pressable role="button" onPress={goMy} style={styles.secondary}>
+            <Text style={styles.secondaryLabel}>로그인</Text>
           </Pressable>
         </View>
       ) : null}

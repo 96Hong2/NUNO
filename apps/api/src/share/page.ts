@@ -197,7 +197,10 @@ ${rows ? `<div class="card" aria-label="입은 옷">\n${rows}\n</div>` : ""}
   return document(view.title, body, head);
 }
 
-/** 닫힌 링크와 없는 토큰이 함께 쓰는 화면. 닫힌 까닭은 싣지 않는다. */
+/**
+ * 닫힌 링크와 없는 토큰이 함께 쓰는 화면. 닫힌 까닭은 싣지 않는다.
+ * 제목과 본문은 앱 안 받는 화면의 `SHARE_DEAD_TITLE`, `SHARE_DEAD_BODY`(@nuno/share)와 같아야 한다. page.test.ts 가 비교한다.
+ */
 export function deadPage(introUrl: string): string {
   return document(
     "이 링크는 볼 수 없어요",

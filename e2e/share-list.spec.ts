@@ -326,7 +326,9 @@ test("D9: 로그인한 Expo 웹에서 남의 공유 링크 경로를 열면 앱 
     page.getByRole("alert").filter({ hasText: "이미 신고한 게시물이에요" }),
   ).toBeVisible();
   await shot(page, "e-shared-look-d9-already");
-  expect(Number(sql(`SELECT count(*) FROM reports WHERE target_result_id = '${resultId}'`))).toBe(1);
+  expect(Number(sql(`SELECT count(*) FROM reports WHERE target_result_id = '${resultId}'`))).toBe(
+    1,
+  );
 
   // 신고한 뒤 화면의 「이 사용자 차단」 으로 차단하면 버튼이 「차단했어요」 로 바뀌고, 다시 열면 닫혀 있다.
   await page.getByRole("button", { name: "이 사용자 차단" }).last().click();
@@ -339,4 +341,86 @@ test("D9: 로그인한 Expo 웹에서 남의 공유 링크 경로를 열면 앱 
   const induced = /^Failed to load resource: the server responded with a status of (409|404) /;
   expect(errors.filter((message) => induced.test(message))).toHaveLength(2);
   expect(errors.filter((message) => !induced.test(message))).toEqual([]);
+});
+
+test("앱 안 받는 화면: 보는 사이 링크가 닫히면 신고는 닫힌 화면으로 바뀌고, 바로 숨기는 사유로 신고해 서버가 숨기면 그 자리에서 닫힌 화면이 된다", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const errors = collectErrors(page);
+  const ownerToken = await otherAccount(page);
+  // 한 룩에 링크 둘을 만든다. 시험 계정 골드로는 결과를 하나만 만든다.
+  const ownerLook = await keepResult(
+    page,
+    ownerToken,
+    await makeResult(page, ownerToken, COAT),
+    COAT,
+  );
+  const revoked = await createLink(page, ownerToken, ownerLook);
+  const hidden = await createLink(page, ownerToken, ownerLook);
+
+  await signInWithGold(page, 1);
+  const sendReport = async (reason: string) => {
+    await page.getByRole("button", { name: "이 콘텐츠 신고하기" }).click();
+    const sheet = page.getByRole("dialog", { name: "신고하기" });
+    await sheet.getByRole("radio", { name: reason }).click();
+    await sheet.getByRole("button", { name: "신고 보내기" }).click();
+    await expect(sheet).toHaveCount(0);
+  };
+
+  // 화면을 연 뒤 주인이 공유를 중지한다. 그 뒤 신고하면 다시 시도하라는 알림 대신 닫힌 화면이다.
+  await page.goto(`/l/${revoked.token}`);
+  await expect(page.getByRole("heading", { name: COAT.name, level: 1 })).toBeVisible();
+  expect((await post(page, ownerToken, `/v1/share-links/${revoked.linkId}/revoke`)).status).toBe(
+    200,
+  );
+  await sendReport("기타");
+  await expect(page.getByRole("heading", { name: "이 링크는 볼 수 없어요" })).toBeVisible();
+  await expect(page.getByText("기간이 지났거나 만든 사람이 공유를 중지했어요.")).toBeVisible();
+  await expect(page.getByText("신고를 보내지 못했어요. 잠시 후 다시 시도해 주세요")).toHaveCount(0);
+  expect(
+    sql(
+      `SELECT count(*) FROM reports WHERE source = 'app' AND target_result_id = (SELECT result_id FROM share_links WHERE token = '${revoked.token}')`,
+    ),
+  ).toBe("0");
+
+  // 「아동 안전이 걱정돼요」 는 서버가 바로 숨긴다. 보냈다는 알림이 뜨고 화면은 닫힌 화면으로 바뀐다.
+  await page.goto(`/l/${hidden.token}`);
+  await expect(page.getByRole("heading", { name: COAT.name, level: 1 })).toBeVisible();
+  await sendReport("아동 안전이 걱정돼요");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "신고를 보냈어요. 사람이 확인해요" }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "이 링크는 볼 수 없어요" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "NUNO 둘러보기" })).toBeVisible();
+  await shot(page, "e-shared-look-hidden-closed");
+
+  // 닫힌 뒤 보낸 신고의 404 와 숨긴 뒤 다시 읽은 404 를 브라우저가 자원 오류로 적는다. 그 밖의 콘솔 오류는 없어야 한다.
+  const induced = /^Failed to load resource: the server responded with a status of 404 /;
+  expect(errors.filter((message) => induced.test(message))).toHaveLength(2);
+  expect(errors.filter((message) => !induced.test(message))).toEqual([]);
+});
+
+test("앱 안 받는 화면: 로그인하지 않은 Expo 웹으로 열린 링크를 열면 닫힌 링크 문구 대신 「로그인하면 볼 수 있어요」 와 「로그인」 이 보이고, 누르면 마이로 간다", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  const ownerToken = await otherAccount(page);
+  const look = await keepResult(page, ownerToken, await makeResult(page, ownerToken, COAT), COAT);
+  const link = await createLink(page, ownerToken, look);
+
+  await page.goto(`/l/${link.token}`);
+  await expect(
+    page.getByRole("heading", { name: "로그인하면 볼 수 있어요", level: 1 }),
+  ).toBeVisible();
+  await expect(page.getByText("앱에서 공유 링크를 열려면 로그인이 필요해요.")).toBeVisible();
+  await expect(page.getByText("이 링크는 볼 수 없어요")).toHaveCount(0);
+  await expect(page.getByText("기간이 지났거나 만든 사람이 공유를 중지했어요.")).toHaveCount(0);
+  await shot(page, "e-shared-look-signed-out");
+  await page.getByRole("button", { name: "로그인", exact: true }).click();
+  await expect(page).toHaveURL(/\/my$/);
+  // 링크는 열린 채다
+  expect(sql(`SELECT revoked_at IS NULL FROM share_links WHERE token = '${link.token}'`)).toBe("t");
+  expect(errors).toEqual([]);
 });
