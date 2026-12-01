@@ -1,5 +1,6 @@
 import { serve } from "@hono/node-server";
 import { randomBytes, randomUUID } from "node:crypto";
+import { createFakeImageCheck } from "../adapters/fake-image-check.ts";
 import { createFakePurchaseSource } from "../adapters/fake-purchase-source.ts";
 import { createJpegAiLabeler } from "../adapters/jpeg-ai-label.ts";
 import { createLogOperatorAlert } from "../adapters/operator-alert.ts";
@@ -12,8 +13,9 @@ import { releaseConfigErrors, stopOnReleaseConfigErrors } from "./release-config
 
 // API 서버 시작점. DATABASE_URL 은 nuno_api 접속 주소다(비밀번호 포함, 저장소에 두지 않는다).
 const env = process.env;
-// 출시 설정이면 개발 전용 주소를 켤 값과 출시용이 아닌 공개 주소를 막는다.
-stopOnReleaseConfigErrors(releaseConfigErrors(env, { role: "api" }), "API");
+// 출시 설정이면 개발 전용 주소를 켤 값, 출시용이 아닌 공개 주소, 가짜 이미지 검사를 막는다.
+// 트윈 사진 올리기의 이미지 검사는 지금 가짜다. 실제 어댑터를 꽂을 때 이 값을 함께 바꾼다.
+stopOnReleaseConfigErrors(releaseConfigErrors(env, { role: "api", imageCheck: "fake" }), "API");
 const url = env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL 이 없다. nuno_api 접속 주소를 환경 변수로 넣는다");
 const port = Number(env.PORT ?? 8787);
@@ -49,6 +51,7 @@ const app = createApp(db, {
   webOrigins,
   apple,
   results: store,
+  imageCheck: createFakeImageCheck(),
   files: { secret, read: (key) => store.read(key) },
   purchases,
   webhook,

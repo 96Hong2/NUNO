@@ -1072,6 +1072,7 @@ describe("확정 뒤 보존한 표", () => {
         { fk: "purchase_attempts.user_id", action: "c" },
         { fk: "reports.reporter_id", action: "n" },
         { fk: "share_links.user_id", action: "c" },
+        { fk: "twin_reference_sets.user_id", action: "c" },
       ].sort((a, b) => a.fk.localeCompare(b.fk)),
     );
   });
