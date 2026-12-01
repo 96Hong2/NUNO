@@ -524,15 +524,22 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 - PR G: `warpMesh` 의 `grid.face` 는 얼굴 둘레 상자에 선을 48칸 더 긋는다. 눈 변형 반경이 고른 격자 한 칸보다 작아서, 이 선이 없으면 「눈 크기」 를 끝까지 밀어도 그림이 거의 그대로였다.
 - PR G: 막대 끝(±5)의 변형 폭을 얼굴 폭 ±15%, 눈 크기 ±40% 로 키웠다. 처음 값(얼굴 폭 ±10%, 눈 ±15%)은 무대 크기에서 차이가 화면 2pt 안팎이라 보이지 않았다.
 - PR G: 「처음과 비교」 를 켠 채 막대를 밀거나 「되돌리기」, 「기본값으로」 를 누르면 비교가 꺼진다. 막대는 값이 실제로 바뀐 손대기만 「되돌리기」 목록에 쌓는다.
+- PR D: 공유 안내 기기 판은 13 이다. 판 12 는 PR G 의 막대 값 표(`twin_params`)가 먼저 썼다(결정 2).
+- PR D: 「링크를 만들까요?」 시트는 「만들고 복사하기」 를 보내는 동안 다시 보내지 않는다. 같은 틱에 세 번 눌러도 만들기 요청은 1건이다. D2 시나리오의 「POST 2건 이상」 은 PR E 에서 같은 요청 ID 로 API 를 두 번 불러 보는 단계로 바꾼다. 서버의 연타 막기는 `share-api.db.test.ts` 가 이미 본다.
+- PR D: 만들기에 실패하면 시트를 둔 채 같은 요청 ID 로 다시 보낸다. 링크를 만들었거나 스위치가 꺼졌으면 시트를 닫는다(`shareCreateResult`).
+- PR D: 링크를 만들고 복사하면 알림을 띄우고 「공유 링크 만들기」 화면을 닫아 진입한 화면으로 돌아간다.
+- PR D: 웹의 `expo-clipboard` 는 `navigator.clipboard` 가 막혀도 `execCommand` 로 한 번 더 복사해, 권한 없는 컨텍스트에서도 복사 실패가 나지 않았다. 복사 실패 문구는 단위 시험 `share-link.test.ts` 로만 본다.
+- PR D: 「링크를 만들까요?」 시트는 와이어프레임처럼 두 버튼만 두고 머리의 ✕ 를 숨겼다. 바깥을 눌러도 시트만 닫힌다.
+- 웹 신고 기록(12/2, 기획자 판단): 판 17 은 같은 결과에 처리하지 않은 웹 신고가 있으면 사유가 달라도 새 행을 넣지 않아, 「기타」 뒤에 온 「아동 안전」 이 기록되지 않았다. 판 19 `0019_web_report_by_reason.sql` 이 `nuno_report_share_link` 를 다시 정의해 같은 결과, 같은 사유의 처리하지 않은 웹 신고가 있을 때만 행을 넣지 않는다. 시험은 `web-report.db.test.ts`(2032년 1월)다. PR C(#64)가 판 0019 를 쓰므로 먼저 머지되면 이 판을 0020 으로 옮기고, PR C 시험의 「다른 사유로 다시 보내도 한 줄」 단언을 두 줄로 고친다. 출시 권한 판은 그다음 번호로 민다.
 
 ## DoD 판정
 
 | DoD | 판정 | 증거 |
 | --- | --- | --- |
-| D1 | | |
+| D1 | 통과 (12/2, PR D) | `e2e/share-links.spec.ts` 「D1: 안내에서 「알겠어요」 를 누르면…」. 룩북 크게 보기에서 열어 「링크 만료일」 의 「7일」 이 `aria-checked=true`, 「1일」 「30일」 은 false, 「내 트윈에 대보기」, 「내 프로필로 가기」 글자와 스위치 0개, 콘솔 오류 0. 그림 `evidence/T9/d1-share-make.png` |
 | D2 | | |
 | D3 | | |
-| D4 | | |
+| D4 | 통과 (12/2, PR D) | `e2e/share-links.spec.ts` 「D4: 「7일」 로 「링크 만들기」 를…」. 시트 본문 끝 「7일 뒤 자동으로 만료돼요.」, 「취소」 뒤 같은 화면과 `share_links` 0행, 「만들고 복사하기」 세 번 누르기 뒤 알림 「링크를 복사했어요. 7일 뒤 만료돼요」, 클립보드가 `<API 주소>/l/<토큰>`, 그 룩 링크 1행, 만료가 만든 시각 + 7일. 그림 `evidence/T9/d4-share-confirm.png`, `d4-share-copied.png` |
 | D5 | | |
 | D6 | | |
 | D7 | DB 몫 통과 (12/1, PR A). HTML, 그림 주소 몫은 PR C | `share.db.test.ts` 「받는 화면 열기 판정과 다섯 닫힘」 일곱 시험, 출력은 `evidence/T9/commands.md` |
@@ -554,8 +561,8 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | D23 | | |
 | D24 | | |
 | D25 | 통과 (12/1, PR B) | `share-api.db.test.ts` 「D25: 본문에 다른 사진, 다른 주소, 남의 결과 ID 를 넣어도…」 와 「D25: 실제 어댑터로 만든 사본은…」, 어댑터 시험 `jpeg-ai-label.test.ts`, 출력은 `evidence/T9/commands.md` |
-| D26 | API 몫 통과 (12/1, PR B). 버튼 몫은 PR D | `share-api.db.test.ts` 「D26: 「공유 링크 만들기」 스위치를 끄면 503 switch_off…」, 출력은 `evidence/T9/commands.md` |
-| D27 | | |
+| D26 | 통과 (12/2, PR D). API 몫은 PR B(12/1) | 버튼: `e2e/share-links.spec.ts` 「D26: 「공유 링크 만들기」 스위치를 끄면…」. 운영 명령으로 끈 뒤 룩북 크게 보기 버튼이 눌리지 않고 「지금은 공유 링크를 만들 수 없어요」, 같은 토큰의 만들기 API 503 `switch_off`, 행 0, 다시 켜면 버튼이 켜짐. 그림 `evidence/T9/d26-share-switch-off.png`. API: `share-api.db.test.ts` 「D26: …」, 출력은 `evidence/T9/commands.md` |
+| D27 | 통과 (12/2, PR D) | `e2e/share-links.spec.ts` 「D27: 처음 「공유 링크 만들기」 를 누르면…」. 빈 기기 DB 컨텍스트에서 안내 항목 넷과 「링크는 7일 뒤 자동으로 만료돼요」, 「뒤로」 나가 다시 누르면 「공유 링크 만들기」 화면이 바로 열림, 콘솔 오류 0. 결과 화면 진입점은 「완성 룩 결과 화면: 저장 전에는…」 시험. 그림 `evidence/T9/d27-share-notice.png`, `d-result-share-before-save.png`. 기기 표 규칙은 `share-notice-store.test.ts` |
 | D28 | 통과 (12/1, PR J) | `e2e/search-similar.spec.ts` 「D28: 옷 상세 「유사 상품 비교」…」. 옷 추가 화면으로 넣은 상의, 블랙 「검정 니트 A」, 「검정 니트 B」 에서 A 의 「유사 상품」 시트에 B 가 「내 옷」 카드로 보임. 이름 칸을 안 고친 「블랙 상의」 두 벌도 서로 후보로 보임. 「코디에 담기」 로 「코디」 칸과 알림 「코디에 담았어요」. 그림 `evidence/T9/d28-similar-sheet.jpg`, `d28-similar-same-name.jpg`. 점수 규칙은 `garment-search.test.ts` |
 | D29 | | |
 | D30 | | |
