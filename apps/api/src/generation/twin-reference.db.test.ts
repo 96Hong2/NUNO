@@ -1,13 +1,20 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createFakeImageCheck } from "../adapters/fake-image-check.ts";
+import { createFakeProvider } from "../adapters/fake-provider.ts";
 import { createLocalResultStore, type LocalResultStore } from "../adapters/local-result-store.ts";
 import { openPostgres } from "../adapters/postgres.ts";
+import { CONSENT_KIND, CONSENT_TEXT_VERSION } from "../account/consent.ts";
 import { createApp } from "../app.ts";
-import type { ImageCheck } from "./ports.ts";
+import { seedPresetTwins } from "../composition/seed-preset-twins.ts";
+import { migrate, MIGRATIONS_DIR } from "../db/migrate.ts";
+import type { ImageCheck, ResultStore } from "./ports.ts";
+import type { GenerationProvider, GenerationRequest } from "./provider.ts";
 import { TWIN_REFERENCE_MAX_BYTES, TWIN_REFERENCES_PER_DAY } from "./twin-reference.ts";
+import { runNextJob, type WorkerDeps } from "./worker.ts";
 
 // 꾸민 트윈 정면 사진 올리기와 판 번호 시험. 실제 Postgres 에 붙고, 표와 사용자 상태는 관리자로 읽고 바꾼다.
 // 이 파일은 2034년 시각만 쓴다(apps/api/AGENTS.md 의 해 배정).
@@ -24,6 +31,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 let resultDir = "";
 let store: LocalResultStore;
 
+const SEED_PROVIDER = `db-test-twin-${randomUUID()}`;
+/** 프리셋 기본 사진을 넣지 않은 저장소. 판 번호 1 작업이 입력을 잃은 경우를 본다. */
+let emptyDir = "";
+let emptyStore: LocalResultStore;
+
 beforeAll(async () => {
   resultDir = await mkdtemp(join(tmpdir(), "nuno-twin-reference-"));
   store = createLocalResultStore({
@@ -31,13 +43,36 @@ beforeAll(async () => {
     secret: "db-test",
     publicUrl: "http://api.test",
   });
+  await seedPresetTwins(store);
+  emptyDir = await mkdtemp(join(tmpdir(), "nuno-twin-empty-"));
+  emptyStore = createLocalResultStore({
+    dir: emptyDir,
+    secret: "db-test",
+    publicUrl: "http://api.test",
+  });
+  await setGenerateSwitch(true);
+  await admin.query(
+    `INSERT INTO provider_configs
+       (provider, model, model_version, mode, priority, country, max_concurrency, price_usd, enabled)
+     VALUES ($1, 'm', '1', 'sync', 2, '시험 나라', 1, 0, true)`,
+    [SEED_PROVIDER],
+  );
 });
 
 afterAll(async () => {
+  await setGenerateSwitch(false);
+  await admin.query("DELETE FROM provider_configs WHERE provider = $1", [SEED_PROVIDER]);
   await api.close();
   await admin.close();
   await rm(resultDir, { recursive: true, force: true });
+  await rm(emptyDir, { recursive: true, force: true });
 });
+
+async function setGenerateSwitch(enabled: boolean) {
+  await admin.query("UPDATE feature_switches SET enabled = $1 WHERE key = 'generate_look'", [
+    enabled,
+  ]);
+}
 
 /** 부른 횟수를 세는 이미지 검사. `verdict` 로 답을 정한다. */
 function countingCheck(verdict: "pass" | "fail" = "pass"): ImageCheck & { calls: number } {
@@ -101,7 +136,94 @@ function at(iso: string, check: ImageCheck = countingCheck()) {
       headers: { Authorization: `Bearer ${token}` },
     });
 
-  return { now, app, signIn, put, latest };
+  const json = (path: string, token: string, body: unknown) =>
+    app.request(path, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+  /** 로그인하고 생성 동의까지 마친 사용자. */
+  async function readyUser(): Promise<SignedIn> {
+    const user = await signIn();
+    const consent = await json("/v1/consents", user.token, {
+      kind: CONSENT_KIND,
+      textVersion: CONSENT_TEXT_VERSION,
+    });
+    expect(consent.status).toBe(201);
+    return user;
+  }
+
+  /** 「이대로 입히기」 접수. 옷은 올리기 없는 옷 하나다. */
+  const submit = (token: string, twin: unknown) =>
+    json("/v1/generation-jobs", token, {
+      requestId: `req-${randomUUID()}`,
+      manifest: { twin, items: [randomUUID()] },
+      consentVersion: CONSENT_TEXT_VERSION,
+    });
+
+  async function submitted(token: string, twin: unknown): Promise<string> {
+    const response = await submit(token, twin);
+    expect(response.status).toBe(202);
+    return ((await response.json()) as { jobId: string }).jobId;
+  }
+
+  return { now, app, signIn, put, latest, json, readyUser, submit, submitted };
+}
+
+/** 공급사가 받은 요청을 모으는 가짜 공급사 worker. `failCheckOnce` 면 첫 차례 검사를 떨어뜨려 둘째 차례를 부른다. */
+function countingWorker(now: Date, options: { store?: ResultStore; failCheckOnce?: boolean } = {}) {
+  const seen = { calls: 0, requests: [] as GenerationRequest[] };
+  const fake = createFakeProvider("succeed", 0.04);
+  const provider: GenerationProvider = {
+    name: fake.name,
+    generate(request, signal) {
+      seen.calls += 1;
+      seen.requests.push(request);
+      return fake.generate(request, signal);
+    },
+  };
+  const deps: WorkerDeps = {
+    db: api,
+    store: options.store ?? store,
+    check: createFakeImageCheck(),
+    push: { send: () => Promise.resolve() },
+    now: () => now,
+    chooseProvider: () =>
+      Promise.resolve({ provider, model: "m", failCheckOnce: options.failCheckOnce ?? false }),
+  };
+  return { deps, seen };
+}
+
+/** 그 작업이 선점될 때까지 돌린다. 앞선 시험이 남긴 대기 상한 지난 작업은 선점이 끝내고 지나간다. */
+async function runJob(deps: WorkerDeps, jobId: string): Promise<string> {
+  for (let i = 0; i < 50; i += 1) {
+    const ran = await runNextJob(deps);
+    if (!ran) throw new Error(`작업 ${jobId} 을 선점하지 못했다`);
+    if (ran.jobId === jobId) return ran.outcome;
+  }
+  throw new Error(`작업 ${jobId} 까지 가지 못했다`);
+}
+
+async function jobRow(jobId: string) {
+  const [row] = await admin.query<{
+    status: string;
+    failure_code: string | null;
+    twin_version: string | null;
+  }>(
+    `SELECT status, failure_code, input_manifest -> 'twin' ->> 'version' AS twin_version
+     FROM generation_jobs WHERE id = $1`,
+    [jobId],
+  );
+  return row;
+}
+
+async function countOf(table: "generation_jobs" | "gold_holds", userId: string): Promise<number> {
+  const [row] = await admin.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM ${table} WHERE user_id = $1`,
+    [userId],
+  );
+  return row?.n ?? -1;
 }
 
 interface Row {
@@ -413,5 +535,198 @@ describe("계정 삭제", () => {
         front_image_key: `preset/${preset}/1.jpg`,
       })),
     );
+  });
+});
+
+describe("접수와 worker 의 트윈 사진", () => {
+  it("공급사는 꾸민 정면 사진을 받고, 다시 만들기 둘째 차례에도 같은 해시이며, 룩과 복사한 룩이 같은 판 번호다", async () => {
+    const day = at("2034-04-01T03:00:00Z");
+    const user = await day.readyUser();
+    const bytes = jpeg();
+    const put = await day.put(user.token, "harin", paramsHash("d1"), bytes);
+    expect(put.status).toBe(201);
+    const uploaded = (await put.json()) as { version: number; sha256: string };
+    const [row] = await rowsOf(user.userId);
+
+    const jobId = await day.submitted(user.token, { preset: "harin", version: uploaded.version });
+    const { deps, seen } = countingWorker(day.now, { failCheckOnce: true });
+    expect(await runJob(deps, jobId)).toBe("succeeded");
+
+    expect(seen.calls).toBe(2);
+    const hashes = seen.requests.map((request) => sha256(request.twinImage));
+    expect(hashes).toEqual([sha256(bytes), sha256(bytes)]);
+    expect(hashes[0]).toBe(uploaded.sha256);
+    expect(hashes[0]).toBe(row?.sha256);
+
+    const keep = await day.json(`/v1/generation-jobs/${jobId}/keep`, user.token, {
+      wornItems: [],
+    });
+    expect(keep.status).toBe(200);
+    const { lookId } = (await keep.json()) as { lookId: string };
+    expect((await jobRow(jobId))?.twin_version).toBe(String(uploaded.version));
+
+    const book = await day.json("/v1/lookbooks", user.token, { title: "트윈 판 번호" });
+    expect(book.status).toBe(201);
+    const { id: lookbookId } = (await book.json()) as { id: string };
+    const copied = await day.json(`/v1/looks/${lookId}/copy`, user.token, { lookbookId });
+    expect(copied.status).toBe(201);
+    const { lookId: copyId } = (await copied.json()) as { lookId: string };
+
+    const looks = await admin.query<{ id: string; twin_version: number | null }>(
+      "SELECT id, twin_version FROM looks WHERE user_id = $1 ORDER BY lookbook_id NULLS FIRST",
+      [user.userId],
+    );
+    expect(looks).toEqual([
+      { id: lookId, twin_version: uploaded.version },
+      { id: copyId, twin_version: uploaded.version },
+    ]);
+  });
+
+  it("판 번호 1 이면 공급사는 그 프리셋의 기본 사진을 받고, 기본 사진이 없는 저장소면 공급사를 부르지 않고 input_invalid 다", async () => {
+    const day = at("2034-04-02T03:00:00Z");
+    const user = await day.readyUser();
+    const jobId = await day.submitted(user.token, { preset: "serin", version: 1 });
+    const { deps, seen } = countingWorker(day.now);
+    expect(await runJob(deps, jobId)).toBe("succeeded");
+    const preset = await readFile(
+      new URL("../../../mobile/assets/twins/serin/base.jpg", import.meta.url),
+    );
+    expect(seen.requests.map((request) => sha256(request.twinImage))).toEqual([sha256(preset)]);
+    expect(sha256((await store.read("preset/serin/1.jpg")) ?? new Uint8Array())).toBe(
+      sha256(preset),
+    );
+
+    const other = await day.readyUser();
+    const lostJob = await day.submitted(other.token, { preset: "serin", version: 1 });
+    const empty = countingWorker(day.now, { store: emptyStore });
+    expect(await runJob(empty.deps, lostJob)).toBe("failed");
+    expect(empty.seen.calls).toBe(0);
+    expect(await jobRow(lostJob)).toMatchObject({
+      status: "failed",
+      failure_code: "input_invalid",
+    });
+  });
+
+  it("판 번호가 없는 트윈 칸은 판 1 로 받아 기본 사진을 쓴다", async () => {
+    const day = at("2034-04-03T03:00:00Z");
+    const user = await day.readyUser();
+    const jobId = await day.submitted(user.token, { preset: "moa" });
+    const { deps, seen } = countingWorker(day.now);
+    expect(await runJob(deps, jobId)).toBe("succeeded");
+    const preset = await store.read("preset/moa/1.jpg");
+    expect(seen.requests.map((request) => sha256(request.twinImage))).toEqual([
+      sha256(preset ?? new Uint8Array()),
+    ]);
+  });
+
+  it("남의 판 번호, 없는 판 번호, 다른 프리셋의 판 번호, 꼴이 틀린 트윈 칸은 422 invalid_twin 이고 골드가 묶이지 않는다", async () => {
+    const day = at("2034-04-04T03:00:00Z");
+    const owner = await day.readyUser();
+    const stranger = await day.readyUser();
+    expect((await day.put(owner.token, "harin", paramsHash("d9"), jpeg())).status).toBe(201);
+
+    const cases: [SignedIn, unknown][] = [
+      [stranger, { preset: "harin", version: 2 }],
+      [owner, { preset: "harin", version: 9 }],
+      [owner, { preset: "yuna", version: 2 }],
+      [owner, { preset: "nobody", version: 1 }],
+      [owner, { preset: "harin", version: 0 }],
+      [owner, { preset: "harin", version: "2" }],
+      [owner, "harin"],
+    ];
+    for (const [user, twin] of cases) {
+      const response = await day.submit(user.token, twin);
+      expect(response.status).toBe(422);
+      expect(await response.json()).toEqual({ error: "invalid_twin" });
+    }
+    for (const user of [owner, stranger]) {
+      expect(await countOf("generation_jobs", user.userId)).toBe(0);
+      expect(await countOf("gold_holds", user.userId)).toBe(0);
+    }
+  });
+
+  it("행이 가리키는 사진 파일을 바꾸거나 지우면 worker 는 공급사를 부르지 않고 input_invalid 로 끝낸다", async () => {
+    const day = at("2034-04-05T03:00:00Z");
+    for (const spoil of ["changed", "removed"] as const) {
+      const user = await day.readyUser();
+      const put = await day.put(user.token, "lulu", paramsHash(spoil), jpeg());
+      expect(put.status).toBe(201);
+      const { version } = (await put.json()) as { version: number };
+      const [row] = await rowsOf(user.userId);
+      const key = row?.front_image_key ?? "";
+      if (spoil === "changed") await writeFile(join(resultDir, key), Buffer.from("바꿔치기"));
+      else await store.remove(key);
+
+      const jobId = await day.submitted(user.token, { preset: "lulu", version });
+      const { deps, seen } = countingWorker(day.now);
+      expect(await runJob(deps, jobId)).toBe("failed");
+      expect(seen.calls).toBe(0);
+      expect(await jobRow(jobId)).toMatchObject({
+        status: "failed",
+        failure_code: "input_invalid",
+      });
+    }
+  });
+});
+
+describe("룩의 트윈 판 번호 채우기", () => {
+  it("판 0022 를 적용하면 그 전에 저장한 룩은 모두 판 1 이고, 지금 DB 의 룩에 판 번호가 빈 줄이 없다", async () => {
+    const name = `nuno_twin_backfill_${randomUUID().replaceAll("-", "")}`;
+    const before = await mkdtemp(join(tmpdir(), "nuno-migrations-"));
+    for (const file of await readdir(MIGRATIONS_DIR)) {
+      if (/^\d{4}_/.test(file) && Number(file.slice(0, 4)) <= 21) {
+        await copyFile(join(MIGRATIONS_DIR, file), join(before, file));
+      }
+    }
+    await admin.query(`CREATE DATABASE ${name}`);
+    const url = new URL(adminUrl ?? "");
+    url.pathname = `/${name}`;
+    const fresh = openPostgres(url.toString());
+    try {
+      // 역할은 클러스터 것이라 있다. 스키마 권한만 setup.sql 처럼 이 DB 에 준다.
+      await fresh.query("GRANT CREATE, USAGE ON SCHEMA public TO nuno_owner");
+      await fresh.query("GRANT USAGE ON SCHEMA public TO nuno_api, nuno_ops");
+      expect((await migrate(fresh, before)).to).toBe(21);
+      const now = new Date("2034-05-01T03:00:00Z");
+      const [user] = await fresh.query<{ id: string }>(
+        "INSERT INTO users (created_at) VALUES ($1) RETURNING id",
+        [now],
+      );
+      const userId = user?.id ?? "";
+      for (const manifest of [{ twin: { preset: "harin", version: 1 }, items: [] }, {}]) {
+        const [job] = await fresh.query<{ id: string }>(
+          `INSERT INTO generation_jobs
+             (user_id, idempotency_key, request_hash, input_manifest, payment_kind, status, created_at, finished_at)
+           VALUES ($1, $2, 'x', $3, 'trial', 'succeeded', $4, $4) RETURNING id`,
+          [userId, `db-test-${randomUUID()}`, JSON.stringify(manifest), now],
+        );
+        const resultId = randomUUID();
+        await fresh.query(
+          `INSERT INTO generation_results (id, job_id, user_id, r2_key, storage_state, created_at)
+           VALUES ($1, $2, $3, $4, 'kept', $5)`,
+          [resultId, job?.id, userId, `u/${userId}/looks/${resultId}.jpg`, now],
+        );
+        await fresh.query("INSERT INTO looks (user_id, result_id, saved_at) VALUES ($1, $2, $3)", [
+          userId,
+          resultId,
+          now,
+        ]);
+      }
+
+      expect((await migrate(fresh)).to).toBeGreaterThanOrEqual(22);
+      const versions = await fresh.query<{ twin_version: number | null }>(
+        "SELECT twin_version FROM looks",
+      );
+      expect(versions).toEqual([{ twin_version: 1 }, { twin_version: 1 }]);
+    } finally {
+      await fresh.close();
+      await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);
+      await rm(before, { recursive: true, force: true });
+    }
+
+    const [empty] = await admin.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM looks WHERE twin_version IS NULL",
+    );
+    expect(empty?.n).toBe(0);
   });
 });

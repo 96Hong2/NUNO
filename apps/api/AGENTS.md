@@ -71,6 +71,11 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   - PUT 은 계정 상태, 하루 상한 `TWIN_REFERENCES_PER_DAY`, 같은 꾸민 값을 본문을 읽기 전에 본다. 이미지 검사는 그 뒤 한 번이다.
   - 사진 키는 `u/<사용자>/twin/<프리셋>/<해시>` 라 계정 삭제의 `u/` 접두어 삭제가 지운다. 서명 주소로 내보내지 않는다.
   - API 의 이미지 검사는 `createApp` 의 `imageCheck` 다. 없으면 트윈 사진 주소를 달지 않는다. 출시 설정은 가짜 검사를 막는다.
+  - 접수는 입력 목록 `twin {preset, version}` 을 `nuno_twin_reference` 로 확인한다. 쓸 수 없는 판이면 골드를 묶기 전에 422 `invalid_twin`.
+    번호 칸이 없으면 판 1 이다. 읽기 규칙은 `twin-reference.ts` 의 `manifestTwin` 하나를 접수와 worker 가 함께 쓴다.
+  - worker 는 그 판 사진을 읽어 공급사에 넘긴다. 행이나 파일이 없거나 사용자 판의 해시가 다르면 공급사를 부르지 않고 `input_invalid`.
+  - 프리셋 기본 사진이 없으면 판 1 작업이 모두 `input_invalid` 다. worker 를 돌리는 DB 시험은 결과 폴더에 `seedPresetTwins` 를 먼저 넣는다.
+    `scripts/e2e-api.mjs` 는 띄우기 전에 넣는다.
 - 숨긴 결과(`generation_results.hidden_at`)는 룩북, 룩 상세, 작업 조회, 알림 목록에서 빠지고 저장과 복사가 404 다.
   결과를 읽는 조회를 더할 때는 같은 조건을 건다. 신고 대상으로는 숨긴 결과도 있는 것으로 본다.
 - 실제 공급사 어댑터는 트윈 기준 사진과 앱의 옷 사진 올리기가 갖춰지기 전에는 worker 에 꽂지 않는다.

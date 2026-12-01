@@ -7,6 +7,7 @@ import { createFakeAppleAuth, type FakeAppleAuth } from "../adapters/fake-apple-
 import { createFakeImageCheck } from "../adapters/fake-image-check.ts";
 import { createFakeProvider } from "../adapters/fake-provider.ts";
 import { createLocalResultStore, type LocalResultStore } from "../adapters/local-result-store.ts";
+import { seedPresetTwins } from "../composition/seed-preset-twins.ts";
 import { createMemoryOperatorAlert } from "../adapters/operator-alert.ts";
 import { openPostgres } from "../adapters/postgres.ts";
 import { createApp } from "../app.ts";
@@ -48,6 +49,7 @@ const later = (at: Date, ms: number) => new Date(at.getTime() + ms);
 beforeAll(async () => {
   resultDir = await mkdtemp(join(tmpdir(), "nuno-deletion-"));
   store = createLocalResultStore({ dir: resultDir, secret: SECRET, publicUrl: "http://api.test" });
+  await seedPresetTwins(store);
   await admin.query("UPDATE feature_switches SET enabled = true WHERE key = 'generate_look'");
   await admin.query(
     `INSERT INTO provider_configs

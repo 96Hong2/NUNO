@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createLocalResultStore, type LocalResultStore } from "../adapters/local-result-store.ts";
+import { seedPresetTwins } from "../composition/seed-preset-twins.ts";
 import { openPostgres } from "../adapters/postgres.ts";
 import { CONSENT_KIND, CONSENT_TEXT_VERSION } from "../account/consent.ts";
 import { createApp } from "../app.ts";
@@ -39,6 +40,7 @@ const fixture = async (name: string) =>
 beforeAll(async () => {
   resultDir = await mkdtemp(join(tmpdir(), "nuno-output-check-"));
   store = createLocalResultStore({ dir: resultDir, secret: SECRET, publicUrl: PUBLIC_URL });
+  await seedPresetTwins(store);
   await setSwitch(true);
   await admin.query(
     `INSERT INTO provider_configs

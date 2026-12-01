@@ -8,6 +8,7 @@ import {
   type GenerationRequest,
   type ProviderOutcome,
 } from "./provider.ts";
+import { manifestTwin, readTwinReference } from "./twin-reference.ts";
 import { manifestUploadIds, sha256Hex } from "./upload-check.ts";
 
 /** 선점 기한. 공급사 시한에 결과 저장과 검사 몫 30초를 더한다. 넘기면 예약 작업이 실패와 풀기로 정리한다. */
@@ -198,6 +199,16 @@ async function loadGarmentImages(deps: WorkerDeps, job: ClaimedJob): Promise<Uin
   return images;
 }
 
+/**
+ * 공급사에 보낼 트윈 사진을 입력 목록의 `twin {preset, version}` 으로 읽는다. 사용자는 작업 행의 것만 쓴다.
+ * 트윈 칸이 없거나 틀렸거나, 그 판의 행이나 파일이 없거나, 사용자 판의 해시가 올릴 때와 다르면 null 이다.
+ */
+async function loadTwinImage(deps: WorkerDeps, job: ClaimedJob): Promise<Uint8Array | null> {
+  const twin = manifestTwin(job.manifest);
+  if (twin === null || twin === "absent") return null;
+  return readTwinReference(deps.db, deps.store, job.userId, twin);
+}
+
 /** 차례: 입력 검사 → 시도 줄 → 공급사 → 시도 마침 → gen30 저장 → 검사 중 → 검사 → 완료, 다시 만들기(한 번), 실패. */
 async function runClaimed(
   deps: WorkerDeps,
@@ -205,11 +216,13 @@ async function runClaimed(
   leaseToken: string,
 ): Promise<JobOutcome> {
   const { db, store, now } = deps;
+  const twinImage = await loadTwinImage(deps, job);
+  if (!twinImage) return failJob(deps, job, leaseToken, "input_invalid");
   const garmentImages = await loadGarmentImages(deps, job);
   if (!garmentImages) return failJob(deps, job, leaseToken, "input_invalid");
   const choice = await deps.chooseProvider(job);
-  // 트윈 그림은 기본 트윈 사진 표를 만들 때 채운다. 그 전에는 실제 공급사 어댑터를 켜지 않는다.
-  const request: GenerationRequest = { twinImage: new Uint8Array(), garmentImages, prompt: "" };
+  // 「다시 만들기」 둘째 차례도 같은 요청을 다시 보낸다. 입력은 입력 목록의 판 번호로 한 번만 읽는다.
+  const request: GenerationRequest = { twinImage, garmentImages, prompt: "" };
 
   for (const round of [1, 2]) {
     const [attempt] = await db.query<{ id: string | null }>(

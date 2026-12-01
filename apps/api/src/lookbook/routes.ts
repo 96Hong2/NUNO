@@ -63,6 +63,7 @@ export function lookbookRoutes({ db, now, store }: LookbookDeps): Hono<AuthEnv> 
     lookbook_id: string | null;
     worn_items: unknown[];
     is_favorite: boolean;
+    twin_version: number | null;
   } | null> {
     if (!UUID.test(id)) return null;
     const [row] = await db.query<{
@@ -70,8 +71,10 @@ export function lookbookRoutes({ db, now, store }: LookbookDeps): Hono<AuthEnv> 
       lookbook_id: string | null;
       worn_items: unknown[];
       is_favorite: boolean;
+      twin_version: number | null;
     }>(
-      `SELECT l.result_id, l.lookbook_id, l.worn_items, l.is_favorite FROM looks l ${LOOK_JOIN}
+      `SELECT l.result_id, l.lookbook_id, l.worn_items, l.is_favorite, l.twin_version
+       FROM looks l ${LOOK_JOIN}
        WHERE l.user_id = $1 AND l.id = $2`,
       [userId, id],
     );
@@ -199,12 +202,22 @@ export function lookbookRoutes({ db, now, store }: LookbookDeps): Hono<AuthEnv> 
     if (!look || typeof target !== "string" || !(await ownBook(userId, target))) {
       return notFound(c);
     }
+    // 복사한 룩은 원래 룩과 같은 결과라 같은 트윈 판 번호를 적는다.
     const [row] = await db.query<{ id: string }>(
-      `INSERT INTO looks (user_id, lookbook_id, result_id, is_favorite, worn_items, saved_at)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO looks
+         (user_id, lookbook_id, result_id, is_favorite, worn_items, saved_at, twin_version)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (user_id, lookbook_id, result_id) DO NOTHING
        RETURNING id`,
-      [userId, target, look.result_id, look.is_favorite, JSON.stringify(look.worn_items), now()],
+      [
+        userId,
+        target,
+        look.result_id,
+        look.is_favorite,
+        JSON.stringify(look.worn_items),
+        now(),
+        look.twin_version,
+      ],
     );
     if (row) return c.json({ lookId: row.id }, 201);
     const [existing] = await db.query<{ id: string }>(

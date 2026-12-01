@@ -336,22 +336,29 @@ e2e 서버는 띄우기 전에 프리셋 사진 넣기 명령을 돈다. 요청�
 - PR C: 「위아래」 108 의 맨 위 2% 줄은 하린 하나가 아니라 프리셋 여섯을 다 본다. JPEG 흔들림 허용은 채널마다 8 이다.
 - PR C: 기기 이름 `renderTwinFront` 와 개발 화면 이름은 이 PR 에서 GLOSSARY 에 먼저 더했다.
 - PR C: `drawAsImage` 대신 `drawAsPicture` 로 받아 CPU 표면(`Skia.Surface.Make`)에 그리고, 쓴 Skia 객체를 모두 `dispose` 한다. 웹 `drawAsImage` 는 그릴 때마다 WebGL 문맥을 새로 만들고 풀지 않아, 한 화면에서 20번 그린 뒤에는 무대 그림을 뜨지 못했다(바꾸기 전 코드로 돌려 확인). 개발 화면에 `repeat` 를 두고 e2e 로 20번 그린 뒤 무대를 본다.
+- PR B: 입력 목록에 `twin` 칸이 아예 없으면 접수에서 막지 않는다. worker 가 공급사를 부르지 않고 `input_invalid` 로 끝낸다.
+  `gold.db.test.ts` 의 같은 요청 ID 시험이 `twin` 없는 목록으로 접수한다. 번호 칸만 없으면 판 1 이다(지금 앱과 판 0022 함수가 같은 규칙).
+- PR B: 모르는 프리셋, 양의 정수가 아닌 번호처럼 꼴이 틀린 `twin` 칸도 422 `invalid_twin` 이다.
+- PR B: D1 의 둘째 차례는 공급사 오류가 아니라 출력 검사 실패로 부른다. 공급사 오류는 다시 만들기 없이 작업을 끝낸다.
+- PR B: D11 의 기존 룩 채우기는 시험이 새 DB 에 판 21까지 적용해 룩 둘을 넣고, 판 22 를 적용해 판정한다.
+- PR B: 기존 DB 시험 14개에는 준비 한 줄과 import 한 줄을 더했다. `e2e-api.mjs` 는 RDS 를 포함한 세 경우 모두 사진을 넣고,
+  스위치 `twin_reference_upload` 는 로컬 DB 에서만 켠다.
 
 ## DoD 판정
 
 | DoD | 판정 | 증거 |
 | --- | --- | --- |
-| D1 | | |
-| D2 | | |
+| D1 | 통과(PR B) | `twin-reference.db.test.ts` 「공급사는 꾸민 정면 사진을 받고…」: 두 차례 해시 = PUT 응답 = 행. `evidence/T10/commands-worker.md` |
+| D2 | 통과(PR B) | 같은 시험: manifest 판 번호 = `looks.twin_version` = 2. `evidence/T10/commands-worker.md` |
 | D3 | | |
 | D4 | | |
 | D5 | | |
 | D6 | | |
-| D7 | | |
+| D7 | 통과(PR B) | 「판 번호 1 이면 공급사는 그 프리셋의 기본 사진…」, 「판 번호가 없는 트윈 칸은 판 1…」. `evidence/T10/commands-worker.md` |
 | D8 | 통과(PR A) | `twin-reference.db.test.ts` 「검사에 걸린 사진은 422…」, 「검사를 통과한 사진은 검사를 한 번…」. `evidence/T10/commands.md` |
-| D9 | | |
-| D10 | | |
-| D11 | | |
+| D9 | 통과(PR B) | 「남의 판 번호, 없는 판 번호…」: 일곱 경우 422, 작업과 `gold_holds` 0건. `evidence/T10/commands-worker.md` |
+| D10 | 통과(PR B) | 「행이 가리키는 사진 파일을 바꾸거나 지우면…」: 호출 0회, `input_invalid`. `evidence/T10/commands-worker.md` |
+| D11 | 통과(PR B) | D1 시험의 복사 룩 판 번호, 「판 0022 를 적용하면 그 전에 저장한 룩은…」(새 DB 판 21 → 22). 덤프 복원본에서도 통과. `evidence/T10/commands-worker.md` |
 | D12 | 통과(PR A) | 같은 파일 「외래 키는 CASCADE」, 「한 사용자의 삭제를 확정하면…」, `deletion.db.test.ts` 외래 키 목록. `commands.md` |
 | D13 | | |
 | D14 | | |

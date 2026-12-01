@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeImageCheck } from "../adapters/fake-image-check.ts";
 import { createFakeProvider } from "../adapters/fake-provider.ts";
 import { createLocalResultStore, type LocalResultStore } from "../adapters/local-result-store.ts";
+import { seedPresetTwins } from "../composition/seed-preset-twins.ts";
 import { openPostgres } from "../adapters/postgres.ts";
 import { CONSENT_KIND, CONSENT_TEXT_VERSION } from "../account/consent.ts";
 import { createApp } from "../app.ts";
@@ -74,6 +75,7 @@ function workerDeps(at = NOW, timeoutMs?: number): WorkerDeps {
 beforeAll(async () => {
   resultDir = await mkdtemp(join(tmpdir(), "nuno-worker-"));
   store = createLocalResultStore({ dir: resultDir, secret: SECRET, publicUrl: PUBLIC_URL });
+  await seedPresetTwins(store);
   app = appAt(NOW);
   await setSwitch(true);
   await admin.query(
