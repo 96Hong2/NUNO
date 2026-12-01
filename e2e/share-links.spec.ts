@@ -232,3 +232,57 @@ test("D26: 「공유 링크 만들기」 스위치를 끄면 룩북 크게 보�
   await expect(shareButton(page)).toBeEnabled();
   expect(errors).toEqual([]);
 });
+
+test("만들기 거절: 신고로 숨긴 결과가 있는 계정이 「만들고 복사하기」 를 누르면 「이 룩은 공유 링크를 만들 수 없어요」 를 띄우고 시트와 「공유 링크 만들기」 화면을 닫으며, 세션이 끊긴 기기는 「로그아웃됐어요」 와 함께 마이로 간다", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const errors = collectErrors(page);
+  const token = await signInWithGold(page, 8);
+  const [lookId, hiddenLookId] = await saveLooks(page, token, [COAT, COAT]);
+  await openSavedLook(page, lookId!);
+  await shareButton(page).click();
+  await page.getByRole("button", { name: "알겠어요" }).click();
+  await expect(makeHeading(page)).toBeVisible();
+
+  // 다른 결과 하나가 신고로 숨겨지면 서버는 403 report_blocked 를 준다. 다시 보내도 같은 거절이다.
+  sql(
+    `UPDATE generation_results SET hidden_at = now(), hidden_reason = 'report' WHERE id = (SELECT result_id FROM looks WHERE id = '${hiddenLookId}')`,
+  );
+  await page.getByRole("button", { name: "링크 만들기", exact: true }).click();
+  const sheet = confirmSheet(page);
+  await sheet.getByRole("button", { name: "만들고 복사하기" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "이 룩은 공유 링크를 만들 수 없어요" }),
+  ).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  await expect(makeHeading(page)).toHaveCount(0);
+  await expect(page.getByTestId("lookbook-book")).toBeVisible();
+  await shot(page, "d-share-rejected");
+  expect(linkCount(lookId!)).toBe(0);
+
+  // 세션을 서버에서 끊으면 401 이다. 기기 세션을 지우고 마이로 간다.
+  sql(
+    `UPDATE generation_results SET hidden_at = NULL, hidden_reason = NULL WHERE id = (SELECT result_id FROM looks WHERE id = '${hiddenLookId}')`,
+  );
+  await shareButton(page).click();
+  await expect(makeHeading(page)).toBeVisible();
+  sql(
+    `UPDATE auth_sessions SET revoked_at = now() WHERE user_id = (SELECT user_id FROM looks WHERE id = '${lookId}')`,
+  );
+  await page.getByRole("button", { name: "링크 만들기", exact: true }).click();
+  await sheet.getByRole("button", { name: "만들고 복사하기" }).click();
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: "로그아웃됐어요. 로그인한 뒤 다시 만들어 주세요" }),
+  ).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(/\/my$/);
+  await shot(page, "d-share-signed-out");
+  expect(linkCount(lookId!)).toBe(0);
+  // 브라우저는 일부러 낸 만들기 거절 두 번(403, 401)을 자원 오류로 적는다. 그 밖의 콘솔 오류는 없어야 한다.
+  const induced = /^Failed to load resource: the server responded with a status of (403|401) /;
+  expect(errors.filter((message) => induced.test(message))).toHaveLength(2);
+  expect(errors.filter((message) => !induced.test(message))).toEqual([]);
+});

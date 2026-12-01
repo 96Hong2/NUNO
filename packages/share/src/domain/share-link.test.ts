@@ -8,7 +8,7 @@ import {
   shareCardState,
   shareConfirmBody,
   shareCreateResult,
-  shareExpiryLine,
+  shareRejectionOutcome,
 } from "./share-link";
 
 describe("공유 링크 만들기 규칙", () => {
@@ -34,6 +34,30 @@ describe("공유 링크 만들기 규칙", () => {
     expect(shareCreateResult("copy_failed", 7).closeSheet).toBe(true);
     expect(shareCreateResult("switch_off", 7)).toEqual({
       message: "지금은 공유 링크를 만들 수 없어요",
+      closeSheet: true,
+    });
+  });
+
+  it("닿지 못함, 서버 오류, 사본을 쓰는 중만 다시 보내고, 다시 보내도 같은 거절은 시트를 닫는다", () => {
+    expect(shareRejectionOutcome(0, "network")).toBe("failed");
+    expect(shareRejectionOutcome(500, "http_500")).toBe("failed");
+    expect(shareRejectionOutcome(409, "pending")).toBe("failed");
+    expect(shareRejectionOutcome(503, "switch_off")).toBe("switch_off");
+    expect(shareRejectionOutcome(401, "unauthorized")).toBe("signed_out");
+    for (const [status, error] of [
+      [403, "report_blocked"],
+      [403, "account_inactive"],
+      [404, "not_found"],
+      [422, "unsupported_image"],
+    ] as const) {
+      expect(shareRejectionOutcome(status, error)).toBe("rejected");
+    }
+    expect(shareCreateResult("rejected", 7)).toEqual({
+      message: "이 룩은 공유 링크를 만들 수 없어요",
+      closeSheet: true,
+    });
+    expect(shareCreateResult("signed_out", 7)).toEqual({
+      message: "로그아웃됐어요. 로그인한 뒤 다시 만들어 주세요",
       closeSheet: true,
     });
   });
@@ -71,6 +95,5 @@ describe("카드 상태와 날짜 글자", () => {
     expect(shareCardDates({ ...link, revokedAt: "2031-03-01T10:00:00.000Z" }, now)).toBe(
       "3월 1일 생성, 공유 종료된 링크",
     );
-    expect(shareExpiryLine(link.expiresAt)).toBe("3월 8일에 링크가 만료돼요");
   });
 });

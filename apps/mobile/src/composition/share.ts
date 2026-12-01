@@ -1,6 +1,7 @@
 import {
   hasSeenShareNotice,
   markShareNoticeSeen,
+  shareRejectionOutcome,
   type ShareCreateOutcome,
   type ShareExpiryDays,
 } from "@nuno/share";
@@ -58,14 +59,14 @@ export async function loadShareLook(lookId: string): Promise<ShareLook | null> {
   };
 }
 
-/** 「만들고 복사하기」: 링크를 만들고 주소를 클립보드에 쓴다 */
+/** 「만들고 복사하기」: 링크를 만들고 주소를 클립보드에 쓴다. 401 이면 기기 세션을 지우고 signed_out 이다 */
 export async function createAndCopyShareLink(
   lookId: string,
   days: ShareExpiryDays,
   requestId: string,
 ): Promise<ShareCreateOutcome> {
   const token = await sessionToken();
-  if (!token) return "failed";
+  if (!token) return "signed_out";
   const result = await apiRequest<{ url: string }>("/v1/share-links", {
     method: "POST",
     token,
@@ -73,7 +74,7 @@ export async function createAndCopyShareLink(
   });
   if (!result.ok) {
     if (result.status === 401) await forgetSession();
-    return result.error === "switch_off" ? "switch_off" : "failed";
+    return shareRejectionOutcome(result.status, result.error);
   }
   return (await copyText(result.data.url)) ? "copied" : "copy_failed";
 }

@@ -6,6 +6,8 @@ export {
   SHARE_EXPIRY_DAYS,
   SHARE_LINK_NOTE,
   SHARE_NOTICE_ITEMS,
+  SHARE_REJECTED_NOTE,
+  SHARE_SIGNED_OUT_NOTE,
   SHARE_SWITCH_OFF_NOTE,
   shareButtonState,
   shareCardDates,
@@ -13,7 +15,7 @@ export {
   shareConfirmBody,
   shareCreateResult,
   shareDateLabel,
-  shareExpiryLine,
+  shareRejectionOutcome,
 } from "./share-link";
 export type {
   ShareButtonState,

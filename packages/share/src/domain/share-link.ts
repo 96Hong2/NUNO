@@ -65,9 +65,31 @@ export function shareButtonState(saved: boolean, switchOn: boolean): ShareButton
 
 /**
  * 「만들고 복사하기」 결과.
- * copied 와 copy_failed 는 링크를 만든 것이고, switch_off 와 failed 는 만들지 못한 것이다.
+ * copied 와 copy_failed 는 링크를 만든 것이다. failed 만 다시 보내면 결과가 바뀔 수 있다.
+ * rejected 는 다시 보내도 같은 거절이고, signed_out 은 서버가 세션을 받지 않은 것이다.
  */
-export type ShareCreateOutcome = "copied" | "copy_failed" | "switch_off" | "failed";
+export type ShareCreateOutcome =
+  | "copied"
+  | "copy_failed"
+  | "switch_off"
+  | "failed"
+  | "rejected"
+  | "signed_out";
+
+/**
+ * 만들기 요청이 거절됐을 때의 결과. status 0 은 서버에 닿지 못한 것이다.
+ * 닿지 못함, 서버 오류, 409 `pending`(앞 요청이 사본을 쓰는 중)만 다시 보낸다.
+ * 신고로 숨긴 결과가 있는 계정(`report_blocked`), 쉬는 계정, 없는 룩, 받지 않는 그림은 다시 보내도 같다.
+ */
+export function shareRejectionOutcome(status: number, error: string): ShareCreateOutcome {
+  if (error === "switch_off") return "switch_off";
+  if (status === 401) return "signed_out";
+  if (status === 0 || status >= 500 || (status === 409 && error === "pending")) return "failed";
+  return "rejected";
+}
+
+export const SHARE_REJECTED_NOTE = "이 룩은 공유 링크를 만들 수 없어요";
+export const SHARE_SIGNED_OUT_NOTE = "로그아웃됐어요. 로그인한 뒤 다시 만들어 주세요";
 
 export interface ShareCreateResult {
   message: string;
@@ -91,6 +113,10 @@ export function shareCreateResult(
       return { message: SHARE_SWITCH_OFF_NOTE, closeSheet: true };
     case "failed":
       return { message: "링크를 만들지 못했어요. 잠시 후 다시 시도해 주세요", closeSheet: false };
+    case "rejected":
+      return { message: SHARE_REJECTED_NOTE, closeSheet: true };
+    case "signed_out":
+      return { message: SHARE_SIGNED_OUT_NOTE, closeSheet: true };
   }
 }
 
@@ -122,9 +148,4 @@ export function shareCardDates(link: ShareLinkDates, now: Date): string {
   return shareCardState(link, now) === "open"
     ? `${made}, ${shareDateLabel(link.expiresAt)} 만료 예정`
     : `${made}, 공유 종료된 링크`;
-}
-
-/** 받는 화면의 「M월 D일에 링크가 만료돼요」 */
-export function shareExpiryLine(expiresAt: string): string {
-  return `${shareDateLabel(expiresAt)}에 링크가 만료돼요`;
 }

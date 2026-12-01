@@ -76,7 +76,13 @@ export default function ShareMakeScreen() {
     }
     setRequestId(null);
     toast.show(result.message);
-    if (outcome === "copied" || outcome === "copy_failed") back();
+    if (outcome === "signed_out") {
+      // 로그아웃된 기기에는 저장한 룩이 보이지 않는다. 로그인 자리가 있는 마이로 간다.
+      if (router.canDismiss()) router.dismissAll();
+      router.navigate("/my");
+      return;
+    }
+    if (outcome !== "switch_off") back();
   };
 
   const canMake = load.kind === "ready" && switchOn === true;
