@@ -179,18 +179,6 @@ export function generationRoutes({ db, now, store }: GenerationDeps): Hono<AuthE
     return job ? c.json(job) : notFound(c);
   });
 
-  routes.post("/v1/generation-jobs/:id/discard", auth, async (c) => {
-    const id = c.req.param("id");
-    if (!UUID.test(id)) return notFound(c);
-    const [row] = await db.query<{ key: string | null }>(
-      "SELECT nuno_discard_result($1, $2, $3) AS key",
-      [c.get("userId"), id, now()],
-    );
-    if (!row?.key) return notFound(c);
-    await store.remove(row.key);
-    return c.body(null, 204);
-  });
-
   routes.post("/v1/generation-jobs/:id/keep", auth, async (c) => {
     const id = c.req.param("id");
     if (!UUID.test(id)) return notFound(c);

@@ -202,8 +202,10 @@ describe("알림 목록", () => {
       reason: "child_safety",
     });
     expect(report.status).toBe(201);
-    expect((await call(`/v1/generation-jobs/${discarded}/discard`, user.token, {})).status).toBe(
-      204,
+    // 결과 파일이 지워진 상태는 30일 정리가 만드는 것과 같게 관리자 SQL 로 적는다.
+    await admin.query(
+      "UPDATE generation_results SET storage_state = 'deleted', deleted_at = $2 WHERE job_id = $1",
+      [discarded, at],
     );
 
     const list = await listAt(at, user.token);

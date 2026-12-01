@@ -258,13 +258,15 @@ describe("worker 한 바퀴", () => {
     expect(await movements(jobId, "capture")).toEqual({ hold: -4, promo_used: 4 });
     expect(await gold(token)).toMatchObject({ trialCount: 1, balance: 0 });
 
+    // 「결과 버리기」 주소와 DB 함수는 지웠다. 저장하지 않은 결과는 30일 정리만 지운다.
     const discard = await call(`/v1/generation-jobs/${jobId}/discard`, token, { method: "POST" });
-    expect(discard.status).toBe(204);
-    expect((await app.request(url)).status).toBe(404);
-    expect((await job(token, jobId)).result).toBeNull();
-    expect(
-      (await call(`/v1/generation-jobs/${jobId}/discard`, token, { method: "POST" })).status,
-    ).toBe(404);
+    expect(discard.status).toBe(404);
+    expect((await app.request(url)).status).toBe(200);
+    expect((await job(token, jobId)).result).not.toBeNull();
+    const [fn] = await admin.query<{ fn: string | null }>(
+      "SELECT to_regprocedure('nuno_discard_result(uuid, uuid, timestamptz)')::text AS fn",
+    );
+    expect(fn).toEqual({ fn: null });
   });
 
   it("무료 장 작업을 공급사가 거절하면 failed 와 풀기이고 무료 장과 골드는 그대로다", async () => {
@@ -581,10 +583,6 @@ describe("결과 저장과 남의 것", () => {
     const url = (await job(token, jobId)).result?.url ?? "";
     expect(url).toContain(`/v1/files/u/${userId}/looks/`);
     expect((await app.request(url)).status).toBe(200);
-    expect(
-      (await call(`/v1/generation-jobs/${jobId}/discard`, token, { method: "POST" })).status,
-    ).toBe(404);
-    expect((await app.request(url)).status).toBe(200);
   });
 
   it("A 세션으로 B 의 작업을 조회, 저장, 나가기 하면 404 이고, A 의 룩을 B 의 룩북으로 옮기면 키 오류다", async () => {
@@ -603,10 +601,6 @@ describe("결과 저장과 남의 것", () => {
       body: { wornItems: [] },
     });
     expect(keep.status).toBe(404);
-    const discard = await call(`/v1/generation-jobs/${bJob.jobId}/discard`, a.token, {
-      method: "POST",
-    });
-    expect(discard.status).toBe(404);
     expect((await job(b.token, bJob.jobId)).result).not.toBeNull();
 
     const kept = await call(`/v1/generation-jobs/${aJob.jobId}/keep`, a.token, {
