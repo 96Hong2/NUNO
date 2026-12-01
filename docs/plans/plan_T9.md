@@ -299,6 +299,11 @@
 | 「내 공유 링크」 카드 | 「링크 복사」, 배지 「만료됨」 |
 | 받는 화면 버튼(앱) | 차단 뒤 「차단했어요」 |
 | 웹 신고 완료 화면 | 「신고를 보냈어요. 사람이 확인해요」 |
+| 웹 받는 화면 맨 위 | 글자 줄 「NUNO」. 앱 밖 브라우저에서 어느 서비스 화면인지 알린다(앱 안 받는 화면에는 없음) |
+| 웹 신고 양식 | 제목 「신고하기」, 묶음 이름 「신고 사유」, 버튼 「신고 보내기」, 「돌아가기」 |
+| 웹 신고 양식 「본 곳의 주소」 칸 | 칸 이름 「본 곳의 주소 (「앱 밖에서 봤어요」 를 골랐을 때)」, 안내 글 「본 곳의 주소를 입력해 주세요」 |
+| 웹 신고 양식 사유 미선택 | 오류 「신고 사유를 골라 주세요」 |
+| 웹 신고 완료 화면 버튼 | 「돌아가기」 |
 | 「유사 상품」 시트 빈 상태 | 「비슷한 옷이 아직 없어요」 |
 
 ## subtask 순서와 PR
@@ -308,8 +313,8 @@
 | 시험 | T9-1 공유 웹 두 방식 2시간씩, `evidence/T9/share-web-trial.md`. 방식 2 브랜치는 머지하지 않음 | D20 의 방식 고르기 | 없음 |
 | A | 판 0017(`share_links`, 만들기, 중지, 목록, 열기 판정, 조회 수, `nuno_block`, `reports.source`, 신고와 삭제 신청 함수 다시 정의), `deletion.db.test.ts` 외래 키 목록, `share.db.test.ts` | D7, D8 의 DB 몫 | `shareLink`, `revokeReason` |
 | B | 로그인 주소(만들기, 목록, 중지), 사본 만들기 어댑터와 짝, `ai-label.png`, `FEATURE_SDKS`, 스위치 거절, `FAKE_RESULT_IMAGE` JPEG | D25, D26 의 API 몫 | 「AI 생성」 표시(`AiLabeler`, `ai-label.png`), 공유 사본(`copy_r2_key`, `share_copy_trash`, `sweepShareCopyTrash`) |
-| C | 공개 주소(HTML `/l/:token`, 그림, JSON, 웹 신고 양식), 봇 거르기, 사본 지우기 예약 단계, 토큰 신고와 차단 주소 | D3, D5, D7, D8, D20 | 「이 링크는 볼 수 없어요」 |
-| D | `packages/share`, 기기 판 13, 「공유 링크 만들기」, 공유 전 안내, 「링크를 만들까요?」, 클립보드 어댑터, 진입점 둘, 스위치, 웹 신고 사유별 기록 판 `0019_web_report_by_reason.sql` | D1, D4, D26, D27 | 「공유 링크 만들기」, 「링크 만료일」, 「링크를 만들기 전에 꼭 알아 두세요」, 「링크를 만들까요?」 |
+| C | 공개 주소(HTML `/l/:token`, 그림, JSON, 웹 신고 양식), 봇 거르기, 사본 지우기 예약 단계, 토큰 신고와 차단 주소 | D3, D5, D7, D8, D20 | 「이 링크는 볼 수 없어요」, 받는 화면, 닫힌 링크 사본 지우기 |
+| D | `packages/share`, 기기 판 13, 「공유 링크 만들기」, 공유 전 안내, 「링크를 만들까요?」, 클립보드 어댑터, 진입점 둘, 스위치, 웹 신고 사유별 기록 판 `0020_web_report_by_reason.sql` | D1, D4, D26, D27 | 「공유 링크 만들기」, 「링크 만료일」, 「링크를 만들기 전에 꼭 알아 두세요」, 「링크를 만들까요?」 |
 | E | 「내 공유 링크」, 「공유 중지」, 앱 안 받는 화면 `l/[token]`, 신고와 차단 버튼 | D2, D3 카드, D6, D9 | 「내 공유 링크」, 「공유 종료」, 받는 화면 |
 | F | `TwinParams`(키, 치수 칸 없음), 체형 칩 값 표, `warpMesh`, `warpPose` 와 단위 시험, `twin_params` 기기 표(판 13) | D13~D15 의 계산 몫 | `twinParams` 필드, 칩 이름 여섯 |
 | G | Skia 들이기, `canvaskit.wasm` 복사와 `playwright.config.ts`, `TwinFigure`(`-ready`), `ValueSlider`, 「트윈」 칸, 「트윈 꾸미기」(얼굴 폭, 눈 크기, 저장, 나가기 시트) | D10, D11, D12, D32 일부 | 「트윈 꾸미기」 탭 이름, `twin/edit` |
@@ -494,6 +499,12 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | A | `nuno_share_source` 뒤 거절이나 reused 면 행 없는 사본이 남음 | 반영. `nuno_share_source` 를 없애고 만들기가 새로 넣을 때만 원본 키를 줌. 사본 실패는 `nuno_discard_share_link` |
 | A | 사본을 지운 링크가 정지 해제 뒤 다시 열림 | 반영. 열기 조건에 `copy_deleted_at IS NULL` 을 더하고 시험 추가 |
 | B | 「AI 생성」 표시와 공유 사본의 새 코드 이름이 GLOSSARY 에 없음 | 반영. GLOSSARY 「공유 링크」 줄 아래에 두 줄을 더하고 PR 표 B 행의 GLOSSARY 칸을 고침 |
+| C | 사본 지우기 예약 단계가 사본을 쓰기 전에 닫힌 링크를 가져가, 뒤에 쓴 사본을 지울 줄이 남지 않음 | 반영. 판 19 `nuno_share_copies_due` 가 만든 지 10분이 지난 링크만 고름. 중지 직후 지우기를 돌린 뒤 사본을 쓰는 DB 시험 추가 |
+| C | D3 판정 칸이 카드 「조회 1회」 화면 몫까지 통과로 읽힘 | 반영. 서버 몫 통과와 PR E 화면 몫으로 나눠 적음 |
+| C | PR C 판정 날짜가 실제로 돌린 날(12/1)과 다름 | 반영. 판정 표와 `commands.md` 제목을 12/1 로 고침 |
+| C | 웹 받는 화면과 웹 신고 양식의 새 문구가 「화면 문구」 표에 없음 | 반영. 「NUNO」 줄(근거 포함), 「신고 사유」, 「본 곳의 주소」 칸, 「돌아가기」, 사유 미선택 오류를 표에 더함 |
+| C | 같은 결과에 미처리 웹 신고가 있으면 뒤 웹 신고의 사유와 주소가 기록되지 않음 | 반영하지 않음. 결정 19 가 정한 동작이고 판 17 은 main 에 머지됨. 사유별로 따로 받을지는 기획자에게 물음 |
+| C | 웹 양식 「아동 안전이 걱정돼요」 에 앱의 보조 글 「가장 먼저 확인해요」 가 없음 | 반영하지 않음. 웹 신고는 사유와 관계없이 바로 숨기지 않고 운영 조회도 접수 순이라, 웹에서는 사실과 다른 안내가 됨. `WEB_REPORT_REASONS` 주석에 까닭을 적음 |
 | J | 「검색」 의 저장한 룩 줄이 그 룩이 아니라 「모든 룩」 첫 장을 엶 | 반영. 결과에 룩 id 를 담고 `/look/<id>` 로 그 룩을 엶 |
 | J | 옷 상세에서 옷을 지우거나 옮기고 돌아와도 지난 검색 결과가 남음 | 반영. 「검색」 화면에 돌아오면 마지막 검색어로 다시 찾음. D31 e2e 에 삭제 뒤 「상품 0」 단언 추가 |
 | J | 「유사 상품」 이 이름이 같은 옷장 옷을 뺌. 이름을 안 고친 옷은 「블랙 상의」 처럼 이름이 같음 | 반영. 옷장 옷은 id 로만 빼고 이름 중복 거르기는 기본 제공 옷에만 둠. 단위 시험과 D28 e2e(이름 칸을 안 고친 두 벌) 추가 |
@@ -502,7 +513,7 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | J | 판정 표 D28, D31 날짜가 판정일과 다름 | 반영. 12/1 로 고침 |
 | J | 「검색」 이 맞춤 검사 전에 옷장 전체의 카드 그림 주소를 만듦 | 반영. 이름과 브랜드로 먼저 거르고 맞은 옷에만 그림 주소를 만듦(`searchGarmentCards`) |
 | D | 「만들고 복사하기」 가 다시 보내도 같은 거절과 401 을 모두 실패로 접어 시트가 열린 채 남음 | 반영. `shareRejectionOutcome` 으로 나눠 거절은 시트와 화면을 닫고 401 은 마이로 감. 단위 시험과 e2e 「만들기 거절」 추가(`evidence/T9/d-share-rejected.png`, `d-share-signed-out.png`) |
-| D | 웹 신고 사유별 기록 판이 PR 표 D 줄에 없고, PR C 와 같은 번호 0019 를 씀 | 반영. PR 표 D 줄에 판을 더하고, 나중에 머지하는 PR 이 rebase 해 판을 0020 으로 옮긴다고 적음 |
+| D | 웹 신고 사유별 기록 판이 PR 표 D 줄에 없고, PR C 와 같은 번호 0019 를 씀 | 반영. PR 표 D 줄에 판을 더함. PR C 가 먼저 머지되어 main 을 합치고 판을 0020 으로 옮김. PR C 시험 단언을 고치고 `pnpm test:db` 를 다시 돎 |
 | D | `shareExpiryLine` 을 부르는 곳이 없음. 받는 화면은 `apps/api` 가 따로 계산함 | 반영. `apps/api` 는 `packages/*` 를 읽지 못해 함수와 단언을 빼고 결정 27 을 실제 구조로 고침. 기획자 확인 줄에 더함 |
 | H | DoD 판정 표 D13~D16 의 판정 날짜가 실제 판정일(12/1)과 다른 12/2 로 적힘 | 반영. 네 줄의 날짜를 12/1 로 고침 |
 
@@ -540,6 +551,14 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 - PR H: 「코디」 무대만 저장한 막대 값을 받는다. 「내 코디」 시트, 룩 그림, 결과 화면 같은 작은 그림은 지금처럼 착장 사진이나 기본 사진이다.
 - PR H: `TwinFigure` 와 `CoordiStage` 가 서로 import 하지 않게 `STAGE_PINK` 를 `stage-config.ts` 로 옮기고 `coordi-stage.tsx` 는 다시 내보낸다.
 - PR H: 체형 편집 무대 왼쪽 아래의 「키 162cm」, 「상의 S, 하의 26」 표시는 「치수로 맞추기」(PR M) 와 함께 더한다.
+- PR C: 닫힌 링크 사본 지우기(결정 20)는 판 19(`0019_share_copy_sweep.sql`)가 썼다. 출시 권한 판은 0020 으로 민다.
+- PR C: 앱 안 받는 화면 JSON 은 `GET /v1/share-links/:token/view` 이고 로그인이 있어야 한다. 차단한 사람에게 닫히게 보는 사람 ID 를 넘긴다.
+- PR C: 서버는 `@nuno/*` 패키지를 쓰지 않는다. 그래서 받는 화면의 룩 제목(앱 룩북과 같은 규칙), 「M월 D일」(한국 시각),
+  분류 이름, 신고 사유 글자를 `share/page.ts` 에 따로 두었다. `packages/share` 날짜 함수는 PR D 에서 앱이 쓴다.
+- PR C: 웹 받는 화면의 「NUNO 에서 나도 입어 보기」 는 앱 소개 주소가 없어 환경 변수 `NUNO_APP_INTRO_URL` 로 받는다. 없으면 `nuno://` 다.
+- PR C: User-Agent 가 없는 요청도 미리보기 봇처럼 조회 수에 넣지 않는다. HEAD 요청도 세지 않는다.
+- PR C: 웹 신고 양식은 사유 여덟과 「본 곳의 주소」 칸이다. 주소는 「앱 밖에서 봤어요」 일 때만 적고 다른 사유면 버린다.
+- PR C: 받는 화면 HTML 에는 `noindex`, `no-referrer`, 그림과 양식만 여는 CSP 를 단다. 사본 그림은 앱 웹도 띄우게 CORP `cross-origin` 이다.
 - PR D: 공유 안내 기기 판은 13 이다. 판 12 는 PR G 의 막대 값 표(`twin_params`)가 먼저 썼다(결정 2).
 - PR D: 「링크를 만들까요?」 시트는 「만들고 복사하기」 를 보내는 동안 다시 보내지 않는다. 같은 틱에 세 번 눌러도 만들기 요청은 1건이다. D2 시나리오의 「POST 2건 이상」 은 PR E 에서 같은 요청 ID 로 API 를 두 번 불러 보는 단계로 바꾼다. 서버의 연타 막기는 `share-api.db.test.ts` 가 이미 본다.
 - PR D: 서버에 닿지 못했거나 서버 오류(5xx)거나 409 `pending` 이면 시트를 둔 채 같은 요청 ID 로 다시 보낸다. 링크를 만들었거나 스위치가 꺼졌으면 시트를 닫는다(`shareCreateResult`).
@@ -547,7 +566,7 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 - PR D: 링크를 만들고 복사하면 알림을 띄우고 「공유 링크 만들기」 화면을 닫아 진입한 화면으로 돌아간다.
 - PR D: 웹의 `expo-clipboard` 는 `navigator.clipboard` 가 막혀도 `execCommand` 로 한 번 더 복사해, 권한 없는 컨텍스트에서도 복사 실패가 나지 않았다. 복사 실패 문구는 단위 시험 `share-link.test.ts` 로만 본다.
 - PR D: 「링크를 만들까요?」 시트는 와이어프레임처럼 두 버튼만 두고 머리의 ✕ 를 숨겼다. 바깥을 눌러도 시트만 닫힌다.
-- 웹 신고 기록(12/2, 기획자 판단): 판 17 은 같은 결과에 처리하지 않은 웹 신고가 있으면 사유가 달라도 새 행을 넣지 않아, 「기타」 뒤에 온 「아동 안전」 이 기록되지 않았다. 판 19 `0019_web_report_by_reason.sql` 이 `nuno_report_share_link` 를 다시 정의해 같은 결과, 같은 사유의 처리하지 않은 웹 신고가 있을 때만 행을 넣지 않는다. 시험은 `web-report.db.test.ts`(2032년 1월)다. PR C(#64)도 판 0019(`0019_share_copy_sweep.sql`)를 쓴다. 파일 이름이 달라 git 은 충돌을 내지 않지만 `migrate.ts` 는 「판 번호가 이어지지 않는다」 로 멈춘다. 그래서 PR C 와 PR D 가운데 나중에 머지하는 PR 이 main 위로 rebase 하고 자기 판을 0020 으로 옮긴다. PR D 가 나중이면 이 판을 0020 으로 옮기고 PR C 시험의 「다른 사유로 다시 보내도 한 줄」 단언을 두 줄로 고친다. PR C 가 나중이면 `0019_share_copy_sweep.sql` 을 0020 으로 옮긴다. 어느 쪽이든 머지 직전 main 기준으로 `pnpm test:db` 를 다시 돈다. 출시 권한 판은 그다음 번호로 민다.
+- 웹 신고 기록(12/2, 기획자 판단): 판 17 은 같은 결과에 처리하지 않은 웹 신고가 있으면 사유가 달라도 새 행을 넣지 않아, 「기타」 뒤에 온 「아동 안전」 이 기록되지 않았다. 판 20 `0020_web_report_by_reason.sql` 이 `nuno_report_share_link` 를 다시 정의해 같은 결과, 같은 사유의 처리하지 않은 웹 신고가 있을 때만 행을 넣지 않는다. 시험은 `web-report.db.test.ts`(2032년 1월)다. PR C 가 판 19 로 먼저 머지되어 이 판을 20 으로 옮기고, PR C 시험 `share-page.db.test.ts` 의 「다른 사유로 다시 보내도 한 줄」 단언을 사유마다 한 줄로 고쳤다. 출시 권한 판은 0021 로 민다.
 
 ## DoD 판정
 
@@ -555,12 +574,12 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | --- | --- | --- |
 | D1 | 통과 (12/2, PR D) | `e2e/share-links.spec.ts` 「D1: 안내에서 「알겠어요」 를 누르면…」. 룩북 크게 보기에서 열어 「링크 만료일」 의 「7일」 이 `aria-checked=true`, 「1일」 「30일」 은 false, 「내 트윈에 대보기」, 「내 프로필로 가기」 글자와 스위치 0개, 콘솔 오류 0. 그림 `evidence/T9/d1-share-make.png` |
 | D2 | | |
-| D3 | | |
+| D3 | 서버 몫 통과 (12/1, PR C). 「내 공유 링크」 카드 「조회 1회」 화면 몫은 PR E | `share-page.db.test.ts` 「D3: 사람이 연 HTML 한 번에 1 오르고…」, e2e `share-web.spec.ts` 「D5, D3: …」 의 조회 수와 목록 `openCount`, 띄운 서버 curl, 출력은 `evidence/T9/commands.md` |
 | D4 | 통과 (12/2, PR D) | `e2e/share-links.spec.ts` 「D4: 「7일」 로 「링크 만들기」 를…」. 시트 본문 끝 「7일 뒤 자동으로 만료돼요.」, 「취소」 뒤 같은 화면과 `share_links` 0행, 「만들고 복사하기」 세 번 누르기 뒤 알림 「링크를 복사했어요. 7일 뒤 만료돼요」, 클립보드가 `<API 주소>/l/<토큰>`, 그 룩 링크 1행, 만료가 만든 시각 + 7일. 그림 `evidence/T9/d4-share-confirm.png`, `d4-share-copied.png` |
-| D5 | | |
+| D5 | 통과 (12/1, PR C) | e2e `share-web.spec.ts` 「D5, D3: 로그인 없는 브라우저로…」(그림 왼쪽 위 화소 차이 포함), 스크린숏 `evidence/T9/c-share-web-page.png`, `share-page.db.test.ts` 「D5: …」 두 건 |
 | D6 | | |
-| D7 | DB 몫 통과 (12/1, PR A). HTML, 그림 주소 몫은 PR C | `share.db.test.ts` 「받는 화면 열기 판정과 다섯 닫힘」 일곱 시험, 출력은 `evidence/T9/commands.md` |
-| D8 | DB 몫 통과 (12/1, PR A). 주소 응답 몫은 PR C | `share.db.test.ts` 「D8: 토큰 끝 글자를 바꾸거나…」, 「D8: 받는 화면 응답에는 입은 옷의 이름과 분류만…」, 출력은 `evidence/T9/commands.md` |
+| D7 | 통과 (12/1, PR C). DB 몫은 12/1 PR A | `share-page.db.test.ts` 「다섯 닫힘에서 받는 화면과 그림 주소」 여섯 시험(HTML, 그림, JSON 세 주소), `share.db.test.ts` 일곱 시험, e2e `share-web.spec.ts` 「D7, D20: …」, 스크린숏 `evidence/T9/c-share-web-closed.png`, 출력은 `evidence/T9/commands.md` |
+| D8 | 통과 (12/1, PR C). DB 몫은 12/1 PR A | `share-page.db.test.ts` 「D8: 토큰 끝 글자를 바꾸거나…」, 「D8: HTML 과 JSON 에 누끼 주소…」, `share.db.test.ts` D8 두 건, 띄운 서버 HTML 문자열 검사, 출력은 `evidence/T9/commands.md` |
 | D9 | | |
 | D10 | 통과 (12/1, PR G, 웹) | `e2e/twin-edit.spec.ts` 「D10, D12: …」, `evidence/T9/D10-twin-cell-after-coordi.png` |
 | D11 | 통과 (12/1, PR G, 웹). 「체형」 은 체형 편집 화면이 열리는 데까지(결정 36). 체형 편집 안 동작은 PR H | `e2e/twin-edit.spec.ts` 「D11, D32: …」 |
@@ -572,7 +591,7 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | D17 | | |
 | D18 | | |
 | D19 | | |
-| D20 | 방식 고르기 끝 (12/1, 시험). 고른 방식의 판정은 PR C | `evidence/T9/share-web-trial.md` |
+| D20 | 통과 (12/1, PR C). 방식 1 을 고름(12/1 시험) | 띄운 서버에서 공유 중지 링크와 SQL 로 만료시킨 링크의 HTML, 그림 주소가 404 와 `no-store`(`evidence/T9/commands.md`), e2e `share-web.spec.ts` 「D7, D20: …」, `share-page.db.test.ts` 「D7, D20: …」 두 건, `evidence/T9/share-web-trial.md` |
 | D21 | | |
 | D22 | | |
 | D23 | | |

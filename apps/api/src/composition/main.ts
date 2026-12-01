@@ -56,6 +56,8 @@ const app = createApp(db, {
     newToken: () => randomBytes(24).toString("base64url"),
     newId: randomUUID,
     publicUrl: env.NUNO_PUBLIC_API_URL ?? `http://localhost:${port}`,
+    // 스토어 주소가 생기기 전에는 앱 주소 방식(nuno://)으로 앱을 연다.
+    appIntroUrl: env.NUNO_APP_INTRO_URL || "nuno://",
   },
 });
 serve({ fetch: app.fetch, port });

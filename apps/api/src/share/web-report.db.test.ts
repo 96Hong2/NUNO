@@ -11,7 +11,7 @@ import { CONSENT_KIND, CONSENT_TEXT_VERSION } from "../account/consent.ts";
 import { createApp } from "../app.ts";
 import { expireQueuedJobs, runNextJob, type WorkerDeps } from "../generation/worker.ts";
 
-// 판 19: 웹 신고를 사유별로 남기는지 본다. 실제 Postgres 에 붙는다.
+// 판 20: 웹 신고를 사유별로 남기는지 본다. 실제 Postgres 에 붙는다.
 // 신고와 작업 선점이 모든 사용자를 훑으므로 2032년 1월 시각만 쓴다(apps/api/AGENTS.md 의 해 배정).
 const apiUrl = process.env.TEST_DATABASE_API_URL;
 const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;

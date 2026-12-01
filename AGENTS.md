@@ -43,6 +43,7 @@
 | 기기 DB 초기화(「이 휴대폰에서도 삭제」) | `packages/device-db` 의 `resetDeviceDb` |
 | 사용 이벤트 여덟의 꼴, 기기 `device_events` 표, 가입 뒤 올리기 | `packages/usage`. 서버 받기와 속성 검사는 `apps/api/src/usage` |
 | 「공유 링크 만들기」 만료일 칸, 시트 문구, 공유 전 안내 항목과 본 시각 표, 카드 상태와 날짜 글자 | `packages/share`: T9 에서 new:context 로 만들었다. 서버는 `apps/api/src/share`, 복사는 `apps/mobile/src/adapters/clipboard.ts` |
+| 공유 링크 서버와 받는 화면(웹 HTML, 사본 그림, 웹 신고 양식) | `apps/api/src/share`. 받는 화면은 `public-routes.ts`, `page.ts` |
 | 공유 링크 서버 주소, 사본의 「AI 생성」 | `apps/api/src/share`(ADR 0002). 그림 처리 `adapters/jpeg-ai-label.ts` |
 | 시계 포트와 한국 날짜 헬퍼, ID 포트(시험용 고정 시계와 순번 ID 포함) | `packages/clock`, `packages/ids` |
 | 기기 저장 판과 옮기기 단계 | 각 컨텍스트가 자기 표의 옮기기 단계를 낸다. 순서는 `apps/mobile/src/composition/migrations.ts` 한 곳(T2-1 에서 만든다) |
