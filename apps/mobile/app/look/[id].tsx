@@ -200,6 +200,7 @@ export default function LookScreen() {
         onWear={() => wear(picked, `${picked.length}벌을 트윈에 입혔어요`)}
         onNotice={notify}
         onClose={() => setSheet(false)}
+        onOpen={(key) => router.push({ pathname: "/garment/sample/[key]", params: { key } })}
       />
       {slots.sheets}
     </View>

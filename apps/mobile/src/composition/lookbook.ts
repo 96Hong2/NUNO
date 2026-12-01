@@ -8,6 +8,7 @@ import {
   listClosetSampleGarments,
   listClosetSampleKeys,
   readGarment,
+  type ClosetKey,
   type GarmentCategory,
   type GarmentColor,
 } from "@nuno/wardrobe";
@@ -90,10 +91,11 @@ export async function countSamplesToKeep(sampleKeys: readonly string[]): Promise
  */
 export async function keepSamplesInCloset(
   picked: readonly SampleToKeep[],
-): Promise<{ added: number; already: number }> {
+): Promise<{ added: number; already: number; addedIds: string[] }> {
   const { db } = await getDeviceDb();
   const inCloset = new Set(await listClosetSampleKeys(db));
   const missing = picked.filter((item) => !inCloset.has(item.sampleKey));
+  const addedIds: string[] = [];
   for (const item of missing) {
     const id = uuidGenerator.next();
     const files = await garmentMedia.storeImage(id, await assetFileUri(item.image));
@@ -128,9 +130,24 @@ export async function keepSamplesInCloset(
         await garmentMedia.remove(id);
         throw error;
       });
+    addedIds.push(id);
   }
   if (missing.length > 0) notifyClosetChanged();
-  return { added: missing.length, already: picked.length - missing.length };
+  return { added: missing.length, already: picked.length - missing.length, addedIds };
+}
+
+/** 기본 제공 옷 상세의 「옷장에 담기 / 옷장에 있어요」: 그 옷이 옷장에 있으면 옷 ID 와 칸, 없으면 null */
+export async function findSampleInCloset(
+  sampleKey: string,
+): Promise<{ garmentId: string; closet: ClosetKey } | null> {
+  const { db } = await getDeviceDb();
+  const owned = await listClosetSampleGarments(db);
+  for (const row of owned) {
+    if (row.sampleKey !== sampleKey) continue;
+    const garment = await readGarment(db, row.garmentId);
+    if (garment) return { garmentId: garment.id, closet: garment.closet };
+  }
+  return null;
 }
 
 /**

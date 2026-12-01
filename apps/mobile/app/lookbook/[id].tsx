@@ -96,9 +96,17 @@ export default function LookbookBookScreen() {
     setView(loaded ?? "missing");
     return loaded;
   }, [id]);
+  // 입은 옷 시트를 연 채 옷 상세에 다녀오면 「옷장에 있음」 이 바뀌었을 수 있어 시트 줄도 다시 읽는다.
+  // 고른 줄은 남기되, 옷 상세에서 지워 고를 수 없게 된 줄은 뺀다.
+  const wornLook = useRef<BookLook | null>(null);
   useFocusEffect(
     useCallback(() => {
       void reload();
+      if (!wornLook.current) return;
+      void loadWornRows(wornLook.current).then((rows) => {
+        setWornRows(rows);
+        setWornPicked((keys) => keys.filter((k) => rows.some((r) => r.key === k && !r.gone)));
+      });
     }, [reload]),
   );
 
@@ -259,6 +267,7 @@ export default function LookbookBookScreen() {
   };
 
   const openWorn = async (look: BookLook) => {
+    wornLook.current = look;
     setWornRows(await loadWornRows(look));
     setWornPicked([]);
     setSheet("worn");
@@ -344,6 +353,15 @@ export default function LookbookBookScreen() {
       else await slots.guard(adding, keepWorn);
     } finally {
       keeping.current = false;
+    }
+  };
+
+  /** 입은 옷 시트의 옷 줄: 기본 제공 옷은 기본 제공 옷 상세, 옷장 옷은 옷 상세를 연다 */
+  const openWornGarment = (key: string) => {
+    if (key.startsWith("s:")) {
+      router.push({ pathname: "/garment/sample/[key]", params: { key: key.slice(2) } });
+    } else if (key.startsWith("g:")) {
+      router.push({ pathname: "/garment/[id]", params: { id: key.slice(2) } });
     }
   };
 
@@ -517,6 +535,7 @@ export default function LookbookBookScreen() {
         onWear={() => void wear(wornPicked, (count) => `${count}벌을 트윈에 입혔어요`)}
         onNotice={notify}
         onClose={() => setSheet(null)}
+        onOpen={openWornGarment}
       />
       <PutLookSheet
         visible={sheet === "put" && server !== null}

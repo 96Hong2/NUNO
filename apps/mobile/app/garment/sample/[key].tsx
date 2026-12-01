@@ -1,0 +1,214 @@
+import { isSampleGarmentKey, SAMPLE_GARMENTS } from "@nuno/outfit";
+import { categoryLabel, type ClosetKey, type GarmentCategory } from "@nuno/wardrobe";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { findSampleInCloset, keepSamplesInCloset } from "../../../src/composition/lookbook";
+import { wearSamples } from "../../../src/composition/outfit";
+import { moveToCloset, onClosetChange } from "../../../src/composition/wardrobe";
+import { useAppToast } from "../../../src/ui/app-toast";
+import { useClosetSlotGuard } from "../../../src/ui/closet-slot-sheets";
+import { withObject } from "../../../src/ui/korean-particle";
+import { SAMPLE_GARMENT_IMAGES } from "../../../src/ui/sample-assets";
+
+/** 아래 단추 묶음을 재기 전에 쓰는 알림 높이 */
+const FOOTER_FALLBACK = 90;
+
+type Owned = { garmentId: string; closet: ClosetKey } | null;
+
+// 기본 제공 옷 상세: 룩 입은 옷 시트에서 기본 제공 옷 줄을 누르면 연다.
+// 그림, 이름, 종류를 보이고, 가격, 브랜드, 판매처 링크는 없어 그리지 않는다.
+// 아래 왼쪽 「옷장에 담기」 는 「담은 옷」 칸에 넣고, 이미 옷장에 있으면 「옷장에 있어요」 다.
+// 오른쪽 「트윈에 입혀 보기」 는 이 옷을 지금 코디에 입히고 「코디」 를 연다.
+export default function SampleGarmentScreen() {
+  const { key = "" } = useLocalSearchParams<{ key: string }>();
+  const router = useRouter();
+  const toast = useAppToast();
+  const slots = useClosetSlotGuard();
+  // 「옷장에 담기」 를 빠르게 두 번 눌러도 칸 검사와 담기를 한 번만 한다.
+  const keeping = useRef(false);
+  const [owned, setOwned] = useState<Owned | undefined>(undefined);
+  const [footerHeight, setFooterHeight] = useState(FOOTER_FALLBACK);
+  const overFooter = { bottom: footerHeight + 8 };
+
+  const reload = useCallback(async () => {
+    setOwned(await findSampleInCloset(key));
+  }, [key]);
+  useFocusEffect(
+    useCallback(() => {
+      void reload();
+      return onClosetChange(() => void reload());
+    }, [reload]),
+  );
+
+  const close = () => (router.canGoBack() ? router.back() : router.replace("/fitting/closet"));
+
+  if (!isSampleGarmentKey(key)) {
+    return (
+      <View style={[styles.screen, styles.center]}>
+        <Text style={styles.missing}>이 옷을 찾지 못했어요</Text>
+        <Pressable role="button" onPress={close}>
+          <Text style={styles.link}>돌아가기</Text>
+        </Pressable>
+      </View>
+    );
+  }
+  const sample = SAMPLE_GARMENTS[key];
+  const category: GarmentCategory = sample.category;
+
+  const toCloset = (closet: ClosetKey) => {
+    if (router.canDismiss()) router.dismissAll();
+    router.navigate({ pathname: "/fitting/closet", params: { closet } });
+  };
+
+  const moveToMine = async (garmentId: string) => {
+    await moveToCloset([garmentId], "mine");
+    toast.show(
+      `${withObject(sample.name)} 내 옷으로 옮겼어요`,
+      [{ label: "옷장에서 보기", onPress: () => toCloset("mine") }],
+      overFooter,
+    );
+  };
+
+  const keep = async () => {
+    try {
+      const result = await keepSamplesInCloset([
+        { sampleKey: key, name: sample.name, category, image: SAMPLE_GARMENT_IMAGES[key] },
+      ]);
+      await reload();
+      const garmentId = result.addedIds[0];
+      if (!garmentId) {
+        toast.show("이미 옷장에 있어요", [], overFooter);
+        return;
+      }
+      toast.show(
+        `${withObject(sample.name)} 담은 옷에 추가했어요`,
+        [
+          { label: "이미 가진 옷", onPress: () => void moveToMine(garmentId) },
+          { label: "옷장에서 보기", onPress: () => toCloset("wanted") },
+        ],
+        overFooter,
+      );
+    } catch {
+      toast.show("옷장에 담지 못했어요. 다시 눌러 주세요", [], overFooter);
+    }
+  };
+
+  // 옷장 칸이 가득 차면 담지 않고 「옷장 N칸이 다 찼어요」 를 연다.
+  const keepIfRoom = async () => {
+    if (keeping.current) return;
+    keeping.current = true;
+    try {
+      await slots.guard(1, keep);
+    } finally {
+      keeping.current = false;
+    }
+  };
+
+  const wear = async () => {
+    await wearSamples([key]);
+    if (router.canDismiss()) router.dismissAll();
+    router.navigate("/fitting/coordi");
+    toast.show("트윈에 입혔어요");
+  };
+
+  const showOwned = (current: NonNullable<Owned>) => {
+    if (current.closet === "mine") {
+      toast.show("이미 내 옷에 있어요", [], overFooter);
+      return;
+    }
+    toast.show(
+      "이미 담은 옷에 있어요",
+      [{ label: "내 옷으로 옮기기", onPress: () => void moveToMine(current.garmentId) }],
+      overFooter,
+    );
+  };
+
+  return (
+    <View testID="sample-garment" style={styles.screen}>
+      <View style={styles.top}>
+        <Pressable role="button" aria-label="뒤로" hitSlop={12} onPress={close}>
+          <Text style={styles.back}>‹</Text>
+        </Pressable>
+      </View>
+      <ScrollView contentContainerStyle={{ paddingBottom: footerHeight + 24 }}>
+        <View style={styles.photo}>
+          <Image source={SAMPLE_GARMENT_IMAGES[key]} resizeMode="contain" style={styles.image} />
+        </View>
+        <View style={styles.info}>
+          <Text role="heading" aria-level={1} style={styles.name}>
+            {sample.name}
+          </Text>
+          <View style={styles.fact}>
+            <Text style={styles.factLabel}>종류</Text>
+            <Text style={styles.factValue}>{categoryLabel(category)}</Text>
+          </View>
+        </View>
+      </ScrollView>
+
+      <View
+        style={styles.footer}
+        onLayout={(event) => setFooterHeight(Math.round(event.nativeEvent.layout.height))}
+      >
+        <View style={styles.footerRow}>
+          {owned === undefined ? (
+            <View style={styles.half} />
+          ) : (
+            <Pressable
+              role="button"
+              onPress={() => (owned ? showOwned(owned) : void keepIfRoom())}
+              style={styles.half}
+            >
+              <Text style={styles.halfLabel}>{owned ? "옷장에 있어요" : "옷장에 담기"}</Text>
+            </Pressable>
+          )}
+          <Pressable
+            role="button"
+            onPress={() => void wear()}
+            style={StyleSheet.flatten([styles.half, styles.wear])}
+          >
+            <Text style={[styles.halfLabel, styles.wearLabel]}>트윈에 입혀 보기</Text>
+          </Pressable>
+        </View>
+      </View>
+      {slots.sheets}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: "#FCFBFA" },
+  center: { alignItems: "center", justifyContent: "center", gap: 12 },
+  missing: { fontSize: 16, color: "#5F5C56" },
+  link: { fontSize: 15, fontWeight: "700", color: "#151314" },
+  top: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
+  back: { fontSize: 28, lineHeight: 30, color: "#151314" },
+  photo: { aspectRatio: 1, backgroundColor: "#F2F1EF", padding: 24 },
+  image: { width: "100%", height: "100%" },
+  info: { padding: 20, gap: 10 },
+  name: { fontSize: 20, fontWeight: "700", color: "#151314" },
+  fact: { flexDirection: "row", gap: 12 },
+  factLabel: { width: 52, fontSize: 14, color: "#5F5C56" },
+  factValue: { fontSize: 14, color: "#151314" },
+  // 화면 바탕을 깔아 뒤의 글자가 단추 사이로 비치지 않게 한다.
+  footer: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    backgroundColor: "#FCFBFA",
+  },
+  footerRow: { flexDirection: "row", gap: 8 },
+  half: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 16,
+    borderRadius: 14,
+    backgroundColor: "#F2F1EF",
+  },
+  halfLabel: { fontSize: 16, fontWeight: "700", color: "#151314" },
+  wear: { backgroundColor: "#151314" },
+  wearLabel: { color: "#fff" },
+});
