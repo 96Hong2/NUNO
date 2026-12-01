@@ -303,6 +303,16 @@ test("「완성 룩 만들기」 골드 부족 상태의 「골드 충전」 은
   test.setTimeout(120_000);
   // 임시 진단: CI 에서만 앞 단계 하나가 2분 가까이 걸린다. 단계마다 걸린 시간을 로그로 남긴다.
   const started = Date.now();
+  const logs: string[] = [];
+  page.on("console", (message) => logs.push(`${message.type()}: ${message.text().slice(0, 300)}`));
+  page.on("pageerror", (error) => logs.push(`pageerror: ${error.message.slice(0, 300)}`));
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) logs.push(`이동: ${frame.url()} ${Date.now() - started}ms`);
+  });
+  page.on("response", (response) => {
+    if (response.status() >= 400) logs.push(`응답 ${response.status()}: ${response.url()}`);
+  });
+  page.on("requestfailed", (request) => logs.push(`요청 실패: ${request.url()}`));
   const mark = (step: string) => console.log(`진단: ${step} ${Date.now() - started}ms`);
   const token = await signIn(page);
   mark("로그인");
@@ -334,6 +344,8 @@ test("「완성 룩 만들기」 골드 부족 상태의 「골드 충전」 은
     mark("시트 기다림 끝");
     const dialogs = await page.getByRole("dialog").allInnerTexts();
     console.log("진단: 열린 시트", JSON.stringify(dialogs));
+    console.log("진단: 주소", page.url());
+    console.log("진단: 기록", JSON.stringify(logs.slice(-40), null, 1));
     console.log(
       "진단: 화면 글자",
       (await page.locator("body").innerText({ timeout: 3_000 })).slice(0, 1500),
