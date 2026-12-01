@@ -231,13 +231,23 @@ export default function GenerateJobScreen() {
   };
 
   // 「보내기」: 보냈으면 시트를 닫고 알린다. 보내지 못하면 시트를 둔 채 알린다.
+  // 결과가 그사이 숨겨졌거나 지워졌으면 다시 보내도 같으므로 시트를 닫고 찾지 못한 화면으로 바꾼다.
+  // 숨긴 결과는 작업까지 없는 것이 되고, 지운 결과는 작업은 남되 결과 주소가 없다. 둘 다 더 볼 수 없는 결과다.
   const sendFeedback = async () => {
     if (feedbackSending || !feedbackReason || !job?.resultId) return;
     setFeedbackSending(true);
-    const sent = await sendResultFeedback(job.resultId, feedbackReason);
+    const outcome = await sendResultFeedback(job.resultId, feedbackReason);
     setFeedbackSending(false);
-    if (sent) setFeedbackOpen(false);
-    toast.show(sent ? RESULT_FEEDBACK_SENT : RESULT_FEEDBACK_FAILED, undefined, {
+    if (outcome === "not_found") {
+      setFeedbackOpen(false);
+      const loaded = await loadJob(jobId);
+      if (loaded.kind === "missing" || (loaded.kind === "ok" && loaded.job.result === null)) {
+        setMissing(true);
+        return;
+      }
+    }
+    if (outcome === "sent") setFeedbackOpen(false);
+    toast.show(outcome === "sent" ? RESULT_FEEDBACK_SENT : RESULT_FEEDBACK_FAILED, undefined, {
       bottom: TOAST_OVER_PHOTO,
     });
   };

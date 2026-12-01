@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { API_URL, makeResult, signInWithGold } from "./server-looks";
 
-// 기대값은 로드맵 T11 DoD D1, D2 와 plan_T11 「화면 문구」, 「화면 테스트 시나리오」 D1 이다.
+// 완성 룩 결과 화면의 「결과가 이상해요」 시트: 사유를 골라야 보낼 수 있고, 보내면 의견 줄이 하나 남으며 결과는 숨기지 않는다.
+// 시트를 연 사이 결과가 지워지면 재시도 문구를 반복하지 않고 찾지 못한 화면으로 바뀐다.
 test.use({ viewport: { width: 390, height: 844 } });
 
 const EVIDENCE = "docs/plans/evidence/T11";
@@ -91,3 +92,47 @@ test("D1: 완성 룩 결과의 「결과가 이상해요」 로 시트를 열면
   // 의견은 결과를 숨기지 않는다.
   await expect(resultPhoto(page)).toBeVisible();
 });
+
+for (const gone of [
+  {
+    slug: "deleted",
+    name: "보관 기간이 끝나 지워지면",
+    update: "storage_state = 'deleted', deleted_at = now()",
+  },
+  {
+    slug: "hidden",
+    name: "신고로 숨겨지면",
+    update: "hidden_at = now(), hidden_reason = 'report'",
+  },
+]) {
+  test(`시트를 연 사이 결과가 ${gone.name} 「보내기」 를 눌렀을 때 시트가 닫히고 찾지 못한 화면으로 바뀐다`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const token = await signInWithGold(page, 4);
+    const jobId = await makeResult(page, token, COAT);
+    await page.goto(`/generate/${jobId}`);
+    await expect(resultPhoto(page)).toBeVisible();
+
+    await page.getByRole("button", { name: "결과가 이상해요" }).click();
+    const sheet = feedbackSheet(page);
+    await sheet.getByRole("radio", { name: "그 밖의 문제" }).click();
+
+    const view = await page.request.get(`${API_URL}/v1/generation-jobs/${jobId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const { resultId } = (await view.json()) as { resultId: string };
+    sql(`UPDATE generation_results SET ${gone.update} WHERE id = '${resultId}'`);
+
+    await sheet.getByRole("button", { name: "보내기" }).click();
+    await expect(page.getByText("이 완성 룩을 찾지 못했어요")).toBeVisible();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByText("의견을 보내지 못했어요. 잠시 후 다시 시도해 주세요")).toHaveCount(
+      0,
+    );
+    await page.screenshot({
+      path: `${EVIDENCE}/result-gone-${gone.slug}.png`,
+    });
+    expect(sql(`SELECT count(*) FROM result_feedback WHERE result_id = '${resultId}'`)).toBe("0");
+  });
+}

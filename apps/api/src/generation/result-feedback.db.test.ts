@@ -15,7 +15,8 @@ import { createApp } from "../app.ts";
 import { seedPresetTwins } from "../composition/seed-preset-twins.ts";
 import { expireQueuedJobs, runNextJob, type WorkerDeps } from "./worker.ts";
 
-// 「결과가 이상해요」 의견 시험. 기대값은 로드맵 T11 DoD D2 와 plan_T11 설계 결정 1 이다.
+// 「결과가 이상해요」 의견 시험. 의견은 결과와 사용자당 한 줄이고, 남의 결과와 지우거나 숨긴 결과는 404 이며,
+// 계정 삭제가 확정되면 함께 지워지는지 본다.
 // API 는 nuno_api 로 붙고, 행 수 확인과 지운 결과 만들기는 관리자로 한다.
 // worker 는 가장 오래된 접수 작업부터 선점하므로 2035년 시각만 쓴다(apps/api/AGENTS.md 의 해 배정).
 const apiUrl = process.env.TEST_DATABASE_API_URL;
