@@ -59,6 +59,16 @@ export function BellIcon({ color, testID }: LineIconProps) {
   );
 }
 
+/** 옷장 머리 줄과 「검색」 입력칸의 돋보기: 동그라미와 오른쪽 아래 손잡이 */
+export function SearchIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={styles.box} aria-hidden>
+      <View style={[styles.lens, { borderColor: color }]} />
+      <View style={[styles.lensHandle, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
 /** 「담은 옷」 알약 안 10 칸 가격표. 선 굵기 1.25 */
 export function TagIcon({ color, testID }: LineIconProps) {
   return (
@@ -196,6 +206,24 @@ const styles = StyleSheet.create({
     borderTopWidth: 0,
     borderBottomLeftRadius: 2.5,
     borderBottomRightRadius: 2.5,
+  },
+  lens: {
+    position: "absolute",
+    left: 3.5,
+    top: 3.5,
+    width: 13,
+    height: 13,
+    borderRadius: 6.5,
+    borderWidth: STROKE,
+  },
+  lensHandle: {
+    position: "absolute",
+    left: 13.5,
+    top: 16.5,
+    width: 7,
+    height: STROKE,
+    borderRadius: STROKE / 2,
+    transform: [{ rotate: "45deg" }],
   },
   tagBox: { width: 10, height: 10 },
   tagBody: {

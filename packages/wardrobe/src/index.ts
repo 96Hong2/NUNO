@@ -41,7 +41,10 @@ export {
   referenceBox,
   saveButtonLabel,
   scalePercent,
+  searchGarments,
   SEASONS,
+  SIMILAR_MAX,
+  similarGarments,
   SIZE_LABELS,
 } from "./domain";
 export type {
@@ -61,6 +64,7 @@ export type {
   PosePoints,
   Rect,
   Season,
+  SimilarCandidate,
   SizeLabel,
 } from "./domain";
 export {
