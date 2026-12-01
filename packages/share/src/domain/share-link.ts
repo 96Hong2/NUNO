@@ -89,7 +89,7 @@ export function shareRejectionOutcome(status: number, error: string): ShareCreat
 }
 
 export const SHARE_REJECTED_NOTE = "이 룩은 공유 링크를 만들 수 없어요";
-export const SHARE_SIGNED_OUT_NOTE = "로그아웃됐어요. 로그인한 뒤 다시 만들어 주세요";
+export const SHARE_SIGNED_OUT_NOTE = "로그아웃됐어요. 다시 로그인한 뒤 공유 링크를 만들어 주세요";
 
 export interface ShareCreateResult {
   message: string;
@@ -142,12 +142,15 @@ export function shareDateLabel(iso: string): string {
   return `${Number(month)}월 ${Number(day)}일`;
 }
 
-/** 카드 날짜 줄. 열린 링크는 만료 예정일, 닫힌 링크는 「공유 종료된 링크」 다 */
+/** 카드 날짜 줄. 열린 링크는 만료 예정일, 중지한 링크는 중지한 날, 만료된 링크는 만료일을 쓴다 */
 export function shareCardDates(link: ShareLinkDates, now: Date): string {
   const made = `${shareDateLabel(link.createdAt)} 생성`;
-  return shareCardState(link, now) === "open"
-    ? `${made}, ${shareDateLabel(link.expiresAt)} 만료 예정`
-    : `${made}, 공유 종료된 링크`;
+  const state = shareCardState(link, now);
+  if (state === "revoked" && link.revokedAt !== null) {
+    return `${made}, ${shareDateLabel(link.revokedAt)} 공유 중지`;
+  }
+  if (state === "expired") return `${made}, ${shareDateLabel(link.expiresAt)} 만료`;
+  return `${made}, ${shareDateLabel(link.expiresAt)} 만료 예정`;
 }
 
 /** 카드의 조회 수 줄. 사람이 받는 화면 HTML 을 연 횟수다(서버 `open_count`) */
@@ -176,5 +179,5 @@ export const SHARE_DEAD_TITLE = "이 링크는 볼 수 없어요";
 export const SHARE_DEAD_BODY = "기간이 지났거나 만든 사람이 공유를 중지했어요.";
 
 /** 로그인하지 않은 기기에서 앱 안 받는 화면을 열었을 때. 링크가 닫혔는지는 알 수 없어 닫힘 문구를 쓰지 않는다 */
-export const SHARE_SIGNED_OUT_TITLE = "로그인하면 볼 수 있어요";
+export const SHARE_SIGNED_OUT_TITLE = "로그인하면 공유된 룩을 볼 수 있어요";
 export const SHARE_SIGNED_OUT_BODY = "앱에서 공유 링크를 열려면 로그인이 필요해요.";

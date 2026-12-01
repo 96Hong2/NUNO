@@ -57,7 +57,7 @@ describe("공유 링크 만들기 규칙", () => {
       closeSheet: true,
     });
     expect(shareCreateResult("signed_out", 7)).toEqual({
-      message: "로그아웃됐어요. 로그인한 뒤 다시 만들어 주세요",
+      message: "로그아웃됐어요. 다시 로그인한 뒤 공유 링크를 만들어 주세요",
       closeSheet: true,
     });
   });
@@ -93,14 +93,19 @@ describe("카드 상태와 날짜 글자", () => {
     const now = fixedClock("2031-03-02T00:00:00.000Z").now();
     expect(shareCardDates(link, now)).toBe("3월 1일 생성, 3월 8일 만료 예정");
     expect(shareCardDates({ ...link, revokedAt: "2031-03-01T10:00:00.000Z" }, now)).toBe(
-      "3월 1일 생성, 공유 종료된 링크",
+      "3월 1일 생성, 3월 1일 공유 중지",
     );
   });
 
-  // 와이어프레임 v31 카드 날짜 줄은 열린 링크가 아니면 모두 「공유 종료된 링크」 다. 만료와 중지는 배지로 나눈다(plan_T9 결정 27).
-  it("만료된 링크도 날짜 줄은 「공유 종료된 링크」 이고, 상태는 만료됨이다", () => {
+  it("만료된 링크의 날짜 줄은 만료일을 쓰고, 상태는 만료됨이다", () => {
     const now = fixedClock("2031-03-08T00:00:00.000Z").now();
     expect(shareCardState(link, now)).toBe("expired");
-    expect(shareCardDates(link, now)).toBe("3월 1일 생성, 공유 종료된 링크");
+    expect(shareCardDates(link, now)).toBe("3월 1일 생성, 3월 8일 만료");
+  });
+
+  it("만료일이 지난 뒤 중지한 기록이 있어도 중지한 날을 쓴다", () => {
+    const now = fixedClock("2031-04-01T00:00:00.000Z").now();
+    const revoked = { ...link, revokedAt: "2031-03-05T03:00:00.000Z" };
+    expect(shareCardDates(revoked, now)).toBe("3월 1일 생성, 3월 5일 공유 중지");
   });
 });
