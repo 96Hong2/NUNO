@@ -305,7 +305,7 @@
 | --- | --- | --- | --- |
 | 시험 | T9-1 공유 웹 두 방식 2시간씩, `evidence/T9/share-web-trial.md`. 방식 2 브랜치는 머지하지 않음 | D20 의 방식 고르기 | 없음 |
 | A | 판 0017(`share_links`, 만들기, 중지, 목록, 열기 판정, 조회 수, `nuno_block`, `reports.source`, 신고와 삭제 신청 함수 다시 정의), `deletion.db.test.ts` 외래 키 목록, `share.db.test.ts` | D7, D8 의 DB 몫 | `shareLink`, `revokeReason` |
-| B | 로그인 주소(만들기, 목록, 중지), 사본 만들기 어댑터와 짝, `ai-label.png`, `FEATURE_SDKS`, 스위치 거절, `FAKE_RESULT_IMAGE` JPEG | D25, D26 의 API 몫 | 없음 |
+| B | 로그인 주소(만들기, 목록, 중지), 사본 만들기 어댑터와 짝, `ai-label.png`, `FEATURE_SDKS`, 스위치 거절, `FAKE_RESULT_IMAGE` JPEG | D25, D26 의 API 몫 | 「AI 생성」 표시(`AiLabeler`, `ai-label.png`), 공유 사본(`copy_r2_key`, `share_copy_trash`, `sweepShareCopyTrash`) |
 | C | 공개 주소(HTML `/l/:token`, 그림, JSON, 웹 신고 양식), 봇 거르기, 사본 지우기 예약 단계, 토큰 신고와 차단 주소 | D3, D5, D7, D8, D20 | 「이 링크는 볼 수 없어요」 |
 | D | `packages/share`, 기기 판 12, 「공유 링크 만들기」, 공유 전 안내, 「링크를 만들까요?」, 클립보드 어댑터, 진입점 둘, 스위치 | D1, D4, D26, D27 | 「공유 링크 만들기」, 「링크 만료일」, 「링크를 만들기 전에 꼭 알아 두세요」, 「링크를 만들까요?」 |
 | E | 「내 공유 링크」, 「공유 중지」, 앱 안 받는 화면 `l/[token]`, 신고와 차단 버튼 | D2, D3 카드, D6, D9 | 「내 공유 링크」, 「공유 종료」, 받는 화면 |
@@ -490,6 +490,7 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | A | 만들기와 바로 숨기는 신고가 줄을 서지 않아 새 링크가 열린 채 남음 | 반영. 만들기가 결과 행을 `FOR SHARE` 로 잠근 뒤 숨김과 `report_blocked` 를 봄. 두 순서 시험 추가 |
 | A | `nuno_share_source` 뒤 거절이나 reused 면 행 없는 사본이 남음 | 반영. `nuno_share_source` 를 없애고 만들기가 새로 넣을 때만 원본 키를 줌. 사본 실패는 `nuno_discard_share_link` |
 | A | 사본을 지운 링크가 정지 해제 뒤 다시 열림 | 반영. 열기 조건에 `copy_deleted_at IS NULL` 을 더하고 시험 추가 |
+| B | 「AI 생성」 표시와 공유 사본의 새 코드 이름이 GLOSSARY 에 없음 | 반영. GLOSSARY 「공유 링크」 줄 아래에 두 줄을 더하고 PR 표 B 행의 GLOSSARY 칸을 고침 |
 
 ## 구현 중 바뀐 것
 
