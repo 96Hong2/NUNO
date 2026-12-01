@@ -4,6 +4,8 @@ import { deleteItemAsync, getItemAsync, setItemAsync } from "expo-secure-store";
 // 웹은 session-store.web.ts 다.
 
 const TOKEN_KEY = "nuno.session-token";
+/** 마지막으로 결제 창을 연 시각(ISO). 앱을 켤 때 구매 대조를 부를지 정한다. 로그아웃해도 남긴다 */
+const PURCHASE_ATTEMPT_KEY = "nuno.purchase-attempt-at";
 const DELETION_KEY = "nuno.deletion-request";
 
 export interface SessionStore {
@@ -12,6 +14,8 @@ export interface SessionStore {
   clear(): Promise<void>;
   /** 시험 로그인 subject. 웹 개발 빌드에서만 있고 기기에서는 null 이다 */
   devSubject(): string | null;
+  readPurchaseAttemptAt(): Promise<string | null>;
+  writePurchaseAttemptAt(at: string): Promise<void>;
   /** 시험 로그인 subject 를 지운다. 다음 시험 로그인은 새 사용자다. 기기에서는 할 일이 없다 */
   clearDevSubject(): Promise<void>;
   /** 계정 삭제 신청 기록(글 하나). 없으면 null */
@@ -25,6 +29,8 @@ export const sessionStore: SessionStore = {
   write: (token) => setItemAsync(TOKEN_KEY, token),
   clear: () => deleteItemAsync(TOKEN_KEY),
   devSubject: () => null,
+  readPurchaseAttemptAt: () => getItemAsync(PURCHASE_ATTEMPT_KEY),
+  writePurchaseAttemptAt: (at) => setItemAsync(PURCHASE_ATTEMPT_KEY, at),
   clearDevSubject: () => Promise.resolve(),
   readDeletionRecord: () => getItemAsync(DELETION_KEY),
   writeDeletionRecord: (text) => setItemAsync(DELETION_KEY, text),

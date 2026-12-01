@@ -10,6 +10,7 @@ import {
 } from "../../src/composition/profile";
 import { useAppToast } from "../../src/ui/app-toast";
 import { EmptyScreen } from "../../src/ui/empty-screen";
+import { useGoldCharge } from "../../src/ui/gold-charge";
 import { ProfileEditSheet, StyleTagsSheet, type ProfileDraft } from "../../src/ui/profile-sheets";
 import { useProfile } from "../../src/ui/profile-gate";
 
@@ -18,6 +19,7 @@ type MySheet = { kind: "edit" } | { kind: "tags"; from: "my" | "edit"; key: numb
 // 마이 프로필: 이름, 소개, 스타일 해시태그, 프로필 링크를 보인다. 생년월일은 보이지 않는다.
 // 「프로필 편집」 과 「내 해시태그」 시트로 고친다. 프로필은 이 기기에만 저장한다.
 // 머리 오른쪽에 「설정」 을 둔다. 가입 전 설정은 「약관과 사업자 정보」 만 보인다. 가입 뒤에는 프로필 아래 「내 골드」 카드를 둔다.
+// 가입 전에는 「내 골드」 카드 자리에 「골드 충전」 줄을 둔다. 충전 스위치가 꺼지면 숨긴다.
 export default function MyScreen() {
   const { profile, refresh } = useProfile();
   const router = useRouter();
@@ -26,6 +28,7 @@ export default function MyScreen() {
   const reloadAccount = useCallback(() => void loadAccount().then(setAccount), []);
   useFocusEffect(reloadAccount);
   useEffect(() => onAccountChange(reloadAccount), [reloadAccount]);
+  const charge = useGoldCharge();
 
   // null 은 아직 읽지 못한 상태다. 읽지 못한 채 「프로필 편집」 을 열면 저장된 소개와 링크를 지울 수 있어 막는다.
   const [details, setDetails] = useState<ProfileDetails | null>(null);
@@ -176,6 +179,12 @@ export default function MyScreen() {
             <Text style={styles.goldValue}>{account.gold.balance}골드</Text>
           </Pressable>
         ) : null}
+        {account && !account.signedIn && account.chargeOn ? (
+          <Pressable role="button" onPress={() => charge.open()} style={styles.chargeRow}>
+            <Text style={styles.chargeLabel}>골드 충전</Text>
+            <Text style={styles.chevron}>›</Text>
+          </Pressable>
+        ) : null}
 
         {__DEV__ ? (
           <Link href="/dev/storage" asChild>
@@ -207,6 +216,7 @@ export default function MyScreen() {
           onClose={closeTags}
         />
       ) : null}
+      {charge.sheets}
     </View>
   );
 }
@@ -249,6 +259,16 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: "#F4F3F1",
   },
+  chargeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 16,
+    paddingHorizontal: 18,
+    borderRadius: 16,
+    backgroundColor: "#F4F3F1",
+  },
+  chargeLabel: { flex: 1, fontSize: 16, fontWeight: "700", color: "#151314" },
+  chevron: { fontSize: 22, color: "#B5B2AC" },
   goldLabel: { fontSize: 13, color: "#5F5C56" },
   goldValue: { fontSize: 22, fontWeight: "800", color: "#151314" },
   devRow: {

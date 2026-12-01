@@ -14,6 +14,7 @@ import { businessRows, legalInfo, openLink, openMail } from "../src/composition/
 import { loadBlocks } from "../src/composition/safety";
 import { useAppToast } from "../src/ui/app-toast";
 import { ConfirmSheet } from "../src/ui/generate-sheets";
+import { useRestorePurchases } from "../src/ui/gold-charge";
 import { OverlaySheet } from "../src/ui/overlay-sheet";
 
 const INK = "#151314";
@@ -22,8 +23,9 @@ const SUB = "#5F5C56";
 type RetentionLoad = { kind: "loading" } | { kind: "ready"; days: number } | { kind: "failed" };
 
 // 설정: 「개인정보와 안전」 의 완성 룩 만들기 동의, 사진 보관 안내, 차단 목록, 개인정보 처리방침,
-// 「계정」 의 로그아웃과 계정 삭제, 「약관과 사업자 정보」 의 이용약관, 사업자 정보, 운영자 연락처.
+// 「계정」 의 구매 내역 복원, 로그아웃, 계정 삭제, 「약관과 사업자 정보」 의 이용약관, 사업자 정보, 운영자 연락처.
 // 가입 전에는 「약관과 사업자 정보」 만 보인다. 값이 없는 약관 줄은 이름만 보이고 눌리지 않는다.
+// 「구매 내역 복원」 은 충전 스위치가 꺼져도 보인다. 이미 결제한 골드를 받는 길이다.
 export default function SettingsScreen() {
   const router = useRouter();
   const toast = useAppToast();
@@ -35,6 +37,7 @@ export default function SettingsScreen() {
   const business = businessRows(legal);
   const [busy, setBusy] = useState(false);
   const [retention, setRetention] = useState<RetentionLoad>({ kind: "loading" });
+  const { restore, busy: restoring } = useRestorePurchases();
 
   const [blockCount, setBlockCount] = useState<number | null>(null);
   const reload = useCallback(() => {
@@ -131,7 +134,15 @@ export default function SettingsScreen() {
           </View>
           <Text style={styles.section}>계정</Text>
           <View style={styles.card}>
-            <Pressable role="button" onPress={() => setSheet("signOut")} style={styles.row}>
+            <Pressable role="button" disabled={restoring} onPress={restore} style={styles.row}>
+              <Text style={[styles.rowTitle, styles.rowText]}>구매 내역 복원</Text>
+              {restoring ? <ActivityIndicator color={INK} /> : null}
+            </Pressable>
+            <Pressable
+              role="button"
+              onPress={() => setSheet("signOut")}
+              style={[styles.row, styles.divider]}
+            >
               <Text style={styles.rowTitle}>로그아웃</Text>
             </Pressable>
             <Pressable

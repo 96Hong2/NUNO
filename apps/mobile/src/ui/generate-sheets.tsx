@@ -66,7 +66,7 @@ function LegalLink({ label, url }: { label: string; url: string | null }) {
 
 /**
  * 「완성 룩 만들기」 시트. 한 틀이 무료, 골드, 골드 부족 세 상태를 그린다.
- * 골드 부족은 표만 보이고 X 로 닫는다(골드 충전이 생기면 충전 단추를 단다).
+ * 골드 부족은 표와 「골드 충전」 이다. onCharge 가 없으면(충전 스위치 꺼짐) 표만 보이고 X 로 닫는다.
  */
 export function MakeLookSheet({
   visible,
@@ -75,6 +75,7 @@ export function MakeLookSheet({
   balance,
   busy,
   onMake,
+  onCharge,
   onClose,
 }: {
   visible: boolean;
@@ -85,6 +86,8 @@ export function MakeLookSheet({
   balance: number;
   busy: boolean;
   onMake: (payWith: PaymentKind) => void;
+  /** 골드 부족 상태의 「골드 충전」 */
+  onCharge?: () => void;
   onClose: () => void;
 }) {
   const view = makeLookSheetView(freeLooks, trialCount, balance);
@@ -129,6 +132,16 @@ export function MakeLookSheet({
               </View>
             );
           })}
+          {onCharge ? (
+            <Pressable
+              role="button"
+              disabled={busy}
+              onPress={onCharge}
+              style={[styles.primary, styles.inkFill, styles.chargeButton, busy && styles.busy]}
+            >
+              <Text style={styles.primaryLabel}>골드 충전</Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : (
         <Pressable
@@ -263,6 +276,8 @@ const styles = StyleSheet.create({
   cherryFill: { backgroundColor: GENERATE_CHERRY },
   // 남은 무료 장 줄이나 「내 골드」 줄에서 20 아래
   makeButton: { marginTop: 6 },
+  // 부족한 골드 표 아래 12
+  chargeButton: { marginTop: 12 },
   secondary: { borderWidth: 1, borderColor: LINE, backgroundColor: "#fff" },
   pairButton: { marginTop: -6 },
   busy: { opacity: 0.6 },
