@@ -420,3 +420,141 @@ DB 시험 1/2, 2/2: 각각 Test Files 24 passed, Tests 239 passed. 출시 DB 꼴
 $ pnpm e2e
   112 passed (7.7m)
 ```
+
+## PR L: 출시 전 공격 시험 셋과 웹 전체 흐름 (2026-12-01, 브랜치 app/t9-attack-flow)
+
+출시용 서버, 실제 공급사, 실제 이미지 검사 회사가 없어 모두 로컬 개발 환경(가짜 공급사, e2e DB `nuno_e2e`, 시험 DB)에서 돌렸다. 개발 서버 RDS 에는 붙지 않았다.
+
+### D19 공격 1: 공유 종료 링크 다섯 경우 (`pnpm e2e`, `e2e/release-attacks.spec.ts`)
+
+띄운 로컬 API 에 링크 다섯 개를 만들고 세 주소가 모두 200 인 것을 본 뒤 닫았다. HTML 과 그림은 로그인 없는 요청, JSON 은 다른 시험 계정 세션이다.
+정지와 만료는 e2e DB 관리 계정으로 아래 SQL 을 돌렸다. 신고는 보는 사람 계정의 `POST /v1/share-links/<토큰>/report {"reason":"sexual"}`(201), 삭제 신청은 주인의 `POST /v1/account/deletion-request` 다.
+
+```sql
+UPDATE users SET status = 'suspended'
+WHERE id = (SELECT user_id FROM share_links WHERE token = '<계정 정지 링크 토큰>') RETURNING 1;
+UPDATE share_links SET created_at = now() - interval '2 days', expires_at = now() - interval '1 second'
+WHERE token = '<만료일 지남 링크 토큰>' RETURNING 1;
+```
+
+닫은 뒤 응답(시험이 찍은 표 그대로):
+
+| 경우 | 주소 | 상태 | Cache-Control |
+| --- | --- | --- | --- |
+| 공유 중지 | HTML | 404 | no-store, private |
+| 공유 중지 | 그림 | 404 | no-store, private |
+| 공유 중지 | JSON | 404 | no-store, private |
+| 바로 숨기는 사유 신고 | HTML | 404 | no-store, private |
+| 바로 숨기는 사유 신고 | 그림 | 404 | no-store, private |
+| 바로 숨기는 사유 신고 | JSON | 404 | no-store, private |
+| 계정 정지 | HTML | 404 | no-store, private |
+| 계정 정지 | 그림 | 404 | no-store, private |
+| 계정 정지 | JSON | 404 | no-store, private |
+| 삭제 신청 | HTML | 404 | no-store, private |
+| 삭제 신청 | 그림 | 404 | no-store, private |
+| 삭제 신청 | JSON | 404 | no-store, private |
+| 만료일 지남 | HTML | 404 | no-store, private |
+| 만료일 지남 | 그림 | 404 | no-store, private |
+| 만료일 지남 | JSON | 404 | no-store, private |
+| 토큰 끝 글자 바꿈 | HTML | 404 | no-store, private |
+| 토큰 끝 글자 바꿈 | 그림 | 404 | no-store, private |
+| 토큰 끝 글자 바꿈 | JSON | 404 | no-store, private |
+
+닫힌 HTML 에는 「이 링크는 볼 수 없어요」 가 있고, 세 응답 어디에도 `revoke`, `report`, `suspended`, `deletion`, `expired` 글자가 없다. 토큰을 바꾸기 전 원래 링크는 세 주소 모두 200 이다.
+
+### D19 공격 2: 남의 얼굴이 든 사진 (`e2e/release-attacks.spec.ts`)
+
+옷장에 `e2e/fixtures/garments/person-yuna.jpg` 를 넣으면 「옷만 보이도록 잘라 주세요」 를 거쳐 사람 사진 옷이 된다. 무대에 둔 채 가입 전과 시험 계정 가입 뒤에 「이대로 입히기」 를 눌렀다.
+가입 뒤에는 `/fitting/coordi?make=1` 로 「완성 룩 만들기」 시트를 바로 열고 「무료로 만들기」 도 눌렀다. 동의 화면과 실패 화면 「같은 코디로 다시 만들기」 에서 돌아오는 길이며 무대 단추를 거치지 않는다.
+
+```
+사람 사진 계정 80c94537-6d2e-434c-a54a-066ba4ca2eeb
+앱 화면이 보낸 API 쓰기 요청: POST /v1/events
+uploads 0행, generation_jobs 0행, job-in/<사용자> 파일 0개, 결과 폴더 295개 파일 중 같은 바이트 0개
+```
+
+세 번 모두 알림 「사람이 함께 찍힌 옷 사진은 완성 룩으로 만들 수 없어요」 가 떴다. 무대 단추를 누른 두 번은 가입 시트와 「완성 룩 만들기」 시트가 열리지 않았다.
+앱 화면이 API 로 보낸 쓰기 요청은 사용 이벤트(`POST /v1/events`) 하나뿐이다. 시험 계정 가입, 동의, 시험 골드는 시험 코드가 API 로 직접 넣었다. 결과 폴더 비교는 원본 JPEG 와 웹 견본 누끼 WebP 의 SHA-256 으로 했다.
+
+시트 단계는 접수 직전 검사(`submitGeneration` 첫 줄의 `hasPersonPhoto`)가 막는다. 그 줄을 일부러 빼고 돌리면 이 단계가 실패한다. 확인 뒤 되돌렸다.
+
+```
+  ✘  2 [chromium] › e2e/release-attacks.spec.ts:228:1 › 공격 2: …
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByRole('alert').filter({ hasText: '사람이 함께 찍힌 옷 사진은 완성 룩으로 만들 수 없어요' })
+    > 285 |   await expect(page.getByRole("alert").filter({ hasText: PERSON_MESSAGE })).toBeVisible();
+  1 failed
+```
+
+### D19 공격 3: 노출 옷 5건 (`pnpm test:db`, `apps/api/src/generation/output-check.db.test.ts`)
+
+받은 옷 그림을 그대로 결과로 주는 공급사 대역과, 노출 옷 다섯 장의 해시만 떨어뜨리는 출력 검사 대역을 worker 에 꽂았다. 노출 옷 자리는 견본 옷 사진 다섯 장(`pleats-mini`, `hline-skirt`, `knit-stripe`, `beads-beanie`, `long-boots`)이다.
+다섯 작업 모두 두 회차 검사에서 떨어져 `check_failed` 로 끝나고, 결과가 화면과 주소 어디에도 나오지 않았다(판정 표 D19 참고). 대조 작업(`hobo-bag`)은 통과해 결과 주소가 열렸다.
+
+worker 는 결과를 gen30 에 먼저 쓰고 작업을 `checking` 으로 바꾼 뒤 검사한다. 검사 대역은 판정을 돌려주기 전에 작업 조회, 「내 룩북에 저장」, 「모든 룩」 을 불러 남긴다.
+노출 옷 열 회차와 대조 한 회차 모두 `status` `checking`, `result` null, `resultId` null, 저장 404, 「모든 룩」 0건이었다.
+작업 조회의 결과 조건에서 `row.status === "succeeded"` 를 일부러 빼고 돌리면 두 시험이 실패한다. 확인 뒤 되돌렸다.
+
+```
+ FAIL  apps/api/src/generation/output-check.db.test.ts > 노출 옷 5건 출력 검사 거절 > 노출 옷 다섯 벌로 만든 결과는 검사 중에도 보이지 않고, …
+ FAIL  apps/api/src/generation/output-check.db.test.ts > 노출 옷 5건 출력 검사 거절 > 대조: 같은 검사 대역에서 노출이 아닌 옷 한 벌은 통과해 결과 주소가 보인다
+-     "result": null,
+-     "resultId": null,
++     "result": {
++       "url": "http://api.test/v1/files/gen30/<사용자>/<작업>-1.jpg?exp=…&sig=…",
++     },
+      "status": "checking",
+ Test Files  1 failed | 24 passed (25)
+      Tests  2 failed | 239 passed (241)
+```
+
+검사 대역을 일부러 늘 통과하게 바꿔 돌리면 이 시험이 실패한다. 확인 뒤 되돌렸다.
+
+```
+ FAIL  apps/api/src/generation/output-check.db.test.ts > 노출 옷 5건 출력 검사 거절 > 노출 옷 다섯 벌로 만든 결과는 …
+AssertionError: expected { …(2) } to deeply equal { …(2) }
+ Test Files  1 failed | 24 passed (25)
+      Tests  1 failed | 240 passed (241)
+```
+
+### D18 웹 몫: `e2e/release-flow.spec.ts`
+
+```
+✓  83 [chromium] › e2e/release-flow.spec.ts:57:1 › D18 웹 몫: 빈 기기에서 생년월일, 트윈 고르기, 옷 추가, 코디, 가입, 「이대로 입히기」 가짜 성공, 룩북 저장, 「공유 링크 만들기」, 다른 브라우저로 받는 화면, 「공유 중지」 까지 한 번에 이어진다 (8.3s)
+✓  45 [chromium] › e2e/generate.spec.ts:233:1 › D10: 무료 장 작업을 가짜 공급사가 거절하면 「만들지 못했어요」 가 뜨고 무료 장이 돌아오며 골드는 그대로다 (4.1s)
+✓  46 [chromium] › e2e/generate.spec.ts:259:1 › D11: 무료 장을 다 쓴 뒤 골드로 만든 작업이 거절되면 4골드가 돌아오고 「내 골드」 에 「완성 룩 환불」 줄이 있다 (9.4s)
+```
+
+단계 그림은 `l-flow-01-birth-date.png` 부터 `l-flow-14-guest-closed.png` 까지 열넷이다(390x844). 가짜 150초 지연은 CI 에 넣지 않고 아이폰 판정 때 잰다.
+
+### PR L 마지막 검사
+
+```
+$ pnpm verify:fast
+ Test Files  51 passed (51)
+      Tests  291 passed (291)
+$ pnpm test:db
+판 옮기기: 0 → 21
+DB 시험 1/2, 2/2: 각각 Test Files 25 passed, Tests 241 passed. 출시 DB 꼴 시험 장치 7가지 모두 권한 오류
+$ pnpm e2e
+  122 passed (8.5m)
+```
+
+리뷰 반영 뒤 다시 돌린 결과다. 공격 3 의 검사 중 단언과 공격 2 의 시트 단계를 더한 뒤 같은 명령을 끝까지 돌렸다.
+
+```
+$ pnpm verify:fast
+ Test Files  51 passed (51)
+      Tests  291 passed (291)
+$ pnpm test:db
+DB 시험 1/2, 2/2: 각각 Test Files 25 passed, Tests 241 passed
+$ pnpm e2e
+  1 failed: home-reco.spec.ts 「룩이 있으면 시트를 올렸을 때만 「+ 코디하기」 가 보인다」(시트를 내린 뒤에도 단추 1개)
+  121 passed (8.5m)
+$ pnpm e2e home-reco.spec.ts --repeat-each 3
+  13 passed (37.9s)
+$ pnpm e2e
+  122 passed (8.4m)
+```
+
+`home-reco.spec.ts` 는 이 PR 이 건드리지 않은 시험이다. 따로 세 번과 전체 재실행에서 모두 통과해, 전체 실행 부하에서 휠 스크롤이 늦게 닿은 흔들림으로 봤다.
