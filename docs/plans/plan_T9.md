@@ -491,6 +491,7 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | A | `nuno_share_source` 뒤 거절이나 reused 면 행 없는 사본이 남음 | 반영. `nuno_share_source` 를 없애고 만들기가 새로 넣을 때만 원본 키를 줌. 사본 실패는 `nuno_discard_share_link` |
 | A | 사본을 지운 링크가 정지 해제 뒤 다시 열림 | 반영. 열기 조건에 `copy_deleted_at IS NULL` 을 더하고 시험 추가 |
 | B | 「AI 생성」 표시와 공유 사본의 새 코드 이름이 GLOSSARY 에 없음 | 반영. GLOSSARY 「공유 링크」 줄 아래에 두 줄을 더하고 PR 표 B 행의 GLOSSARY 칸을 고침 |
+| H | DoD 판정 표 D13~D16 의 판정 날짜가 실제 판정일(12/1)과 다른 12/2 로 적힘 | 반영. 네 줄의 날짜를 12/1 로 고침 |
 
 ## 구현 중 바뀐 것
 
@@ -543,10 +544,10 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | D10 | 통과 (12/1, PR G, 웹) | `e2e/twin-edit.spec.ts` 「D10, D12: …」, `evidence/T9/D10-twin-cell-after-coordi.png` |
 | D11 | 통과 (12/1, PR G, 웹). 「체형」 은 체형 편집 화면이 열리는 데까지(결정 36). 체형 편집 안 동작은 PR H | `e2e/twin-edit.spec.ts` 「D11, D32: …」 |
 | D12 | 통과 (12/1, PR G, 웹) | `e2e/twin-edit.spec.ts` 「D10, D12: …」, `evidence/T9/D10-twin-cell-after-coordi.png` |
-| D13 | 통과 (12/2, PR H, 웹) | `e2e/twin-body.spec.ts` 「D13: …」, `evidence/T9/D13-body-curvy.png`, `D13-body-compare.png` |
-| D14 | 통과 (12/2, PR H, 웹). 막대를 미는 동안 `/v1/` 요청 수 그대로 | `e2e/twin-body.spec.ts` 「D14: …」, `evidence/T9/D14-body-shoulder-5.png` |
-| D15 | 통과 (12/2, PR H, 웹). 「+」, 「−」 를 꺼질 때까지 눌러 좌우 115%, 85%, 위아래 108%, 90% 에서 멈춤. 손잡이를 멀리 끌어도 115%, 108% | `e2e/twin-body.spec.ts` 「D15: …」, `evidence/T9/D15-body-*.png` |
-| D16 | 통과 (12/2, PR H, 웹). 「트윈」 칸과 「코디」 무대 접근 이름이 같고, 홈 무대 그림 주소가 저장 전과 같음 | `e2e/twin-body.spec.ts` 「D16: …」, `evidence/T9/D16-body-saved-toast.png`, `D16-coordi-stage-same-body.png`, `D16-home-stage-unchanged.png` |
+| D13 | 통과 (12/1, PR H, 웹) | `e2e/twin-body.spec.ts` 「D13: …」, `evidence/T9/D13-body-curvy.png`, `D13-body-compare.png` |
+| D14 | 통과 (12/1, PR H, 웹). 막대를 미는 동안 `/v1/` 요청 수 그대로 | `e2e/twin-body.spec.ts` 「D14: …」, `evidence/T9/D14-body-shoulder-5.png` |
+| D15 | 통과 (12/1, PR H, 웹). 「+」, 「−」 를 꺼질 때까지 눌러 좌우 115%, 85%, 위아래 108%, 90% 에서 멈춤. 손잡이를 멀리 끌어도 115%, 108% | `e2e/twin-body.spec.ts` 「D15: …」, `evidence/T9/D15-body-*.png` |
+| D16 | 통과 (12/1, PR H, 웹). 「트윈」 칸과 「코디」 무대 접근 이름이 같고, 홈 무대 그림 주소가 저장 전과 같음 | `e2e/twin-body.spec.ts` 「D16: …」, `evidence/T9/D16-body-saved-toast.png`, `D16-coordi-stage-same-body.png`, `D16-home-stage-unchanged.png` |
 | D17 | | |
 | D18 | | |
 | D19 | | |
