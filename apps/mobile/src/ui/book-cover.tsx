@@ -43,7 +43,20 @@ function Photos({ pictures }: { pictures: readonly CoverPicture[] }) {
   );
 }
 
-/** 책장의 책 한 권. 표지 안에 룩 사진, 흰 글자 이름과 「룩 N개」. 비면 「아직 룩이 없어요」 */
+/** 「이름 바꾸기」 앞 연필. 기울인 막대 하나로 그린다 */
+function PencilIcon() {
+  return (
+    <View style={styles.pencilBox} aria-hidden>
+      <View style={styles.pencilBody} />
+    </View>
+  );
+}
+
+/**
+ * 책장의 책 한 권. 표지 안에 룩 사진, 흰 글자 이름과 「룩 N개」. 비면 「아직 룩이 없어요」.
+ * 표지 아래에는 회색 한 줄(note)이나 「이름 바꾸기」 버튼 중 하나를 둔다.
+ * 회색 줄은 책 버튼 안, 「이름 바꾸기」 는 책 버튼 밖의 따로 누르는 버튼이다.
+ */
 export function BookCover({
   title,
   count,
@@ -51,6 +64,7 @@ export function BookCover({
   colorIndex,
   note,
   onPress,
+  onRename,
 }: {
   title: string;
   count: number;
@@ -59,39 +73,56 @@ export function BookCover({
   /** 표지 아래 회색 한 줄(「기본 룩북」) */
   note?: ReactNode;
   onPress: () => void;
+  /** 있으면 표지 아래 「이름 바꾸기」 버튼을 둔다(서버 룩북만) */
+  onRename?: () => void;
 }) {
   return (
-    <Pressable
-      role="button"
-      aria-label={`${title} 룩북 보기, 룩 ${count}개`}
-      onPress={onPress}
-      style={styles.book}
-    >
-      <View
-        style={[styles.cover, { backgroundColor: COVER_COLORS[colorIndex % COVER_COLORS.length] }]}
-      >
-        <View style={styles.spine} />
-        <View style={styles.frame}>
-          {pictures.length > 0 ? (
-            <Photos pictures={pictures.slice(0, 4)} />
-          ) : (
-            <View style={styles.emptyFrame}>
-              <Text style={styles.emptyText}>아직 룩이 없어요</Text>
-            </View>
-          )}
+    <View style={styles.book}>
+      <Pressable role="button" aria-label={`${title} 룩북 보기, 룩 ${count}개`} onPress={onPress}>
+        <View
+          style={[
+            styles.cover,
+            { backgroundColor: COVER_COLORS[colorIndex % COVER_COLORS.length] },
+          ]}
+        >
+          <View style={styles.spine} />
+          <View style={styles.frame}>
+            {pictures.length > 0 ? (
+              <Photos pictures={pictures.slice(0, 4)} />
+            ) : (
+              <View style={styles.emptyFrame}>
+                <Text style={styles.emptyText}>아직 룩이 없어요</Text>
+              </View>
+            )}
+          </View>
+          <Text style={styles.title} numberOfLines={1}>
+            {title}
+          </Text>
+          <Text style={styles.count}>룩 {count}개</Text>
         </View>
-        <Text style={styles.title} numberOfLines={1}>
-          {title}
-        </Text>
-        <Text style={styles.count}>룩 {count}개</Text>
-      </View>
-      {note ? <Text style={styles.note}>{note}</Text> : null}
-    </Pressable>
+        {note && !onRename ? (
+          <View style={styles.noteRow}>
+            <Text style={styles.note}>{note}</Text>
+          </View>
+        ) : null}
+      </Pressable>
+      {onRename ? (
+        <Pressable
+          role="button"
+          aria-label={`${title} 이름 바꾸기`}
+          onPress={onRename}
+          style={styles.rename}
+        >
+          <PencilIcon />
+          <Text style={styles.renameLabel}>이름 바꾸기</Text>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  book: { width: "48%", gap: 8 },
+  book: { width: "48%", gap: 4 },
   cover: {
     aspectRatio: 3 / 4,
     paddingTop: 12,
@@ -131,5 +162,25 @@ const styles = StyleSheet.create({
   emptyText: { fontSize: 12, color: "#5F5C56" },
   title: { marginTop: 10, color: "#fff", fontSize: 16, fontWeight: "800" },
   count: { marginTop: 2, color: "#fff", fontSize: 12, opacity: 0.85 },
+  noteRow: { minHeight: 40, marginTop: 4, justifyContent: "center" },
   note: { fontSize: 12, color: "#5F5C56" },
+  rename: {
+    alignSelf: "flex-start",
+    minHeight: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingRight: 10,
+  },
+  renameLabel: { fontSize: 12, fontWeight: "600", color: "#5F5C56" },
+  pencilBox: { width: 14, height: 14, alignItems: "center", justifyContent: "center" },
+  pencilBody: {
+    width: 4,
+    height: 13,
+    borderWidth: 1.5,
+    borderColor: "#5F5C56",
+    borderBottomLeftRadius: 2,
+    borderBottomRightRadius: 2,
+    transform: [{ rotate: "45deg" }],
+  },
 });

@@ -101,6 +101,19 @@ const hasFinal = (word: string) => {
   return code >= 0 && code <= 11171 && code % 28 !== 0;
 };
 
+/**
+ * 이름 바꾼 뒤 알림. 이름 끝 글자의 받침으로 「으로」 와 「로」 를 고른다(ㄹ 받침은 「로」).
+ * 끝의 기호는 건너뛰고, 숫자는 읽는 소리로 고른다. 한글과 숫자가 아니면 「로」 다.
+ */
+export function lookbookRenamedMessage(title: string): string {
+  const last = title.replace(/[^가-힣0-9]+$/u, "").at(-1) ?? "";
+  let ro = "로";
+  if (/[036]/.test(last)) ro = "으로";
+  const code = last.charCodeAt(0) - 0xac00;
+  if (code >= 0 && code <= 11171 && code % 28 !== 0 && code % 28 !== 8) ro = "으로";
+  return `룩북 이름을 「${title}」${ro} 바꿨어요`;
+}
+
 /** 완성 룩 제목. 입은 옷 이름으로 만든다(「그레이 하프코트와 플리츠 미니」, 셋부터 「… 외 N벌」) */
 export function lookTitleFromNames(names: readonly string[]): string {
   const [first, second] = names;

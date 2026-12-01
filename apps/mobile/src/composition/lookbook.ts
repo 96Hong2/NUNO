@@ -399,6 +399,20 @@ export async function createLookbook(title: string): Promise<{ id: string; title
   return result.ok ? result.data : null;
 }
 
+/** 「룩북 이름 바꾸기」 의 「바꾸기」. 서버는 만들기와 같은 이름 규칙으로 받는다 */
+export async function renameLookbook(
+  id: string,
+  title: string,
+): Promise<{ id: string; title: string } | null> {
+  const token = await lookbookToken();
+  if (!token) return null;
+  const result = await apiRequest<{ id: string; title: string }>(
+    `/v1/lookbooks/${encodeURIComponent(id)}`,
+    { method: "PATCH", token, body: { title } },
+  );
+  return result.ok ? result.data : null;
+}
+
 /** 입은 옷 시트의 한 줄. 룩북 크게 보기의 기기 견본 룩과 서버 완성 룩이 함께 쓴다 */
 export interface WornRow {
   /** 룩 옷 키: 견본 옷 `s:<키>`, 옷장 옷 `g:<옷 ID>`. 「트윈에 입혀 보기」 에 그대로 넘긴다 */

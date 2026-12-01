@@ -19,6 +19,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const notFound = (c: Context) => c.json({ error: "not_found" }, 404);
 const uniqueViolation = (error: unknown) => (error as { code?: string }).code === "23505";
 
+/** 본문의 룩북 이름. 앞뒤 공백을 빼고 1~12자면 그 이름, 아니면 null. 만들기와 이름 바꾸기가 같이 쓴다. */
+function lookbookTitle(body: Record<string, unknown> | null): string | null {
+  const raw = body?.title;
+  const title = typeof raw === "string" ? raw.trim() : "";
+  // 글자 수는 DB char_length 와 같게 코드 포인트로 센다.
+  const length = [...title].length;
+  return length >= 1 && length <= LOOKBOOK_TITLE_MAX ? title : null;
+}
+
 interface LookRow {
   id: string;
   result_id: string;
@@ -138,11 +147,8 @@ export function lookbookRoutes({ db, now, store }: LookbookDeps): Hono<AuthEnv> 
   });
 
   routes.post("/v1/lookbooks", auth, async (c) => {
-    const raw = (await readJsonObject(c))?.title;
-    const title = typeof raw === "string" ? raw.trim() : "";
-    // 글자 수는 DB char_length 와 같게 코드 포인트로 센다.
-    const length = [...title].length;
-    if (length < 1 || length > LOOKBOOK_TITLE_MAX) return badRequest(c, "invalid_title");
+    const title = lookbookTitle(await readJsonObject(c));
+    if (title === null) return badRequest(c, "invalid_title");
     const userId = c.get("userId");
     const [row] = await db.query<{ id: string; title: string }>(
       `INSERT INTO lookbooks (user_id, title, sort_order, created_at)
@@ -152,6 +158,19 @@ export function lookbookRoutes({ db, now, store }: LookbookDeps): Hono<AuthEnv> 
     );
     if (!row) throw new Error("룩북 INSERT 가 행을 주지 않았다");
     return c.json({ id: row.id, title: row.title }, 201);
+  });
+
+  // 이름 바꾸기. 「모든 룩」 은 표에 없는 책이라 바꿀 수 없다. 같은 이름은 만들기처럼 막지 않는다.
+  routes.patch("/v1/lookbooks/:lookbookId", auth, async (c) => {
+    const title = lookbookTitle(await readJsonObject(c));
+    if (title === null) return badRequest(c, "invalid_title");
+    const id = c.req.param("lookbookId");
+    if (!UUID.test(id)) return notFound(c);
+    const [row] = await db.query<{ id: string; title: string }>(
+      "UPDATE lookbooks SET title = $3 WHERE user_id = $1 AND id = $2 RETURNING id, title",
+      [c.get("userId"), id, title],
+    );
+    return row ? c.json({ id: row.id, title: row.title }) : notFound(c);
   });
 
   routes.get("/v1/looks", auth, async (c) => {

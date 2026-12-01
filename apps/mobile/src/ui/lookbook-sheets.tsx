@@ -17,27 +17,33 @@ function BookIcon({ plus = false }: { plus?: boolean }) {
 }
 
 /**
- * 「새 룩북 만들기」 시트. 책장의 「새 룩북」 카드와 「다른 룩북에 추가」 시트가 함께 쓴다.
- * 이름은 12자에서 잘린다. 비어 있으면 「만들기」 가 회색이고 누르면 알림을 띄운다.
+ * 룩북 이름 시트 하나로 「새 룩북 만들기」 와 「룩북 이름 바꾸기」 를 그린다.
+ * 이름은 12자에서 잘린다. 비어 있으면 확인 버튼이 회색이고 누르면 알림을 띄운다.
  */
-export function NewLookbookSheet({
+function LookbookNameSheet({
   visible,
+  title,
+  okLabel,
+  initialName,
   onClose,
-  onCreate,
+  onSubmit,
   notify,
 }: {
   visible: boolean;
+  title: string;
+  okLabel: string;
+  initialName: string;
   onClose: () => void;
-  onCreate: (title: string) => void;
+  onSubmit: (name: string) => void;
   notify: (message: string) => void;
 }) {
   const [name, setName] = useState("");
   useEffect(() => {
-    if (visible) setName("");
-  }, [visible]);
-  const title = name.trim();
+    if (visible) setName(initialName);
+  }, [visible, initialName]);
+  const trimmed = name.trim();
   return (
-    <OverlaySheet visible={visible} title="새 룩북 만들기" onClose={onClose} hideClose>
+    <OverlaySheet visible={visible} title={title} onClose={onClose} hideClose>
       <View style={styles.field}>
         <TextInput
           aria-label="룩북 이름"
@@ -53,16 +59,67 @@ export function NewLookbookSheet({
       </View>
       <Pressable
         role="button"
-        aria-disabled={title === ""}
-        onPress={() => (title === "" ? notify("룩북 이름을 입력해 주세요") : onCreate(title))}
-        style={[styles.create, title === "" && styles.createOff]}
+        aria-disabled={trimmed === ""}
+        onPress={() => (trimmed === "" ? notify("룩북 이름을 입력해 주세요") : onSubmit(trimmed))}
+        style={[styles.create, trimmed === "" && styles.createOff]}
       >
-        <Text style={[styles.createLabel, title === "" && styles.offLabel]}>만들기</Text>
+        <Text style={[styles.createLabel, trimmed === "" && styles.offLabel]}>{okLabel}</Text>
       </Pressable>
       <Pressable role="button" onPress={onClose} style={styles.textButton}>
         <Text style={styles.textButtonLabel}>닫기</Text>
       </Pressable>
     </OverlaySheet>
+  );
+}
+
+/** 「새 룩북 만들기」 시트. 책장의 「새 룩북」 카드와 「다른 룩북에 추가」 시트가 함께 쓴다 */
+export function NewLookbookSheet({
+  visible,
+  onClose,
+  onCreate,
+  notify,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onCreate: (title: string) => void;
+  notify: (message: string) => void;
+}) {
+  return (
+    <LookbookNameSheet
+      visible={visible}
+      title="새 룩북 만들기"
+      okLabel="만들기"
+      initialName=""
+      onClose={onClose}
+      onSubmit={onCreate}
+      notify={notify}
+    />
+  );
+}
+
+/** 「룩북 이름 바꾸기」 시트. 책장의 서버 룩북 표지 아래 「이름 바꾸기」 가 연다. 지금 이름이 채워진 채 열린다 */
+export function RenameLookbookSheet({
+  book,
+  onClose,
+  onRename,
+  notify,
+}: {
+  /** 이름을 바꿀 룩북. null 이면 시트가 닫혀 있다 */
+  book: { id: string; title: string } | null;
+  onClose: () => void;
+  onRename: (id: string, title: string) => void;
+  notify: (message: string) => void;
+}) {
+  return (
+    <LookbookNameSheet
+      visible={book !== null}
+      title="룩북 이름 바꾸기"
+      okLabel="바꾸기"
+      initialName={book?.title ?? ""}
+      onClose={onClose}
+      onSubmit={(title) => book && onRename(book.id, title)}
+      notify={notify}
+    />
   );
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { savedAgoLabel } from "./look";
+import { lookbookRenamedMessage } from "./lookbook-shelf";
 import { closetSavedMessage, wornSheetState } from "./worn-sheet";
 
 describe("룩 카드 저장 시점 글", () => {
@@ -32,5 +33,19 @@ describe("입은 옷 시트", () => {
   it("담은 뒤 알림은 이미 있는 옷이 없으면 뒤 문장을 붙이지 않는다", () => {
     expect(closetSavedMessage(1, 1)).toBe("1벌을 옷장에 담았어요. 1벌은 이미 있어요");
     expect(closetSavedMessage(2, 0)).toBe("2벌을 옷장에 담았어요");
+  });
+});
+
+describe("룩북 이름 바꾼 뒤 알림", () => {
+  it("받침이 있으면 「으로」, 받침이 없거나 ㄹ 받침이면 「로」 다", () => {
+    expect(lookbookRenamedMessage("출근룩")).toBe("룩북 이름을 「출근룩」으로 바꿨어요");
+    expect(lookbookRenamedMessage("데이트")).toBe("룩북 이름을 「데이트」로 바꿨어요");
+    expect(lookbookRenamedMessage("겨울")).toBe("룩북 이름을 「겨울」로 바꿨어요");
+  });
+  it("끝의 기호는 건너뛰고 숫자는 읽는 소리로, 영문은 「로」 다", () => {
+    expect(lookbookRenamedMessage("출근룩!")).toBe("룩북 이름을 「출근룩!」으로 바꿨어요");
+    expect(lookbookRenamedMessage("여행 3")).toBe("룩북 이름을 「여행 3」으로 바꿨어요");
+    expect(lookbookRenamedMessage("여행 2")).toBe("룩북 이름을 「여행 2」로 바꿨어요");
+    expect(lookbookRenamedMessage("Daily")).toBe("룩북 이름을 「Daily」로 바꿨어요");
   });
 });
