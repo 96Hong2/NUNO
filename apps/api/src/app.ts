@@ -6,9 +6,13 @@ import { accountRoutes, devAccountRoutes } from "./account/routes.ts";
 import { schemaVersion } from "./db/migrate.ts";
 import type { SqlClient } from "./db/sql-client.ts";
 import { fileRoutes, type FileRoutesDeps } from "./generation/file-routes.ts";
-import type { ResultStore } from "./generation/ports.ts";
+import type { ImageCheck, ResultStore } from "./generation/ports.ts";
 import { notificationRoutes } from "./generation/notification-routes.ts";
 import { devGenerationRoutes, generationRoutes } from "./generation/routes.ts";
+import {
+  TWIN_REFERENCE_CONTENT_PATH,
+  twinReferenceRoutes,
+} from "./generation/twin-reference-routes.ts";
 import { UPLOAD_CONTENT_PATH, uploadRoutes } from "./generation/upload-routes.ts";
 import { devGoldRoutes, goldRoutes } from "./gold/routes.ts";
 import { lookbookRoutes } from "./lookbook/routes.ts";
@@ -41,6 +45,8 @@ export interface AppOptions {
   apple?: AppleAuth | null;
   /** 결과 사진 저장. 없으면 작업 주소(`/v1/generation-jobs`)와 룩북 주소를 달지 않는다. */
   results?: ResultStore | null;
+  /** 올린 트윈 사진의 이미지 검사. 없거나 결과 저장이 없으면 트윈 사진 주소(`/v1/twin-references`)를 달지 않는다. */
+  imageCheck?: ImageCheck | null;
   /** 로컬 디스크 결과 저장의 서명 주소(`/v1/files`). R2 를 쓰면 비운다. */
   files?: Omit<FileRoutesDeps, "now"> | null;
   /** 스토어 구매 목록. 없으면 구매 대조 주소가 503 purchases_not_configured 다. */
@@ -71,6 +77,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
     now = () => new Date(),
     apple = null,
     results = null,
+    imageCheck = null,
     files = null,
     purchases = null,
     webhook = null,
@@ -95,9 +102,12 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
     maxSize: MAX_BODY_BYTES,
     onError: (c) => c.json({ error: "body_too_large" }, 413),
   });
-  // 옷 사진을 받는 PUT 한 주소만 이 상한에서 빠진다. 그 주소는 올리기 라우트가 자기 상한을 단다.
+  // 옷 사진과 트윈 사진을 받는 PUT 두 주소만 이 상한에서 빠진다. 두 주소는 라우트가 자기 상한을 단다.
   const limitBody: MiddlewareHandler = (c, next) =>
-    c.req.method === "PUT" && UPLOAD_CONTENT_PATH.test(c.req.path) ? next() : appBodyLimit(c, next);
+    c.req.method === "PUT" &&
+    (UPLOAD_CONTENT_PATH.test(c.req.path) || TWIN_REFERENCE_CONTENT_PATH.test(c.req.path))
+      ? next()
+      : appBodyLimit(c, next);
   app.use("*", limitBody);
 
   app.get("/v1/health", async (c) => c.json({ ok: true, schemaVersion: await schemaVersion(db) }));
@@ -120,6 +130,9 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
   if (results) {
     app.route("/", generationRoutes({ db, now, store: results }));
     app.route("/", uploadRoutes({ db, now, store: results }));
+    if (imageCheck) {
+      app.route("/", twinReferenceRoutes({ db, now, store: results, check: imageCheck }));
+    }
     app.route("/", lookbookRoutes({ db, now, store: results }));
     if (share) {
       app.route("/", shareRoutes({ ...share, db, now, store: results }));

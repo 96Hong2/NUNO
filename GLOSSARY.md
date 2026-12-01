@@ -209,6 +209,10 @@
 | 「무료로 만들기」, 「4골드 사용」 | `submitGeneration` | 지금 무대 코디로 완성 룩을 접수한다. 「4골드 사용」 은 그 자리에서 골드로 접수한다 |
 | 입력 목록 | `GenerationManifest` | 접수 때 보내는 트윈 프리셋과 판, 옷 ID, 이름, 분류, 칸, 그림 해시, 올리기 ID, 지시문 판 |
 | 올리기 ID | `uploadId` | 접수 전에 서버에 올린 내 옷 그림 한 장의 ID. 그 계정의 확정 뒤 23시간 안 그림만 접수가 받는다 |
+| 트윈 기준 사진 | `twin_reference_sets`, `PUT /v1/twin-references/:preset` | 「이대로 입히기」 입력으로 쓰는 트윈 정면 사진. 판 번호 1 은 프리셋 기본 사진이고, 2 부터는 가입한 사용자가 꾸민 모습을 서버에 올린 사진이다 |
+| 트윈 판 번호 | `twin.version`, `looks.twin_version` | 입력 목록과 서버 룩에 적는 트윈 기준 사진 번호. 사용자와 프리셋마다 2 부터 1씩 오른다. 기기 꾸민 값 판(`twin_params`)과 다른 번호다 |
+| 꾸민 값 해시 | `paramsHash`, `params_hash` | 사진에 영향을 주는 꾸민 값의 sha256. 서버 마지막 판과 같으면 사진을 다시 받지 않고 그 판 번호를 준다 |
+| 프리셋 기본 사진 | `preset/<프리셋>/1.jpg`, `seed-preset-twins` | 판 번호 1 의 트윈 입력. 운영자가 명령으로 저장소에 넣는다 |
 | 생성 요청 표 | `generation_requests` | 기기 판 7. 요청 ID 를 보내기 전에 적고 작업 ID, 상태, 알린 표시를 둔다 |
 | 만드는 중, 「완성 룩」, 「만들지 못했어요」 | `generate/[jobId]` | 작업 상태로 바뀌는 한 화면. 만드는 중 글은 「완성 룩을 만들고 있어요」 다 |
 | 「코디로 돌아가기」 | `generate/[jobId]` | 만드는 중 화면 아래 버튼. 상단 바 「닫기」 와 같이 코디 탭으로 돌아간다 |
@@ -302,7 +306,7 @@
 | 「내 공유 링크」 | `share-links`, `loadMyShareLinks`, `MyShareLink` | 「설정」 「개인정보와 안전」 의 줄과 화면. 줄 부제는 「링크 N개 열려 있어요」 다. 카드마다 룩 그림, 제목, 「M월 D일 생성, M월 D일 만료 예정」, 「조회 N회」, 「링크 복사」, 「공유 중지」 가 있다 |
 | 「공유 중지」, 「공유 종료」 | `revokeShareLink`, `revokeMyShareLink` | 공유 링크를 확인 시트 없이 바로 닫는다. 카드가 흐려지고 「공유 종료」 배지와 「M월 D일 생성, M월 D일 공유 중지」 가 보이며 알림 「공유를 중지했어요」 가 뜬다 |
 | 「만료됨」 | `ShareCardState` `expired` | 만료일이 지난 「내 공유 링크」 카드의 배지. 「링크 복사」 와 「공유 중지」 는 숨긴다 |
-| 기능 스위치 | `featureSwitch` | 서버에서 기능을 켜고 끈다. 「이대로 입히기」 `generate_look`, 골드 충전 `charge_gold`, 공유 링크 만들기 `create_share_link`, 공유 링크 열람 `view_share_link` 넷이다 |
+| 기능 스위치 | `featureSwitch` | 서버에서 기능을 켜고 끈다. 「이대로 입히기」 `generate_look`, 골드 충전 `charge_gold`, 공유 링크 만들기 `create_share_link`, 공유 링크 열람 `view_share_link`, 트윈 사진 올리기 `twin_reference_upload` 다섯이다 |
 | 운영 명령 | `ops switch` | 운영자가 관리 계정으로 기능 스위치를 바꾸는 명령. 바꾼 기록은 `moderation_events` 에 남는다 |
 | 사용 이벤트 | `UsageEvent`, `recordUsage`, 기기 `device_events`, 서버 `events` | 화면에 보이지 않는 사용 기록 여덟. 기기 표에 먼저 적고 세션이 있을 때 `POST /v1/events` 로 올린다. 가입 전에는 서버로 보내지 않는다 |
 | 사용 이벤트 이름 | `birth_date_entered`, `twin_chosen`, `garment_added`, `garment_add_abandoned`, `outfit_saved`, `first_outfit_saved`, `try_on_requested`, `app_opened` | 생년월일 입력 완료, 트윈 선택, 옷 추가 완료, 옷 추가 중단, 코디 저장, 첫 코디 저장, 「이대로 입히기」 요청, 앱 열기 |
