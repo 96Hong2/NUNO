@@ -249,6 +249,8 @@
 | 「공유 중지」, 「공유 종료」 | `revokeShareLink` | 공유 링크를 바로 닫는다. 카드에 「공유 종료」 배지가 붙는다 |
 | 기능 스위치 | `featureSwitch` | 서버에서 기능을 켜고 끈다. 「이대로 입히기」 `generate_look`, 골드 충전 `charge_gold`, 공유 링크 만들기 `create_share_link`, 공유 링크 열람 `view_share_link` 넷이다 |
 | 운영 명령 | `ops switch` | 운영자가 관리 계정으로 기능 스위치를 바꾸는 명령. 바꾼 기록은 `moderation_events` 에 남는다 |
+| 사용 이벤트 | `UsageEvent`, `recordUsage`, 기기 `device_events`, 서버 `events` | 화면에 보이지 않는 사용 기록 여덟. 기기 표에 먼저 적고 세션이 있을 때 `POST /v1/events` 로 올린다. 가입 전에는 서버로 보내지 않는다 |
+| 사용 이벤트 이름 | `birth_date_entered`, `twin_chosen`, `garment_added`, `garment_add_abandoned`, `outfit_saved`, `first_outfit_saved`, `try_on_requested`, `app_opened` | 생년월일 입력 완료, 트윈 선택, 옷 추가 완료, 옷 추가 중단, 코디 저장, 첫 코디 저장, 「이대로 입히기」 요청, 앱 열기 |
 | 알림 | `notification`, `LookNotification` | 완성 룩 완료와 실패 환급 알림. 서버가 그 사용자의 끝난 작업으로 만든다 |
 | 알림 목록 | `notifications`, `GET /v1/notifications`, `loadNotifications` | 종 버튼이 여는 화면. 30일 안에 끝난 작업을 끝난 시각 최근 순으로 50개까지 보인다. 신고로 숨긴 결과의 알림은 빠진다 |
 | 「완성 룩이 다 됐어요. 눌러서 보기」 | `look_ready` | 성공 알림. 누르면 그 완성 룩 결과 화면이 열린다. 「나가기」 로 떠난 결과도 남는다 |

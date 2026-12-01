@@ -13,6 +13,7 @@ import {
 } from "@nuno/profile";
 import { systemClock } from "../adapters/system-clock";
 import { getDeviceDb } from "./device-db";
+import { recordUsage } from "./usage";
 
 /** 오늘 한국 날짜 `YYYY-MM-DD`. 생년월일 칸의 끝 날짜로 쓴다. */
 export function todayKst(): string {
@@ -27,6 +28,7 @@ export async function loadProfile(): Promise<ProfileState> {
 export async function submitBirthDate(value: string): Promise<void> {
   const { db } = await getDeviceDb();
   await saveBirthDate(db, value, todayKst());
+  recordUsage({ name: "birth_date_entered", props: {} });
 }
 
 /** 스타일 단계 「건너뛰기」: 태그 없이 온보딩을 끝낸다. 「다음」 과 「나중에 고를게요」 는 3단계로 간다. */

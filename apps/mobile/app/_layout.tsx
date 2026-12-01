@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { exposeBuiltInGarmentFiller } from "../src/composition/lookbook";
 import { loadProfile } from "../src/composition/profile";
+import { recordAppOpened } from "../src/composition/usage";
 import { removeLeftoverOriginals } from "../src/composition/wardrobe";
 import { AppToastProvider } from "../src/ui/app-toast";
 import { DeletionDoneSheet } from "../src/ui/deletion-done-sheet";
@@ -38,6 +39,8 @@ const OVERLAY_SCREENS = [
 
 export default function RootLayout() {
   useEffect(() => void removeLeftoverOriginals(), []);
+  // 앱 열기 사용 이벤트. 한국 날짜로 하루에 한 번만 적고, 세션이 있으면 쌓인 이벤트를 함께 올린다.
+  useEffect(() => recordAppOpened(), []);
   return (
     <>
       <StatusBar style="dark" />

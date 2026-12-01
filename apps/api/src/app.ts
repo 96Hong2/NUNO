@@ -18,6 +18,7 @@ import { reportRoutes } from "./safety/report-routes.ts";
 import type { PurchaseSource } from "./purchase/ports.ts";
 import type { WebhookSecrets } from "./purchase/webhook-auth.ts";
 import { devPurchaseRoutes, purchaseRoutes } from "./purchase/routes.ts";
+import { usageRoutes } from "./usage/routes.ts";
 
 interface FeatureSwitchRow {
   key: string;
@@ -110,6 +111,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
   app.route("/", blockRoutes({ db, now }));
   app.route("/", reportRoutes({ db, now, alerts: alerts ?? NO_ALERTS }));
   app.route("/", purchaseRoutes({ db, now, source: purchases, webhook }));
+  app.route("/", usageRoutes({ db, now }));
   if (results) {
     app.route("/", generationRoutes({ db, now, store: results }));
     app.route("/", uploadRoutes({ db, now, store: results }));
