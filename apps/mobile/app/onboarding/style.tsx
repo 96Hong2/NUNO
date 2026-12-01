@@ -2,10 +2,11 @@ import { STYLE_TAGS_MAX, toggleStyleTag } from "@nuno/profile";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { finishStyleStep, saveStyleChoice } from "../../src/composition/profile";
 import { useProfile } from "../../src/ui/profile-gate";
 import { OnboardingHead } from "../../src/ui/onboarding-head";
-import { useAppToast } from "../../src/ui/app-toast";
+import { toastAboveFooter, useAppToast } from "../../src/ui/app-toast";
 import { StyleTagChips } from "../../src/ui/style-tag-chips";
 
 // 온보딩 2단계. 「다음」 은 고른 태그를 저장하고 3단계로, 「나중에 고를게요」 는 저장 없이 3단계로 간다.
@@ -14,6 +15,8 @@ export default function StyleScreen() {
   const { refresh } = useProfile();
   const router = useRouter();
   const toast = useAppToast();
+  const insets = useSafeAreaInsets();
+  const toastAbove = { bottom: toastAboveFooter(insets.bottom) };
   const [selected, setSelected] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -24,7 +27,7 @@ export default function StyleScreen() {
       await finishStyleStep();
       await refresh();
     } catch (caught) {
-      toast.show(caught instanceof Error ? caught.message : String(caught));
+      toast.show(caught instanceof Error ? caught.message : String(caught), [], toastAbove);
       setSaving(false);
     }
   };
@@ -32,12 +35,12 @@ export default function StyleScreen() {
   const toggle = (tag: string) => {
     const result = toggleStyleTag(selected, tag);
     if (result.ok) setSelected(result.selected);
-    else if (result.reason === "max") toast.show(`${STYLE_TAGS_MAX}개까지 고를 수 있어요`);
+    else if (result.reason === "max") toast.show(`${STYLE_TAGS_MAX}개까지 고를 수 있어요`, [], toastAbove);
   };
 
   const next = () => {
     if (selected.length === 0) {
-      toast.show("스타일을 하나 이상 골라 주세요");
+      toast.show("스타일을 하나 이상 골라 주세요", [], toastAbove);
       return;
     }
     if (saving) return;
@@ -49,7 +52,7 @@ export default function StyleScreen() {
       },
       (caught: unknown) => {
         setSaving(false);
-        toast.show(String(caught));
+        toast.show(String(caught), [], toastAbove);
       },
     );
   };
@@ -61,7 +64,7 @@ export default function StyleScreen() {
         <Text role="heading" aria-level={1} style={styles.title}>
           좋아하는 스타일을 골라 주세요
         </Text>
-        <Text style={styles.subtitle}>고른 해시태그는 마이 프로필에 보여요</Text>
+        <Text style={styles.subtitle}>고른 스타일은 마이 프로필에 해시태그로 보여요</Text>
         <Text style={styles.count}>
           {selected.length} / {STYLE_TAGS_MAX}
         </Text>
@@ -78,7 +81,11 @@ export default function StyleScreen() {
       <Pressable
         role="button"
         onPress={next}
-        style={StyleSheet.flatten([styles.button, selected.length === 0 && styles.buttonIdle])}
+        style={StyleSheet.flatten([
+          styles.button,
+          { marginBottom: 12 + insets.bottom },
+          selected.length === 0 && styles.buttonIdle,
+        ])}
       >
         <Text style={styles.buttonLabel}>다음</Text>
       </Pressable>
@@ -90,15 +97,18 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#FCFBFA" },
   body: { paddingHorizontal: 20, paddingBottom: 24, gap: 14 },
   title: { fontSize: 24, fontWeight: "700" },
-  subtitle: { fontSize: 14, color: "#777" },
+  subtitle: { fontSize: 15, lineHeight: 22, color: "#5F5C56" },
   count: { fontSize: 14, color: "#555" },
   later: { alignSelf: "center", paddingVertical: 8 },
   laterLabel: { fontSize: 14, color: "#777", textDecorationLine: "underline" },
+  // 아래 단추 높이 52, 바닥 12 + safe area. 맨 앞 알림은 toastAboveFooter 로 이 위에 뜬다.
   button: {
-    margin: 20,
-    paddingVertical: 16,
+    height: 52,
+    marginHorizontal: 20,
+    marginTop: 8,
     borderRadius: 12,
     alignItems: "center",
+    justifyContent: "center",
     backgroundColor: "#111",
   },
   buttonIdle: { backgroundColor: "#c8c8c8" },

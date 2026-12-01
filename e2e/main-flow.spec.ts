@@ -25,7 +25,7 @@ test("생년월일, 하린, 입고 싶은 옷, 「첫 코디」 룩북 저장, �
   await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "4");
   await page.getByRole("button", { name: "내 룩북에 저장" }).click();
   const sheet = page.getByRole("dialog", { name: "룩북 저장" });
-  await expect(sheet.getByLabel("제목")).toHaveValue("첫 코디");
+  await expect(sheet.getByRole("textbox", { name: "제목" })).toHaveValue("첫 코디");
   await sheet.getByRole("button", { name: "내 룩북에 저장" }).click({ clickCount: 5 });
 
   const tour = page.getByRole("dialog", { name: "처음 둘러보기" });

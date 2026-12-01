@@ -1,79 +1,144 @@
+import type { SuggestSource } from "@nuno/outfit";
 import { categoryLabel } from "@nuno/wardrobe";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { CatalogItem } from "./coordi-catalog";
+import { CloseIcon, UndoIcon } from "./line-icon";
+
+const INK = "#151314";
+const SUB = "#5F5C56";
+const PAPER = "#FCFBFA";
+const BAND = "#F6F5F3";
+const LINE = "#E7E6E3";
 
 interface SuggestPanelProps {
+  /** 칸을 열거나 「다시 추천」 을 누른 순간 고정한 목록. 입히고 벗겨도 바뀌지 않는다 */
   picks: readonly CatalogItem[];
+  source: SuggestSource;
+  isWorn: (item: CatalogItem) => boolean;
   onWear: (item: CatalogItem) => void;
+  onDetail: (item: CatalogItem) => void;
   onRetry: () => void;
   onClose: () => void;
 }
 
 /**
- * 무대 「내 옷으로 추천」 이 여는 「지금 코디에 어울리는 옷」. 옷장에 있는 옷에서 고른다.
- * 「입혀 보기」 를 눌러야 입는다.
+ * 무대 「내 옷으로 추천」 이 여는 「지금 코디에 어울리는 옷」. 내 옷에서 고르고, 내 옷이 없으면 기본 제공 옷에서 고른다.
+ * 「입혀 보기」 를 누르면 입고 「입는 중」 이 되며, 다시 누르면 벗는다. 내 옷 그림을 누르면 옷 상세를 연다.
+ * 위아래 선이 화면 폭 끝까지 가도록 옷 목록 좌우 여백 밖으로 낸다.
  */
-export function SuggestPanel({ picks, onWear, onRetry, onClose }: SuggestPanelProps) {
+export function SuggestPanel(props: SuggestPanelProps) {
+  const { picks, source } = props;
   return (
     <View role="region" aria-label="지금 코디에 어울리는 옷" style={styles.panel}>
-      <View style={styles.panelHead}>
+      <View style={styles.head}>
         <View style={styles.flex}>
-          <Text style={styles.panelTitle}>지금 코디에 어울리는 옷</Text>
-          <Text style={styles.panelSub}>내 옷장에서 골랐어요</Text>
+          <Text style={styles.title}>지금 코디에 어울리는 옷</Text>
+          <Text style={styles.sub}>
+            {source === "closet" ? "내 옷장에서 골랐어요" : "기본 제공 옷에서 골랐어요"}
+          </Text>
         </View>
-        <Pressable role="button" onPress={onRetry} style={styles.retry}>
-          <Text style={styles.retryLabel}>↻ 다시 추천</Text>
+        <Pressable role="button" onPress={props.onRetry} style={styles.retry}>
+          <View aria-hidden style={styles.retryIcon}>
+            <View style={styles.retryIconScale}>
+              <UndoIcon color={INK} />
+            </View>
+          </View>
+          <Text style={styles.retryLabel}>다시 추천</Text>
         </Pressable>
-        <Pressable role="button" aria-label="추천 닫기" hitSlop={10} onPress={onClose}>
-          <Text style={styles.close}>✕</Text>
+        <Pressable role="button" aria-label="추천 닫기" onPress={props.onClose} style={styles.close}>
+          <CloseIcon color={SUB} />
         </Pressable>
       </View>
-      <View style={styles.picks}>
-        {picks.length === 0 ? (
-          <Text style={styles.panelSub}>추천할 옷이 아직 없어요</Text>
-        ) : (
-          picks.map((item) => (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.row}
+      >
+        {picks.map((item) => {
+          const worn = props.isWorn(item);
+          const photo = (
+            <Image source={item.thumb} resizeMode="contain" style={styles.fill} />
+          );
+          return (
             <View key={item.key} style={styles.pick}>
-              <View style={styles.pickPhoto}>
-                <Image source={item.thumb} resizeMode="contain" style={styles.fill} />
-              </View>
-              <Text style={styles.pickCategory}>{categoryLabel(item.category)}</Text>
-              <Text style={styles.pickName} numberOfLines={1}>
+              {item.ref.kind === "garment" ? (
+                <Pressable
+                  role="button"
+                  aria-label={`${item.name} 상세`}
+                  onPress={() => props.onDetail(item)}
+                  style={styles.photo}
+                >
+                  {photo}
+                </Pressable>
+              ) : (
+                <View style={styles.photo}>{photo}</View>
+              )}
+              <Text style={styles.kind}>{categoryLabel(item.category)}</Text>
+              <Text style={styles.name} numberOfLines={1}>
                 {item.name}
               </Text>
               <Pressable
                 role="button"
                 aria-label={`${item.name} 입혀 보기`}
-                onPress={() => onWear(item)}
-                style={styles.wear}
+                aria-pressed={worn}
+                onPress={() => props.onWear(item)}
+                style={[styles.wear, worn && styles.wearOn]}
               >
-                <Text style={styles.wearLabel}>입혀 보기</Text>
+                <Text style={[styles.wearLabel, worn && styles.wearLabelOn]}>
+                  {worn ? "입는 중" : "입혀 보기"}
+                </Text>
               </Pressable>
             </View>
-          ))
-        )}
-      </View>
-      <Text style={styles.panelNote}>「입혀 보기」를 눌러야 트윈이 입어요</Text>
+          );
+        })}
+      </ScrollView>
     </View>
   );
 }
 
+// 와이어프레임 v31 추천 칸 수치: 칸 padding 14/16, 머리 제목과 부제 사이 2, 옷 줄 padding 12 16 0, 열 96.
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   fill: { width: "100%", height: "100%" },
-  panel: { gap: 10, marginBottom: 8, padding: 12, borderRadius: 14, backgroundColor: "#F6F5F3" },
-  panelHead: { flexDirection: "row", alignItems: "center", gap: 10 },
-  panelTitle: { fontSize: 15, fontWeight: "700", color: "#151314" },
-  panelSub: { fontSize: 12, color: "#5F5C56" },
-  retry: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: "#fff" },
-  retryLabel: { fontSize: 12, color: "#151314" },
-  close: { fontSize: 16, color: "#151314" },
-  picks: { flexDirection: "row", gap: 8 },
-  pick: { flex: 1, gap: 3 },
-  pickPhoto: { aspectRatio: 1, padding: 6, borderRadius: 10, backgroundColor: "#fff" },
-  pickCategory: { fontSize: 11, color: "#5F5C56" },
-  pickName: { fontSize: 12, color: "#151314" },
-  wear: { alignItems: "center", paddingVertical: 6, borderRadius: 8, backgroundColor: "#E7E6E3" },
-  wearLabel: { fontSize: 12, fontWeight: "600", color: "#151314" },
-  panelNote: { fontSize: 11, color: "#5F5C56" },
+  panel: {
+    marginTop: 8,
+    marginBottom: 8,
+    marginHorizontal: -16,
+    paddingVertical: 14,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: LINE,
+  },
+  head: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16 },
+  title: { fontSize: 15, lineHeight: 20, fontWeight: "700", color: INK },
+  sub: { marginTop: 2, fontSize: 12, lineHeight: 16, color: SUB },
+  retry: {
+    height: 36,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 12,
+    borderRadius: 18,
+    backgroundColor: BAND,
+  },
+  retryIcon: { width: 14, height: 14, alignItems: "center", justifyContent: "center" },
+  retryIconScale: { transform: [{ scale: 14 / 24 }] },
+  retryLabel: { fontSize: 13, fontWeight: "700", color: INK },
+  close: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  row: { gap: 10, paddingTop: 12, paddingHorizontal: 16 },
+  pick: { width: 96 },
+  photo: { width: 96, height: 96, padding: "9%", borderRadius: 12, backgroundColor: BAND },
+  kind: { marginTop: 6, fontSize: 12, lineHeight: 16, color: SUB },
+  name: { fontSize: 12, lineHeight: 16, fontWeight: "600", color: INK },
+  wear: {
+    height: 32,
+    marginTop: 2,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 8,
+    backgroundColor: BAND,
+  },
+  wearOn: { backgroundColor: INK },
+  wearLabel: { fontSize: 12, fontWeight: "700", color: INK },
+  wearLabelOn: { color: PAPER },
 });

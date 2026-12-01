@@ -10,7 +10,7 @@ import {
   type RecentOutfit,
 } from "@nuno/outfit";
 import { GARMENT_CATEGORIES } from "@nuno/wardrobe";
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentRef, type ReactNode, type RefObject } from "react";
 import {
   Image,
   Pressable,
@@ -55,6 +55,8 @@ interface GarmentSheetProps {
   onPickOutfit: (outfit: Outfit, title: string) => void;
   /** 옷 목록 위에 끼우는 추천 결과 */
   suggestion?: ReactNode;
+  /** 옷 목록 ScrollView. 추천 칸을 열 때 맨 위로 올린다 */
+  listRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
 }
 
 /** 입은 옷이 있는 종류 칩의 글자 뒤 체크(12px) */
@@ -170,7 +172,7 @@ export function CoordiGarmentSheet(props: GarmentSheetProps) {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView ref={props.listRef} contentContainerStyle={styles.body}>
         {props.showStrip ? (
           <View style={styles.stripBlock}>
             <View style={styles.tabs}>

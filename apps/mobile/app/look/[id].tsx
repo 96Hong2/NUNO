@@ -136,7 +136,7 @@ export default function LookScreen() {
           onPress={() => setSheet(true)}
           style={styles.photo}
         >
-          <LookImage look={look} badge label={look.title} />
+          <LookImage look={look} label={look.title} />
           <View style={styles.wornPill}>
             <Text style={styles.wornPillLabel}>입은 옷 {look.items.length}</Text>
           </View>

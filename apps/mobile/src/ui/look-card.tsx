@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { BookLook } from "../composition/lookbook";
 import { BookLookImage } from "./book-look-image";
 
-/** 홈 「최근 저장한 룩」 카드: 그림, 「✦ AI 생성」(사진일 때), 「옷 N벌」, 제목, 저장 시점 글 */
+/** 홈 「최근 저장한 룩」 카드: 그림, 「✦ AI 생성」(서버 완성 룩일 때), 「옷 N벌」, 제목, 저장 시점 글 */
 export function LookCard({ look, onPress }: { look: BookLook; onPress: () => void }) {
   const itemCount = look.kind === "device" ? look.look.items.length : look.look.wornItems.length;
   return (

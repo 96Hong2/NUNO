@@ -154,13 +154,17 @@ export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): Clo
     void run(async () => {
       const outcome = await signInWithTestAccount();
       const notice = signInNotice(outcome);
-      // 삭제된 계정이면 알림만 띄우고 가입 시트를 열어 둔다. 그 밖의 실패만 시트를 닫는다.
       if (outcome === "failed") {
         fail(notice ?? "");
         return;
       }
+      // 삭제된 계정이면 가입 단계를 먼저 닫고 알린다. 열어 두면 알림이 Modal 뒤에 가려진다.
+      if (!isSignedIn(outcome)) {
+        close();
+        if (notice) toast.show(notice);
+        return;
+      }
       if (notice) toast.show(notice);
-      if (!isSignedIn(outcome)) return;
       await offerSignedIn();
     });
 

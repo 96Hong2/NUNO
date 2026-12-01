@@ -5,7 +5,7 @@ import { LookImage } from "./look-image";
 
 /**
  * 룩북의 룩 그림. 기기 견본 룩은 기존 룩 그림, 서버 완성 룩은 서명 주소 사진이다.
- * badge 면 「✦ AI 생성」 을 붙인다. 기기 견본 룩은 착장 사진일 때만 붙는다.
+ * badge 면 서버 완성 룩에 「✦ AI 생성」 을 붙인다. 기기 견본 룩(온보딩 착장 사진)에는 딱지가 얼굴을 가려 붙이지 않는다.
  * 서명 주소 기한이 지나 사진이 열리지 않으면 onError, 열리면 onLoad 를 부른다.
  */
 export function BookLookImage({
@@ -21,7 +21,7 @@ export function BookLookImage({
   onLoad?: () => void;
   onError?: () => void;
 }) {
-  if (look.kind === "device") return <LookImage look={look.look} badge={badge} label={label} />;
+  if (look.kind === "device") return <LookImage look={look.look} label={label} />;
   return (
     <View role="img" aria-label={label} style={styles.frame}>
       <Image

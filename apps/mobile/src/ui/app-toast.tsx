@@ -145,6 +145,11 @@ export function useSheetOpen(): boolean {
   return useContext(OpenSheetsContext) > 0;
 }
 
+/** 아래에 높이 54 이하 단추를 바닥 12 + safe area 위에 붙인 화면에서 알림을 그 단추 위로 띄울 거리 */
+export function toastAboveFooter(bottomInset: number): number {
+  return 12 + bottomInset + 54 + 12;
+}
+
 export function useAppToast(): AppToast {
   const toast = useContext(ToastContext);
   if (!toast) throw new Error("AppToastProvider 밖에서 useAppToast 를 불렀다");

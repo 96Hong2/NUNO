@@ -29,8 +29,8 @@ test.describe("빈 저장소의 온보딩", () => {
     await expect(page.getByRole("button", { name: "닫기" })).toHaveCount(0);
     const skip = await box(page.getByRole("button", { name: "건너뛰기" }));
     expect(Math.round(skip.x + skip.width)).toBe(370);
-    await expect(page.getByText("트윈은 나 대신 옷을 입어 볼 가상 모델이에요")).toBeVisible();
-    await expect(page.getByText("나중에 피팅룸 트윈 탭에서 바꿀 수 있어요")).toBeVisible();
+    await expect(page.getByText("트윈은 나를 대신하는 가상 모델이에요")).toBeVisible();
+    await expect(page.getByText("트윈, 키, 체형은 피팅룸 트윈 탭에서 바꿀 수 있어요")).toBeVisible();
     await expect(page.getByText("몸 치수는 입력하지 않아도 돼요")).toBeVisible();
     await expect(page.getByRole("button", { name: "트윈을 골라 주세요" })).toBeVisible();
 

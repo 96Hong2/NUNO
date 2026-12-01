@@ -7,9 +7,10 @@ import { pickTwin, skipTwinPick } from "../../src/composition/twin";
 import { withRo } from "../../src/ui/korean-particle";
 import { useProfile } from "../../src/ui/profile-gate";
 import { StepDots } from "../../src/ui/step-dots";
-import { useAppToast } from "../../src/ui/app-toast";
+import { toastAboveFooter, useAppToast } from "../../src/ui/app-toast";
 import { TWIN_ASSETS } from "../../src/ui/twin-assets";
 import { TwinCard } from "../../src/ui/twin-card";
+import { TwinPreviewModal } from "../../src/ui/twin-preview-modal";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -33,7 +34,9 @@ export default function TwinPickScreen() {
   const [kind, setKind] = useState<PresetKind>("realistic");
   const [picked, setPicked] = useState<PresetTwinKey | null>(null);
   const [saving, setSaving] = useState(false);
+  const [zoomed, setZoomed] = useState<PresetTwinKey | null>(null);
   const insets = useSafeAreaInsets();
+  const toastAbove = { bottom: toastAboveFooter(insets.bottom) };
 
   const save = async (task: () => Promise<void>) => {
     if (saving) return;
@@ -41,7 +44,7 @@ export default function TwinPickScreen() {
     try {
       await task();
     } catch (caught) {
-      toast.show(caught instanceof Error ? caught.message : String(caught));
+      toast.show(caught instanceof Error ? caught.message : String(caught), [], toastAbove);
     } finally {
       setSaving(false);
     }
@@ -49,7 +52,7 @@ export default function TwinPickScreen() {
 
   const start = () => {
     if (picked === null) {
-      toast.show("트윈을 하나 골라 주세요");
+      toast.show("트윈을 하나 골라 주세요", [], toastAbove);
       return;
     }
     void save(async () => {
@@ -85,8 +88,7 @@ export default function TwinPickScreen() {
           옷을 입어 볼 트윈을 골라 주세요
         </Text>
         <View style={styles.lead}>
-          <Text style={styles.leadText}>트윈은 나 대신 옷을 입어 볼 가상 모델이에요</Text>
-          <Text style={styles.leadSub}>나중에 피팅룸 트윈 탭에서 바꿀 수 있어요</Text>
+          <Text style={styles.leadText}>트윈은 나를 대신하는 가상 모델이에요</Text>
         </View>
 
         <View style={styles.kindRow}>
@@ -119,6 +121,11 @@ export default function TwinPickScreen() {
               source={TWIN_ASSETS[twin.key].base}
               selected={picked === twin.key}
               onPress={() => setPicked(twin.key)}
+              onZoom={() => {
+                // 알림이 크게 보기 창 뒤에 남지 않게 걷는다.
+                toast.hide();
+                setZoomed(twin.key);
+              }}
             />
           ))}
         </View>
@@ -126,7 +133,7 @@ export default function TwinPickScreen() {
 
       <View style={[styles.footer, { paddingBottom: 12 + insets.bottom }]}>
         <Text style={styles.hint}>
-          키와 체형도 트윈 탭에서 바꿀 수 있어요{"\n"}몸 치수는 입력하지 않아도 돼요
+          트윈, 키, 체형은 피팅룸 트윈 탭에서 바꿀 수 있어요{"\n"}몸 치수는 입력하지 않아도 돼요
         </Text>
         <Pressable
           role="button"
@@ -138,6 +145,19 @@ export default function TwinPickScreen() {
           </Text>
         </Pressable>
       </View>
+
+      <TwinPreviewModal
+        twin={
+          zoomed === null
+            ? null
+            : { name: presetTwin(zoomed).name, source: TWIN_ASSETS[zoomed].base }
+        }
+        onClose={() => setZoomed(null)}
+        onPick={() => {
+          if (zoomed !== null) setPicked(zoomed);
+          setZoomed(null);
+        }}
+      />
     </View>
   );
 }
@@ -150,9 +170,8 @@ const styles = StyleSheet.create({
   skip: { height: 44, marginLeft: "auto", justifyContent: "center" },
   skipLabel: { fontSize: 15, fontWeight: "500", color: SUB },
   title: { marginTop: 8, fontSize: 24, lineHeight: 32, fontWeight: "700", color: INK },
-  lead: { marginTop: 8, gap: 2 },
-  leadText: { fontSize: 15, lineHeight: 22, color: INK },
-  leadSub: { fontSize: 15, lineHeight: 22, color: SUB },
+  lead: { marginTop: 8 },
+  leadText: { fontSize: 15, lineHeight: 22, color: SUB },
   kindRow: {
     marginTop: 20,
     height: 36,

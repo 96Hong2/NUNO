@@ -4,9 +4,10 @@ import { categoryLabel } from "@nuno/wardrobe";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { finishOnboardingOutfit } from "../../src/composition/outfit";
 import { loadCurrentTwin } from "../../src/composition/twin";
-import { useAppToast } from "../../src/ui/app-toast";
+import { toastAboveFooter, useAppToast } from "../../src/ui/app-toast";
 import { buildCatalog } from "../../src/ui/coordi-catalog";
 import { CoordiStage } from "../../src/ui/coordi-stage";
 import { CHERRY } from "../../src/ui/garment-card";
@@ -24,6 +25,8 @@ const ROWS = [
 export default function OnboardingOutfitScreen() {
   const { refresh } = useProfile();
   const toast = useAppToast();
+  const insets = useSafeAreaInsets();
+  const toastAbove = { bottom: toastAboveFooter(insets.bottom) };
   const router = useRouter();
   const [twin, setTwin] = useState<PresetTwinKey | null>(null);
   const [picked, setPicked] = useState<{ outer?: SampleGarmentKey; bottom?: SampleGarmentKey }>({});
@@ -47,7 +50,7 @@ export default function OnboardingOutfitScreen() {
       await finishOnboardingOutfit(null);
       await refresh();
     } catch (caught) {
-      toast.show(caught instanceof Error ? caught.message : String(caught));
+      toast.show(caught instanceof Error ? caught.message : String(caught), [], toastAbove);
       setSaving(false);
     }
   };
@@ -55,7 +58,7 @@ export default function OnboardingOutfitScreen() {
   /** 「이대로 입히기」: 저장하지 않고 4/4 「완성 룩이에요」 로 간다. 저장은 4/4 의 룩북 저장 시트에서 한다 */
   const submit = () => {
     if (!ready || !picked.outer || !picked.bottom) {
-      toast.show("아우터와 하의를 하나씩 골라 주세요");
+      toast.show("아우터와 하의를 아직 고르지 않았어요", [], toastAbove);
       return;
     }
     router.navigate({
@@ -71,7 +74,9 @@ export default function OnboardingOutfitScreen() {
         <Text role="heading" aria-level={1} style={styles.title}>
           입고 싶은 옷을 골라 보세요
         </Text>
-        <Text style={styles.subtitle}>신발과 가방은 고른 옷에 맞춰 채워 드려요</Text>
+        <Text style={styles.subtitle}>
+          {"아우터와 하의를 하나씩 골라 주세요\n신발과 가방은 고른 옷에 맞춰 채워 드려요"}
+        </Text>
         <View style={styles.stage}>
           {twin ? <CoordiStage twinKey={twin} outfit={outfit} catalog={catalog} /> : null}
         </View>
@@ -109,7 +114,7 @@ export default function OnboardingOutfitScreen() {
       <Pressable
         role="button"
         onPress={submit}
-        style={[styles.button, !ready && styles.buttonIdle]}
+        style={[styles.button, { marginBottom: 12 + insets.bottom }, !ready && styles.buttonIdle]}
       >
         <Text style={[styles.buttonLabel, !ready && styles.buttonLabelIdle]}>이대로 입히기</Text>
       </Pressable>
@@ -121,7 +126,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#FCFBFA" },
   body: { paddingHorizontal: 20, paddingBottom: 24, gap: 12 },
   title: { fontSize: 24, fontWeight: "700" },
-  subtitle: { fontSize: 14, color: "#777" },
+  subtitle: { fontSize: 15, lineHeight: 22, color: "#5F5C56" },
   stage: { height: 300, overflow: "hidden", borderRadius: 16 },
   fill: { width: "100%", height: "100%" },
   row: { gap: 8 },
@@ -140,11 +145,14 @@ const styles = StyleSheet.create({
   photoOn: { borderColor: CHERRY },
   cardLabel: { fontSize: 13, color: "#151314" },
   cardLabelOn: { fontWeight: "700" },
+  // 아래 단추 높이 52, 바닥 12 + safe area. 맨 앞 알림은 toastAboveFooter 로 이 위에 뜬다.
   button: {
-    margin: 20,
-    paddingVertical: 16,
+    height: 52,
+    marginHorizontal: 20,
+    marginTop: 8,
     borderRadius: 12,
     alignItems: "center",
+    justifyContent: "center",
     backgroundColor: "#151314",
   },
   buttonIdle: { backgroundColor: "#E7E6E3" },

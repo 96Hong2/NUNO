@@ -10,7 +10,6 @@ import {
   type ImageSourcePropType,
   type ViewInstance,
 } from "react-native";
-import { AiBadge } from "./book-look-image";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -19,11 +18,14 @@ const DIM = "rgba(21,19,20,0.4)";
 /** 「코디」 단추 원 48 을 밝히는 구멍 지름과, 구멍 둘레를 덮는 테두리 굵기(화면 밖까지 닿게) */
 const HOLE = 56;
 const RING = 2400;
-/** 상자 좌우 여백, 2 / 2 카드 상자의 위 자리(작은 화면은 아래에서 320 위) */
+/** 상자 좌우 여백, 2 / 3 과 3 / 3 카드 상자의 위 자리(작은 화면은 아래에서 320 위) */
 const SIDE = 16;
 const CARD_TOP = 345;
 
-type Page = "lead" | "coordi" | "card";
+type Page = "lead" | "coordi" | "card" | "add";
+
+/** 「」」 와 뒤 조사 사이에 넣어 그 사이에서 줄이 바뀌지 않게 한다(WORD JOINER) */
+const WJ = "\u2060";
 
 interface Rect {
   x: number;
@@ -36,19 +38,21 @@ interface FirstTourProps {
   visible: boolean;
   /** 온보딩에서 룩을 저장했으면 맨 앞에 「첫 코디를 룩북에 저장했어요」 장을 더한다 */
   lead: boolean;
-  /** 1 / 2 에서 밝힐 홈 무대 「코디」 단추 */
+  /** 1 / 3 에서 밝힐 홈 무대 「코디」 단추 */
   anchorRef: RefObject<ViewInstance | null>;
-  /** 2 / 2 카드의 완성 룩 사진(무대 트윈의 기본 코디) */
+  /** 2 / 3 카드의 완성 룩 사진(무대 트윈의 기본 코디) */
   photo: ImageSourcePropType | undefined;
-  /** 2 / 2 「내 옷 추가」. 둘러보기를 끝내고 「옷을 어떻게 추가할까요?」 시트를 연다 */
+  /** 3 / 3 「내 옷 추가」. 둘러보기를 끝내고 「옷을 어떻게 추가할까요?」 시트를 연다 */
   onAddGarment: () => void;
   /** 「건너뛰기」, 「시작하기」 로 끝낼 때 */
   onDone: () => void;
 }
 
 /**
- * 처음 둘러보기 두 장. 1 / 2 는 홈 무대 「코디」 단추만 밝히고 아래 말풍선으로 알린다(밝힌 자리를 눌러도 넘어간다).
- * 2 / 2 는 완성 룩 사진 카드와 「내 옷 추가」, 「시작하기」 다. 마지막 장에는 「건너뛰기」 가 없다.
+ * 처음 둘러보기 석 장. 한 장에 기능 하나를 알린다.
+ * 1 / 3 은 홈 무대 「코디」 단추만 밝히고 아래 말풍선으로 알린다(밝힌 자리를 눌러도 넘어간다).
+ * 2 / 3 은 완성 룩 사진 카드로 「이대로 입히기」 를, 3 / 3 은 「내 옷 추가」 와 「시작하기」 를 알린다.
+ * 마지막 장에는 「건너뛰기」 가 없다.
  */
 export function FirstTour({
   visible,
@@ -59,12 +63,13 @@ export function FirstTour({
   onDone,
 }: FirstTourProps) {
   const { width, height } = useWindowDimensions();
-  const pages: Page[] = lead ? ["lead", "coordi", "card"] : ["coordi", "card"];
+  const pages: Page[] = lead ? ["lead", "coordi", "card", "add"] : ["coordi", "card", "add"];
   const [index, setIndex] = useState(0);
   const [anchor, setAnchor] = useState<Rect | null>(null);
-  const page = pages[index] ?? "card";
+  const page = pages[index] ?? "add";
   const next = () => (index < pages.length - 1 ? setIndex(index + 1) : onDone());
-  const tipCount = (target: Page) => `${pages.indexOf(target) - (lead ? 1 : 0) + 1} / 2`;
+  const tips: Page[] = pages.filter((item) => item !== "lead");
+  const tipCount = (target: Page) => `${tips.indexOf(target) + 1} / ${tips.length}`;
   const boxWidth = width - SIDE * 2;
 
   useEffect(() => {
@@ -143,9 +148,8 @@ export function FirstTour({
               <Text style={styles.count}>{tipCount("coordi")}</Text>
               {skip}
             </View>
-            <Text style={styles.body}>
-              여기를 누르면 옷을 골라 트윈에 입혀요. 겹쳐 입혀 보기는 늘 무료예요
-            </Text>
+            <Text style={styles.body}>{`「코디」${WJ}를 누르면 옷을 골라 트윈에 입힐 수 있어요`}</Text>
+            <Text style={styles.bodyNext}>겹쳐 입혀 보기는 언제나 무료예요</Text>
             <View style={styles.actions}>
               <Pressable role="button" onPress={next} style={styles.next}>
                 <Text style={styles.nextLabel}>다음</Text>
@@ -155,7 +159,7 @@ export function FirstTour({
         </View>
       );
     }
-  } else {
+  } else if (page === "card") {
     body = (
       <View style={[styles.fill, styles.dim]}>
         <View
@@ -175,16 +179,46 @@ export function FirstTour({
                   style={styles.miniImage}
                 />
               ) : null}
-              <AiBadge />
             </View>
             <View style={styles.cardText}>
               <View style={styles.countRow}>
                 <Text style={styles.count}>{tipCount("card")}</Text>
+                {skip}
               </View>
-              {/* 「이대로 입히기」로 는 한 줄에 둔다(사이 띄어쓰기는 줄을 바꾸지 않는 공백). */}
+              {/* 「이대로 입히기」를 은 한 줄에 둔다(사이는 줄을 바꾸지 않는 공백, 조사 앞은 WJ). */}
               <Text style={styles.body}>
-                마음에 드는 코디는 「이대로{" "}입히기」로 AI 완성 룩 사진을 만들어요
+                {`마음에 드는 코디는 「이대로\u00A0입히기」${WJ}를 눌러 AI 완성 룩 사진으로 만들 수 있어요`}
               </Text>
+            </View>
+          </View>
+          <View style={styles.actions}>
+            <Pressable role="button" onPress={next} style={styles.next}>
+              <Text style={styles.nextLabel}>다음</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    );
+  } else {
+    body = (
+      <View style={[styles.fill, styles.dim]}>
+        <View
+          style={[
+            styles.box,
+            { top: Math.min(CARD_TOP, height - 320), left: SIDE, width: boxWidth },
+          ]}
+        >
+          <View style={styles.cardRow}>
+            {/* 옷장 격자 카드 모양의 「+」 그림 */}
+            <View style={[styles.mini, styles.addMini]} aria-hidden>
+              <View style={styles.plusBar} />
+              <View style={[styles.plusBar, styles.plusBarUp]} />
+            </View>
+            <View style={styles.cardText}>
+              <View style={styles.countRow}>
+                <Text style={styles.count}>{tipCount("add")}</Text>
+              </View>
+              <Text style={styles.body}>내 옷 사진을 추가하면 트윈에 입혀 볼 수 있어요</Text>
             </View>
           </View>
           <Pressable role="button" onPress={onAddGarment} style={styles.primary}>
@@ -241,6 +275,7 @@ const styles = StyleSheet.create({
   skipLabel: { fontSize: 14, fontWeight: "500", color: SUB },
   title: { marginTop: 8, fontSize: 16, lineHeight: 24, fontWeight: "700", color: INK },
   body: { marginTop: 8, fontSize: 15, lineHeight: 22, color: INK },
+  bodyNext: { fontSize: 15, lineHeight: 22, color: INK },
   actions: { flexDirection: "row", justifyContent: "flex-end", marginTop: 16 },
   next: {
     height: 44,
@@ -259,6 +294,16 @@ const styles = StyleSheet.create({
     backgroundColor: "#EFEDEA",
   },
   miniImage: { width: "100%", height: "100%" },
+  addMini: {
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: "#C9C6C0",
+    backgroundColor: "#F6F5F3",
+  },
+  plusBar: { position: "absolute", width: 28, height: 2, borderRadius: 1, backgroundColor: SUB },
+  plusBarUp: { transform: [{ rotate: "90deg" }] },
   cardText: { flex: 1, minWidth: 0 },
   primary: {
     height: 48,

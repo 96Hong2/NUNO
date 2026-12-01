@@ -33,3 +33,17 @@ export function suggestGarments(
   }
   return picks;
 }
+
+/** 추천 후보를 어디서 골랐는지. 칸 부제가 이것으로 갈린다 */
+export type SuggestSource = "closet" | "samples";
+
+/**
+ * 「내 옷으로 추천」 후보: 내 옷이 한 벌이라도 있으면 내 옷만, 0벌이면 기본 제공 옷에서 고른다.
+ * 둘 다 0벌이면 빈 목록이다. 출처는 내 옷이 있을 때만 "closet" 이다.
+ */
+export function suggestionPool<T>(
+  closet: readonly T[],
+  samples: readonly T[],
+): { source: SuggestSource; pool: readonly T[] } {
+  return closet.length > 0 ? { source: "closet", pool: closet } : { source: "samples", pool: samples };
+}

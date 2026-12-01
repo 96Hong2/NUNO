@@ -1,15 +1,18 @@
 import {
+  isWorn,
   outfitTitle,
   refKey,
   sameOutfit,
   samplePiece,
   sameRef,
   suggestGarments,
+  suggestionPool,
   toggleGarment,
   type Outfit,
   type OutfitCategory,
   type OutfitPiece,
   type SavedOutfit,
+  type SuggestSource,
 } from "@nuno/outfit";
 import { presetTwin, type PresetTwinKey } from "@nuno/twin";
 import { categoryLabel } from "@nuno/wardrobe";
@@ -24,6 +27,7 @@ import {
   useWindowDimensions,
   View,
   type GestureResponderEvent,
+  type ScrollView,
 } from "react-native";
 import {
   changeOutfit,
@@ -80,6 +84,16 @@ function stageHeight(screenHeight: number): number {
 // 「옷을 누르면 빠져요」 는 앱을 켠 뒤 처음 옷을 입힌 직후 한 번만 보인다. 기기에 적지 않는다.
 let removeHintShown = false;
 
+/** 입은 옷 가운데 무대에 그려지지 않는 옷(내 옷 액세서리 등) */
+function hiddenPieces(outfit: Outfit, catalog: ReadonlyMap<string, CatalogItem>): OutfitPiece[] {
+  return outfit.filter((piece) => catalog.has(refKey(piece.ref)) && !drawnOnStage(piece));
+}
+
+function hiddenMessage(pieces: OutfitPiece[], catalog: ReadonlyMap<string, CatalogItem>): string {
+  const names = pieces.map((piece) => catalog.get(refKey(piece.ref))?.name ?? "").join(", ");
+  return `${withTopic(names)} 미리보기에 안 보여요`;
+}
+
 // 피팅룸 「코디」: 트윈 무대 위에 옷을 바로 겹쳐 입히고 벗긴다. 서버는 「이대로 입히기」 흐름만 부른다.
 export default function CoordiScreen() {
   const router = useRouter();
@@ -99,7 +113,18 @@ export default function CoordiScreen() {
   const [menu, setMenu] = useState<SavedOutfit | null>(null);
   // 「코디 메뉴」 의 「이대로 입히기」: 그 코디를 무대에 올려 다시 읽은 뒤 무대 단추를 누른 것처럼 흐름을 연다.
   const [pendingMake, setPendingMake] = useState(false);
-  const [suggestSeed, setSuggestSeed] = useState<number | null>(null);
+  // 추천 칸은 연 순간(「다시 추천」 포함)의 목록을 고정한다. 입히고 벗겨도 목록이 바뀌지 않는다.
+  const [suggest, setSuggest] = useState<{
+    seed: number;
+    source: SuggestSource;
+    picks: CatalogItem[];
+  } | null>(null);
+  const listRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  // 무대에 그려지지 않는 입은 옷 가운데 이미 알린 것. 같은 트윈의 직전 코디와 견줘 새로 생긴 옷만 알린다.
+  const announcedHidden = useRef<{ twinKey: string; keys: Set<string>; outfit: Outfit } | null>(
+    null,
+  );
+  const notifyRef = useRef<(message: string, actions?: ToastAction[]) => void>(() => {});
   const [hint, setHint] = useState(false);
   const [stageBottom, setStageBottom] = useState<number | null>(null);
   const stageRef = useRef<ComponentRef<typeof View>>(null);
@@ -138,6 +163,8 @@ export default function CoordiScreen() {
         : undefined,
     );
 
+  notifyRef.current = notify;
+
   // 홈 추천 코디 카드가 남긴 알림은 무대 자리를 잰 뒤 무대 아래에 띄운다.
   useFocusEffect(
     useCallback(() => {
@@ -153,6 +180,43 @@ export default function CoordiScreen() {
       // notify 는 렌더마다 새로 만든다. 무대 자리가 정해질 때만 다시 본다.
     }, [stageBottom]),
   );
+
+  // 화면에 들어올 때는 직전 코디를 빈 코디로 본다.
+  useFocusEffect(
+    useCallback(() => {
+      announcedHidden.current = null;
+    }, []),
+  );
+
+  // 입은 옷 가운데 무대에 안 보이는 옷이 새로 생긴 순간 맨 앞 알림을 한 번 띄운다.
+  // 옷 목록 입히기, 「내 코디」, 이전 코디와 다음 코디, 「되돌리기」, 다른 화면의 「트윈에 입혀 보기」 가 모두 이 길을 지난다.
+  useEffect(() => {
+    if (!state) return;
+    const hidden = hiddenPieces(state.outfit, catalogMap);
+    const last = announcedHidden.current;
+    const before = last && last.twinKey === state.twinKey ? last : null;
+    const known = before ? before.keys : new Set<string>();
+    announcedHidden.current = {
+      twinKey: state.twinKey,
+      keys: new Set(hidden.map((piece) => refKey(piece.ref))),
+      outfit: state.outfit,
+    };
+    const fresh = hidden.filter((piece) => !known.has(refKey(piece.ref)));
+    if (fresh.length === 0) return;
+    // 화면 안에서 코디가 바뀐 때는 「되돌리기」 로 바꾸기 전 코디를 다시 입힌다.
+    const twin = state.twinKey;
+    notifyRef.current(
+      hiddenMessage(fresh, catalogMap),
+      before
+        ? [
+            {
+              label: "되돌리기",
+              onPress: () => void changeOutfit(before.outfit, { twinKey: twin }),
+            },
+          ]
+        : [],
+    );
+  }, [state, catalogMap]);
 
   const measureStage = () =>
     stageRef.current?.measureInWindow((_x, y, _width, height) => setStageBottom(y + height));
@@ -219,7 +283,6 @@ export default function CoordiScreen() {
   }
   const twinKey = state.twinKey as PresetTwinKey;
   const outfit = state.outfit;
-  const nameOf = (piece: OutfitPiece) => catalogMap.get(refKey(piece.ref))?.name ?? "";
   const shortOf = (piece: OutfitPiece) => catalogMap.get(refKey(piece.ref))?.shortName ?? "";
   // 알림 「되돌리기」 는 알림을 띄운 트윈이 지금 트윈일 때만 바꾸기 전 코디를 다시 입힌다.
   const restore = (before: Outfit): ToastAction => ({
@@ -268,9 +331,22 @@ export default function CoordiScreen() {
       withRestore(`${withObject(categoryLabel(piece.category))} 벗었어요`),
     );
 
+  // 안 보이는 옷이 새로 생기면 「코디로 바꿨어요」 대신 그 알림에 「되돌리기」 를 달아 하나로 띄운다.
   const pickOutfit = (next: Outfit, title: string) => {
     if (sameOutfit(next, outfit)) return;
-    void changeOutfit(next).then(withRestore(`${title} 코디로 바꿨어요`));
+    const was = new Set(hiddenPieces(outfit, catalogMap).map((piece) => refKey(piece.ref)));
+    const hiddenNext = hiddenPieces(next, catalogMap);
+    const fresh = hiddenNext.filter((piece) => !was.has(refKey(piece.ref)));
+    announcedHidden.current = {
+      twinKey,
+      keys: new Set(hiddenNext.map((piece) => refKey(piece.ref))),
+      outfit: next,
+    };
+    void changeOutfit(next).then(
+      withRestore(
+        fresh.length > 0 ? hiddenMessage(fresh, catalogMap) : `${title} 코디로 바꿨어요`,
+      ),
+    );
   };
 
   const save = () =>
@@ -289,20 +365,29 @@ export default function CoordiScreen() {
     void switchTwin(key).then(load);
   };
 
-  const closetItems = catalog.filter((item) => !item.sample);
-  const picks =
-    suggestSeed !== null
-      ? suggestGarments(
-          closetItems.map((item) => ({ ref: item.ref, category: item.category })),
-          outfit,
-          suggestSeed,
-        )
-          .map((pick) => catalogMap.get(refKey(pick.ref)))
-          .filter((item): item is CatalogItem => Boolean(item))
-      : [];
-  const hiddenWorn = outfit.filter(
-    (piece) => catalogMap.has(refKey(piece.ref)) && !drawnOnStage(piece),
-  );
+  // 내 옷이 있으면 내 옷에서, 없으면 기본 제공 옷에서 고른다. 고를 옷이 없으면 칸을 열지 않고 알린다.
+  // 액세서리는 추천하지 않으므로 액세서리만 넣은 사람도 기본 제공 옷에서 고른다.
+  const openSuggest = (seed: number) => {
+    const { source, pool } = suggestionPool(
+      catalog.filter((item) => !item.sample && item.category !== "acc"),
+      catalog.filter((item) => item.sample),
+    );
+    const picks = suggestGarments(
+      pool.map((item) => ({ ref: item.ref, category: item.category })),
+      outfit,
+      seed,
+    )
+      .map((pick) => catalogMap.get(refKey(pick.ref)))
+      .filter((item): item is CatalogItem => Boolean(item));
+    if (picks.length === 0) {
+      setSuggest(null);
+      notify("추천할 옷이 없어요", [{ label: "옷 추가", onPress: () => setSheet("add") }]);
+      return;
+    }
+    setSuggest({ seed, source, picks });
+    // 옷 목록을 내린 채 열어도 칸이 화면 안에서 열리게 맨 위로 올린다.
+    listRef.current?.scrollTo({ y: 0, animated: false });
+  };
   const look = todayLookOf(twinKey);
   const today = look
     ? {
@@ -405,7 +490,7 @@ export default function CoordiScreen() {
             <Pressable
               role="button"
               hitSlop={{ top: 4, bottom: 4 }}
-              onPress={() => setSuggestSeed(0)}
+              onPress={() => openSuggest(0)}
               style={[styles.pill, styles.leftBottom]}
             >
               <View aria-hidden style={styles.bulb}>
@@ -418,12 +503,6 @@ export default function CoordiScreen() {
           </>
         )}
       </View>
-
-      {hiddenWorn.length > 0 ? (
-        <Text style={styles.hiddenLine}>
-          {withTopic(hiddenWorn.map(nameOf).join(", "))} 미리보기에 안 보여요. 옷 목록에서 확인해요
-        </Text>
-      ) : null}
 
       <View
         style={[
@@ -452,20 +531,26 @@ export default function CoordiScreen() {
           canUndo={state.canUndo}
           canRedo={state.canRedo}
           onStep={step}
-          showStrip={!expanded && suggestSeed === null}
+          showStrip={!expanded && suggest === null}
           tab={tab}
           onTab={setTab}
           onWear={wear}
           onDetail={(item) => item.ref.kind === "garment" && router.push(`/garment/${item.ref.id}`)}
           onAdd={() => setSheet("add")}
           onPickOutfit={pickOutfit}
+          listRef={listRef}
           suggestion={
-            suggestSeed !== null ? (
+            suggest !== null ? (
               <SuggestPanel
-                picks={picks}
+                picks={suggest.picks}
+                source={suggest.source}
+                isWorn={(item) => isWorn(outfit, item.ref)}
                 onWear={wear}
-                onRetry={() => setSuggestSeed(suggestSeed + 1)}
-                onClose={() => setSuggestSeed(null)}
+                onDetail={(item) =>
+                  item.ref.kind === "garment" && router.push(`/garment/${item.ref.id}`)
+                }
+                onRetry={() => openSuggest(suggest.seed + 1)}
+                onClose={() => setSuggest(null)}
               />
             ) : null
           }
@@ -695,13 +780,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1.75,
     borderColor: INK,
     transform: [{ rotate: "45deg" }],
-  },
-  hiddenLine: {
-    paddingHorizontal: 16,
-    paddingTop: 6,
-    paddingBottom: 26,
-    fontSize: 12,
-    color: "#5F5C56",
   },
   sheet: {
     flex: 1,
