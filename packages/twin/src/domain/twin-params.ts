@@ -1,0 +1,116 @@
+/** 「체형 고르기」 칩 여섯의 코드 이름. 칩 순서 그대로다. */
+export const BODY_PRESETS = ["original", "slim", "regular", "curvy", "athletic", "relaxed"] as const;
+
+export type BodyPreset = (typeof BODY_PRESETS)[number];
+
+/** 칩에 보이는 이름 */
+export const BODY_PRESET_NAMES: Readonly<Record<BodyPreset, string>> = {
+  original: "처음 체형",
+  slim: "가는 체형",
+  regular: "보통",
+  curvy: "곡선 체형",
+  athletic: "탄탄한 체형",
+  relaxed: "여유 있는 체형",
+};
+
+/**
+ * 칩마다 어깨, 허리, 골반 높이에서 몸을 좌우로 늘이는 배율. 1 이면 사진 그대로다.
+ * 높이 사이는 이어서 바뀌고, 「어깨 폭」 막대는 이 어깨 배율 위에 곱한다.
+ */
+export interface BodyShape {
+  shoulder: number;
+  waist: number;
+  hip: number;
+}
+
+export const BODY_PRESET_SHAPES: Readonly<Record<BodyPreset, BodyShape>> = {
+  original: { shoulder: 1, waist: 1, hip: 1 },
+  slim: { shoulder: 0.95, waist: 0.9, hip: 0.92 },
+  regular: { shoulder: 1, waist: 1.04, hip: 1.02 },
+  curvy: { shoulder: 0.98, waist: 0.94, hip: 1.1 },
+  athletic: { shoulder: 1.08, waist: 1, hip: 0.98 },
+  relaxed: { shoulder: 1.04, waist: 1.12, hip: 1.1 },
+};
+
+/** 트윈 꾸미기와 체형 편집의 막대 값. 기기 표 twin_params 의 params 칸에 JSON 으로 적는다. */
+export interface TwinParams {
+  /** 「얼굴 폭」 막대. 0 이 사진 그대로 */
+  faceWidth: number;
+  /** 「눈 크기」 막대. 0 이 사진 그대로 */
+  eyeSize: number;
+  bodyPreset: BodyPreset;
+  /** 「어깨 폭」 막대. 0 이 고른 칩 그대로 */
+  shoulderWidth: number;
+  /** 「직접 늘려 맞추기」 좌우 % */
+  stretchX: number;
+  /** 「직접 늘려 맞추기」 위아래 % */
+  stretchY: number;
+}
+
+export type TwinParamsNumberKey = Exclude<keyof TwinParams, "bodyPreset">;
+
+export interface ParamRange {
+  min: number;
+  max: number;
+}
+
+/** 막대마다 밀 수 있는 끝값. 화면의 막대와 버튼도 이 값으로 끈다. */
+export const TWIN_PARAM_RANGES: Readonly<Record<TwinParamsNumberKey, ParamRange>> = {
+  faceWidth: { min: -5, max: 5 },
+  eyeSize: { min: -5, max: 5 },
+  shoulderWidth: { min: -5, max: 5 },
+  stretchX: { min: 85, max: 115 },
+  stretchY: { min: 90, max: 108 },
+};
+
+/** 「직접 늘려 맞추기」 의 「−」, 「+」 한 번에 바뀌는 % */
+export const STRETCH_STEP = 2;
+
+/** 프리셋 처음 값. 기기 표에 저장한 판이 없으면 이 값이다. */
+export const DEFAULT_TWIN_PARAMS: Readonly<TwinParams> = {
+  faceWidth: 0,
+  eyeSize: 0,
+  bodyPreset: "original",
+  shoulderWidth: 0,
+  stretchX: 100,
+  stretchY: 100,
+};
+
+export function isBodyPreset(value: unknown): value is BodyPreset {
+  return typeof value === "string" && (BODY_PRESETS as readonly string[]).includes(value);
+}
+
+/** 한 막대 값을 끝값 안으로 자른다. 숫자가 아니면 처음 값이다. */
+export function clampParam(key: TwinParamsNumberKey, value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT_TWIN_PARAMS[key];
+  const { min, max } = TWIN_PARAM_RANGES[key];
+  return Math.min(max, Math.max(min, value));
+}
+
+/**
+ * 저장소에서 읽었거나 화면에서 받은 값을 막대 범위 안의 TwinParams 로 만든다.
+ * 빠졌거나 잘못된 칸은 처음 값으로 채운다.
+ */
+export function clampTwinParams(input: unknown): TwinParams {
+  const source = typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
+  return {
+    faceWidth: clampParam("faceWidth", source.faceWidth),
+    eyeSize: clampParam("eyeSize", source.eyeSize),
+    bodyPreset: isBodyPreset(source.bodyPreset) ? source.bodyPreset : DEFAULT_TWIN_PARAMS.bodyPreset,
+    shoulderWidth: clampParam("shoulderWidth", source.shoulderWidth),
+    stretchX: clampParam("stretchX", source.stretchX),
+    stretchY: clampParam("stretchY", source.stretchY),
+  };
+}
+
+/** 처음 값과 같은지. 「코디」 무대가 착장 사진을 쓸지 꾸민 트윈을 쓸지 고를 때 쓴다. */
+export function isDefaultTwinParams(params: TwinParams): boolean {
+  return (
+    params.faceWidth === DEFAULT_TWIN_PARAMS.faceWidth &&
+    params.eyeSize === DEFAULT_TWIN_PARAMS.eyeSize &&
+    params.bodyPreset === DEFAULT_TWIN_PARAMS.bodyPreset &&
+    params.shoulderWidth === DEFAULT_TWIN_PARAMS.shoulderWidth &&
+    params.stretchX === DEFAULT_TWIN_PARAMS.stretchX &&
+    params.stretchY === DEFAULT_TWIN_PARAMS.stretchY
+  );
+}

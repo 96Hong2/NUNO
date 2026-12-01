@@ -1,0 +1,257 @@
+import { describe, expect, it } from "vitest";
+import {
+  BODY_PRESETS,
+  DEFAULT_TWIN_PARAMS,
+  TWIN_PARAM_RANGES,
+  type BodyPreset,
+  type TwinParams,
+} from "./twin-params";
+import { warpMesh, warpPose, type TwinLandmarks, type TwinMesh } from "./twin-warp";
+
+// 하린 landmarks.json 의 몸 점 33개(소수 셋째 자리까지)와 얼굴 크기를 본뜬 시험용 점.
+const POSE: number[][] = [
+  [0.493, 0.133], [0.508, 0.115], [0.515, 0.116], [0.525, 0.117], [0.479, 0.113],
+  [0.47, 0.112], [0.463, 0.112], [0.533, 0.122], [0.45, 0.117], [0.51, 0.151],
+  [0.477, 0.146], [0.601, 0.223, -0.1, 1], [0.387, 0.223, -0.1, 1], [0.616, 0.368], [0.371, 0.363],
+  [0.637, 0.489], [0.354, 0.489], [0.638, 0.529], [0.349, 0.527], [0.629, 0.53],
+  [0.356, 0.529], [0.623, 0.517], [0.364, 0.514], [0.565, 0.472], [0.435, 0.471],
+  [0.534, 0.685], [0.449, 0.683], [0.527, 0.877], [0.468, 0.873], [0.52, 0.895],
+  [0.477, 0.889], [0.518, 0.945], [0.471, 0.943],
+];
+
+function faceFixture(): number[][] {
+  // 얼굴 윤곽을 타원 위 478점으로 두고 눈꼬리 넷만 실제 자리에 둔다.
+  const face: number[][] = [];
+  for (let i = 0; i < 478; i += 1) {
+    const angle = (i / 478) * Math.PI * 2;
+    face.push([0.492 + 0.049 * Math.cos(angle), 0.127 + 0.043 * Math.sin(angle), 0]);
+  }
+  face[33] = [0.46, 0.112, 0];
+  face[133] = [0.479, 0.114, 0];
+  face[362] = [0.505, 0.114, 0];
+  face[263] = [0.524, 0.112, 0];
+  return face;
+}
+
+const LANDMARKS: TwinLandmarks = {
+  image: { width: 900, height: 1205 },
+  face: faceFixture(),
+  pose: POSE,
+};
+
+const GRID = { cols: 24, rows: 32 };
+
+const params = (patch: Partial<TwinParams>): TwinParams => ({ ...DEFAULT_TWIN_PARAMS, ...patch });
+
+/** 막대 셋과 늘려 맞추기 둘을 양 끝값으로 짝지은 모든 조합 */
+function extremeParams(preset: BodyPreset): TwinParams[] {
+  const out: TwinParams[] = [];
+  const ends = (key: keyof typeof TWIN_PARAM_RANGES) => [
+    TWIN_PARAM_RANGES[key].min,
+    TWIN_PARAM_RANGES[key].max,
+  ];
+  for (const faceWidth of ends("faceWidth"))
+    for (const eyeSize of ends("eyeSize"))
+      for (const shoulderWidth of ends("shoulderWidth"))
+        for (const stretchX of ends("stretchX"))
+          for (const stretchY of ends("stretchY"))
+            out.push({ faceWidth, eyeSize, bodyPreset: preset, shoulderWidth, stretchX, stretchY });
+  return out;
+}
+
+/** 삼각형마다 꼭짓점 순서의 방향(부호 있는 넓이)이 사진에서와 같은지 */
+function trianglesKeepOrientation(mesh: TwinMesh): boolean {
+  const area = (points: TwinMesh["positions"], a: number, b: number, c: number) => {
+    const p = points[a]!;
+    const q = points[b]!;
+    const r = points[c]!;
+    return (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  };
+  for (let i = 0; i < mesh.indices.length; i += 3) {
+    const [a, b, c] = [mesh.indices[i]!, mesh.indices[i + 1]!, mesh.indices[i + 2]!];
+    const before = area(mesh.textures, a, b, c);
+    const after = area(mesh.positions, a, b, c);
+    if (!(before > 0 && after > 0)) return false;
+  }
+  return true;
+}
+
+/** 줄마다 x 가 왼쪽에서 오른쪽으로, 칸마다 y 가 위에서 아래로 커지는지 */
+function vertexOrderKept(mesh: TwinMesh): boolean {
+  const stride = mesh.cols + 1;
+  for (let r = 0; r <= mesh.rows; r += 1) {
+    for (let c = 0; c <= mesh.cols; c += 1) {
+      const p = mesh.positions[r * stride + c]!;
+      if (c > 0 && !(p.x > mesh.positions[r * stride + c - 1]!.x)) return false;
+      if (r > 0 && !(p.y > mesh.positions[(r - 1) * stride + c]!.y)) return false;
+    }
+  }
+  return true;
+}
+
+const dist = (pose: number[][], a: number, b: number) =>
+  Math.hypot(
+    (pose[a]![0]! - pose[b]![0]!) * LANDMARKS.image.width,
+    (pose[a]![1]! - pose[b]![1]!) * LANDMARKS.image.height,
+  );
+
+describe("warpMesh 그물 모양", () => {
+  it("격자 칸 수대로 꼭짓점과 삼각형이 생기고, 사진 자리는 0~1 을 고르게 나눈다", () => {
+    const mesh = warpMesh(LANDMARKS, DEFAULT_TWIN_PARAMS, { cols: 4, rows: 6 });
+    expect(mesh.textures).toHaveLength(5 * 7);
+    expect(mesh.positions).toHaveLength(5 * 7);
+    expect(mesh.indices).toHaveLength(4 * 6 * 6);
+    expect(mesh.textures[0]).toEqual({ x: 0, y: 0 });
+    expect(mesh.textures[4]).toEqual({ x: 1, y: 0 });
+    expect(mesh.textures[5 * 7 - 1]).toEqual({ x: 1, y: 1 });
+    expect(Math.max(...mesh.indices)).toBe(5 * 7 - 1);
+  });
+
+  it("격자 칸 수가 1 보다 작거나 숫자가 아니면 1 칸으로 본다", () => {
+    for (const bad of [0, -3, Number.NaN, 0.5]) {
+      const mesh = warpMesh(LANDMARKS, DEFAULT_TWIN_PARAMS, { cols: bad, rows: bad });
+      expect(mesh.cols).toBe(1);
+      expect(mesh.rows).toBe(1);
+      expect(mesh.positions).toHaveLength(4);
+    }
+  });
+});
+
+describe("warpMesh 성질", () => {
+  it("처음 값이면 어느 꼭짓점도 옮기지 않는다", () => {
+    const mesh = warpMesh(LANDMARKS, DEFAULT_TWIN_PARAMS, GRID);
+    expect(mesh.positions).toEqual(mesh.textures);
+  });
+
+  it("칩 여섯 모두 막대 끝값 조합에서 꼭짓점 순서와 삼각형 방향이 그대로다", () => {
+    for (const preset of BODY_PRESETS) {
+      const broken = extremeParams(preset).filter((p) => {
+        const mesh = warpMesh(LANDMARKS, p, GRID);
+        return !vertexOrderKept(mesh) || !trianglesKeepOrientation(mesh);
+      });
+      expect(broken).toEqual([]);
+    }
+  });
+
+  it("촘촘한 격자에서도 막대 끝값 조합의 삼각형이 뒤집히지 않는다", () => {
+    for (const preset of ["athletic", "relaxed", "slim"] as const) {
+      for (const p of extremeParams(preset).filter((_, i) => i % 4 === 0)) {
+        expect(trianglesKeepOrientation(warpMesh(LANDMARKS, p, { cols: 90, rows: 120 }))).toBe(true);
+      }
+    }
+  });
+
+  it("범위 밖 막대 값은 끝값으로 잘린 값과 같은 그물을 낸다", () => {
+    const over = params({ faceWidth: 40, eyeSize: -40, shoulderWidth: 9, stretchX: 300, stretchY: 10 });
+    const clamped = params({ faceWidth: 5, eyeSize: -5, shoulderWidth: 5, stretchX: 115, stretchY: 90 });
+    expect(warpMesh(LANDMARKS, over, GRID)).toEqual(warpMesh(LANDMARKS, clamped, GRID));
+  });
+
+  it("몸과 얼굴에서 먼 사진 귀퉁이는 막대와 칩으로 움직이지 않는다", () => {
+    const mesh = warpMesh(
+      LANDMARKS,
+      params({ faceWidth: 5, eyeSize: 5, shoulderWidth: 5, bodyPreset: "relaxed" }),
+      GRID,
+    );
+    expect(mesh.positions[0]).toEqual({ x: 0, y: 0 });
+    expect(mesh.positions[GRID.cols]).toEqual({ x: 1, y: 0 });
+  });
+
+  it("얼굴 점이나 몸 점이 비어도 NaN 없이 늘려 맞추기만 건다", () => {
+    const empty: TwinLandmarks = { image: LANDMARKS.image, face: [], pose: [] };
+    const mesh = warpMesh(empty, params({ faceWidth: 5, shoulderWidth: 5, stretchX: 110 }), GRID);
+    for (const p of mesh.positions) {
+      expect(Number.isFinite(p.x) && Number.isFinite(p.y)).toBe(true);
+    }
+    expect(trianglesKeepOrientation(mesh)).toBe(true);
+  });
+});
+
+describe("warpPose 몸 점 변형", () => {
+  it("처음 값이면 몸 점이 그대로다", () => {
+    expect(warpPose(LANDMARKS, DEFAULT_TWIN_PARAMS)).toEqual(POSE);
+  });
+
+  it("x, y 만 바꾸고 셋째 값부터는 그대로 둔다", () => {
+    const moved = warpPose(LANDMARKS, params({ shoulderWidth: 5, stretchX: 110 }));
+    expect(moved).toHaveLength(33);
+    expect(moved[11]!.slice(2)).toEqual([-0.1, 1]);
+    expect(moved[11]![0]).not.toBe(POSE[11]![0]);
+  });
+
+  it("어깨 폭 막대를 올리면 어깨 사이가 넓어지고, 내리면 좁아진다", () => {
+    const before = dist(POSE, 11, 12);
+    expect(dist(warpPose(LANDMARKS, params({ shoulderWidth: 5 })), 11, 12)).toBeGreaterThan(before);
+    expect(dist(warpPose(LANDMARKS, params({ shoulderWidth: -5 })), 11, 12)).toBeLessThan(before);
+  });
+
+  it("좌우 110% 는 어깨 사이를 1.1배로 늘리고 위아래 자리는 그대로 둔다", () => {
+    const moved = warpPose(LANDMARKS, params({ stretchX: 110 }));
+    expect(dist(moved, 11, 12) / dist(POSE, 11, 12)).toBeCloseTo(1.1, 9);
+    expect(moved[11]![1]).toBe(POSE[11]![1]);
+  });
+
+  it("위아래를 늘리고 줄여도 발목 높이는 그대로라 발이 바닥에서 뜨지 않는다", () => {
+    const ankleY = (POSE[27]![1]! + POSE[28]![1]!) / 2;
+    for (const stretchY of [90, 108]) {
+      const moved = warpPose(LANDMARKS, params({ stretchY }));
+      expect((moved[27]![1]! + moved[28]![1]!) / 2).toBeCloseTo(ankleY, 9);
+    }
+    const taller = warpPose(LANDMARKS, params({ stretchY: 108 }));
+    expect(taller[0]![1]).toBeLessThan(POSE[0]![1]!);
+  });
+
+  it("처음 체형이 아닌 칩 다섯은 저마다 몸 점을 옮긴다", () => {
+    for (const preset of BODY_PRESETS) {
+      const moved = warpPose(LANDMARKS, params({ bodyPreset: preset }));
+      if (preset === "original") expect(moved).toEqual(POSE);
+      else expect(moved).not.toEqual(POSE);
+    }
+  });
+
+  it("탄탄한 체형은 어깨가, 곡선 체형은 골반이 처음 체형보다 넓다", () => {
+    expect(dist(warpPose(LANDMARKS, params({ bodyPreset: "athletic" })), 11, 12)).toBeGreaterThan(
+      dist(POSE, 11, 12),
+    );
+    expect(dist(warpPose(LANDMARKS, params({ bodyPreset: "curvy" })), 23, 24)).toBeGreaterThan(
+      dist(POSE, 23, 24),
+    );
+  });
+});
+
+describe("얼굴 막대", () => {
+  const faceSpan = (mesh: TwinLandmarks["face"]) => {
+    const xs = mesh.map((p) => p[0]!);
+    return Math.max(...xs) - Math.min(...xs);
+  };
+
+  it("얼굴 폭을 올리면 얼굴 윤곽 점 위 그물이 옆으로 벌어진다", () => {
+    // 얼굴 가운데 높이의 그물 줄에서 얼굴 양옆 꼭짓점 사이를 잰다.
+    const grid = { cols: 200, rows: 200 };
+    const row = Math.round(0.127 * grid.rows);
+    const left = Math.round((0.492 - 0.049) * grid.cols);
+    const right = Math.round((0.492 + 0.049) * grid.cols);
+    const span = (p: TwinParams) => {
+      const mesh = warpMesh(LANDMARKS, p, grid);
+      const stride = grid.cols + 1;
+      return mesh.positions[row * stride + right]!.x - mesh.positions[row * stride + left]!.x;
+    };
+    expect(span(params({ faceWidth: 5 }))).toBeGreaterThan(span(DEFAULT_TWIN_PARAMS));
+    expect(span(params({ faceWidth: -5 }))).toBeLessThan(span(DEFAULT_TWIN_PARAMS));
+    expect(faceSpan(LANDMARKS.face)).toBeGreaterThan(0);
+  });
+
+  it("눈 크기를 올리면 한쪽 눈꼬리 사이 그물이 넓어진다", () => {
+    const grid = { cols: 450, rows: 600 };
+    const stride = grid.cols + 1;
+    const row = Math.round(0.113 * grid.rows);
+    const a = Math.round(0.46 * grid.cols);
+    const b = Math.round(0.479 * grid.cols);
+    const span = (p: TwinParams) => {
+      const mesh = warpMesh(LANDMARKS, p, grid);
+      return mesh.positions[row * stride + b]!.x - mesh.positions[row * stride + a]!.x;
+    };
+    expect(span(params({ eyeSize: 5 }))).toBeGreaterThan(span(DEFAULT_TWIN_PARAMS));
+    expect(span(params({ eyeSize: -5 }))).toBeLessThan(span(DEFAULT_TWIN_PARAMS));
+  });
+});

@@ -1,16 +1,47 @@
 // @nuno/twin 공개 면. 밖에서 쓰는 이름을 하나씩 적어 내보낸다(export * 금지).
-export type { PresetKind, PresetTwin, PresetTwinKey } from "./domain";
+export type {
+  BodyPreset,
+  BodyShape,
+  LandmarkPoints,
+  MeshGrid,
+  ParamRange,
+  PresetKind,
+  PresetTwin,
+  PresetTwinKey,
+  TwinLandmarks,
+  TwinMesh,
+  TwinParams,
+  TwinParamsNumberKey,
+  TwinPoint,
+} from "./domain";
 export {
+  BODY_PRESET_NAMES,
+  BODY_PRESET_SHAPES,
+  BODY_PRESETS,
+  clampParam,
+  clampTwinParams,
   DEFAULT_PRESET_TWIN,
+  DEFAULT_TWIN_PARAMS,
+  isBodyPreset,
+  isDefaultTwinParams,
   isPresetTwinKey,
   PRESET_TWIN_KEYS,
   PRESET_TWINS,
   presetTwin,
+  STRETCH_STEP,
+  TWIN_PARAM_RANGES,
+  warpMesh,
+  warpPose,
 } from "./domain";
+export type { SavedTwinParams } from "./application";
 export {
   chooseTwin,
   createTwinChoiceTable,
+  createTwinParamsTable,
   currentTwin,
+  currentTwinParams,
   listPresetTwinKeys,
   readTwinChoice,
+  readTwinParams,
+  saveTwinParams,
 } from "./application";
