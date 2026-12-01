@@ -33,6 +33,7 @@ import {
   type SizeLabel,
 } from "@nuno/wardrobe";
 import { removeGarmentFromOutfits } from "@nuno/outfit";
+import { abandonedStep, ADD_SECONDS_MAX, secondsBetween } from "@nuno/usage";
 import { apiRequest, hasApiServer } from "../adapters/api-client";
 import { garmentMedia } from "../adapters/garment-media";
 import { pickPhoto, type PickedPhoto } from "../adapters/photo-picker";
@@ -40,6 +41,7 @@ import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
 import { onAccountChange, sessionToken } from "./account";
 import { getDeviceDb } from "./device-db";
+import { recordUsage } from "./usage";
 
 /** 옷 카드가 그릴 그림 주소를 붙인 옷 */
 export interface GarmentCard extends Garment {
@@ -314,6 +316,10 @@ export interface DraftForm {
 }
 
 let draft: GarmentDraft | null = null;
+/** 사진을 고른 시각. 「옷 추가 완료」 의 걸린 초를 센다 */
+let draftStartedAt: Date | null = null;
+/** 담기를 마친 초안 ID. 이 초안을 비울 때는 「옷 추가 중단」 을 적지 않는다 */
+let savedDraftId: string | null = null;
 
 export function currentDraft(): GarmentDraft | null {
   return draft;
@@ -329,6 +335,14 @@ export function updateDraft(patch: Partial<Omit<GarmentDraft, "id" | "method" | 
 
 /** 담거나 나가면 초안과 그 그림 주소를 놓아주고, 고른 원본 사진 사본을 지운다. */
 export function clearDraft(): void {
+  if (draft && draft.id !== savedDraftId) {
+    recordUsage({
+      name: "garment_add_abandoned",
+      props: {
+        step: abandonedStep({ rendered: draft.rendered !== null, form: draft.form !== null }),
+      },
+    });
+  }
   if (draft) {
     garmentMedia.discardOriginal(draft.photo);
     garmentMedia.release(draft.photo.originalUri);
@@ -350,6 +364,7 @@ export async function startGarmentDraft(method: GarmentMethod): Promise<StartRes
   clearDraft();
   const photo = await garmentMedia.prepare(picked.uri);
   draft = { id: uuidGenerator.next(), method, photo, edits: NO_EDITS, rendered: null, form: null };
+  draftStartedAt = systemClock.now();
   return { kind: "ready", draft };
 }
 
@@ -420,5 +435,12 @@ export async function saveDraft(): Promise<{ id: string; closet: ClosetKey; name
       throw error;
     });
   closetChanged();
+  if (savedDraftId !== current.id) {
+    savedDraftId = current.id;
+    const seconds = draftStartedAt
+      ? secondsBetween(draftStartedAt, systemClock.now(), ADD_SECONDS_MAX)
+      : 0;
+    recordUsage({ name: "garment_added", props: { closet: form.closet, seconds } });
+  }
   return { id: current.id, closet: form.closet, name };
 }

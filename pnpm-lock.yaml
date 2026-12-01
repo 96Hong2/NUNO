@@ -272,6 +272,9 @@ importers:
       '@nuno/twin':
         specifier: workspace:*
         version: link:../../packages/twin
+      '@nuno/usage':
+        specifier: workspace:*
+        version: link:../../packages/usage
       '@nuno/wardrobe':
         specifier: workspace:*
         version: link:../../packages/wardrobe
@@ -380,6 +383,15 @@ importers:
 
   packages/twin:
     dependencies:
+      '@nuno/device-db':
+        specifier: workspace:*
+        version: link:../device-db
+
+  packages/usage:
+    dependencies:
+      '@nuno/clock':
+        specifier: workspace:*
+        version: link:../clock
       '@nuno/device-db':
         specifier: workspace:*
         version: link:../device-db

@@ -1068,6 +1068,7 @@ describe("확정 뒤 보존한 표", () => {
         { fk: "blocks.blocked_id", action: "c" },
         { fk: "blocks.blocker_id", action: "c" },
         { fk: "dev_fake_purchases.user_id", action: "c" },
+        { fk: "events.user_id", action: "c" },
         { fk: "purchase_attempts.user_id", action: "c" },
         { fk: "reports.reporter_id", action: "n" },
       ].sort((a, b) => a.fk.localeCompare(b.fk)),
