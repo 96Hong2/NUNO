@@ -266,6 +266,7 @@ describe("완성 룩 만들기 동의", () => {
         currentVersion: CONSENT_TEXT_VERSION,
         provider: `db-test-${tag}-2`,
         country: "켜진 나라",
+        retentionDays: 30,
       });
     } finally {
       await admin.query("DELETE FROM provider_configs WHERE provider LIKE $1", [

@@ -140,7 +140,7 @@ test("D33: 「계정 삭제」 화면에 서버에서 삭제되는 자료 줄과
   sql(
     `SELECT granted FROM nuno_iap_grant('${userId}', 'app_store', 'production', 'e2e-${crypto.randomUUID()}', 'gold_50', 50, now(), now())`,
   );
-  const retention = await page.request.get(`${API_URL}/v1/consents/generation-transfer/retention`, {
+  const retention = await page.request.get(`${API_URL}/v1/consents/generation-transfer`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   const { retentionDays } = (await retention.json()) as { retentionDays: number | null };

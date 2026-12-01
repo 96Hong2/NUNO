@@ -304,28 +304,20 @@ export interface ConsentProvider {
 
 /** AI 업체 서버의 자료 보관 기간(날 수). 서버가 켜 둔 공급사 줄 값이고, 못 읽으면 null */
 export async function loadPhotoRetention(): Promise<number | null> {
-  const token = await sessionToken();
-  if (!token) return null;
-  const result = await apiRequest<{ retentionDays: number | null }>(
-    "/v1/consents/generation-transfer/retention",
-    { token },
-  );
-  return result.ok ? result.data.retentionDays : null;
+  return (await loadConsentProvider())?.retentionDays ?? null;
 }
 
 /** 동의 화면의 받는 곳과 보관 기간. 서버가 켜 둔 공급사 줄에서 읽는다 */
 export async function loadConsentProvider(): Promise<ConsentProvider | null> {
   const token = await sessionToken();
   if (!token) return null;
-  const [result, retentionDays] = await Promise.all([
-    apiRequest<{ provider: string | null; country: string | null }>(
-      "/v1/consents/generation-transfer",
-      { token },
-    ),
-    loadPhotoRetention(),
-  ]);
+  const result = await apiRequest<ConsentProvider>("/v1/consents/generation-transfer", { token });
   if (!result.ok) return null;
-  return { provider: result.data.provider, country: result.data.country, retentionDays };
+  return {
+    provider: result.data.provider,
+    country: result.data.country,
+    retentionDays: result.data.retentionDays,
+  };
 }
 
 export type ConsentResult = "agreed" | "outdated" | "unavailable" | "failed";

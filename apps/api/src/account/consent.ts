@@ -64,14 +64,17 @@ export interface ConsentProvider {
   currentVersion: number | null;
   provider: string | null;
   country: string | null;
+  /** AI 업체 서버가 받은 자료를 두는 날 수. 동의 화면, 설정 「사진 보관 안내」, 「계정 삭제」 화면이 읽는다 */
+  retentionDays: number | null;
 }
 
-/** 동의 화면에 적을 받는 곳. 지금 쓰는 공급사 설정 줄이다. */
+/** 동의 화면에 적을 받는 곳과 보관 기간. 지금 쓰는 공급사 설정 줄이다. 켜 둔 줄이 없으면 모두 null 이다. */
 export async function consentProvider(db: SqlClient): Promise<ConsentProvider> {
   const config = await currentProviderConfig(db);
   return {
     currentVersion: config?.consentTextVersion ?? null,
     provider: config?.provider ?? null,
     country: config?.country ?? null,
+    retentionDays: config?.retentionDays ?? null,
   };
 }

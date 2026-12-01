@@ -61,14 +61,16 @@ const setSeed = (retentionDays: number, version: number) =>
 describe("AI 업체 서버의 사진 보관 기간", () => {
   it("보관 기간은 지금 공급사 설정 줄의 값이다. 새 줄은 30일이고, 7일로 바꾸면 응답도 7일이다", async () => {
     const token = await devLogin();
-    const first = await call("/v1/consents/generation-transfer/retention", token);
+    // 보관 기간은 동의 화면이 읽는 응답에 함께 온다. 따로 두던 주소는 거뒀다.
+    const first = await call("/v1/consents/generation-transfer", token);
     expect(first.status).toBe(200);
-    expect(await first.json()).toEqual({ retentionDays: 30 });
+    expect(await first.json()).toMatchObject({ retentionDays: 30, provider: SEED_PROVIDER });
+    expect((await call("/v1/consents/generation-transfer/retention", token)).status).toBe(404);
 
     await setSeed(7, 2);
     try {
-      const changed = await call("/v1/consents/generation-transfer/retention", token);
-      expect(await changed.json()).toEqual({ retentionDays: 7 });
+      const changed = await call("/v1/consents/generation-transfer", token);
+      expect(await changed.json()).toMatchObject({ retentionDays: 7 });
       // 보관 기간과 함께 올린 판이 동의 화면과 내 정보의 지금 판이다.
       expect(await (await call("/v1/consents/generation-transfer", token)).json()).toMatchObject({
         currentVersion: 2,
@@ -128,13 +130,11 @@ describe("AI 업체 서버의 사진 보관 기간", () => {
       SEED_PROVIDER,
     ]);
     try {
-      expect(
-        await (await call("/v1/consents/generation-transfer/retention", token)).json(),
-      ).toEqual({ retentionDays: null });
       expect(await (await call("/v1/consents/generation-transfer", token)).json()).toEqual({
         currentVersion: null,
         provider: null,
         country: null,
+        retentionDays: null,
       });
     } finally {
       await admin.query("UPDATE provider_configs SET enabled = true WHERE provider = $1", [
