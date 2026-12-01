@@ -332,18 +332,11 @@ test("「완성 룩 만들기」 골드 부족 상태의 「골드 충전」 은
     await expect(make.getByText("부족한 골드", { exact: true })).toBeVisible();
   } catch (caught) {
     mark("시트 기다림 끝");
-    const dialogs = await page
-      .getByRole("dialog")
-      .evaluateAll((nodes) =>
-        nodes.map(
-          (node) =>
-            `${node.getAttribute("aria-label")}: ${(node as HTMLElement).innerText.slice(0, 300)}`,
-        ),
-      );
+    const dialogs = await page.getByRole("dialog").allInnerTexts();
     console.log("진단: 열린 시트", JSON.stringify(dialogs));
     console.log(
       "진단: 화면 글자",
-      (await page.evaluate(() => document.body.innerText)).slice(0, 1500),
+      (await page.locator("body").innerText({ timeout: 3_000 })).slice(0, 1500),
     );
     await expect(make.getByText("부족한 골드", { exact: true }))
       .toBeVisible({ timeout: 20_000 })
