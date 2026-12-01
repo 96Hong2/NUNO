@@ -379,7 +379,11 @@ importers:
         specifier: workspace:*
         version: link:../device-db
 
-  packages/safety: {}
+  packages/safety:
+    dependencies:
+      '@nuno/clock':
+        specifier: workspace:*
+        version: link:../clock
 
   packages/twin:
     dependencies:

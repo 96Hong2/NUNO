@@ -9,13 +9,14 @@ import {
   type PaymentKind,
 } from "@nuno/generation";
 import { refKey, type Outfit } from "@nuno/outfit";
+import { isSignedIn, signInNotice } from "@nuno/safety";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
 import {
   canDevSignIn,
-  devSignIn,
   loadAccount,
+  signInWithTestAccount,
   onAccountChange,
   type AccountState,
 } from "../composition/account";
@@ -181,10 +182,10 @@ export function useGenerateFlow(
 
   const signIn = () =>
     void run(async () => {
-      if (!(await devSignIn())) {
-        notify("로그인하지 못했어요. 잠시 후 다시 시도해 주세요");
-        return;
-      }
+      const outcome = await signInWithTestAccount();
+      const notice = signInNotice(outcome);
+      if (notice) notify(notice);
+      if (!isSignedIn(outcome)) return;
       proceed(await reload());
     });
 

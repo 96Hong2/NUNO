@@ -407,4 +407,13 @@ export const garmentMedia: GarmentMedia = {
       resolved.delete(path);
     }
   },
+
+  async removeAll() {
+    const root = await navigator.storage.getDirectory();
+    await root.removeEntry("garments", { recursive: true }).catch((error: unknown) => {
+      if (!(error instanceof DOMException && error.name === "NotFoundError")) throw error;
+    });
+    for (const uri of resolved.values()) URL.revokeObjectURL(uri);
+    resolved.clear();
+  },
 };

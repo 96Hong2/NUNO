@@ -16,9 +16,10 @@ import {
   WITHDRAWAL_NOTICE,
   type GoldPack,
 } from "@nuno/generation";
+import { isSignedIn, signInNotice } from "@nuno/safety";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
-import { canDevSignIn, devSignIn, loadAccount } from "../composition/account";
+import { canDevSignIn, loadAccount, signInWithTestAccount } from "../composition/account";
 import { chargeGold, restorePurchases, type ChargeOutcome } from "../composition/purchase";
 import { useAppToast } from "./app-toast";
 import { JoinSheet } from "./generate-sheets";
@@ -130,10 +131,15 @@ export function useGoldCharge(): GoldCharge {
 
   const signIn = () =>
     void run(async () => {
-      if (!(await devSignIn())) {
-        end({ kind: "closed" }, "로그인하지 못했어요. 잠시 후 다시 시도해 주세요");
+      const outcome = await signInWithTestAccount();
+      const notice = signInNotice(outcome);
+      // 삭제된 계정이면 알림만 띄우고 가입 시트를 열어 둔다. 그 밖의 실패만 시트를 닫는다.
+      if (outcome === "failed") {
+        end({ kind: "closed" }, notice ?? "로그인하지 못했어요. 잠시 후 다시 시도해 주세요");
         return;
       }
+      if (notice) toast.show(notice);
+      if (!isSignedIn(outcome)) return;
       setStep({ kind: "pick", pack: defaultChargePack(request.current.need) });
     });
 
