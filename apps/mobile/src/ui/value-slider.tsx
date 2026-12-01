@@ -22,9 +22,9 @@ interface ValueSliderProps {
   value: number;
   min: number;
   max: number;
-  /** 막대 왼쪽, 오른쪽 끝 글자(예: 「갸름하게」, 「넓게」) */
-  lowLabel: string;
-  highLabel: string;
+  /** 막대 왼쪽, 오른쪽 끝 글자(예: 「갸름하게」, 「넓게」). 없으면 막대만 그린다 */
+  lowLabel?: string;
+  highLabel?: string;
   /** 미는 동안 값이 바뀔 때마다 부른다. 한 칸은 1 이다 */
   onChange: (value: number) => void;
   /**
@@ -103,7 +103,7 @@ export function ValueSlider({
 
   return (
     <View style={styles.row}>
-      <Text style={styles.end}>{lowLabel}</Text>
+      {lowLabel ? <Text style={styles.end}>{lowLabel}</Text> : null}
       <View
         role="slider"
         aria-label={label}
@@ -145,7 +145,7 @@ export function ValueSlider({
         </View>
         <View pointerEvents="none" style={[styles.thumb, { left: thumbLeft }]} />
       </View>
-      <Text style={styles.end}>{highLabel}</Text>
+      {highLabel ? <Text style={styles.end}>{highLabel}</Text> : null}
     </View>
   );
 }

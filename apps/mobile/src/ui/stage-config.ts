@@ -1,5 +1,8 @@
 import type { OutfitCategory, OutfitPiece } from "@nuno/outfit";
 
+/** 무대 분홍 바탕. 트윈 기본 사진 가장자리 색(여섯 트윈 평균)이다. */
+export const STAGE_PINK = "#CDB7B9";
+
 // 코디 무대 설정. 겹쳐 보기 20장 시험(관문 기록표)에서 14장에 못 미친 옷 분류를 여기에 넣는다.
 // 넣은 분류의 옷은 입어도 무대에 그리지 않고 옷 카드로만 보인다. 시험 전이라 비어 있다.
 export const STAGE_HIDDEN_CATEGORIES: readonly OutfitCategory[] = [];

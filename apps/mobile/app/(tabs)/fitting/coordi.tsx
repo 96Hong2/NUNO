@@ -338,6 +338,7 @@ export default function CoordiScreen() {
             twinKey={twinKey}
             outfit={outfit}
             catalog={catalogMap}
+            twinParams={state.twinParams}
             onTapPiece={expanded || zoom > 1 ? undefined : takeOff}
           />
         </View>
