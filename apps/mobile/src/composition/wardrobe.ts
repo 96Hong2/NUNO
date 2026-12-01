@@ -16,7 +16,9 @@ import {
   parseMeasurements,
   parsePriceKrw,
   readGarment,
+  searchGarments,
   setFavorite,
+  similarGarments,
   updateGarmentFit,
   type ClosetCounts,
   type ClosetKey,
@@ -30,9 +32,15 @@ import {
   type PreparedPhoto,
   type RenderedGarment,
   type Season,
+  type SimilarCandidate,
   type SizeLabel,
 } from "@nuno/wardrobe";
-import { removeGarmentFromOutfits } from "@nuno/outfit";
+import {
+  isSampleGarmentKey,
+  removeGarmentFromOutfits,
+  SAMPLE_GARMENTS,
+  type SampleGarmentKey,
+} from "@nuno/outfit";
 import { abandonedStep, ADD_SECONDS_MAX, secondsBetween } from "@nuno/usage";
 import { apiRequest, hasApiServer } from "../adapters/api-client";
 import { garmentMedia } from "../adapters/garment-media";
@@ -229,6 +237,71 @@ export async function loadGarment(id: string): Promise<GarmentDetail | null> {
   if (!garment) return null;
   const card = await withThumb(garment);
   return { ...card, cutoutUri: await garmentMedia.resolve(garment.cutoutPath) };
+}
+
+/** 「검색」 의 「상품」 묶음: 두 칸 옷 중 검색어에 맞는 옷만 카드 그림 주소와 함께 읽는다. 「내 옷」 을 앞에 둔다 */
+export async function searchGarmentCards(query: string): Promise<GarmentCard[]> {
+  const { db } = await getDeviceDb();
+  const [mine, wanted] = await Promise.all([listCloset(db, "mine"), listCloset(db, "wanted")]);
+  // 그림 주소는 맞은 옷에만 만든다. 웹에서는 주소 하나마다 OPFS 파일을 연다.
+  return Promise.all(searchGarments([...mine, ...wanted], query).map(withThumb));
+}
+
+/** 「유사 상품」 시트의 카드 하나. 옷장 옷은 카드 그림과 칸, 기본 제공 옷은 견본 키를 함께 준다 */
+export type SimilarItem =
+  | { kind: "closet"; id: string; name: string; closet: ClosetKey; thumbUri: string }
+  | { kind: "sample"; id: string; name: string; sampleKey: SampleGarmentKey };
+
+/**
+ * 옷 상세 「유사 상품 비교」: 그 옷과 같은 분류의 비슷한 옷. 후보는 두 칸 옷장 옷과 기본 제공 옷이다.
+ * 기본 제공 옷은 색 칸이 없어 색을 null 로 넘긴다. 점수와 고르기는 wardrobe 도메인이 한다.
+ */
+export async function loadSimilarGarments(id: string): Promise<SimilarItem[]> {
+  const { db } = await getDeviceDb();
+  const target = await readGarment(db, id);
+  if (!target) return [];
+  const [mine, wanted] = await Promise.all([listCloset(db, "mine"), listCloset(db, "wanted")]);
+  const closetGarments = new Map([...mine, ...wanted].map((garment) => [garment.id, garment]));
+  const asCandidate = (garment: Garment): SimilarCandidate => ({
+    id: garment.id,
+    kind: "closet",
+    category: garment.category,
+    color: garment.color,
+    name: garment.name,
+  });
+  const samples: SimilarCandidate[] = Object.keys(SAMPLE_GARMENTS)
+    .filter(isSampleGarmentKey)
+    .map((key) => ({
+      id: `s:${key}`,
+      kind: "sample",
+      category: SAMPLE_GARMENTS[key].category,
+      color: null,
+      name: SAMPLE_GARMENTS[key].name,
+    }));
+  const picked = similarGarments(asCandidate(target), [
+    ...[...closetGarments.values()].map(asCandidate),
+    ...samples,
+  ]);
+  const items = await Promise.all(
+    picked.map(async (candidate): Promise<SimilarItem | null> => {
+      const garment = closetGarments.get(candidate.id);
+      if (candidate.kind === "closet" && garment) {
+        const card = await withThumb(garment);
+        return {
+          kind: "closet",
+          id: card.id,
+          name: card.name,
+          closet: card.closet,
+          thumbUri: card.thumbUri,
+        };
+      }
+      const sampleKey = candidate.id.slice(2);
+      return isSampleGarmentKey(sampleKey)
+        ? { kind: "sample", id: candidate.id, name: candidate.name, sampleKey }
+        : null;
+    }),
+  );
+  return items.filter((item): item is SimilarItem => item !== null);
 }
 
 /** 피팅룸 「코디」 옷 목록과 무대: 그 칸 옷을 카드 그림과 누끼 그림 주소와 함께 읽는다. */

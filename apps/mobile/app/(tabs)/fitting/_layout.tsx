@@ -1,6 +1,7 @@
 import { Link, Slot, Tabs, useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SearchIcon } from "../../../src/ui/line-icon";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -30,8 +31,8 @@ export default function FittingLayout() {
   const inCoordi = pathname === "/fitting" || pathname.startsWith("/fitting/coordi");
   return (
     <View style={styles.container}>
-      {/* 옷장 칸에서만 머리 줄 오른쪽에 「+ 옷 추가」 를 둔다. 누르면 옷장의 「옷을 어떻게 추가할까요?」 시트가 열린다.
-          「여러 벌 옮기기」 중(moving=1)에는 숨긴다. */}
+      {/* 옷장 칸에서만 머리 줄 오른쪽에 돋보기 「검색」 과 「+ 옷 추가」 를 둔다. 돋보기는 「검색」 화면을,
+          「+ 옷 추가」 는 옷장의 「옷을 어떻게 추가할까요?」 시트를 연다. 「여러 벌 옮기기」 중(moving=1)에는 둘 다 숨긴다. */}
       <Tabs.Screen
         options={{
           headerShown: !inCoordi,
@@ -43,15 +44,25 @@ export default function FittingLayout() {
           headerRight:
             inCloset && moving !== "1"
               ? () => (
-                  <Pressable
-                    role="button"
-                    aria-label="옷 추가"
-                    hitSlop={{ top: 2, bottom: 2 }}
-                    onPress={() => router.setParams({ add: "1" })}
-                    style={styles.addButton}
-                  >
-                    <Text style={styles.addLabel}>+ 옷 추가</Text>
-                  </Pressable>
+                  <View style={styles.headerActions}>
+                    <Pressable
+                      role="button"
+                      aria-label="검색"
+                      onPress={() => router.push("/search")}
+                      style={styles.searchButton}
+                    >
+                      <SearchIcon color={INK} />
+                    </Pressable>
+                    <Pressable
+                      role="button"
+                      aria-label="옷 추가"
+                      hitSlop={{ top: 2, bottom: 2 }}
+                      onPress={() => router.setParams({ add: "1" })}
+                      style={styles.addButton}
+                    >
+                      <Text style={styles.addLabel}>+ 옷 추가</Text>
+                    </Pressable>
+                  </View>
                 )
               : undefined,
         }}
@@ -107,9 +118,10 @@ const styles = StyleSheet.create({
     height: 2,
     backgroundColor: INK,
   },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 4, marginRight: 16 },
+  searchButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   // 높이 40 알약, 누르는 영역은 위아래로 넓혀 44 다.
   addButton: {
-    marginRight: 16,
     height: 40,
     paddingHorizontal: 16,
     justifyContent: "center",

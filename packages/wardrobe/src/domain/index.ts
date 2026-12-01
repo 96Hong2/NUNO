@@ -59,6 +59,12 @@ export {
   type SizeLabel,
 } from "./garment-attributes";
 export { placeOnBody, type BodySpot } from "./body-spot";
+export {
+  searchGarments,
+  SIMILAR_MAX,
+  similarGarments,
+  type SimilarCandidate,
+} from "./garment-search";
 export { faceStillVisible, type BrushStroke, type Rect } from "./geometry";
 export {
   anchorOf,
