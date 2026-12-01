@@ -31,6 +31,22 @@ const profileCard = (page: Page) =>
     .getByRole("button", { name: "프로필 편집" })
     .filter({ has: page.getByTestId("settings-twin-face") });
 
+/** 카드의 트윈 얼굴 그림이 실제로 받아져 그려졌는지 본다 */
+async function expectTwinFaceDrawn(page: Page) {
+  const face = profileCard(page).getByTestId("settings-twin-face-image");
+  await expect(face).toBeVisible();
+  const img = profileCard(page).locator("img");
+  await expect(img).toHaveCount(1);
+  await expect
+    .poll(() =>
+      img.evaluate((el) => {
+        const image = el as unknown as { complete: boolean; naturalWidth: number };
+        return image.complete && image.naturalWidth > 0;
+      }),
+    )
+    .toBe(true);
+}
+
 async function openSettings(page: Page) {
   await page.getByRole("tab", { name: "마이" }).click();
   await page.getByRole("button", { name: "설정" }).click();
@@ -113,6 +129,7 @@ test("D10: 설정 맨 위 프로필 카드는 가입 전후 모두 있고, 카�
   await page.goto("/");
   await openSettings(page);
   await expect(profileCard(page)).toContainText("이름 정하기");
+  await expectTwinFaceDrawn(page);
   await expect(page.getByText("비공개 베타 테스트 초대")).toHaveCount(0);
   await imagesLoaded(page);
   await page.screenshot({ path: `${EVIDENCE}/D10_가입전_설정.png` });
@@ -145,6 +162,7 @@ test("D10: 설정 맨 위 프로필 카드는 가입 전후 모두 있고, 카�
 
   await openSettings(page);
   await expect(profileCard(page)).toContainText(PROFILE_NAME);
+  await expectTwinFaceDrawn(page);
   await expect(page.getByText("비공개 베타 테스트 초대", { exact: true })).toBeVisible();
   await expect(page.getByText("초대 코드로 들어왔어요", { exact: true })).toBeVisible();
   await expect(page.getByText("참여 중", { exact: true })).toBeVisible();

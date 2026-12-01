@@ -116,7 +116,13 @@ export default function SettingsScreen() {
       style={styles.profileCard}
     >
       <View testID="settings-twin-face" style={styles.profileFace}>
-        {twin ? <Image source={TWIN_ASSETS[twin].base} style={styles.profileFaceImage} /> : null}
+        {twin ? (
+          <Image
+            testID="settings-twin-face-image"
+            source={TWIN_ASSETS[twin].base}
+            style={styles.profileFaceImage}
+          />
+        ) : null}
       </View>
       <View style={styles.rowText}>
         <Text style={styles.profileName} numberOfLines={1}>
