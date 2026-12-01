@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { expiryText, isPreviewBot, lookTitle } from "./page.ts";
+// 앱 안 받는 화면의 닫힌 링크 문구와 비교한다. 서버는 실행 중에 @nuno/* 를 읽지 못해(ADR 0002) 공개 면을 경로로 연다.
+import { SHARE_DEAD_BODY, SHARE_DEAD_TITLE } from "../../../../packages/share/src/index.ts";
+import { deadPage, expiryText, isPreviewBot, lookTitle } from "./page.ts";
 
 describe("받는 화면 글자", () => {
+  it("닫힌 링크 웹 화면은 앱 안 받는 화면과 같은 제목과 본문이다", () => {
+    const html = deadPage("https://example.test/intro");
+    expect(SHARE_DEAD_TITLE).toBe("이 링크는 볼 수 없어요");
+    expect(html).toContain(`<title>${SHARE_DEAD_TITLE}`);
+    expect(html).toContain(`<h1>${SHARE_DEAD_TITLE}</h1>`);
+    expect(html).toContain(`<p>${SHARE_DEAD_BODY}</p>`);
+  });
+
   it("만료일은 한국 날짜로 센다. UTC 15시부터는 다음 날이다", () => {
     expect(expiryText(new Date("2031-11-24T14:59:59Z"))).toBe("11월 24일에 링크가 만료돼요");
     expect(expiryText(new Date("2031-11-24T15:00:00Z"))).toBe("11월 25일에 링크가 만료돼요");

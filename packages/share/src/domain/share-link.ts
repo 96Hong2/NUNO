@@ -149,3 +149,32 @@ export function shareCardDates(link: ShareLinkDates, now: Date): string {
     ? `${made}, ${shareDateLabel(link.expiresAt)} 만료 예정`
     : `${made}, 공유 종료된 링크`;
 }
+
+/** 카드의 조회 수 줄. 사람이 받는 화면 HTML 을 연 횟수다(서버 `open_count`) */
+export const shareOpenCountLabel = (count: number): string => `조회 ${count}회`;
+
+/** 아직 열려 있는 링크 수. 「설정」 의 「내 공유 링크」 줄 부제에 쓴다 */
+export function openShareLinkCount(links: readonly ShareLinkDates[], now: Date): number {
+  return links.filter((link) => shareCardState(link, now) === "open").length;
+}
+
+export const shareLinksRowSub = (openCount: number): string => `링크 ${openCount}개 열려 있어요`;
+
+/** 「내 공유 링크」 맨 위 안내 글 */
+export const SHARE_LINKS_NOTE =
+  "공유를 중지하면 받은 사람도 더 볼 수 없어요. 이미 보낸 미리보기는 메신저에 남을 수 있어요.";
+export const SHARE_LINKS_EMPTY_TITLE = "아직 만든 공유 링크가 없어요";
+export const SHARE_LINKS_EMPTY_BODY =
+  "완성 룩 화면에서 「공유 링크 만들기」를 누르면 여기에 모여요";
+
+/** 받는 화면의 만료 줄 */
+export const shareExpiryNotice = (expiresAt: string): string =>
+  `${shareDateLabel(expiresAt)}에 링크가 만료돼요`;
+
+/** 닫힌 링크를 열었을 때. 닫힌 까닭은 알리지 않는다 */
+export const SHARE_DEAD_TITLE = "이 링크는 볼 수 없어요";
+export const SHARE_DEAD_BODY = "기간이 지났거나 만든 사람이 공유를 중지했어요.";
+
+/** 로그인하지 않은 기기에서 앱 안 받는 화면을 열었을 때. 링크가 닫혔는지는 알 수 없어 닫힘 문구를 쓰지 않는다 */
+export const SHARE_SIGNED_OUT_TITLE = "로그인하면 볼 수 있어요";
+export const SHARE_SIGNED_OUT_BODY = "앱에서 공유 링크를 열려면 로그인이 필요해요.";
