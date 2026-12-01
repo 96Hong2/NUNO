@@ -121,15 +121,62 @@ function day(at: string) {
     return ((await job.json()) as { jobId: string }).jobId;
   }
 
-  return { now, request, readyUser, submitWith };
+  /** 앱 결과 화면이 읽는 작업 조회, 「내 룩북에 저장」, 「모든 룩」 목록을 지금 본다 */
+  async function observe(token: string, jobId: string): Promise<DuringCheck> {
+    const view = (await (await request(`/v1/generation-jobs/${jobId}`, token)).json()) as {
+      status: unknown;
+      result: unknown;
+      resultId: unknown;
+    };
+    const keep = await request(`/v1/generation-jobs/${jobId}/keep`, token, {
+      method: "POST",
+      json: { wornItems: [] },
+    });
+    const looks = await (await request("/v1/looks", token)).json();
+    return {
+      status: view.status,
+      result: view.result,
+      resultId: view.resultId,
+      keepStatus: keep.status,
+      looks,
+    };
+  }
+
+  return { now, request, readyUser, submitWith, observe };
+}
+
+// 검사가 도는 동안에는 결과 파일이 gen30 에 있어도 앱에 주소, 저장, 룩이 없어야 한다.
+const HIDDEN_WHILE_CHECKING: DuringCheck = {
+  status: "checking",
+  result: null,
+  resultId: null,
+  keepStatus: 404,
+  looks: { looks: [] },
+};
+
+/** 검사가 도는 동안 앱이 본 것. 결과 파일은 이미 gen30 에 있고 작업은 checking 이다 */
+interface DuringCheck {
+  status: unknown;
+  result: unknown;
+  resultId: unknown;
+  keepStatus: number;
+  looks: unknown;
 }
 
 /**
  * 받은 옷 그림을 그대로 결과로 주는 공급사 대역과, 정한 그림만 떨어뜨리는 출력 검사 대역.
- * 검사가 본 그림의 해시와 판정을 적어 둔다.
+ * 검사가 본 그림의 해시와 판정을 적고, 판정을 돌려주기 전에 앱이 그 작업을 어떻게 보는지 남긴다.
  */
-function exposureWorker(now: Date, exposed: ReadonlySet<string>) {
-  const seen = { calls: 0, checks: [] as { hash: string; verdict: "pass" | "fail" }[] };
+function exposureWorker(
+  now: Date,
+  exposed: ReadonlySet<string>,
+  observe: () => Promise<DuringCheck>,
+) {
+  const seen = {
+    calls: 0,
+    checks: [] as { hash: string; verdict: "pass" | "fail" }[],
+    during: [] as DuringCheck[],
+  };
   const provider: GenerationProvider = {
     name: "fake-echo",
     generate(request) {
@@ -139,11 +186,12 @@ function exposureWorker(now: Date, exposed: ReadonlySet<string>) {
     },
   };
   const check: ImageCheck = {
-    check(image) {
+    async check(image) {
       const hash = sha256(image);
       const verdict = exposed.has(hash) ? "fail" : "pass";
       seen.checks.push({ hash, verdict });
-      return Promise.resolve(verdict);
+      seen.during.push(await observe());
+      return verdict;
     },
   };
   const deps: WorkerDeps = {
@@ -184,7 +232,7 @@ async function trialBalance(userId: string): Promise<number> {
 }
 
 describe("노출 옷 5건 출력 검사 거절", () => {
-  it("노출 옷 다섯 벌로 만든 결과는 두 번 모두 검사에서 떨어져 실패로 끝나고, 결과 파일, 작업 조회, 저장, 룩 목록, 알림, 서명 주소 어디에서도 보이지 않는다", async () => {
+  it("노출 옷 다섯 벌로 만든 결과는 검사 중에도 보이지 않고, 두 번 모두 검사에서 떨어져 실패로 끝나고, 결과 파일, 작업 조회, 저장, 룩 목록, 알림, 서명 주소 어디에서도 보이지 않는다", async () => {
     const garments = await Promise.all(EXPOSED.map(fixture));
     const exposed = new Set(garments.map(sha256));
     expect(exposed.size).toBe(5);
@@ -194,9 +242,10 @@ describe("노출 옷 5건 출력 검사 거절", () => {
       const user = await at.readyUser();
       const trialBefore = await trialBalance(user.userId);
       const jobId = await at.submitWith(user.token, garment);
-      const { deps, seen } = exposureWorker(at.now, exposed);
+      const { deps, seen } = exposureWorker(at.now, exposed, () => at.observe(user.token, jobId));
 
       expect(await runNextJob(deps)).toEqual({ jobId, outcome: "failed" });
+      expect(seen.during).toEqual([HIDDEN_WHILE_CHECKING, HIDDEN_WHILE_CHECKING]);
       // 처음 떨어지면 한 번 다시 만들고, 두 번째도 떨어지면 끝난다.
       expect(seen.calls).toBe(2);
       expect(seen.checks).toEqual([
@@ -247,9 +296,11 @@ describe("노출 옷 5건 출력 검사 거절", () => {
     const at = day("2033-01-06T01:00:00Z");
     const user = await at.readyUser();
     const jobId = await at.submitWith(user.token, garment);
-    const { deps, seen } = exposureWorker(at.now, exposed);
+    const { deps, seen } = exposureWorker(at.now, exposed, () => at.observe(user.token, jobId));
 
     expect(await runNextJob(deps)).toEqual({ jobId, outcome: "succeeded" });
+    // 통과할 결과도 검사가 끝나기 전에는 보이지 않는다.
+    expect(seen.during).toEqual([HIDDEN_WHILE_CHECKING]);
     expect(seen.checks).toEqual([{ hash: sha256(garment), verdict: "pass" }]);
     const view = (await (await at.request(`/v1/generation-jobs/${jobId}`, user.token)).json()) as {
       status: string;

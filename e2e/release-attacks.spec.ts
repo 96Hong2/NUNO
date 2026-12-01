@@ -225,7 +225,7 @@ test("공격 1: 공유 중지, 바로 숨기는 사유 신고, 계정 정지, �
   }
 });
 
-test("공격 2: 사람이 함께 찍힌 사진으로 넣은 옷을 무대에 두고 「이대로 입히기」 를 누르면 올리기와 접수가 0건이고, 서버 저장소와 DB 에 그 사진이 없다", async ({
+test("공격 2: 사람이 함께 찍힌 사진으로 넣은 옷을 무대에 두고 「이대로 입히기」 나 「완성 룩 만들기」 시트의 「무료로 만들기」 를 누르면 올리기와 접수가 0건이고, 서버 저장소와 DB 에 그 사진이 없다", async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -275,6 +275,17 @@ test("공격 2: 사람이 함께 찍힌 사진으로 넣은 옷을 무대에 두
   await expect(page.getByRole("alert").filter({ hasText: PERSON_MESSAGE })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "완성 룩 만들기" })).toHaveCount(0);
 
+  // 동의 화면이나 실패 화면에서 돌아오는 길(make=1)은 무대 단추를 거치지 않고 「완성 룩 만들기」 시트를 연다.
+  // 그 시트의 「무료로 만들기」 도 접수 직전 검사에서 막혀 같은 알림만 뜬다.
+  await page.goto("/fitting/coordi?make=1");
+  const makeSheet = page.getByRole("dialog", { name: "완성 룩 만들기" });
+  await expect(makeSheet).toBeVisible();
+  await expect(page.getByRole("button", { name: "무대의 사람 사진 원피스" })).toBeVisible();
+  await makeSheet.getByRole("button", { name: "무료로 만들기" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: PERSON_MESSAGE })).toBeVisible();
+  await expect(page).toHaveURL("/fitting/coordi");
+  await page.screenshot({ path: `${EVIDENCE}/l-attack-person-sheet-blocked.png` });
+
   const subject = await page.evaluate(() => localStorage.getItem("nuno.dev-subject") ?? "");
   const userId = sql(
     `SELECT user_id FROM auth_identities WHERE provider = 'dev' AND subject = '${subject}'`,
@@ -304,7 +315,7 @@ test("공격 2: 사람이 함께 찍힌 사진으로 넣은 옷을 무대에 두
   console.log(
     [
       `사람 사진 계정 ${userId}`,
-      `API 쓰기 요청: ${apiRequests.join(", ") || "없음"}`,
+      `앱 화면이 보낸 API 쓰기 요청: ${apiRequests.join(", ") || "없음"}`,
       `uploads 0행, generation_jobs 0행, job-in/<사용자> 파일 0개, 결과 폴더 ${stored.length}개 파일 중 같은 바이트 0개`,
     ].join("\n"),
   );

@@ -421,7 +421,7 @@ $ pnpm e2e
   112 passed (7.7m)
 ```
 
-## PR L: 출시 전 공격 시험 셋과 웹 전체 흐름 (2026-12-02, 브랜치 app/t9-attack-flow)
+## PR L: 출시 전 공격 시험 셋과 웹 전체 흐름 (2026-12-01, 브랜치 app/t9-attack-flow)
 
 출시용 서버, 실제 공급사, 실제 이미지 검사 회사가 없어 모두 로컬 개발 환경(가짜 공급사, e2e DB `nuno_e2e`, 시험 DB)에서 돌렸다. 개발 서버 RDS 에는 붙지 않았다.
 
@@ -465,19 +465,48 @@ WHERE token = '<만료일 지남 링크 토큰>' RETURNING 1;
 ### D19 공격 2: 남의 얼굴이 든 사진 (`e2e/release-attacks.spec.ts`)
 
 옷장에 `e2e/fixtures/garments/person-yuna.jpg` 를 넣으면 「옷만 보이도록 잘라 주세요」 를 거쳐 사람 사진 옷이 된다. 무대에 둔 채 가입 전과 시험 계정 가입 뒤에 「이대로 입히기」 를 눌렀다.
+가입 뒤에는 `/fitting/coordi?make=1` 로 「완성 룩 만들기」 시트를 바로 열고 「무료로 만들기」 도 눌렀다. 동의 화면과 실패 화면 「같은 코디로 다시 만들기」 에서 돌아오는 길이며 무대 단추를 거치지 않는다.
 
 ```
-사람 사진 계정 6ebdd072-20a0-437e-8c45-c2393b78ab86
-API 쓰기 요청: POST /v1/events
-uploads 0행, generation_jobs 0행, job-in/<사용자> 파일 0개, 결과 폴더 212개 파일 중 같은 바이트 0개
+사람 사진 계정 80c94537-6d2e-434c-a54a-066ba4ca2eeb
+앱 화면이 보낸 API 쓰기 요청: POST /v1/events
+uploads 0행, generation_jobs 0행, job-in/<사용자> 파일 0개, 결과 폴더 295개 파일 중 같은 바이트 0개
 ```
 
-두 번 모두 알림 「사람이 함께 찍힌 옷 사진은 완성 룩으로 만들 수 없어요」 가 뜨고 가입 시트와 「완성 룩 만들기」 시트는 열리지 않았다. API 로 나간 쓰기 요청은 사용 이벤트 하나뿐이다. 결과 폴더 비교는 원본 JPEG 와 웹 견본 누끼 WebP 의 SHA-256 으로 했다.
+세 번 모두 알림 「사람이 함께 찍힌 옷 사진은 완성 룩으로 만들 수 없어요」 가 떴다. 무대 단추를 누른 두 번은 가입 시트와 「완성 룩 만들기」 시트가 열리지 않았다.
+앱 화면이 API 로 보낸 쓰기 요청은 사용 이벤트(`POST /v1/events`) 하나뿐이다. 시험 계정 가입, 동의, 시험 골드는 시험 코드가 API 로 직접 넣었다. 결과 폴더 비교는 원본 JPEG 와 웹 견본 누끼 WebP 의 SHA-256 으로 했다.
+
+시트 단계는 접수 직전 검사(`submitGeneration` 첫 줄의 `hasPersonPhoto`)가 막는다. 그 줄을 일부러 빼고 돌리면 이 단계가 실패한다. 확인 뒤 되돌렸다.
+
+```
+  ✘  2 [chromium] › e2e/release-attacks.spec.ts:228:1 › 공격 2: …
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByRole('alert').filter({ hasText: '사람이 함께 찍힌 옷 사진은 완성 룩으로 만들 수 없어요' })
+    > 285 |   await expect(page.getByRole("alert").filter({ hasText: PERSON_MESSAGE })).toBeVisible();
+  1 failed
+```
 
 ### D19 공격 3: 노출 옷 5건 (`pnpm test:db`, `apps/api/src/generation/output-check.db.test.ts`)
 
 받은 옷 그림을 그대로 결과로 주는 공급사 대역과, 노출 옷 다섯 장의 해시만 떨어뜨리는 출력 검사 대역을 worker 에 꽂았다. 노출 옷 자리는 견본 옷 사진 다섯 장(`pleats-mini`, `hline-skirt`, `knit-stripe`, `beads-beanie`, `long-boots`)이다.
 다섯 작업 모두 두 회차 검사에서 떨어져 `check_failed` 로 끝나고, 결과가 화면과 주소 어디에도 나오지 않았다(판정 표 D19 참고). 대조 작업(`hobo-bag`)은 통과해 결과 주소가 열렸다.
+
+worker 는 결과를 gen30 에 먼저 쓰고 작업을 `checking` 으로 바꾼 뒤 검사한다. 검사 대역은 판정을 돌려주기 전에 작업 조회, 「내 룩북에 저장」, 「모든 룩」 을 불러 남긴다.
+노출 옷 열 회차와 대조 한 회차 모두 `status` `checking`, `result` null, `resultId` null, 저장 404, 「모든 룩」 0건이었다.
+작업 조회의 결과 조건에서 `row.status === "succeeded"` 를 일부러 빼고 돌리면 두 시험이 실패한다. 확인 뒤 되돌렸다.
+
+```
+ FAIL  apps/api/src/generation/output-check.db.test.ts > 노출 옷 5건 출력 검사 거절 > 노출 옷 다섯 벌로 만든 결과는 검사 중에도 보이지 않고, …
+ FAIL  apps/api/src/generation/output-check.db.test.ts > 노출 옷 5건 출력 검사 거절 > 대조: 같은 검사 대역에서 노출이 아닌 옷 한 벌은 통과해 결과 주소가 보인다
+-     "result": null,
+-     "resultId": null,
++     "result": {
++       "url": "http://api.test/v1/files/gen30/<사용자>/<작업>-1.jpg?exp=…&sig=…",
++     },
+      "status": "checking",
+ Test Files  1 failed | 24 passed (25)
+      Tests  2 failed | 239 passed (241)
+```
 
 검사 대역을 일부러 늘 통과하게 바꿔 돌리면 이 시험이 실패한다. 확인 뒤 되돌렸다.
 
@@ -510,3 +539,22 @@ DB 시험 1/2, 2/2: 각각 Test Files 25 passed, Tests 241 passed. 출시 DB 꼴
 $ pnpm e2e
   122 passed (8.5m)
 ```
+
+리뷰 반영 뒤 다시 돌린 결과다. 공격 3 의 검사 중 단언과 공격 2 의 시트 단계를 더한 뒤 같은 명령을 끝까지 돌렸다.
+
+```
+$ pnpm verify:fast
+ Test Files  51 passed (51)
+      Tests  291 passed (291)
+$ pnpm test:db
+DB 시험 1/2, 2/2: 각각 Test Files 25 passed, Tests 241 passed
+$ pnpm e2e
+  1 failed: home-reco.spec.ts 「룩이 있으면 시트를 올렸을 때만 「+ 코디하기」 가 보인다」(시트를 내린 뒤에도 단추 1개)
+  121 passed (8.5m)
+$ pnpm e2e home-reco.spec.ts --repeat-each 3
+  13 passed (37.9s)
+$ pnpm e2e
+  122 passed (8.4m)
+```
+
+`home-reco.spec.ts` 는 이 PR 이 건드리지 않은 시험이다. 따로 세 번과 전체 재실행에서 모두 통과해, 전체 실행 부하에서 휠 스크롤이 늦게 닿은 흔들림으로 봤다.
