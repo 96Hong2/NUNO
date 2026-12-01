@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { exposeBuiltInGarmentFiller } from "../src/composition/lookbook";
 import { loadProfile } from "../src/composition/profile";
 import { exposeTestPaymentDelay, reconcileOnLaunch } from "../src/composition/purchase";
+import { recordAppOpened } from "../src/composition/usage";
 import { removeLeftoverOriginals } from "../src/composition/wardrobe";
 import { AppToastProvider } from "../src/ui/app-toast";
 import { GenerationWatcher } from "../src/ui/generation-watcher";
@@ -41,6 +42,8 @@ export default function RootLayout() {
   useEffect(() => void removeLeftoverOriginals(), []);
   // 앱을 켤 때 7일 안에 결제 창을 열었으면 구매 대조를 한 번 부른다. 웹훅이 빠진 결제를 받는다.
   useEffect(() => void reconcileOnLaunch().catch(() => undefined), []);
+  // 앱 열기 사용 이벤트. 한국 날짜로 하루에 한 번만 적고, 세션이 있으면 쌓인 이벤트를 함께 올린다.
+  useEffect(() => recordAppOpened(), []);
   return (
     <>
       <StatusBar style="dark" />

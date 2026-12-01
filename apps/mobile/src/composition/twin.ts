@@ -7,6 +7,7 @@ import {
   type PresetTwinKey,
 } from "@nuno/twin";
 import { getDeviceDb } from "./device-db";
+import { recordUsage } from "./usage";
 
 const twinListeners = new Set<() => void>();
 
@@ -25,6 +26,7 @@ export async function pickTwin(key: PresetTwinKey): Promise<void> {
   const { db } = await getDeviceDb();
   await chooseTwin(db, key);
   twinChanged();
+  recordUsage({ name: "twin_chosen", props: { preset: key } });
 }
 
 /**
