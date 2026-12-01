@@ -8,7 +8,8 @@ import {
 
 /**
  * 막대 값 표를 만드는 옮기기 단계. 저장할 때마다 그 프리셋의 새 판을 한 줄 더하고 덮어쓰지 않는다.
- * 1차 출시는 사용자 트윈이 하나라 프리셋 키를 트윈 키로 쓴다. 판 번호는 앱 composition 의 판 순서가 붙인다.
+ * 1차 출시는 사용자 트윈이 하나라 프리셋 키를 트윈 키로 쓴다.
+ * 옮기기 단계의 판 번호(Migration.version)는 apps/mobile/src/composition/migrations.ts 의 순서가 붙인다.
  */
 export const createTwinParamsTable: Omit<Migration, "version"> = {
   name: "create-twin-params",
