@@ -76,6 +76,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   - worker 는 그 판 사진을 읽어 공급사에 넘긴다. 행이나 파일이 없거나 사용자 판의 해시가 다르면 공급사를 부르지 않고 `input_invalid`.
   - 프리셋 기본 사진이 없으면 판 1 작업이 모두 `input_invalid` 다. worker 를 돌리는 DB 시험은 결과 폴더에 `seedPresetTwins` 를 먼저 넣는다.
     `scripts/e2e-api.mjs` 는 띄우기 전에 넣는다.
+- 「결과가 이상해요」 의견은 판 0023 `result_feedback` 이다. `nuno_submit_result_feedback` 로만 쓰고 결과를 숨기지 않는다.
 - 숨긴 결과(`generation_results.hidden_at`)는 룩북, 룩 상세, 작업 조회, 알림 목록에서 빠지고 저장과 복사가 404 다.
   결과를 읽는 조회를 더할 때는 같은 조건을 건다. 신고 대상으로는 숨긴 결과도 있는 것으로 본다.
 - 실제 공급사 어댑터는 트윈 기준 사진과 앱의 옷 사진 올리기가 갖춰지기 전에는 worker 에 꽂지 않는다.
@@ -87,6 +88,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   웹 신고 사유별 기록(`share/web-report.db.test.ts`)은 2032년 1월이다.
   출시 전 공격 시험의 노출 옷 출력 검사(`generation/output-check.db.test.ts`)는 2033년 1월이다.
   T10 배정: 트윈 기준 사진(`generation/twin-reference.db.test.ts`)은 2034년이다.
+  T11 배정: 「결과가 이상해요」 의견(`generation/result-feedback.db.test.ts`)은 2035년이다.
   사용 이벤트(`usage/events.db.test.ts`)는 2019 다. 확정 단계를 부르므로 다른 시험의 삭제 대기 사용자보다 이른 해를 쓴다.
   확정 단계는 기한이 지난 모든 삭제 대기 사용자를 훑는다. 계정 삭제 시험은 사용자별로 단언하고, 덤프 복원본(test-b)에 남은 앞선 기록은 빼고 센다.
 

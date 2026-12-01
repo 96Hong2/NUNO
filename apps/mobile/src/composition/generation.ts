@@ -22,6 +22,7 @@ import {
   type GenerationManifest,
   type ManifestGarment,
   type PaymentKind,
+  type ResultFeedbackReason,
   type SubmitNext,
   type TwinReferenceCall,
   type TwinReferenceLatest,
@@ -377,6 +378,22 @@ export async function leaveJob(jobId: string): Promise<void> {
   const { db } = await getDeviceDb();
   await markGenerationLeft(db, jobId);
   for (const listener of finishedListeners) listener();
+}
+
+/** 결과 화면 「결과가 이상해요」 시트의 「보내기」. 서버가 받으면 true 다 */
+export async function sendResultFeedback(
+  resultId: string,
+  reason: ResultFeedbackReason,
+): Promise<boolean> {
+  const token = await sessionToken();
+  if (!token) return false;
+  const result = await apiRequest(`/v1/results/${encodeURIComponent(resultId)}/feedback`, {
+    method: "POST",
+    token,
+    body: { reason },
+  });
+  if (!result.ok && result.status === 401) await forgetSession();
+  return result.ok;
 }
 
 /**

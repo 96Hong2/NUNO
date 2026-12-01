@@ -3,7 +3,11 @@ import {
   isFinishedStatus,
   lookFailureCopy,
   makingCopy,
+  RESULT_FEEDBACK_BUTTON,
+  RESULT_FEEDBACK_FAILED,
+  RESULT_FEEDBACK_SENT,
   type ManifestGarment,
+  type ResultFeedbackReason,
 } from "@nuno/generation";
 import {
   sameOutfit,
@@ -25,6 +29,7 @@ import {
   loadJob,
   loadJobItems,
   markJobSeen,
+  sendResultFeedback,
   type JobView,
 } from "../../src/composition/generation";
 import { changeOutfit, loadCoordi } from "../../src/composition/outfit";
@@ -37,6 +42,7 @@ import { CoordiStage, STAGE_PINK } from "../../src/ui/coordi-stage";
 import { LeaveResultSheet } from "../../src/ui/generate-sheets";
 import { CloseIcon } from "../../src/ui/line-icon";
 import { ReportSheet } from "../../src/ui/report-sheet";
+import { ResultFeedbackSheet } from "../../src/ui/result-feedback-sheet";
 import { ShareLinkButton } from "../../src/ui/share-link-button";
 
 const INK = "#151314";
@@ -82,6 +88,9 @@ export default function GenerateJobScreen() {
   const [reportOpen, setReportOpen] = useState(false);
   const [reportDraft, setReportDraft] = useState<ReportDraft>(EMPTY_REPORT_DRAFT);
   const [reporting, setReporting] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackReason, setFeedbackReason] = useState<ResultFeedbackReason | null>(null);
+  const [feedbackSending, setFeedbackSending] = useState(false);
   const pendingLeave = useRef<(() => void) | null>(null);
   const saved = saveState === "saved";
 
@@ -216,6 +225,23 @@ export default function GenerateJobScreen() {
     }
   };
 
+  const openFeedback = () => {
+    setFeedbackReason(null);
+    setFeedbackOpen(true);
+  };
+
+  // 「보내기」: 보냈으면 시트를 닫고 알린다. 보내지 못하면 시트를 둔 채 알린다.
+  const sendFeedback = async () => {
+    if (feedbackSending || !feedbackReason || !job?.resultId) return;
+    setFeedbackSending(true);
+    const sent = await sendResultFeedback(job.resultId, feedbackReason);
+    setFeedbackSending(false);
+    if (sent) setFeedbackOpen(false);
+    toast.show(sent ? RESULT_FEEDBACK_SENT : RESULT_FEEDBACK_FAILED, undefined, {
+      bottom: TOAST_OVER_PHOTO,
+    });
+  };
+
   const preview = twinKey ? (
     <CoordiStage thumbnail twinKey={twinKey as PresetTwinKey} outfit={pieces} catalog={catalog} />
   ) : null;
@@ -345,6 +371,11 @@ export default function GenerateJobScreen() {
             <Text style={styles.safetyLabel}>안전 확인 완료</Text>
           </View>
         </View>
+        {job.resultId ? (
+          <Pressable role="button" onPress={openFeedback} style={styles.feedbackButton}>
+            <Text style={styles.feedbackLabel}>{RESULT_FEEDBACK_BUTTON}</Text>
+          </Pressable>
+        ) : null}
         {items.length > 0 ? (
           <View aria-label="입은 옷" style={styles.worn}>
             <Text role="heading" aria-level={2} style={styles.wornTitle}>
@@ -402,6 +433,14 @@ export default function GenerateJobScreen() {
         onChange={setReportDraft}
         onSend={() => void sendReport()}
         onClose={() => setReportOpen(false)}
+      />
+      <ResultFeedbackSheet
+        visible={feedbackOpen}
+        reason={feedbackReason}
+        busy={feedbackSending}
+        onChange={setFeedbackReason}
+        onSend={() => void sendFeedback()}
+        onClose={() => setFeedbackOpen(false)}
       />
     </View>
   );
@@ -559,7 +598,15 @@ const styles = StyleSheet.create({
     backgroundColor: SURFACE,
   },
   safetyLabel: { fontSize: 12, fontWeight: "600", color: INK },
-  worn: { marginTop: 20 },
+  // 안전 줄 아래 밑줄 글자 버튼. 누르는 높이 44
+  feedbackButton: { alignSelf: "flex-start", height: 44, justifyContent: "center" },
+  feedbackLabel: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: SUB,
+    textDecorationLine: "underline",
+  },
+  worn: { marginTop: 8 },
   wornTitle: { fontSize: 16, fontWeight: "600", color: INK, marginBottom: 4 },
   wornRow: { flexDirection: "row", alignItems: "center", gap: 12, height: 64 },
   wornDivider: { borderTopWidth: 1, borderTopColor: LINE },
