@@ -1,5 +1,5 @@
 import { SAVED_SLOTS, type Outfit, type SavedOutfit } from "@nuno/outfit";
-import type { PresetTwinKey } from "@nuno/twin";
+import { PRESET_TWINS, type PresetTwinKey } from "@nuno/twin";
 import { useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { lookPhotoOf, type CatalogItem } from "./coordi-catalog";
@@ -168,15 +168,35 @@ export function SavedFullSheet({ visible, saved, catalog, onClose, onOverwrite }
 
 interface MenuSheetProps {
   saved: SavedOutfit | null;
+  /** 지금 무대 트윈. 「다른 트윈에 입히기」 목록에서 뺀다 */
+  currentTwin: PresetTwinKey;
   onClose: () => void;
   onRename: (title: string) => void;
+  onWearOnTwin: (twinKey: PresetTwinKey) => void;
+  onGenerate: () => void;
   onDelete: () => void;
 }
 
-/** 내 코디 칸의 「…」: 이름 바꾸기와 지우기 */
-export function SavedMenuSheet({ saved, onClose, onRename, onDelete }: MenuSheetProps) {
+/**
+ * 「내 코디」 칸 메뉴 버튼이 여는 「코디 메뉴」. 제목은 그 코디 이름이다.
+ * 「다른 트윈에 입히기」 를 누르면 지금 트윈을 뺀 프리셋 얼굴이 펼쳐진다.
+ */
+export function SavedMenuSheet({
+  saved,
+  currentTwin,
+  onClose,
+  onRename,
+  onWearOnTwin,
+  onGenerate,
+  onDelete,
+}: MenuSheetProps) {
   const [title, setTitle] = useState("");
-  useEffect(() => setTitle(saved?.title ?? ""), [saved]);
+  const [picking, setPicking] = useState(false);
+  useEffect(() => {
+    setTitle(saved?.title ?? "");
+    setPicking(false);
+  }, [saved]);
+  const others = PRESET_TWINS.filter((twin) => twin.key !== currentTwin);
   return (
     <OverlaySheet visible={saved !== null} title={saved?.title ?? ""} onClose={onClose}>
       <View style={styles.renameRow}>
@@ -195,12 +215,46 @@ export function SavedMenuSheet({ saved, onClose, onRename, onDelete }: MenuSheet
           <Text style={styles.primaryLabel}>이름 바꾸기</Text>
         </Pressable>
       </View>
-      <Pressable role="button" onPress={onDelete} style={styles.deleteButton}>
-        <Text style={styles.deleteLabel}>삭제</Text>
-      </Pressable>
+      <View>
+        <Pressable
+          role="button"
+          aria-expanded={picking}
+          onPress={() => setPicking((value) => !value)}
+          style={styles.menuRow}
+        >
+          <Text style={styles.menuRowLabel}>다른 트윈에 입히기</Text>
+        </Pressable>
+        {picking ? (
+          <View role="group" aria-label="입힐 트윈" style={styles.twinRow}>
+            {others.map((twin) => (
+              <Pressable
+                key={twin.key}
+                role="button"
+                aria-label={twin.name}
+                onPress={() => onWearOnTwin(twin.key)}
+                style={styles.twinItem}
+              >
+                <View style={styles.twinFace}>
+                  <Image source={TWIN_ASSETS[twin.key].base} style={styles.twinFaceImage} />
+                </View>
+                <Text style={styles.twinName}>{twin.name}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        <Pressable role="button" onPress={onGenerate} style={styles.menuRow}>
+          <Text style={styles.menuRowLabel}>이대로 입히기</Text>
+          <Text style={styles.menuRowSub}>완성 룩 만들기</Text>
+        </Pressable>
+        <Pressable role="button" onPress={onDelete} style={styles.menuRow}>
+          <Text style={styles.menuRowLabel}>삭제</Text>
+        </Pressable>
+      </View>
     </OverlaySheet>
   );
 }
+
+const TWIN_FACE = 52;
 
 const styles = StyleSheet.create({
   fill: { width: "100%", height: "100%" },
@@ -277,6 +331,30 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: "#151314",
   },
-  deleteButton: { alignItems: "center", paddingVertical: 12 },
-  deleteLabel: { fontSize: 15, color: CHERRY, fontWeight: "600" },
+  // 와이어프레임 v31 「코디 메뉴」: 높이 52 의 왼쪽 정렬 줄. 부제는 오른쪽 끝에 둔다.
+  menuRow: {
+    height: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  menuRowLabel: { fontSize: 15, color: "#151314" },
+  menuRowSub: { fontSize: 12, color: "#5F5C56" },
+  twinRow: { flexDirection: "row", justifyContent: "space-between", paddingBottom: 8 },
+  twinItem: { alignItems: "center", gap: 4 },
+  twinFace: {
+    width: TWIN_FACE,
+    height: TWIN_FACE,
+    overflow: "hidden",
+    borderRadius: TWIN_FACE / 2,
+    backgroundColor: "#EFEDEA",
+  },
+  // 기본 사진의 얼굴이 원 가운데 오도록 크게 키워 위쪽을 보인다.
+  twinFaceImage: {
+    width: TWIN_FACE * 3.2,
+    height: TWIN_FACE * 4.3,
+    marginLeft: -TWIN_FACE * 1.1,
+    marginTop: -TWIN_FACE * 0.25,
+  },
+  twinName: { fontSize: 12, color: "#151314" },
 });

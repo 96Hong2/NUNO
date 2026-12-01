@@ -51,6 +51,8 @@ interface GenerateFlow {
   compactButton: ReactNode;
   /** 화면 맨 위에 덮는 가입 시트와 「완성 룩 만들기」 시트 */
   sheets: ReactNode;
+  /** 무대 단추를 누른 것과 같다. 「코디 메뉴」 의 「이대로 입히기」 가 쓴다. 단추가 없으면 아무 일도 하지 않는다 */
+  start: () => void;
 }
 
 /** 무대 단추가 가리키는 것: 만들기, 만드는 중인 작업, 다 됐는데 저장하지 않은 결과 */
@@ -279,7 +281,13 @@ export function useGenerateFlow(
     </>
   );
 
-  return { button: render(false), compactButton: render(true), sheets };
+  const start = () => {
+    if (!visible) return;
+    if (stage.kind === "make") press();
+    else openJob(stage.jobId);
+  };
+
+  return { button: render(false), compactButton: render(true), sheets, start };
 }
 
 /** 무대 단추 한 자리. 만들기(체리), 만드는 중(흰 바탕과 원 진행 표시), 다 된 결과(잉크) 가운데 하나를 그린다 */
