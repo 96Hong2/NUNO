@@ -22,6 +22,7 @@ import {
   type GenerationManifest,
   type ManifestGarment,
   type PaymentKind,
+  type ResultFeedbackReason,
   type SubmitNext,
   type TwinReferenceCall,
   type TwinReferenceLatest,
@@ -377,6 +378,27 @@ export async function leaveJob(jobId: string): Promise<void> {
   const { db } = await getDeviceDb();
   await markGenerationLeft(db, jobId);
   for (const listener of finishedListeners) listener();
+}
+
+/**
+ * 결과 화면 「결과가 이상해요」 시트의 「보내기」.
+ * 결과가 숨겨졌거나 지워졌으면 서버는 404 다. 다시 보내도 같으므로 not_found 로 따로 돌려준다.
+ */
+export async function sendResultFeedback(
+  resultId: string,
+  reason: ResultFeedbackReason,
+): Promise<"sent" | "not_found" | "failed"> {
+  const token = await sessionToken();
+  if (!token) return "failed";
+  const result = await apiRequest(`/v1/results/${encodeURIComponent(resultId)}/feedback`, {
+    method: "POST",
+    token,
+    body: { reason },
+  });
+  if (result.ok) return "sent";
+  if (result.status === 401) await forgetSession();
+  if (result.status === 404) return "not_found";
+  return "failed";
 }
 
 /**

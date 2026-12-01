@@ -1,0 +1,138 @@
+import { execFileSync } from "node:child_process";
+import { expect, test, type Page } from "@playwright/test";
+import { API_URL, makeResult, signInWithGold } from "./server-looks";
+
+// 완성 룩 결과 화면의 「결과가 이상해요」 시트: 사유를 골라야 보낼 수 있고, 보내면 의견 줄이 하나 남으며 결과는 숨기지 않는다.
+// 시트를 연 사이 결과가 지워지면 재시도 문구를 반복하지 않고 찾지 못한 화면으로 바뀐다.
+test.use({ viewport: { width: 390, height: 844 } });
+
+const EVIDENCE = "docs/plans/evidence/T11";
+const COAT = { key: "w21", name: "그레이 더블 울 하프코트", category: "outer" };
+
+function sql(query: string): string {
+  return execFileSync(
+    "docker",
+    [
+      "compose",
+      "exec",
+      "-T",
+      "postgres",
+      "psql",
+      "-U",
+      "postgres",
+      "-d",
+      "nuno_e2e",
+      "-t",
+      "-A",
+      "-c",
+      query,
+    ],
+    { encoding: "utf8" },
+  ).trim();
+}
+
+const toast = (page: Page) => page.getByRole("alert");
+// 웹에서는 사진 틀과 그 안 img 가 같은 이름이라 첫째 것만 본다.
+const resultPhoto = (page: Page) => page.getByRole("img", { name: "완성 룩 사진" }).first();
+const feedbackSheet = (page: Page) => page.getByRole("dialog", { name: "어떤 점이 이상한가요?" });
+
+test("D1: 완성 룩 결과의 「결과가 이상해요」 로 시트를 열면 사유를 고르기 전에는 「보내기」 가 눌리지 않고, 보내면 시트가 닫히며 「의견을 보냈어요」 가 뜨고 의견 줄이 하나 남는다", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const token = await signInWithGold(page, 4);
+  const jobId = await makeResult(page, token, COAT);
+  await page.goto(`/generate/${jobId}`);
+  await expect(resultPhoto(page)).toBeVisible();
+  await expect(page.getByText("안전 확인 완료")).toBeVisible();
+
+  // 버튼은 「안전 확인 완료」 배지 아래에 있다.
+  const button = page.getByRole("button", { name: "결과가 이상해요" });
+  const pillBox = await page.getByText("안전 확인 완료").boundingBox();
+  const buttonBox = await button.boundingBox();
+  expect(pillBox && buttonBox && buttonBox.y >= pillBox.y + pillBox.height).toBe(true);
+  await page.screenshot({ path: `${EVIDENCE}/d1-result-button.png` });
+
+  await button.click();
+  const sheet = feedbackSheet(page);
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("radio")).toHaveCount(3);
+  for (const label of ["옷이 다르게 입혀졌어요", "몸이나 얼굴이 이상해요", "그 밖의 문제"]) {
+    await expect(sheet.getByRole("radio", { name: label })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+  }
+  const send = sheet.getByRole("button", { name: "보내기" });
+  await expect(send).toBeDisabled();
+  await page.screenshot({ path: `${EVIDENCE}/d1-sheet-before-choice.png` });
+
+  await sheet.getByRole("radio", { name: "몸이나 얼굴이 이상해요" }).click();
+  await expect(sheet.getByRole("radio", { name: "몸이나 얼굴이 이상해요" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(send).toBeEnabled();
+  await page.screenshot({ path: `${EVIDENCE}/d1-sheet-chosen.png` });
+
+  await send.click();
+  await expect(toast(page)).toHaveText("의견을 보냈어요");
+  await expect(sheet).toHaveCount(0);
+  await page.screenshot({ path: `${EVIDENCE}/d1-sent-toast.png` });
+
+  const view = await page.request.get(`${API_URL}/v1/generation-jobs/${jobId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const { resultId } = (await view.json()) as { resultId: string };
+  expect(
+    sql(
+      `SELECT count(*) || ' ' || min(reason) FROM result_feedback WHERE result_id = '${resultId}'`,
+    ),
+  ).toBe("1 body_face");
+  // 의견은 결과를 숨기지 않는다.
+  await expect(resultPhoto(page)).toBeVisible();
+});
+
+for (const gone of [
+  {
+    slug: "deleted",
+    name: "보관 기간이 끝나 지워지면",
+    update: "storage_state = 'deleted', deleted_at = now()",
+  },
+  {
+    slug: "hidden",
+    name: "신고로 숨겨지면",
+    update: "hidden_at = now(), hidden_reason = 'report'",
+  },
+]) {
+  test(`시트를 연 사이 결과가 ${gone.name} 「보내기」 를 눌렀을 때 시트가 닫히고 찾지 못한 화면으로 바뀐다`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const token = await signInWithGold(page, 4);
+    const jobId = await makeResult(page, token, COAT);
+    await page.goto(`/generate/${jobId}`);
+    await expect(resultPhoto(page)).toBeVisible();
+
+    await page.getByRole("button", { name: "결과가 이상해요" }).click();
+    const sheet = feedbackSheet(page);
+    await sheet.getByRole("radio", { name: "그 밖의 문제" }).click();
+
+    const view = await page.request.get(`${API_URL}/v1/generation-jobs/${jobId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const { resultId } = (await view.json()) as { resultId: string };
+    sql(`UPDATE generation_results SET ${gone.update} WHERE id = '${resultId}'`);
+
+    await sheet.getByRole("button", { name: "보내기" }).click();
+    await expect(page.getByText("이 완성 룩을 찾지 못했어요")).toBeVisible();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByText("의견을 보내지 못했어요. 잠시 후 다시 시도해 주세요")).toHaveCount(
+      0,
+    );
+    await page.screenshot({
+      path: `${EVIDENCE}/result-gone-${gone.slug}.png`,
+    });
+    expect(sql(`SELECT count(*) FROM result_feedback WHERE result_id = '${resultId}'`)).toBe("0");
+  });
+}

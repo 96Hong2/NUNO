@@ -6,6 +6,7 @@ import { accountRoutes, devAccountRoutes } from "./account/routes.ts";
 import { schemaVersion } from "./db/migrate.ts";
 import type { SqlClient } from "./db/sql-client.ts";
 import { fileRoutes, type FileRoutesDeps } from "./generation/file-routes.ts";
+import { resultFeedbackRoutes } from "./generation/feedback-routes.ts";
 import type { ImageCheck, ResultStore } from "./generation/ports.ts";
 import { notificationRoutes } from "./generation/notification-routes.ts";
 import { devGenerationRoutes, generationRoutes } from "./generation/routes.ts";
@@ -125,6 +126,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
   app.route("/", notificationRoutes({ db, now }));
   app.route("/", blockRoutes({ db, now }));
   app.route("/", reportRoutes({ db, now, alerts: alerts ?? NO_ALERTS }));
+  app.route("/", resultFeedbackRoutes({ db, now }));
   app.route("/", purchaseRoutes({ db, now, source: purchases, webhook }));
   app.route("/", usageRoutes({ db, now }));
   if (results) {

@@ -1,0 +1,6 @@
+ Test Files  27 passed (27)
+      Tests  264 passed (264)
+ Test Files  27 passed (27)
+      Tests  264 passed (264)
+출시 DB 꼴 확인: 역할과 판만 적용한 새 DB, dev-grants 없이
+출시 DB 꼴 nuno_release_check: nuno_api 로 기능 스위치 5줄을 읽음
