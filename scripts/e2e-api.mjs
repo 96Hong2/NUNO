@@ -188,7 +188,8 @@ function startServers({ label, databaseUrl, port, origins, resultDir }) {
     NUNO_DEV_ROUTES: "1",
     NUNO_WEB_ORIGINS: origins,
     PORT: String(port),
-    NUNO_PUBLIC_API_URL: `http://localhost:${port}`,
+    // 아이폰 시험 빌드가 붙을 때는 Mac 주소(http://<이름>.local:8787)를 넣어 그림 주소가 기기에서 열리게 한다
+    NUNO_PUBLIC_API_URL: process.env.NUNO_PUBLIC_API_URL ?? `http://localhost:${port}`,
     NUNO_RESULT_DIR: resultDir,
     NUNO_FILE_URL_SECRET: FILE_URL_SECRET,
     NUNO_FAKE_RESULT_IMAGE: FAKE_RESULT_IMAGE,
