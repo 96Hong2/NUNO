@@ -7,8 +7,8 @@ import {
   type PresetTwinKey,
   type TwinParams,
 } from "@nuno/twin";
-import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
+import { useCallback, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadCurrentTwin, loadTwinParams, saveTwinLook } from "../../src/composition/twin";
@@ -66,19 +66,31 @@ export default function TwinEditScreen() {
   const [leaving, setLeaving] = useState(false);
   const pendingLeave = useRef<(() => void) | null>(null);
 
-  useEffect(() => {
-    let live = true;
-    void (async () => {
-      const twinKey = await loadCurrentTwin();
-      const saved = await loadTwinParams(twinKey);
-      if (!live) return;
-      setLoaded({ twinKey, saved });
-      setDraft(saved);
-    })();
-    return () => {
-      live = false;
-    };
-  }, []);
+  // 화면에 돌아올 때마다 저장한 값을 다시 읽는다. 「체형」 탭이 연 체형 편집에서 저장한 체형 칸을
+  // 그림, 「되돌리기」 목록에 반영하고, 아직 저장하지 않은 얼굴 막대 값은 그대로 둔다.
+  const opened = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      void (async () => {
+        const twinKey = await loadCurrentTwin();
+        const saved = await loadTwinParams(twinKey);
+        if (!live) return;
+        const keepFace = (item: TwinParams): TwinParams => ({
+          ...saved,
+          faceWidth: item.faceWidth,
+          eyeSize: item.eyeSize,
+        });
+        setLoaded({ twinKey, saved });
+        setDraft((current) => (opened.current ? keepFace(current) : saved));
+        setHistory((items) => items.map(keepFace));
+        opened.current = true;
+      })();
+      return () => {
+        live = false;
+      };
+    }, []),
+  );
 
   const dirty = loaded !== null && !sameTwinParams(loaded.saved, draft);
   const allowLeave = usePreventRemove(dirty && !leaving, ({ repeat }) => {
@@ -128,7 +140,7 @@ export default function TwinEditScreen() {
     }
     setSaving(true);
     try {
-      await saveTwinLook(loaded.twinKey, draft);
+      await saveTwinLook(loaded.twinKey, { faceWidth: draft.faceWidth, eyeSize: draft.eyeSize });
       setLoaded({ ...loaded, saved: draft });
       setHistory([]);
       toast.show("트윈을 저장했어요", undefined, { bottom: TOAST_BOTTOM });

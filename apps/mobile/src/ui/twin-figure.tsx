@@ -14,7 +14,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { STAGE_PINK } from "./coordi-stage";
+import { STAGE_PINK } from "./stage-config";
 import { TWIN_ASSETS } from "./twin-assets";
 import { twinFrame } from "./twin-figure-frame";
 import { TwinFigureHost } from "./twin-figure-host";
