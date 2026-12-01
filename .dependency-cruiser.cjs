@@ -26,6 +26,9 @@ const FEATURE_SDKS = [
   "expo-apple-authentication",
   "react-native-purchases",
   "@supabase/[^/]+",
+  // 공유 사본의 「AI 생성」 그림 처리(apps/api/src/adapters/jpeg-ai-label.ts)
+  "jpeg-js",
+  "pngjs",
 ].join("|");
 
 /** @type {import('dependency-cruiser').IConfiguration} */

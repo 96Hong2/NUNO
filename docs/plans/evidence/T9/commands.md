@@ -72,6 +72,69 @@ pnpm exec vitest run -c vitest.db.config.ts --reporter=verbose apps/api/src/shar
 - 「신고가 결과를 숨기는 중에 만든 링크는…」 과 「링크를 만드는 중에 들어온 바로 숨기는 신고는…」 두 시험이 실패했다(2 failed, 202 passed).
 - 잠금을 되돌린 뒤 test-a, test-b 모두 204건 통과했다.
 
+## PR B: 공유 링크 로그인 주소와 사본 만들기 (2026-12-01, 브랜치 app/t9-share-api)
+
+포트 환경: `COMPOSE_PROJECT_NAME=nuno-t9b NUNO_DB_PORT=56191 NUNO_TEST_DB_PORT=56192 NUNO_TEST_RESTORE_PORT=56193 NUNO_E2E_API_PORT=8993 NUNO_E2E_PORT=8693`
+
+1. `pnpm verify:fast`: 타입 검사 14개, 린트, 경계 검사(532모듈), 패키지 모양, 단위 시험 43파일 235건, 룰 색인 모두 통과.
+2. `pnpm test:db`: test-a(판 0 → 18 을 옮긴 DB) 21파일 214건 통과. test-b(덤프 복원본, 판 18) 21파일 214건 통과.
+3. `pnpm e2e`: 85건 통과(6.2분). 가짜 공급사 결과가 하린 트윈 JPEG 로 바뀌었고 공유 스위치 둘이 켜진 채 돈다.
+4. 판정 기록용: `pnpm db:local` 로 판 18 까지 옮긴 로컬 DB(56191, `nuno`)에 새 시험 파일만 verbose 로 돌렸다.
+
+```
+TEST_DATABASE_API_URL=postgres://nuno_api:…@localhost:56191/nuno \
+TEST_DATABASE_ADMIN_URL=postgres://postgres:…@localhost:56191/nuno \
+pnpm exec vitest run -c vitest.db.config.ts --reporter=verbose apps/api/src/share/share-api.db.test.ts
+```
+
+```
+ ✓ 공유 링크 만들기 주소 > D25: 본문에 다른 사진, 다른 주소, 남의 결과 ID 를 넣어도 사본은 그 룩 원본에 「AI 생성」 을 얹은 것이다
+ ✓ 공유 링크 만들기 주소 > D25: 실제 어댑터로 만든 사본은 원본과 같은 크기의 JPEG 이고 바이트가 원본과 다르다
+ ✓ 공유 링크 만들기 주소 > D26: 「공유 링크 만들기」 스위치를 끄면 503 switch_off 이고 링크 행과 사본이 생기지 않는다
+ ✓ 공유 링크 만들기 주소 > 같은 요청 ID 로 다시 부르면 처음 링크를 200 으로 주고 사본을 다시 만들지 않는다
+ ✓ 공유 링크 만들기 주소 > 원본이 JPEG 가 아니면 422 unsupported_image 이고 링크 행을 지운다
+ ✓ 공유 링크 만들기 주소 > 사본 쓰기가 실패하면 500 이고 링크 행을 지워, 그 토큰이 남지 않는다
+ ✓ 공유 링크 만들기 주소 > 남의 룩, 꼴이 틀린 룩 ID 는 404, 본문 칸이 틀리면 400, 로그인이 없으면 401 이다
+ ✓ 내 공유 링크와 공유 중지 주소 > 목록은 최근 링크가 위이고, 중지하면 revokedAt 이 붙고, 남의 링크는 중지하지 못한다
+ ✓ 룩을 지울 때 공유 사본 > 룩 행을 지워 링크 행이 CASCADE 로 사라져도, 사본 지우기 단계가 사본 파일을 지운다
+ ✓ 룩을 지울 때 공유 사본 > nuno_api 는 지울 사본 키 표를 직접 읽거나 고치지 못한다
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+```
+
+### D25 판정
+
+- 만들기 요청 본문에 그 룩 ID 와 함께 다른 사진 바이트(`image`, `imageBase64`), 다른 사용자 결과의 주소(`imageUrl`), 다른 사용자의 결과 ID(`resultId`), 다른 사본 키(`copyKey`)를 넣었다.
+- 가짜 어댑터가 받은 입력은 그 룩 원본 바이트 하나였다. 사본 바이트는 「표시 글자 + 원본」 과 같았다.
+- 넣은 사진 바이트는 결과 폴더의 어떤 파일에도 없었고, 다른 사용자 이름으로 링크가 생기지 않았다.
+- 실제 어댑터(`jpeg-ai-label.ts`)로 만든 사본은 JPEG 머리 바이트이고 원본과 바이트가 달랐다.
+- 실제 어댑터로 하린 트윈 사진에 표시를 얹은 사본: `b-share-copy-harin.jpg`(왼쪽 위 「AI 생성」).
+- 어댑터 시험 `jpeg-ai-label.test.ts` 네 건: 트윈 사진(900x1205)은 같은 크기 사본에 왼쪽 위 표시 자리만 평균 차이 20 넘게 바뀌고 오른쪽 아래는 5 미만이다. 1x1 흰 JPEG 는 1x1 사본이다. 60x40 원본은 표시를 폭 15화소로 줄여 얹는다. WebP, PNG, 깨진 JPEG, 빈 바이트는 `unsupported_image` 다.
+
+### D26 의 API 몫 판정
+
+- 관리 계정으로 `create_share_link` 를 끄고 유효한 본문으로 `POST /v1/share-links` 를 불렀다. 응답은 503 `{"error":"switch_off"}` 였다.
+- 그 사용자의 `share_links` 행은 0이고, 어댑터는 불리지 않았고, `u/<사용자 ID>/share/` 폴더가 생기지 않았다. 시험은 finally 에서 스위치를 다시 켠다.
+
+### 경계 검사를 일부러 깨뜨려 본 확인
+
+- `apps/api/src/share/worker.ts` 첫 줄에 `import "jpeg-js";` 를 넣고 `pnpm verify:fast` 를 돌렸다. 타입 검사와 린트 뒤 경계 검사가 실패했다(종료 코드 1).
+
+```
+  error sdk-only-in-adapters: apps/api/src/share/worker.ts → node_modules/jpeg-js/index.js
+    바깥 SDK 는 apps/<앱>/src/adapters/ 에서만 import 한다. 어댑터는 composition 에서 연다. 화면은
+    composition 의 함수를 불러 쓰고 어댑터를 직접 import 하지 않는다.
+
+x 1 dependency violations (1 errors, 0 warnings). 532 modules, 1572 dependencies cruised.
+```
+
+- 그 줄을 지운 뒤 `pnpm verify:fast` 가 다시 통과했다(경계 검사 위반 0).
+
+### 룩을 지울 때 사본
+
+- API 역할(`nuno_api`)로 `DELETE FROM looks` 를 하면 그 룩의 `share_links` 행이 CASCADE 로 사라진다. 판 18 트리거가 사본 키를 `share_copy_trash` 에 남겼다.
+- worker 단계 `sweepShareCopyTrash` 를 돌린 뒤 사본 파일과 그 줄이 모두 없었다.
+
 ## PR G: Skia 트윈 그림, 「트윈」 칸, 「트윈 꾸미기」 (2026-12-01, 브랜치 app/t9-twin-edit)
 
 포트 환경: `COMPOSE_PROJECT_NAME=nuno-t9g NUNO_DB_PORT=55991 NUNO_TEST_DB_PORT=55992 NUNO_TEST_RESTORE_PORT=55993 NUNO_E2E_API_PORT=8987 NUNO_E2E_PORT=8597`

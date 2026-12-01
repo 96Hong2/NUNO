@@ -99,7 +99,8 @@
 | 파일 또는 폴더 | 무엇을 | 왜 |
 | --- | --- | --- |
 | `apps/api/db/migrations/0017_share_links.sql` | `share_links` 표, 링크 함수, 차단 만들기, `reports.source`, 신고와 삭제 신청 함수 다시 정의 | 공유 링크와 다섯 닫힘 |
-| `apps/api/db/migrations/0018_release_grants.sql` | `nuno_api` 의 시험용 함수 셋 EXECUTE 와 시험용 표 둘 SELECT 를 거둠 | 출시용 DB 에 시험 장치를 두지 않음 |
+| `apps/api/db/migrations/0018_share_copy_trash.sql` | 지운 링크 행의 사본 키를 남기는 표와 트리거, 꺼내고 지우는 함수 | 룩을 지워도 사본이 남지 않게 |
+| `apps/api/db/migrations/0019_release_grants.sql` | `nuno_api` 의 시험용 함수 셋 EXECUTE 와 시험용 표 둘 SELECT 를 거둠 | 출시용 DB 에 시험 장치를 두지 않음 |
 | `apps/api/db/dev-grants.sql` (새) | 개발 DB 와 시험 DB 에만 돌리는 GRANT | 개발 서버는 시험 장치를 계속 씀 |
 | `apps/api/src/share/` (새) | `routes.ts` 로그인 주소, `public-routes.ts` 받는 화면 JSON, `page.ts` 서버 HTML 과 웹 신고 양식, `image-routes.ts` 그림 주소, `ports.ts` 「AI 생성」 넣기 포트, `worker.ts` 사본 지우기, `share.db.test.ts` | ADR 0002 서버 업무 코드 자리 |
 | `apps/api/src/adapters/jpeg-ai-label.ts` 와 `fake-ai-label.ts` (새), 어댑터 시험 | 원본 JPEG 왼쪽 위에 「AI 생성」 그림을 얹어 다시 묶음, 시험 짝 | 그림 라이브러리는 어댑터에 가둠 |
@@ -274,7 +275,7 @@
 48. **출시 설정은 새 환경 변수 `NUNO_RELEASE=1` 로 켠다.** 켜지면 API 는 `NUNO_DEV_ROUTES` 가 있을 때 시작하지 않고 오류를 남긴다. worker 는 실제 공급사 어댑터와 실제 출력 검사 어댑터가 없으면 시작하지 않는다. 지금은 실제 어댑터가 없으므로 출시 설정 worker 는 시작하지 않는 것이 맞는 동작이다.
     - 이 판정은 순수 함수 `releaseConfigErrors(env)`(`composition/release-config.ts`)로 뺀다. `main.ts` 와 worker 가 시작할 때 부르고, 오류가 있으면 끝난다.
     - vitest 단위 시험이 네 경우를 판정한다. 개발 주소 넷의 404 는 `createApp` 시험으로 본다. 실제 프로세스를 띄우는 확인은 `commands.md` 에 한 번만 기록한다.
-49. **시험용 함수 권한은 판 0018 에서 거두고 `db/dev-grants.sql` 로만 다시 준다.** `scripts/test-db.mjs` 는 test-a 에 dev-grants 를 돌린다. test-b 는 덤프 복원이라 권한이 함께 실린다. `scripts/e2e-api.mjs` 는 `--dev`, `e2e`, `--remote` 셋 모두 dev-grants 를 돌린다. RDS 는 개발 서버라 시험 장치를 계속 쓴다(로드맵 T9-5).
+49. **시험용 함수 권한은 판 0019 에서 거두고 `db/dev-grants.sql` 로만 다시 준다.** `scripts/test-db.mjs` 는 test-a 에 dev-grants 를 돌린다. test-b 는 덤프 복원이라 권한이 함께 실린다. `scripts/e2e-api.mjs` 는 `--dev`, `e2e`, `--remote` 셋 모두 dev-grants 를 돌린다. RDS 는 개발 서버라 시험 장치를 계속 쓴다(로드맵 T9-5).
 50. **출시 DB 꼴 권한 확인은 같은 시험 컨테이너의 새 DB 로 한다.** `test-db.mjs` 끝에 `nuno_release_check` DB 를 만들고 `setup.sql` 과 판만 적용한다. `nuno_api` 로 시험용 함수 셋을 부르면 42501, 시험용 표 둘을 읽으면 42501 인지 본다.
 51. **R2 어댑터는 버킷과 키가 생긴 뒤 별도 PR 로 만든다.** S3 호환 서명은 작은 `aws4fetch` 로 한다. 키가 없는 지금은 만들지 않는다.
 
@@ -304,7 +305,7 @@
 | --- | --- | --- | --- |
 | 시험 | T9-1 공유 웹 두 방식 2시간씩, `evidence/T9/share-web-trial.md`. 방식 2 브랜치는 머지하지 않음 | D20 의 방식 고르기 | 없음 |
 | A | 판 0017(`share_links`, 만들기, 중지, 목록, 열기 판정, 조회 수, `nuno_block`, `reports.source`, 신고와 삭제 신청 함수 다시 정의), `deletion.db.test.ts` 외래 키 목록, `share.db.test.ts` | D7, D8 의 DB 몫 | `shareLink`, `revokeReason` |
-| B | 로그인 주소(만들기, 목록, 중지), 사본 만들기 어댑터와 짝, `ai-label.png`, `FEATURE_SDKS`, 스위치 거절, `FAKE_RESULT_IMAGE` JPEG | D25, D26 의 API 몫 | 없음 |
+| B | 로그인 주소(만들기, 목록, 중지), 사본 만들기 어댑터와 짝, `ai-label.png`, `FEATURE_SDKS`, 스위치 거절, `FAKE_RESULT_IMAGE` JPEG | D25, D26 의 API 몫 | 「AI 생성」 표시(`AiLabeler`, `ai-label.png`), 공유 사본(`copy_r2_key`, `share_copy_trash`, `sweepShareCopyTrash`) |
 | C | 공개 주소(HTML `/l/:token`, 그림, JSON, 웹 신고 양식), 봇 거르기, 사본 지우기 예약 단계, 토큰 신고와 차단 주소 | D3, D5, D7, D8, D20 | 「이 링크는 볼 수 없어요」 |
 | D | `packages/share`, 기기 판 12, 「공유 링크 만들기」, 공유 전 안내, 「링크를 만들까요?」, 클립보드 어댑터, 진입점 둘, 스위치 | D1, D4, D26, D27 | 「공유 링크 만들기」, 「링크 만료일」, 「링크를 만들기 전에 꼭 알아 두세요」, 「링크를 만들까요?」 |
 | E | 「내 공유 링크」, 「공유 중지」, 앱 안 받는 화면 `l/[token]`, 신고와 차단 버튼 | D2, D3 카드, D6, D9 | 「내 공유 링크」, 「공유 종료」, 받는 화면 |
@@ -314,7 +315,7 @@
 | M | 「치수로 맞추기」 키 칸, `heightCm` 과 무대 배율. 밀리면 빼고 T9 를 닫음 | 없음(체형 편집 와이어프레임 구성) | 「치수로 맞추기」 |
 | I | 얼굴 원 `tabPress`, + 배지, 「피팅룸 + 메뉴」, 「코디 메뉴」 의 「다른 트윈에 입히기」 와 「이대로 입히기」 | D29, D30, D32 | 「피팅룸 + 메뉴」, 「코디 메뉴」, 「다른 트윈에 입히기」 |
 | J | 돋보기 버튼, 「검색」 화면, 세 컨텍스트 검색 함수, 「옷 상세」 의 「유사 상품 비교」 와 「유사 상품」 시트 | D28, D31 | 「검색」, 「유사 상품」, 「유사 상품 비교」 |
-| K | 판 0018, `dev-grants.sql`, `test-db.mjs` 출시 DB 꼴 확인, `releaseConfigErrors` 와 단위 시험, 개발 주소 넷 404 시험 | D21 앞 문장, D22, D24 의 지금 몫 | 없음 |
+| K | 판 0019, `dev-grants.sql`, `test-db.mjs` 출시 DB 꼴 확인, `releaseConfigErrors` 와 단위 시험, 개발 주소 넷 404 시험 | D21 앞 문장, D22, D24 의 지금 몫 | 없음 |
 | L | 공격 시험 명령(공유 종료 링크, 남의 얼굴 앱 흐름), 웹 전체 흐름 e2e `release-flow.spec.ts`(가짜 성공 한 번) | D18 의 웹 몫, D19 의 지금 몫 | 없음 |
 | R2 | R2 `ResultStore` 어댑터, 버킷 환경 변수. 버킷과 키를 받은 뒤 | D23 | 없음 |
 | iOS | 아이폰 프레임 측정, 새 아이폰 전체 흐름, 가짜 150초 지연 실측 | D17, D18 | 없음 |
@@ -385,7 +386,7 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 ## 위험과 되돌리는 법
 
 - 판 0017 은 `nuno_submit_report` 와 `nuno_request_account_deletion` 을 다시 정의한다. 잘못되면 다음 판에서 0016 시점 정의로 되돌린다. 머지한 판은 고치지 않는다.
-- 판 0018 이 RDS 에 들어가면 「시험 계정」, 시험 골드, 가짜 공급사가 42501 로 멈춘다. `pnpm api:rds` 가 dev-grants 를 함께 돌려 막는다. 실패하면 관리 계정으로 `db/dev-grants.sql` 을 돌린다.
+- 판 0019 가 RDS 에 들어가면 「시험 계정」, 시험 골드, 가짜 공급사가 42501 로 멈춘다. `pnpm api:rds` 가 dev-grants 를 함께 돌려 막는다. 실패하면 관리 계정으로 `db/dev-grants.sql` 을 돌린다.
 - 순수 JS 그림 처리는 큰 사진에서 수백 ms 가 걸린다. 링크 만들기 한 번에 한 번이라 받아들인다. 2초를 넘으면 사본 만들기를 worker 단계로 옮긴다.
 - Skia 웹은 `canvaskit.wasm` 을 따로 받아 첫 화면이 늦다. `TwinFigure` 는 wasm 이 오기 전에 base.jpg 를 그대로 보인다. e2e 는 `-ready` 가 붙을 때까지 기다린다.
 - 인형 트윈(모아, 루루, 노엘)은 같은 계수에서 얼굴이 깨질 수 있다. 깨지는 막대는 그 프리셋에서만 범위를 줄인다(기술 검토 ↩️).
@@ -489,6 +490,7 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | A | 만들기와 바로 숨기는 신고가 줄을 서지 않아 새 링크가 열린 채 남음 | 반영. 만들기가 결과 행을 `FOR SHARE` 로 잠근 뒤 숨김과 `report_blocked` 를 봄. 두 순서 시험 추가 |
 | A | `nuno_share_source` 뒤 거절이나 reused 면 행 없는 사본이 남음 | 반영. `nuno_share_source` 를 없애고 만들기가 새로 넣을 때만 원본 키를 줌. 사본 실패는 `nuno_discard_share_link` |
 | A | 사본을 지운 링크가 정지 해제 뒤 다시 열림 | 반영. 열기 조건에 `copy_deleted_at IS NULL` 을 더하고 시험 추가 |
+| B | 「AI 생성」 표시와 공유 사본의 새 코드 이름이 GLOSSARY 에 없음 | 반영. GLOSSARY 「공유 링크」 줄 아래에 두 줄을 더하고 PR 표 B 행의 GLOSSARY 칸을 고침 |
 
 ## 구현 중 바뀐 것
 
@@ -499,6 +501,14 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 - PR A: 열기 판정은 `nuno_view_share_link(토큰, 보는 사람, 셀지, 시각)` 이다. 보는 사람이 주인을 차단했으면 닫힌다(결정 19).
 - PR A: 토큰 신고는 DB 함수 `nuno_report_share_link` 하나가 앱 신고와 웹 신고를 함께 받는다. 받는 화면이 열리는 링크만 받는다. `nuno_block` 은 차단 시각 `p_now` 를 더 받는다.
 - PR A: 만료일이 1, 7, 30 이 아니면 `invalid_expiry` 다.
+- PR B: 판 0018 은 공유 사본 키 남기기(`0018_share_copy_trash.sql`)가 썼다. 결정 2 대로 출시 권한 판은 0019 로 민다.
+- PR B: 룩이나 결과를 지워 링크 행이 CASCADE 로 사라지면 판 18 트리거가 사본 키를 `share_copy_trash` 에 남긴다. worker 단계 `sweepShareCopyTrash` 가 파일을 지우고 그 줄을 지운다(결정 20 과 같은 예약 단계 방식).
+- PR B: 계정 삭제 확정 중인 사용자의 링크 행은 키를 남기지 않는다. 확정 준비의 `u/<사용자 ID>/` 접두어 지우기가 사본을 이미 지우고, 이 표에 사용자 ID 가 든 키를 남기지 않기 위해서다.
+- PR B: 만들기 응답은 새 링크 201, 같은 요청 ID 200(`reused`)이다. 앞선 호출이 사본을 쓰는 중이면 3초 기다리고, 못 쓰면 409 `pending` 이다.
+- PR B: 원본이 JPEG 가 아니면 422 `unsupported_image`, 원본 파일이 없으면 404, 신고로 숨긴 결과가 있는 계정은 403 `report_blocked` 다. 셋 다 링크 행을 지운다(`report_blocked` 는 행을 만들지 않는다).
+- PR B: 「내 공유 링크」 목록 응답에 닫힌 까닭은 넣지 않는다. 카드 상태는 `revokedAt` 과 `expiresAt` 으로 정한다.
+- PR B: 「AI 생성」 표시(142x46)는 원본 폭 3% 여백을 두고 제 크기로 얹는다. 원본이 그보다 작을 때만 원본 폭의 1/4 로 줄인다.
+- PR B: `pngjs` 는 타입을 싣지 않아 `@types/pngjs` 를 들이지 않고 `adapters/pngjs.d.ts` 에 쓰는 함수 하나만 적었다.
 - PR G: 「처음과 비교」 는 누를 때마다 저장한 모습과 고친 모습을 오가는 버튼이다. 와이어프레임은 누르고 있는 동안만 비교한다. 화면 읽기 도구와 e2e 가 상태(`aria-pressed`)를 읽게 하려고 바꿨다.
 - PR G: 「트윈 꾸미기」 에는 결정 36 의 「되돌리기」, 「기본값으로」, 「처음과 비교」, 「저장」 만 두었다. 와이어프레임의 「다시 하기」, 「처음으로」, 「랜덤」, 「얼굴」, 「전신」 전환, 확대 버튼은 두지 않았다.
 - PR G: 체형 편집 `twin/body` 는 머리 줄 「<트윈 이름> 체형」, 트윈 그림, 안내 글만 두었다. 칩, 「어깨 폭」, 「직접 늘려 맞추기」, 「저장」 은 PR H 에서 더한다.
@@ -536,8 +546,8 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | D22 | | |
 | D23 | | |
 | D24 | | |
-| D25 | | |
-| D26 | | |
+| D25 | 통과 (12/1, PR B) | `share-api.db.test.ts` 「D25: 본문에 다른 사진, 다른 주소, 남의 결과 ID 를 넣어도…」 와 「D25: 실제 어댑터로 만든 사본은…」, 어댑터 시험 `jpeg-ai-label.test.ts`, 출력은 `evidence/T9/commands.md` |
+| D26 | API 몫 통과 (12/1, PR B). 버튼 몫은 PR D | `share-api.db.test.ts` 「D26: 「공유 링크 만들기」 스위치를 끄면 503 switch_off…」, 출력은 `evidence/T9/commands.md` |
 | D27 | | |
 | D28 | | |
 | D29 | | |
