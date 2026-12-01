@@ -21,7 +21,8 @@ export function onTwinChange(listener: () => void): () => void {
   return () => twinListeners.delete(listener);
 }
 
-function twinChanged(): void {
+/** 트윈을 바꾼 다른 composition 이 커밋한 뒤에 부른다 */
+export function twinChanged(): void {
   for (const listener of twinListeners) listener();
 }
 
