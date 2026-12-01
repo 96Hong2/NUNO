@@ -369,13 +369,23 @@ test("D3~D6, D13, D19: 가입 뒤 첫 「이대로 입히기」 와 꾸민 값�
   await expect(homeStage).toBeAttached();
   expect(await homeStage.getAttribute("src")).toBe(homeBefore);
   await page.screenshot({ path: `${EVIDENCE}/D13-home-stage-unchanged.png` });
-  await page.getByRole("tab", { name: "마이" }).click();
-  await expect(page.getByRole("button", { name: "설정" })).toBeVisible();
-  await page.screenshot({ path: `${EVIDENCE}/D13-my-after-save.png` });
+  // 룩북은 「피팅룸」 의 「룩북」 칸에 있다. 「모든 룩」 에서 이 시험이 저장한 유일한 룩인 D4 룩을 연다.
+  await page.getByRole("tab", { name: "피팅룸" }).click();
+  await page.getByRole("tablist", { name: "피팅룸 칸" }).getByRole("tab", { name: "룩북" }).click();
+  await page.getByRole("button", { name: /^모든 룩 룩북 보기/ }).click();
+  const book = page.getByTestId("lookbook-book");
+  await expect(page.getByRole("heading", { name: "모든 룩", exact: true })).toBeVisible();
+  await expect(book.getByText("1 / 1", { exact: true })).toBeVisible();
+  const lookPhoto = book.getByRole("img", { name: "완성 룩 사진" }).locator("img");
+  await expect(lookPhoto).toBeVisible();
+  await expect
+    .poll(() => lookPhoto.evaluate((image) => (image as unknown as { naturalWidth: number }).naturalWidth))
+    .toBeGreaterThan(0);
+  await page.screenshot({ path: `${EVIDENCE}/D13-lookbook-after-save.png` });
   expect(lookFile()).toBe(lookBefore);
 
   // D19: 올라간 두 사진이 같은 꾸민 값의 무대 그림과 맞는다.
-  const measured: Record<string, number> = {};
+  const measured: Record<string, { sameParams: number; defaultParams: number }> = {};
   for (const [version, faceWidth] of [
     [firstVersion, firstFace],
     [secondVersion, secondFace],
@@ -386,12 +396,18 @@ test("D3~D6, D13, D19: 가입 뒤 첫 「이대로 입히기」 와 꾸민 값�
     const bytes = readFileSync(`${RESULTS}/${key}`);
     expect(sha256(bytes)).toBe(key.split("/").at(-1)?.split(".")[0]);
     const compared = await compareWithStage(page, TWIN, { faceWidth }, bytes);
+    // 4% 상한은 꾸민 값이 빠진 사진도 통과한다. 처음 값 무대보다 같은 값 무대에 더 가까운지도 본다.
+    const plain = await compareWithStage(page, TWIN, {}, bytes);
     writeFileSync(
       `${EVIDENCE}/D19-uploaded-v${version}-face${faceWidth}.jpg`,
       Buffer.from(compared.composite, "base64"),
     );
-    measured[`v${version} 얼굴 폭 ${faceWidth}`] = Number((compared.meanDiff * 100).toFixed(2));
+    measured[`v${version} 얼굴 폭 ${faceWidth}`] = {
+      sameParams: Number((compared.meanDiff * 100).toFixed(2)),
+      defaultParams: Number((plain.meanDiff * 100).toFixed(2)),
+    };
     expect(compared.meanDiff).toBeLessThanOrEqual(MAX_MEAN_DIFF);
+    expect(compared.meanDiff).toBeLessThan(plain.meanDiff);
   }
   writeFileSync(
     `${EVIDENCE}/D19-uploaded-compare.json`,

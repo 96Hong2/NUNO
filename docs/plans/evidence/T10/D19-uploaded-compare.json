@@ -1,7 +1,13 @@
 {
   "meanDiffPercent": {
-    "v2 얼굴 폭 4": 0.14,
-    "v3 얼굴 폭 -4": 0.14
+    "v2 얼굴 폭 4": {
+      "sameParams": 0.14,
+      "defaultParams": 0.2
+    },
+    "v3 얼굴 폭 -4": {
+      "sameParams": 0.14,
+      "defaultParams": 0.19
+    }
   },
   "maxPercent": 4
 }
