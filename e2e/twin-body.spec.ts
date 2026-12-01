@@ -1,0 +1,362 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+// 기대값은 로드맵 T9 DoD D13, D14, D15, D16 과 plan_T9 결정 35, 37, 38, 39, 40, 와이어프레임 v31 체형 편집에서
+// 가져온다. 온보딩 준비 단계는 트윈 고르기를 건너뛰어 하린이 선다.
+test.use({ viewport: { width: 390, height: 844 } });
+
+const EVIDENCE = "docs/plans/evidence/T9";
+const DEFAULT_LABEL = "얼굴 폭 0, 눈 크기 0, 처음 체형, 어깨 폭 0, 좌우 100%, 위아래 100%";
+
+// 콘솔 오류와 페이지 오류가 하나라도 있으면 통과가 아니다.
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  return errors;
+}
+
+// 서버 요청 수. 막대를 미는 동안 늘지 않아야 한다(결정 40).
+function countApi(page: Page): { count: number } {
+  const counter = { count: 0 };
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/v1/")) counter.count += 1;
+  });
+  return counter;
+}
+
+const fittingCell = (page: Page, name: string) =>
+  page.getByRole("tablist", { name: "피팅룸 칸" }).getByRole("tab", { name, exact: true });
+
+/** 캔버스가 처음 그린 뒤에 붙는 -ready 를 기다린다. wasm 이 오기 전의 기본 사진으로 찍지 않으려고다. */
+async function readyFigure(page: Page, testID: string): Promise<Locator> {
+  const figure = page.getByTestId(`${testID}-ready`);
+  await expect(figure).toBeVisible({ timeout: 30_000 });
+  await expect(figure.locator("canvas")).toBeVisible();
+  return figure;
+}
+
+async function openBody(page: Page): Promise<Locator> {
+  await page.goto("/");
+  await page.getByRole("tab", { name: "피팅룸" }).click();
+  await fittingCell(page, "트윈").click();
+  await expect(page).toHaveURL("/fitting/twin");
+  await readyFigure(page, "twin-cell-figure");
+  await page.getByRole("button", { name: "체형", exact: true }).click();
+  await expect(page).toHaveURL("/twin/body");
+  await expect(page.getByRole("heading", { level: 1, name: "하린 체형" })).toBeVisible();
+  const figure = await readyFigure(page, "twin-body-figure");
+  await expect(figure).toHaveAttribute("aria-label", DEFAULT_LABEL);
+  return figure;
+}
+
+/**
+ * 트윈 그림의 몸 자리만 찍는다. 위쪽 「처음」, 「지금」 배지와 오른쪽 아래 「처음과 비교」 버튼이
+ * 그림 위에 겹쳐 있어, 그 자리를 빼야 버튼 색이 바뀐 것을 트윈이 바뀐 것으로 읽지 않는다.
+ */
+async function figureShot(page: Page, figure: Locator): Promise<Buffer> {
+  const rect = await figure.boundingBox();
+  if (!rect) throw new Error("트윈 그림이 화면에 그려지지 않았어요");
+  return page.screenshot({
+    clip: {
+      x: rect.x + rect.width * 0.1,
+      y: rect.y + 44,
+      width: rect.width * 0.8,
+      height: rect.height * 0.75 - 44,
+    },
+  });
+}
+
+/** 꺼질 때까지 누른다. 꺼진 버튼은 누르지 않고(force 금지), 상한을 넘기면 실패다. */
+async function pressUntilDisabled(button: Locator, limit = 20): Promise<number> {
+  for (let presses = 0; presses < limit; presses += 1) {
+    if (await button.isDisabled()) return presses;
+    await button.click();
+  }
+  await expect(button).toBeDisabled();
+  return limit;
+}
+
+/** 막대 손잡이를 잡고 x 비율(0~1) 자리까지 끈다. */
+async function dragSlider(page: Page, slider: Locator, toRatio: number) {
+  const rect = await slider.boundingBox();
+  if (!rect) throw new Error("막대가 화면에 그려지지 않았어요");
+  const now = Number(await slider.getAttribute("aria-valuenow"));
+  const min = Number(await slider.getAttribute("aria-valuemin"));
+  const max = Number(await slider.getAttribute("aria-valuemax"));
+  const thumb = 24;
+  const xAt = (ratio: number) => rect.x + thumb / 2 + ratio * (rect.width - thumb);
+  const y = rect.y + 42;
+  await page.mouse.move(xAt((now - min) / (max - min)), y);
+  await page.mouse.down();
+  await page.mouse.move(xAt(toRatio), y, { steps: 8 });
+  await page.mouse.up();
+}
+
+/** 무대 손잡이 가운데를 잡고 dx, dy 만큼 끈다. */
+async function dragGrip(page: Page, grip: Locator, dx: number, dy: number) {
+  const rect = await grip.boundingBox();
+  if (!rect) throw new Error("손잡이가 화면에 그려지지 않았어요");
+  const x = rect.x + rect.width / 2;
+  const y = rect.y + rect.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 10 });
+  await page.mouse.up();
+}
+
+test("D13: 「체형 고르기」 칩을 누르면 무대 트윈 체형이 바뀌고, 「처음과 비교」 를 누르면 처음 체형 그림이 하나 더 보인다", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  const api = countApi(page);
+  const figure = await openBody(page);
+  const requestsBefore = api.count;
+
+  const chips = page.getByRole("radiogroup", { name: "체형 고르기" });
+  await expect(chips.getByRole("radio")).toHaveText([
+    "처음 체형",
+    "가는 체형",
+    "보통",
+    "곡선 체형",
+    "탄탄한 체형",
+    "여유 있는 체형",
+  ]);
+  await expect(chips.getByRole("radio", { name: "처음 체형" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+
+  // 같은 상태를 두 번 찍어 그리기 잡음이 없는지 본 뒤, 칩을 누르고 화소가 달라졌는지 본다(결정 39).
+  const before = await figureShot(page, figure);
+  expect((await figureShot(page, figure)).equals(before)).toBe(true);
+  await chips.getByRole("radio", { name: "곡선 체형" }).click();
+  await expect(chips.getByRole("radio", { name: "곡선 체형" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(figure).toHaveAttribute(
+    "aria-label",
+    "얼굴 폭 0, 눈 크기 0, 곡선 체형, 어깨 폭 0, 좌우 100%, 위아래 100%",
+  );
+  await expect.poll(async () => (await figureShot(page, figure)).equals(before)).toBe(false);
+  await page.screenshot({ path: `${EVIDENCE}/D13-body-curvy.png` });
+
+  // 「처음과 비교」: 처음 체형 그림이 하나 더 그려지고, 「처음」, 「지금」 배지가 붙는다.
+  await expect(page.getByTestId(/^twin-body-original/)).toHaveCount(0);
+  const compare = page.getByRole("button", { name: "처음과 비교" });
+  await compare.click();
+  await expect(compare).toHaveAttribute("aria-pressed", "true");
+  const original = await readyFigure(page, "twin-body-original");
+  await expect(original).toHaveAttribute("aria-label", DEFAULT_LABEL);
+  await expect(figure).toHaveAttribute("aria-label", /곡선 체형/);
+  await expect(page.getByText("처음", { exact: true })).toBeVisible();
+  await expect(page.getByText("지금", { exact: true })).toBeVisible();
+  await page.screenshot({ path: `${EVIDENCE}/D13-body-compare.png` });
+
+  // 다시 누르면 처음 체형 그림이 사라진다. 칩을 고르는 동안 서버를 부르지 않는다.
+  await compare.click();
+  await expect(page.getByTestId(/^twin-body-original/)).toHaveCount(0);
+  expect(api.count).toBe(requestsBefore);
+
+  // 「되돌리기」 한 번에 칩을 고르기 전으로 돌아간다.
+  await page.getByRole("button", { name: "되돌리기" }).click();
+  await expect(figure).toHaveAttribute("aria-label", DEFAULT_LABEL);
+  await expect.poll(async () => (await figureShot(page, figure)).equals(before)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("D14: 「어깨 폭」 막대를 오른쪽 끝까지 밀면 서버 요청 없이 무대 트윈 어깨 폭이 바뀌고, 「−」, 「+」 도 한 칸씩 민다", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  const api = countApi(page);
+  const figure = await openBody(page);
+  const before = await figureShot(page, figure);
+  expect((await figureShot(page, figure)).equals(before)).toBe(true);
+  const requestsBefore = api.count;
+
+  const slider = page.getByRole("slider", { name: "어깨 폭" });
+  await expect(slider).toHaveAttribute("aria-valuenow", "0");
+  await dragSlider(page, slider, 1);
+  await expect(slider).toHaveAttribute("aria-valuenow", "5");
+  await expect(figure).toHaveAttribute("aria-label", /, 어깨 폭 5, /);
+  await expect.poll(async () => (await figureShot(page, figure)).equals(before)).toBe(false);
+  expect(api.count).toBe(requestsBefore);
+  await page.screenshot({ path: `${EVIDENCE}/D14-body-shoulder-5.png` });
+
+  // 끝값 5 에서는 「어깨 폭 늘리기」 가 꺼지고, 「어깨 폭 줄이기」 는 한 칸씩 줄인다.
+  await expect(page.getByRole("button", { name: "어깨 폭 늘리기" })).toBeDisabled();
+  await page.getByRole("button", { name: "어깨 폭 줄이기" }).click();
+  await expect(slider).toHaveAttribute("aria-valuenow", "4");
+  await expect(figure).toHaveAttribute("aria-label", /, 어깨 폭 4, /);
+  expect(errors).toEqual([]);
+});
+
+test("D15: 「직접 늘려 맞추기」 의 「−」, 「+」 와 무대 손잡이로 트윈을 늘리고 줄이며, 좌우 85~115%, 위아래 90~108% 를 넘지 않는다", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  const figure = await openBody(page);
+  const before = await figureShot(page, figure);
+  expect((await figureShot(page, figure)).equals(before)).toBe(true);
+
+  const wider = page.getByRole("button", { name: "좌우 늘리기" });
+  const narrower = page.getByRole("button", { name: "좌우 줄이기" });
+  const taller = page.getByRole("button", { name: "위아래 늘리기" });
+  const shorter = page.getByRole("button", { name: "위아래 줄이기" });
+
+  // 좌우 「+」 한 번: 라벨의 「좌우 N%」 와 캔버스 화소가 바뀐다.
+  await wider.click();
+  await expect(figure).toHaveAttribute("aria-label", /, 좌우 102%, 위아래 100%$/);
+  await expect.poll(async () => (await figureShot(page, figure)).equals(before)).toBe(false);
+
+  await pressUntilDisabled(wider);
+  await expect(wider).toBeDisabled();
+  await expect(figure).toHaveAttribute("aria-label", /, 좌우 115%, /);
+  await expect(page.getByText("115%", { exact: true })).toBeVisible();
+  await page.screenshot({ path: `${EVIDENCE}/D15-body-stretch-x-115.png` });
+
+  await pressUntilDisabled(narrower);
+  await expect(narrower).toBeDisabled();
+  await expect(wider).toBeEnabled();
+  await expect(figure).toHaveAttribute("aria-label", /, 좌우 85%, /);
+  await expect(page.getByText("85%", { exact: true })).toBeVisible();
+
+  const beforeY = await figureShot(page, figure);
+  await pressUntilDisabled(taller);
+  await expect(taller).toBeDisabled();
+  await expect(figure).toHaveAttribute("aria-label", /, 위아래 108%$/);
+  await expect(page.getByText("108%", { exact: true })).toBeVisible();
+  await expect.poll(async () => (await figureShot(page, figure)).equals(beforeY)).toBe(false);
+
+  await pressUntilDisabled(shorter);
+  await expect(shorter).toBeDisabled();
+  await expect(figure).toHaveAttribute("aria-label", /, 위아래 90%$/);
+  await expect(page.getByText("90%", { exact: true })).toBeVisible();
+  await page.screenshot({ path: `${EVIDENCE}/D15-body-stretch-85-90.png` });
+
+  // 「트윈 위에 손잡이 보이기」: 손잡이 셋이 무대에 뜬다. 오른쪽 손잡이를 끌면 좌우 값이 바뀌고,
+  // 아무리 멀리 끌어도 115% 를 넘지 않는다.
+  await page.getByRole("button", { name: "트윈 위에 손잡이 보이기" }).click();
+  await expect(page.getByRole("button", { name: "손잡이 숨기기" })).toBeVisible();
+  const right = page.getByRole("slider", { name: "좌우로 늘리거나 줄이기, 오른쪽 손잡이" });
+  const top = page.getByRole("slider", { name: "위아래로 늘리거나 줄이기" });
+  await expect(page.getByRole("slider", { name: /좌우로 늘리거나 줄이기/ })).toHaveCount(2);
+  await expect(top).toBeVisible();
+  await expect(right).toHaveAttribute("aria-valuenow", "85");
+  await page.screenshot({ path: `${EVIDENCE}/D15-body-handles.png` });
+
+  await dragGrip(page, right, 12, 0);
+  const afterSmallDrag = Number(await right.getAttribute("aria-valuenow"));
+  expect(afterSmallDrag).toBeGreaterThan(85);
+  expect(afterSmallDrag).toBeLessThanOrEqual(115);
+  await expect(figure).toHaveAttribute("aria-label", new RegExp(`, 좌우 ${afterSmallDrag}%, `));
+
+  await dragGrip(page, right, 150, 0);
+  await expect(right).toHaveAttribute("aria-valuenow", "115");
+  await expect(figure).toHaveAttribute("aria-label", /, 좌우 115%, /);
+
+  // 위 손잡이를 위로 멀리 끌어도 108% 를 넘지 않는다.
+  await dragGrip(page, top, 0, -200);
+  await expect(top).toHaveAttribute("aria-valuenow", "108");
+  await expect(figure).toHaveAttribute("aria-label", /, 위아래 108%$/);
+  await page.screenshot({ path: `${EVIDENCE}/D15-body-handles-dragged.png` });
+  expect(errors).toEqual([]);
+});
+
+test("D16: 「저장」 을 누르면 알림이 뜨고, 「트윈」 칸과 「코디」 무대가 같은 체형이며 홈 무대 사진은 그대로다", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto("/");
+  // 웹의 Image 는 접근 이름을 단 div 와 같은 이름의 img 둘로 그린다. 그림 주소는 img 의 src 다.
+  const homeStage = page.getByRole("img", { name: "하린 기본 코디" }).locator("img");
+  await expect(homeStage).toBeAttached();
+  const homeSource = () => homeStage.getAttribute("src");
+  const homeBefore = await homeSource();
+  expect(homeBefore).toBeTruthy();
+
+  const figure = await openBody(page);
+  const wider = page.getByRole("button", { name: "어깨 폭 늘리기" });
+  for (let i = 0; i < 3; i += 1) await wider.click();
+  await page.getByRole("button", { name: "좌우 늘리기" }).click();
+  await page.getByRole("button", { name: "좌우 늘리기" }).click();
+  const expected = "얼굴 폭 0, 눈 크기 0, 처음 체형, 어깨 폭 3, 좌우 104%, 위아래 100%";
+  await expect(figure).toHaveAttribute("aria-label", expected);
+
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "체형을 저장했어요. 옷 핏 미리보기에 바로 써요",
+  );
+  await page.screenshot({ path: `${EVIDENCE}/D16-body-saved-toast.png` });
+
+  // 「저장」 은 앞 화면 「트윈」 칸으로 돌아가고, 그 그림이 저장한 체형이다.
+  await expect(page).toHaveURL("/fitting/twin");
+  const cell = await readyFigure(page, "twin-cell-figure");
+  await expect(cell).toHaveAttribute("aria-label", expected);
+
+  // 「코디」 무대는 착장 사진 대신 같은 체형의 꾸민 트윈에 옷을 겹친다(결정 35).
+  await fittingCell(page, "코디").click();
+  const stage = await readyFigure(page, "coordi-stage-figure");
+  await expect(stage).toHaveAttribute("aria-label", expected);
+  await expect(page.getByRole("img", { name: "코디를 입은 트윈 사진" })).toHaveCount(0);
+  await page.screenshot({ path: `${EVIDENCE}/D16-coordi-stage-same-body.png` });
+
+  // 새로고침해도 기기 표의 새 판으로 같은 체형을 그린다.
+  await page.reload();
+  await expect(await readyFigure(page, "coordi-stage-figure")).toHaveAttribute(
+    "aria-label",
+    expected,
+  );
+
+  await page.getByRole("tab", { name: "홈" }).click();
+  await expect(page.getByRole("img", { name: "하린 기본 코디" }).first()).toBeVisible();
+  expect(await homeSource()).toBe(homeBefore);
+  await page.screenshot({ path: `${EVIDENCE}/D16-home-stage-unchanged.png` });
+  expect(errors).toEqual([]);
+});
+
+test("결정 38: 체형 칩 여섯과 막대 끝값 넷으로 체형 그림 10장을 남긴다", async ({ page }) => {
+  const errors = watchErrors(page);
+  const figure = await openBody(page);
+  const shot = async (name: string) => {
+    const rect = await figure.boundingBox();
+    if (!rect) throw new Error("트윈 그림이 화면에 그려지지 않았어요");
+    await page.screenshot({ path: `${EVIDENCE}/body-10/${name}.png`, clip: rect });
+  };
+  const chips = page.getByRole("radiogroup", { name: "체형 고르기" });
+  const names: readonly [string, string][] = [
+    ["처음 체형", "01-original"],
+    ["가는 체형", "02-slim"],
+    ["보통", "03-regular"],
+    ["곡선 체형", "04-curvy"],
+    ["탄탄한 체형", "05-athletic"],
+    ["여유 있는 체형", "06-relaxed"],
+  ];
+  for (const [name, file] of names) {
+    await chips.getByRole("radio", { name }).click();
+    await expect(figure).toHaveAttribute("aria-label", new RegExp(`, ${name}, `));
+    await shot(file);
+  }
+  await chips.getByRole("radio", { name: "처음 체형" }).click();
+  const slider = page.getByRole("slider", { name: "어깨 폭" });
+  await dragSlider(page, slider, 0);
+  await expect(figure).toHaveAttribute("aria-label", /, 어깨 폭 -5, /);
+  await shot("07-shoulder-minus-5");
+  await dragSlider(page, slider, 1);
+  await expect(figure).toHaveAttribute("aria-label", /, 어깨 폭 5, /);
+  await shot("08-shoulder-plus-5");
+  await dragSlider(page, slider, 0.5);
+  await expect(figure).toHaveAttribute("aria-label", /, 어깨 폭 0, /);
+  await pressUntilDisabled(page.getByRole("button", { name: "좌우 줄이기" }));
+  await pressUntilDisabled(page.getByRole("button", { name: "위아래 줄이기" }));
+  await expect(figure).toHaveAttribute("aria-label", /, 좌우 85%, 위아래 90%$/);
+  await shot("09-stretch-85-90");
+  await pressUntilDisabled(page.getByRole("button", { name: "좌우 늘리기" }), 30);
+  await pressUntilDisabled(page.getByRole("button", { name: "위아래 늘리기" }));
+  await expect(figure).toHaveAttribute("aria-label", /, 좌우 115%, 위아래 108%$/);
+  await shot("10-stretch-115-108");
+  expect(errors).toEqual([]);
+});

@@ -1,14 +1,15 @@
 import { layered, refKey, type Outfit, type OutfitPiece } from "@nuno/outfit";
-import type { PresetTwinKey } from "@nuno/twin";
+import { isDefaultTwinParams, type PresetTwinKey, type TwinParams } from "@nuno/twin";
 import { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { lookPhotoOf, type CatalogItem } from "./coordi-catalog";
-import { drawnOnStage, onStageConfigChange, showLandmarks } from "./stage-config";
+import { drawnOnStage, onStageConfigChange, showLandmarks, STAGE_PINK } from "./stage-config";
 import { garmentFrame, slotBox, type Landmarks } from "./stage-layout";
 import { TWIN_ASSETS } from "./twin-assets";
+import { TwinFigure } from "./twin-figure";
+import { twinFrame } from "./twin-figure-frame";
 
-/** 무대 분홍 바탕. 트윈 기본 사진 가장자리 색(여섯 트윈 평균)이다. */
-export const STAGE_PINK = "#CDB7B9";
+export { STAGE_PINK } from "./stage-config";
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -47,24 +48,41 @@ interface CoordiStageProps {
   onTapPiece?: (piece: OutfitPiece) => void;
   /** 작은 카드 그림이면 누를 수 없고 개발용 점도 그리지 않는다. */
   thumbnail?: boolean;
+  /**
+   * 저장한 막대 값. 처음 값이 아니면 착장 사진 대신 꾸민 트윈을 그리고,
+   * 옷 그림은 같은 변형을 건 몸 점에 맞춰 놓는다. 「트윈」 칸과 같은 체형으로 보이게 하려고다.
+   */
+  twinParams?: TwinParams;
 }
 
 /**
  * 트윈이 코디를 입은 무대 그림.
  * 추천 코디와 같은 조합이면 착장 사진, 아니면 기본 사진 위에 옷 그림을 아래부터 겹친다.
  */
-export function CoordiStage({ twinKey, outfit, catalog, onTapPiece, thumbnail }: CoordiStageProps) {
+export function CoordiStage({
+  twinKey,
+  outfit,
+  catalog,
+  onTapPiece,
+  thumbnail,
+  twinParams,
+}: CoordiStageProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const [warped, setWarped] = useState<number[][] | null>(null);
   const [, setTick] = useState(0);
   useEffect(() => onStageConfigChange(() => setTick((value) => value + 1)), []);
 
   const assets = TWIN_ASSETS[twinKey];
-  const landmarks = assets.landmarks as Landmarks;
-  const aspect = landmarks.image.width / landmarks.image.height;
-  const photoWidth = Math.min(size.width, size.height * aspect);
-  const photoHeight = photoWidth / aspect;
-  const left = (size.width - photoWidth) / 2;
-  const top = (size.height - photoHeight) / 2;
+  const custom = twinParams !== undefined && !isDefaultTwinParams(twinParams);
+  const photo = assets.landmarks as Landmarks;
+  // 꾸민 트윈은 TwinFigure 와 같은 자리(아래 끝 맞춤)에 그리므로 옷 자리도 그 자리와 옮긴 몸 점으로 잡는다.
+  const landmarks: Landmarks = custom && warped ? { ...photo, pose: warped } : photo;
+  const aspect = photo.image.width / photo.image.height;
+  const figure = twinFrame(size.width, size.height, photo.image);
+  const photoWidth = custom ? figure.width : Math.min(size.width, size.height * aspect);
+  const photoHeight = custom ? figure.height : photoWidth / aspect;
+  const left = custom ? figure.left : (size.width - photoWidth) / 2;
+  const top = custom ? figure.top : (size.height - photoHeight) / 2;
   const toPx = (box: Box) => ({
     left: left + box.x * photoWidth,
     top: top + box.y * photoHeight,
@@ -72,7 +90,7 @@ export function CoordiStage({ twinKey, outfit, catalog, onTapPiece, thumbnail }:
     height: box.height * photoHeight,
   });
 
-  const lookPhoto = lookPhotoOf(twinKey, outfit);
+  const lookPhoto = custom ? null : lookPhotoOf(twinKey, outfit);
   const pieces = lookPhoto
     ? []
     : layered(outfit).filter((piece) => catalog.has(refKey(piece.ref)) && drawnOnStage(piece));
@@ -85,13 +103,23 @@ export function CoordiStage({ twinKey, outfit, catalog, onTapPiece, thumbnail }:
     <View onLayout={onLayout} style={styles.stage} pointerEvents={thumbnail ? "none" : "auto"}>
       {size.width > 0 ? (
         <>
-          <Image
-            role="img"
-            aria-label={lookPhoto ? "코디를 입은 트윈 사진" : "트윈 기본 사진"}
-            source={lookPhoto ?? assets.base}
-            resizeMode="contain"
-            style={[styles.abs, toPx({ x: 0, y: 0, width: 1, height: 1 })]}
-          />
+          {custom ? (
+            <TwinFigure
+              twinKey={twinKey}
+              params={twinParams}
+              testID="coordi-stage-figure"
+              style={StyleSheet.absoluteFill}
+              onPose={setWarped}
+            />
+          ) : (
+            <Image
+              role="img"
+              aria-label={lookPhoto ? "코디를 입은 트윈 사진" : "트윈 기본 사진"}
+              source={lookPhoto ?? assets.base}
+              resizeMode="contain"
+              style={[styles.abs, toPx({ x: 0, y: 0, width: 1, height: 1 })]}
+            />
+          )}
           {pieces.map((piece) => {
             const item = catalog.get(refKey(piece.ref));
             if (!item) return null;
