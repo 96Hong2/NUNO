@@ -320,6 +320,17 @@ e2e 서버는 띄우기 전에 프리셋 사진 넣기 명령을 돈다. 요청�
     - 「치수로 맞추기」 의 상의, 하의, 신발, 둘레 칸(plan_T9 결정 29). 공급사 입력이 사진 한 장뿐이라 읽는 곳이 없다.
     - 기기 `outfits.twin_params_version`(plan_T9 결정 30). 작업과 룩의 판 번호로 S9-7 을 판정해 읽는 곳이 없다.
 
+## 구현 중 바뀐 것
+
+- PR A: 같은 꾸민 값 확인을 하루 상한 확인보다 앞에 둔다. 새 행을 만들지 않는 다시 올리기는 상한에 걸리지 않고 200 과 그 판이다.
+- PR A: 「마지막 행의 파일이 없으면」 을 「파일이 없거나 해시가 행과 다르면」 으로 넓혔다. `latest` 와 PUT 이 같은 판정을 쓴다.
+- PR A: `nuno_add_twin_reference` 는 판 번호와 함께 그 판의 sha256, 새 행 여부, 같은 키를 가리키는 행 여부를 준다.
+  같은 바이트의 파일이 이미 있으면 다시 쓰지도 지우지도 않는다. 다른 판이 그 파일을 쓸 수 있어서다.
+- PR A: 입력 목록의 판 번호 읽기를 함수 `nuno_manifest_twin_version` 하나로 두고 기존 룩 채우기와 룩 저장이 함께 쓴다. `nuno_api` 에는 열지 않는다.
+- PR A: 정지나 삭제 대기 계정은 세션 확인에서 먼저 401 이다. 라우트의 `account_inactive` 는 그 사이 상태가 바뀐 경우뿐이라 D21 은 함수 결과와 401, 검사 호출 0회로 판정한다.
+- PR A: 모르는 프리셋은 404 `not_found`, 꼴이 틀린 `paramsHash` 는 400 `invalid_params_hash`, 큰 본문은 413 `twin_reference_too_large`, 그림이 아니면 415 `unsupported_format` 이다.
+- PR A: `createApp` 에 `imageCheck` 를 넘겨야 트윈 사진 주소를 단다. `looks.twin_version` 은 룩 복사가 값을 적는 PR B 전까지 NULL 을 받는다.
+
 ## DoD 판정
 
 | DoD | 판정 | 증거 |
@@ -331,11 +342,11 @@ e2e 서버는 띄우기 전에 프리셋 사진 넣기 명령을 돈다. 요청�
 | D5 | | |
 | D6 | | |
 | D7 | | |
-| D8 | | |
+| D8 | 통과(PR A) | `twin-reference.db.test.ts` 「검사에 걸린 사진은 422…」, 「검사를 통과한 사진은 검사를 한 번…」. `evidence/T10/commands.md` |
 | D9 | | |
 | D10 | | |
 | D11 | | |
-| D12 | | |
+| D12 | 통과(PR A) | 같은 파일 「외래 키는 CASCADE」, 「한 사용자의 삭제를 확정하면…」, `deletion.db.test.ts` 외래 키 목록. `commands.md` |
 | D13 | | |
 | D14 | | |
 | D15 | | |
@@ -344,8 +355,8 @@ e2e 서버는 띄우기 전에 프리셋 사진 넣기 명령을 돈다. 요청�
 | D18 | | |
 | D19 | | |
 | D20 | | |
-| D21 | | |
-| D22 | | |
+| D21 | 통과(PR A) | 같은 파일 「판 번호 규칙」 다섯 시험. `account_inactive` 는 함수 결과와 401(검사 0회)로 판정. `commands.md` |
+| D22 | 통과(PR A) | `release-config.test.ts` 「출시 설정 API 에 가짜 이미지 검사를…」, `NUNO_RELEASE=1` 로 띄운 API 가 종료 코드 1. `commands.md` |
 
 ## 리뷰 반영
 

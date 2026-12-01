@@ -7,7 +7,8 @@ type Env = Readonly<Record<string, string | undefined>>;
 export type AdapterKind = "fake" | "real";
 
 export type ReleaseTarget =
-  { role: "api" } | { role: "worker"; provider: AdapterKind; imageCheck: AdapterKind };
+  | { role: "api"; imageCheck: AdapterKind }
+  | { role: "worker"; provider: AdapterKind; imageCheck: AdapterKind };
 
 export const isRelease = (env: Env): boolean => env.NUNO_RELEASE === "1";
 
@@ -49,6 +50,7 @@ export function releaseApiUrlErrors(value: string | undefined): string[] {
  * 출시 설정으로 띄울 때 막아야 할 설정을 찾는다. NUNO_RELEASE 가 1 이 아니면 판정하지 않고 빈 배열이다.
  * - API, worker 공통: NUNO_DEV_ROUTES 가 있으면 개발 전용 주소와 가짜 구매 기록이 켜진다.
  * - API: 공유 링크와 서명 주소의 앞부분(NUNO_PUBLIC_API_URL)이 출시용 주소여야 한다.
+ *   트윈 사진 올리기에 실제 이미지 검사 어댑터가 있어야 한다.
  * - worker: 실제 생성 공급사와 실제 출력 검사 어댑터가 있어야 하고, 가짜 결과 그림을 쓰지 않는다.
  */
 export function releaseConfigErrors(env: Env, target: ReleaseTarget): string[] {
@@ -63,6 +65,8 @@ export function releaseConfigErrors(env: Env, target: ReleaseTarget): string[] {
     for (const error of releaseApiUrlErrors(env.NUNO_PUBLIC_API_URL)) {
       errors.push(`NUNO_PUBLIC_API_URL: ${error}`);
     }
+    if (target.imageCheck !== "real")
+      errors.push("API 에 트윈 사진 올리기의 실제 이미지 검사 어댑터가 없다(가짜 검사)");
     return errors;
   }
   if (target.provider !== "real")

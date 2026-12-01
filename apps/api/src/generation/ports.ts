@@ -15,7 +15,7 @@ export interface ResultStore {
   signedUrl(key: string, now: Date, notAfter?: Date): Promise<{ url: string; expiresAt: string }>;
 }
 
-/** 출력 검사. 검사 회사가 정해지면 진짜 어댑터를 더한다. */
+/** 이미지 검사. worker 의 출력 검사와 API 의 트윈 사진 올리기가 쓴다. 검사 회사가 정해지면 진짜 어댑터를 더한다. */
 export interface ImageCheck {
   check(image: Uint8Array): Promise<"pass" | "fail">;
 }

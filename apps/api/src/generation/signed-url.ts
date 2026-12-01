@@ -3,9 +3,12 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 /** 결과 보기 주소가 살아 있는 초. */
 export const RESULT_URL_TTL_SECONDS = 10 * 60;
 
-/** 저장소가 받는 키 꼴. 「gen30/」, 「u/」, 「job-in/」 아래, 영문, 숫자, `_`, `-`, `.` 조각만 받는다. */
-const KEY = /^(gen30|u|job-in)(\/[A-Za-z0-9_.-]+)+$/;
-/** 서명 주소로 내보내는 키 꼴. 올린 입력 사진(`job-in/`)은 앱에 내보내지 않는다. */
+/**
+ * 저장소가 받는 키 꼴. 「gen30/」, 「u/」, 「job-in/」, 「preset/」 아래, 영문, 숫자, `_`, `-`, `.` 조각만 받는다.
+ * 「preset/」 은 프리셋 트윈 기본 사진(생성 입력)이다.
+ */
+const KEY = /^(gen30|u|job-in|preset)(\/[A-Za-z0-9_.-]+)+$/;
+/** 서명 주소로 내보내는 키 꼴. 생성 입력 사진(`job-in/`, `preset/`)은 앱에 내보내지 않는다. */
 const RESULT_KEY = /^(gen30|u)\//;
 
 const noDotParts = (key: string) => !key.split("/").some((part) => part === "." || part === "..");
