@@ -6,16 +6,17 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 
 | 명령 | 하는 일 |
 | --- | --- |
-| `pnpm test:db` (루트) | 로컬 Postgres 를 띄워 역할 설정, 판 옮기기, DB 시험, 덤프 복원 시험을 돈다 |
-| `pnpm db:local` (루트) | 로컬 개발 DB(127.0.0.1:54329, nuno)를 띄우고 역할과 판을 적용한다 |
-| `pnpm --filter api migrate` | `DATABASE_ADMIN_URL`(관리자) 로 판을 옮긴다. API 는 켜질 때 판을 옮기지 않는다 |
+| `pnpm test:db` (루트) | 로컬 Postgres 를 띄워 test-a 에 역할 설정, 판 옮기기, 시험 장치 권한(dev-grants)을 적용하고 DB 시험, 덤프 복원 시험을 돈다. 끝으로 dev-grants 없이 판만 적용한 출시 DB 꼴에서 시험 장치가 권한 오류(42501)인지 본다 |
+| `pnpm db:local` (루트) | 로컬 개발 DB(127.0.0.1:54329, nuno)를 띄우고 역할, 판, 시험 장치 권한을 적용한다 |
+| `pnpm --filter api migrate` | `DATABASE_ADMIN_URL`(관리자) 로 판을 옮긴다. API 는 켜질 때 판을 옮기지 않는다. 개발 DB 와 시험 DB 는 이어서 `pnpm --filter api dev-grants` 를 돌린다 |
+| `pnpm --filter api dev-grants` | 개발 DB 와 시험 DB 에만 시험 장치 권한(`db/dev-grants.sql`)을 준다. 출시용 DB 에는 돌리지 않는다 |
 | `pnpm --filter api ops switch <키> on\|off --reason <까닭>` | `DATABASE_ADMIN_URL` 로 붙어 `nuno_ops` 로 기능 스위치를 바꾼다. 기록은 `moderation_events` |
 | `pnpm --filter api trial run <요청 목록.json> <호출 장부.csv> <채점 폴더> --provider fake` | 반증 실험 호출. 모델별 상한(`MODEL_CALL_CAPS`)에 닿으면 멈추고 종료 코드 2. `check`, `report` 는 plan_T6 참고 |
 | `pnpm --filter api start` | `DATABASE_URL`(nuno_api) 로 서버를 띄운다. 포트는 `PORT`, 없으면 8787 |
 | `pnpm --filter api worker` | 작업 worker 를 띄운다. API 와 같은 `DATABASE_URL`, 결과 폴더, 서명 키를 쓴다 |
 | `pnpm api:dev` (루트) | 로컬 DB `nuno_dev` 에 판을 옮기고 개발 전용 주소를 켠 API 와 worker 를 8787 에 띄운다. e2e 는 같은 스크립트가 `nuno_e2e` 로 띄운다 |
 | `node scripts/e2e-api.mjs [--dev] --only=api` 또는 `--only=worker` | API 나 worker 하나만 띄운다. 터미널 둘에서 하나씩 띄우면 한쪽만 내렸다 띄울 수 있다. DB 를 지우지 않는다 |
-| `pnpm api:rds` (루트) | 개발 서버 DB(RDS Postgres 18, DB `nuno`)를 쓴다. 판 옮기기는 관리 계정 `nuno`, API 는 `nuno_api`. 접속 주소는 `NUNO_RDS_ENV`(기본 `~/.config/nuno/rds.env`)에서 읽는다. RDS 는 SSL 이 강제라 주소에 `sslmode` 를 붙인다 |
+| `pnpm api:rds` (루트) | 개발 서버 DB(RDS Postgres 18, DB `nuno`)를 쓴다. 판 옮기기와 시험 장치 권한은 관리 계정 `nuno`, API 는 `nuno_api`. 접속 주소는 `NUNO_RDS_ENV`(기본 `~/.config/nuno/rds.env`)에서 읽는다. RDS 는 SSL 이 강제라 주소에 `sslmode` 를 붙인다 |
 
 ## 규칙
 
@@ -123,6 +124,10 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   판을 올리지 않은 UPDATE 는 판 0004 의 트리거가 거절한다. 판은 내리지 못하므로 되돌릴 때도 올린다.
   판을 올리지 않으려면 새 줄을 넣고 옛 줄을 끈다. 접수된 작업은 `provider_changed` 로 끝난다.
 - 개발 전용 주소는 `/v1/dev` 아래에만 두고 `NUNO_DEV_ROUTES=1` 일 때만 단다. 값이 없으면 그 주소는 404 다.
+- 시험 장치(시험 계정 로그인, 시험 골드, 가짜 공급사 모드, 가짜 구매 기록)의 함수와 표 권한은 판 21 이 거둔다.
+  개발 DB 와 시험 DB 는 판 옮기기 뒤 `db/dev-grants.sql` 로 다시 준다. 시험 장치를 더하면 두 파일에 함께 적는다.
+- 출시 설정(`NUNO_RELEASE=1`)은 `composition/release-config.ts` 의 `releaseConfigErrors` 가 판정한다.
+  API 와 worker 는 오류가 있으면 시작하지 않는다. worker 에 실제 어댑터를 꽂으면 넘기는 어댑터 종류도 바꾼다.
 - `POST /v1/dev/login` 의 신원 provider 는 코드 상수 `dev` 다. 요청에서 받지 않는다.
 
 ## 환경 변수
@@ -131,6 +136,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 | --- | --- |
 | `DATABASE_URL`, `PORT` | nuno_api 접속 주소, 서버 포트 |
 | `NUNO_DEV_ROUTES` | `1` 이면 개발 전용 주소를 단다. 운영에서는 넣지 않는다 |
+| `NUNO_RELEASE` | `1` 이면 출시 설정이다. `NUNO_DEV_ROUTES`, 출시용이 아닌 `NUNO_PUBLIC_API_URL`, 가짜 공급사가 있으면 시작하지 않는다 |
 | `NUNO_WEB_ORIGINS` | CORS 로 받을 웹 출처(쉼표 목록). 없으면 CORS 머리글을 내지 않는다 |
 | `APPLE_BUNDLE_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_TOKEN_ENC_KEY` | Apple 로그인과 토큰 철회. 하나라도 없으면 `/v1/auth/apple` 이 503 `apple_not_configured` 다. worker 도 같은 값을 읽어 계정 삭제 확정 때 철회하고, 없으면 Apple 자격이 있는 계정의 철회를 실패로 적는다 |
 | `NUNO_FILE_URL_SECRET` | 결과 사진 서명 주소 HMAC 키. 없으면 API 와 worker 가 시작하지 않는다 |

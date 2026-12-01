@@ -1,10 +1,14 @@
 #!/usr/bin/env node
 // `pnpm test:db`: 실제 Postgres 에 붙는 DB 시험을 돈다. docker-compose.yml 의 test-a, test-b 를 nuno-test 이름으로 띄운다.
 // COMPOSE_PROJECT_NAME 이 있으면 `<그 이름>-test` 로 띄운다.
-// 1. test-a: 역할 설정(apps/api/db/setup.sql), 판 옮기기를 적용하고 DB 시험을 돈다.
+// 1. test-a: 빈 DB 에 역할 설정(apps/api/db/setup.sql), 판 옮기기를 처음부터 적용하고,
+//    시험 장치 권한(apps/api/db/dev-grants.sql)을 준 뒤 DB 시험을 돈다.
 // 2. test-b: 역할만 만든 다른 Postgres 에 test-a 의 pg_dump 를 넣는다. 판 옮기기를 돌리지 않고 같은 DB 시험을 돈다.
+//    덤프에 권한이 함께 실려 dev-grants 를 따로 돌리지 않는다.
+// 3. 출시 DB 꼴: test-a 의 새 DB nuno_release_check 에 역할과 판만 적용한다(dev-grants 없음).
+//    nuno_api 로 시험 계정 로그인 둘과 시험용 함수 셋을 부르고 시험용 표 둘을 읽으면 권한 오류(42501)인지 본다.
 // 끝나면 두 컨테이너를 지운다. 로컬 개발 DB(postgres 서비스)는 건드리지 않는다.
-// `pnpm db:local`(--local): 로컬 개발 DB nuno 에 역할과 판만 적용한다.
+// `pnpm db:local`(--local): 로컬 개발 DB nuno 에 역할, 판, 시험 장치 권한을 적용한다.
 // 두 경우 모두 하루 전체 예산 기본값을 넉넉히 넣는다. 판은 기본값을 넣지 않아 없으면 상한 0원이다.
 // Docker 가 없으면 건너뛰지 않고 멈춘다. 비밀번호는 docker-compose.yml 과 여기의 로컬 전용 값이다.
 import { spawnSync } from "node:child_process";
@@ -58,7 +62,7 @@ const psql = (service, sql, extra = []) =>
       input: sql,
     },
   );
-const url = (user, service) => `postgres://${user}@localhost:${PORTS[service]}/nuno`;
+const url = (user, service, db = "nuno") => `postgres://${user}@localhost:${PORTS[service]}/${db}`;
 
 /** 역할을 만들고 로컬 비밀번호를 넣는다. 개발 서버에서는 관리자가 setup.sql 만 돌리고 비밀번호는 따로 넣는다. */
 function setupRoles(service) {
@@ -77,11 +81,97 @@ function localBudget(service) {
   );
 }
 
-function migrate(service) {
+function migrate(service, db = "nuno") {
   run("node", ["apps/api/src/composition/run-migrations.ts"], {
+    env: { ...process.env, DATABASE_ADMIN_URL: url(ADMIN, service, db) },
+    stdio: "inherit",
+  });
+}
+
+/** 개발 DB 와 시험 DB 에만 시험 장치 권한을 준다. 출시 DB 꼴 확인 DB 에는 돌리지 않는다. */
+function devGrants(service) {
+  run("node", ["apps/api/src/composition/dev-grants.ts"], {
     env: { ...process.env, DATABASE_ADMIN_URL: url(ADMIN, service) },
     stdio: "inherit",
   });
+}
+
+const RELEASE_DB = "nuno_release_check";
+/** 출시용 DB 에서 nuno_api 가 부르지 못해야 하는 시험 장치. */
+const TEST_ONLY = [
+  "SELECT * FROM nuno_dev_sign_in('release-check', '\\x00'::bytea, now(), now())",
+  "SELECT * FROM nuno_sign_in('dev', 'release-check', '\\x00'::bytea, now(), now())",
+  "SELECT nuno_grant_test_gold(gen_random_uuid(), 1, now())",
+  "SELECT nuno_dev_set_provider_mode(gen_random_uuid(), 'succeed', 0, false)",
+  "SELECT nuno_dev_add_fake_purchase(gen_random_uuid(), 'gold_10', 0, false, now())",
+  "SELECT count(*) FROM dev_provider_modes",
+  "SELECT count(*) FROM dev_fake_purchases",
+];
+
+/** nuno_api 로 SQL 한 줄을 돌려 종료 코드와 SQLSTATE 가 든 출력을 돌려준다. */
+function asApi(service, db, sql) {
+  const result = spawnSync(
+    "docker",
+    [
+      ...project,
+      "exec",
+      "-T",
+      service,
+      "psql",
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-v",
+      "VERBOSITY=verbose",
+      "-X",
+      "-q",
+      "-t",
+      "-A",
+      "-U",
+      "nuno_api",
+      "-d",
+      db,
+      "-c",
+      sql,
+    ],
+    { cwd: root, encoding: "utf8" },
+  );
+  return { status: result.status, output: `${result.stdout}${result.stderr}`.trim() };
+}
+
+/** 빈 DB 에 역할과 판만 적용한 출시 DB 꼴에서 시험 장치가 권한 오류인지 본다. */
+function releaseCheck(service) {
+  psql(service, `CREATE DATABASE ${RELEASE_DB};`);
+  docker(
+    [
+      "exec",
+      "-T",
+      service,
+      "psql",
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-q",
+      "-U",
+      "postgres",
+      "-d",
+      RELEASE_DB,
+    ],
+    { input: readFileSync(join(root, "apps/api/db/setup.sql"), "utf8") },
+  );
+  migrate(service, RELEASE_DB);
+  // nuno_api 가 이 DB 에 붙어 다른 함수는 부를 수 있어야 권한 오류가 시험 장치 탓이라고 말할 수 있다.
+  const control = asApi(service, RELEASE_DB, "SELECT count(*) FROM feature_switches");
+  if (control.status !== 0)
+    throw new Error(`nuno_api 로 기능 스위치를 읽지 못했다: ${control.output}`);
+  console.log(`출시 DB 꼴 ${RELEASE_DB}: nuno_api 로 기능 스위치 ${control.output}줄을 읽음`);
+  const leaks = [];
+  for (const sql of TEST_ONLY) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    const denied = status !== 0 && output.includes("42501");
+    console.log(`  ${denied ? "권한 오류" : "새어 나감"}: ${sql}\n    ${output.split("\n")[0]}`);
+    if (!denied) leaks.push(sql);
+  }
+  if (leaks.length > 0)
+    throw new Error(`출시 DB 꼴에서 nuno_api 가 시험 장치를 썼다: ${leaks.join(", ")}`);
 }
 
 const maxVersion = (service) =>
@@ -108,6 +198,7 @@ if (local) {
   docker(["up", "-d", "--wait", "postgres"]);
   setupRoles("postgres");
   migrate("postgres");
+  devGrants("postgres");
   localBudget("postgres");
   console.log(`로컬 개발 DB: ${url("nuno_api:<로컬 비밀번호>", "postgres")}`);
   process.exit(0);
@@ -119,6 +210,7 @@ try {
   docker(["up", "-d", "--wait", "test-a", "test-b"]);
   setupRoles("test-a");
   migrate("test-a");
+  devGrants("test-a");
   localBudget("test-a");
   console.log("DB 시험 1/2: 판을 옮긴 test-a");
   dbTests("test-a");
@@ -132,6 +224,9 @@ try {
   if (from !== to) throw new Error(`복원한 판 번호가 다르다: test-a ${from}, test-b ${to}`);
   console.log(`DB 시험 2/2: 역할만 만든 test-b 에 test-a 덤프를 넣음(판 ${to}), 판 옮기기 없이`);
   dbTests("test-b");
+
+  console.log("출시 DB 꼴 확인: 역할과 판만 적용한 새 DB, dev-grants 없이");
+  releaseCheck("test-a");
 } catch (error) {
   failed = true;
   console.error(error instanceof Error ? error.message : error);

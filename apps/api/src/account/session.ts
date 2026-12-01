@@ -43,10 +43,15 @@ export async function signIn(
     deletion_cancelled: boolean;
     account_deleted: boolean;
   }>(
-    "SELECT user_id, created, deletion_cancelled, account_deleted FROM nuno_sign_in($1, $2, $3, $4, $5)",
-    [provider, subject, hashSessionToken(token), expiresAt, now],
+    // 시험 계정은 개발 DB 와 시험 DB 에만 권한이 있는 함수로 들어간다(판 21).
+    provider === "dev"
+      ? "SELECT user_id, created, deletion_cancelled, account_deleted FROM nuno_dev_sign_in($1, $2, $3, $4)"
+      : "SELECT user_id, created, deletion_cancelled, account_deleted FROM nuno_sign_in($5, $1, $2, $3, $4)",
+    provider === "dev"
+      ? [subject, hashSessionToken(token), expiresAt, now]
+      : [subject, hashSessionToken(token), expiresAt, now, provider],
   );
-  if (!row) throw new Error("nuno_sign_in 이 행을 주지 않았다");
+  if (!row) throw new Error("로그인 함수가 행을 주지 않았다");
   if (row.account_deleted) return ACCOUNT_DELETED;
   return {
     token,
