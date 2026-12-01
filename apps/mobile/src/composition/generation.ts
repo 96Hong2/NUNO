@@ -2,6 +2,7 @@ import {
   attachGenerationJob,
   buildManifest,
   CONSENT_TEXT_VERSION,
+  createTwinReferenceGate,
   deleteGenerationRequest,
   deleteGenerationRequestByJob,
   findUnansweredRequest,
@@ -22,20 +23,33 @@ import {
   type ManifestGarment,
   type PaymentKind,
   type SubmitNext,
+  type TwinReferenceCall,
+  type TwinReferenceLatest,
 } from "@nuno/generation";
 import type { SqlExecutor } from "@nuno/device-db";
+import {
+  currentTwinParams,
+  isDefaultTwinPhoto,
+  isPresetTwinKey,
+  twinPhotoSource,
+  type PresetTwinKey,
+  type TwinParams,
+} from "@nuno/twin";
 import { listGarmentsWithPerson, readGarment } from "@nuno/wardrobe";
 import { apiRequest, type ApiResult } from "../adapters/api-client";
 import { garmentMedia } from "../adapters/garment-media";
+import { sha256Hex } from "../adapters/sha256";
 import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
-import { forgetSession, sessionToken } from "./account";
+import { renderTwinFront } from "../ui/twin-front-render";
+import { canUploadTwinReference, forgetSession, sessionToken } from "./account";
 import { getDeviceDb } from "./device-db";
 import { recordTryOnRequested } from "./usage";
 
 // 「이대로 입히기」: 접수, 작업 조회, 결과 저장과 「나가기」, 작업 감시.
 // 요청 ID 는 보내기 전에 기기 표 generation_requests 에 적어, 응답 전에 앱이 꺼져도 같은 ID 로 다시 묻는다.
 // 접수를 새로 보낼 때마다 무대의 내 옷 그림을 올리고 입력 목록에 올리기 ID 와 서버가 받은 해시를 적는다.
+// 꾸민 트윈은 옷보다 먼저 정면 사진의 서버 판 번호를 정해 입력 목록 twin.version 에 적는다.
 
 export interface JobView {
   jobId: string;
@@ -125,6 +139,54 @@ async function uploadGarments(
   return { ok: true, items: uploaded };
 }
 
+function asCall<T>(result: ApiResult<T>): TwinReferenceCall<T> {
+  return result.ok ? { ok: true, data: result.data } : result;
+}
+
+const twinReferences = createTwinReferenceGate<TwinParams>({
+  uploadEnabled: canUploadTwinReference,
+  isDefaultPhoto: isDefaultTwinPhoto,
+  photoSource: twinPhotoSource,
+  sha256: sha256Hex,
+  latest: async (token, twinKey) =>
+    asCall(
+      await apiRequest<TwinReferenceLatest>(
+        `/v1/twin-references/${encodeURIComponent(twinKey)}/latest`,
+        { token },
+      ),
+    ),
+  render: (twinKey, params) => renderTwinFront(twinKey as PresetTwinKey, params),
+  upload: async (token, twinKey, paramsHash, photo) =>
+    asCall(
+      await apiRequest<{ version: number }>(
+        `/v1/twin-references/${encodeURIComponent(twinKey)}?paramsHash=${paramsHash}`,
+        { method: "PUT", token, bytes: new Uint8Array(photo) },
+      ),
+    ),
+});
+
+/** 프리셋 기본 사진의 판 번호. buildManifest 에 판을 주지 않으면 이 판이다 */
+const TWIN_BASIC_VERSION = 1;
+
+/** 그 트윈의 저장한 꾸민 값으로 서버 판 번호를 정한다. 기본 트윈이 아닌 키는 판 1 이다 */
+async function ensureTwinReference(db: SqlExecutor, token: string, twinKey: string) {
+  if (!isPresetTwinKey(twinKey)) return { ok: true, version: TWIN_BASIC_VERSION } as const;
+  return twinReferences.ensure(token, twinKey, await currentTwinParams(db, twinKey));
+}
+
+/**
+ * 「트윈 꾸미기」 와 체형 편집의 「저장」 뒤에 부른다. 가입했으면 바로 정면 사진을 올리고, 기다리지 않는다.
+ * 실패해도 알리지 않는다. 다음 접수가 같은 함수로 다시 확인한다.
+ */
+export function uploadTwinReferenceAfterSave(twinKey: PresetTwinKey): void {
+  void (async () => {
+    const token = await sessionToken();
+    if (!token) return;
+    const { db } = await getDeviceDb();
+    await ensureTwinReference(db, token, twinKey);
+  })().catch(() => undefined);
+}
+
 type Prepared = { ok: true; manifest: GenerationManifest } | { ok: false; outcome: SubmitOutcome };
 
 /**
@@ -137,13 +199,19 @@ async function prepareManifest(
   twinKey: string,
   items: readonly ManifestGarment[],
 ): Promise<Prepared> {
+  const twin = await ensureTwinReference(db, token, twinKey);
+  if (!twin.ok) {
+    if (twin.error === "unauthorized") await forgetSession();
+    return { ok: false, outcome: { kind: "rejected", next: nextAfterRejection(twin.error) } };
+  }
   let uploaded: Uploaded;
   try {
     uploaded = await uploadGarments(db, token, items);
   } catch {
     uploaded = { ok: false, status: 0, error: "upload_failed" };
   }
-  if (uploaded.ok) return { ok: true, manifest: buildManifest(twinKey, uploaded.items) };
+  if (uploaded.ok)
+    return { ok: true, manifest: buildManifest(twinKey, uploaded.items, twin.version) };
   if (uploaded.status === 401) {
     await forgetSession();
     return { ok: false, outcome: { kind: "rejected", next: nextAfterRejection("unauthorized") } };
@@ -245,9 +313,12 @@ async function sendRequest(
     }
     await deleteGenerationRequest(db, requestId);
     if (result.status === 401) await forgetSession();
-    // 같은 ID 에 다른 입력이 남아 있었거나(옷 이름을 고친 뒤 등), 앞 요청의 올리기가 기한을 넘겼다.
-    // 새 ID 로 그림을 다시 올려 한 번 더 보낸다.
-    const retryable = result.error === "request_mismatch" || result.error === "invalid_upload";
+    // 같은 ID 에 다른 입력이 남아 있었거나(옷 이름을 고친 뒤 등), 앞 요청의 올리기가 기한을 넘겼거나,
+    // 트윈 판 번호를 서버가 찾지 못했다. 새 ID 로 판 번호를 다시 정하고 그림을 다시 올려 한 번 더 보낸다.
+    const retryable =
+      result.error === "request_mismatch" ||
+      result.error === "invalid_upload" ||
+      result.error === "invalid_twin";
     if (retryable && attempt === 0) {
       requestId = null;
       manifest = null;

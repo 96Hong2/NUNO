@@ -1,6 +1,6 @@
 # plan_T10: 꾸민 트윈 사진을 「이대로 입히기」 입력으로 쓰기 (결정 D36 A안)
 
-> 로드맵: `docs/roadmap.md` 「T10」. 작성 2026-12-02. 상태: 구현 중(리뷰 반영, 기획자 결정 반영)
+> 로드맵: `docs/roadmap.md` 「T10」. 작성 2026-12-02. 상태: 구현 중(PR D 까지 구현, 환경 대기 D16~D18)
 
 ## 목표
 
@@ -343,6 +343,17 @@ e2e 서버는 띄우기 전에 프리셋 사진 넣기 명령을 돈다. 요청�
 - PR B: D11 의 기존 룩 채우기는 시험이 새 DB 에 판 21까지 적용해 룩 둘을 넣고, 판 22 를 적용해 판정한다.
 - PR B: 기존 DB 시험 14개에는 준비 한 줄과 import 한 줄을 더했다. `e2e-api.mjs` 는 RDS 를 포함한 세 경우 모두 사진을 넣고,
   스위치 `twin_reference_upload` 는 로컬 DB 에서만 켠다.
+- PR D: `buildManifest(twinKey, items, twinVersion = 1)` 로 판 번호를 셋째 인자로 받는다. main 의 `request-store.test.ts` 가 두 인자로 부른다.
+- PR D: 유스케이스는 `createTwinReferenceGate` 다. 같은 트윈의 앞 호출을 기다린 뒤 서버 최신 판과 다시 견준다(올리기 결과를 넘겨 쓰지 않음).
+  「저장」 직후 접수해도 PUT 은 1건이고, 접수 쪽 `GET …/latest` 가 1건 더 나간다.
+- PR D: 그리기 판 상수는 `packages/twin` 의 `TWIN_PHOTO_DRAW_VERSION` 이다. 해시 재료 꼴은 「<프리셋>|draw1|이름=값;…」 이다.
+- PR D: `latest` 가 401 이 아닌 실패(닿지 못함, 5xx)면 바로 그려서 PUT 한다. 서버가 `params_hash` 로 한 번 더 막는다.
+- PR D: D5 의 다시 보내기는 첫 접수를 서버에 보낸 뒤 응답만 끊고, 다시 만들기를 누르면 같은 요청 ID 로 조회해 그 작업을 받는다.
+  응답을 끊으면 「완성 룩 만들기」 시트가 열린 채 남아 「이대로 입히기」 대신 시트의 만들기 단추를 다시 누른다.
+  작업 감시가 먼저 답을 받지 않게 조회 응답을 잠시 붙잡는다. 서버에 간 접수는 1건이다.
+- PR D: 「마이」 에는 룩북이 없어 D13 증거 그림은 「피팅룸」 「룩북」 칸의 「모든 룩」 에서 D4 룩을 열어 찍는다.
+- PR D: 올라간 사진 비교도 PR C 처럼 처음 값 무대보다 같은 값 무대에 더 가까운지 본다.
+- PR D: D19 의 올라간 사진 비교는 개발 화면 무대 그림과 견주는 `e2e/twin-front-compare.ts` 를 쓴다. main 의 `twin-front-render.spec.ts` 는 고치지 않았다.
 
 ## DoD 판정
 
@@ -350,24 +361,24 @@ e2e 서버는 띄우기 전에 프리셋 사진 넣기 명령을 돈다. 요청�
 | --- | --- | --- |
 | D1 | 통과(PR B) | `twin-reference.db.test.ts` 「공급사는 꾸민 정면 사진을 받고…」: 두 차례 해시 = PUT 응답 = 행. `evidence/T10/commands-worker.md` |
 | D2 | 통과(PR B) | 같은 시험: manifest 판 번호 = `looks.twin_version` = 2. `evidence/T10/commands-worker.md` |
-| D3 | | |
-| D4 | | |
-| D5 | | |
-| D6 | | |
+| D3 | 통과(PR D) | `e2e/twin-reference.spec.ts` 첫 시험: 가입 전 저장과 가입 시트까지 요청 0건. `evidence/T10/commands-device.md`, `D3-saved-before-signup.png` |
+| D4 | 통과(PR D) | 같은 시험: PUT 1건(201), 응답 sha256 = 행, 응답 판 = manifest = `looks.twin_version` = 2. `D4-result-after-upload.png` |
+| D5 | 통과(PR D) | 같은 시험: latest 1건, PUT 0건, 같은 판. 응답을 끊은 뒤 다시 누르면 같은 요청 ID 조회, PUT 0건, 접수 1건. `D5-unanswered-notice.png` |
+| D6 | 통과(PR D) | 같은 시험: 저장 직후 PUT 1건(201), 행 +1, 다음 접수 판 = 앞 판 + 1, PUT 0건. `D6-saved-after-signup.png` |
 | D7 | 통과(PR B) | 「판 번호 1 이면 공급사는 그 프리셋의 기본 사진…」, 「판 번호가 없는 트윈 칸은 판 1…」. `evidence/T10/commands-worker.md` |
 | D8 | 통과(PR A) | `twin-reference.db.test.ts` 「검사에 걸린 사진은 422…」, 「검사를 통과한 사진은 검사를 한 번…」. `evidence/T10/commands.md` |
 | D9 | 통과(PR B) | 「남의 판 번호, 없는 판 번호…」: 일곱 경우 422, 작업과 `gold_holds` 0건. `evidence/T10/commands-worker.md` |
 | D10 | 통과(PR B) | 「행이 가리키는 사진 파일을 바꾸거나 지우면…」: 호출 0회, `input_invalid`. `evidence/T10/commands-worker.md` |
 | D11 | 통과(PR B) | D1 시험의 복사 룩 판 번호, 「판 0022 를 적용하면 그 전에 저장한 룩은…」(새 DB 판 21 → 22). 덤프 복원본에서도 통과. `evidence/T10/commands-worker.md` |
 | D12 | 통과(PR A) | 같은 파일 「외래 키는 CASCADE」, 「한 사용자의 삭제를 확정하면…」, `deletion.db.test.ts` 외래 키 목록. `commands.md` |
-| D13 | | |
-| D14 | | |
-| D15 | | |
+| D13 | 통과(PR D) | 같은 시험: 홈 무대 `img src` 같음, D4 룩 결과 파일 sha256 같음. `D13-home-stage-unchanged.png` |
+| D14 | 통과(PR D) | 둘째 시험: 500, 422, 429 마다 표의 알림, 접수 0건, 골드 그대로. `invalid_twin` 은 접수 2건 뒤 알림. `D14-*.png` |
+| D15 | 통과(PR D) | `pnpm test:db` 새 DB 258건, 덤프 복원본 258건 통과. `pnpm e2e` 127건 통과, 실패 0. `commands-device.md` |
 | D16 | 환경 없음(웹 몫 통과) | 웹 몫은 D19 와 같다. 아이폰의 `drawAsImage` 와 JPEG 바이트는 Xcode 와 시험 아이폰 대기 |
-| D17 | | |
-| D18 | | |
-| D19 | 통과(웹 그리기, PR C) | `e2e/twin-front-render.spec.ts`, `evidence/T10/commands-front-render.md`. 무대 차이 최대 0.15%, 108 맨 위 줄 차이 0, -5, 5, base.jpg 해시 셋 다름. 올라간 사진 비교는 PR D |
-| D20 | | |
+| D17 | 환경 없음 | 가짜 공급사로 입력 해시와 판 번호는 D1, D2 통과. 실제 공급사 어댑터와 기획자 검수 대기 |
+| D18 | 환경 없음 | 로컬 디스크 어댑터의 키 `u/<사용자>/twin/` 은 D4, D19 시험이 그 경로에서 파일을 읽어 확인. R2 버킷과 키 대기 |
+| D19 | 통과(PR C, PR D) | 웹 그리기: `e2e/twin-front-render.spec.ts`, `commands-front-render.md`(무대 차이 최대 0.15%, 108 맨 위 줄 차이 0, 해시 셋 다름). 올라간 사진: `twin-reference.spec.ts` 판 2, 3 무대 차이 0.14%, `D19-uploaded-compare.json` |
+| D20 | 통과(PR D) | 셋째 시험: 키만 바꾼 트윈은 트윈 사진 요청 0건, manifest 와 작업 판 1. `D20-height-only-result.png` |
 | D21 | 통과(PR A) | 같은 파일 「판 번호 규칙」 다섯 시험. `account_inactive` 는 함수 결과와 401(검사 0회)로 판정. `commands.md` |
 | D22 | 통과(PR A) | `release-config.test.ts` 「출시 설정 API 에 가짜 이미지 검사를…」, `NUNO_RELEASE=1` 로 띄운 API 가 종료 코드 1. `commands.md` |
 

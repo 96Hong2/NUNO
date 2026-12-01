@@ -23,7 +23,7 @@ export function consentNeeded(
   return !consent || !consent.agreed || consent.textVersion !== CONSENT_TEXT_VERSION;
 }
 
-/** 프리셋 트윈 그림의 판. 그림을 바꾸면 올린다. */
+/** 프리셋 기본 사진의 서버 트윈 판 번호. 꾸민 사진은 2 부터다. */
 export const TWIN_PRESET_VERSION = 1;
 
 /** 공급사에 보내는 만들기 지시문의 판 */
@@ -268,6 +268,15 @@ export function nextAfterRejection(code: string): SubmitNext {
     case "upload_too_large":
     case "unsupported_format":
       return { kind: "notice", message: "이 옷 사진으로는 완성 룩을 만들 수 없어요" };
+    case "twin_upload_failed":
+      return { kind: "notice", message: "트윈 사진을 올리지 못했어요. 잠시 후 다시 시도해 주세요" };
+    case "twin_image_blocked":
+      return {
+        kind: "notice",
+        message: "지금 트윈 모습으로는 완성 룩을 만들 수 없어요. 「트윈 꾸미기」에서 모습을 바꿔 주세요",
+      };
+    case "twin_reference_daily_limit":
+      return { kind: "notice", message: "오늘은 트윈 사진을 더 올릴 수 없어요. 내일 다시 시도해 주세요" };
     default:
       return { kind: "notice", message: "완성 룩 요청을 보내지 못했어요. 잠시 후 다시 시도해 주세요" };
   }
@@ -344,12 +353,14 @@ export interface GenerationManifest {
   promptVersion: number;
 }
 
+/** twinVersion 은 서버 트윈 판 번호다. 꾸미지 않았거나 올리지 않은 트윈은 프리셋 기본 사진 판 1 이다 */
 export function buildManifest(
   twinKey: string,
   items: readonly ManifestGarment[],
+  twinVersion: number = TWIN_PRESET_VERSION,
 ): GenerationManifest {
   return {
-    twin: { preset: twinKey, version: TWIN_PRESET_VERSION },
+    twin: { preset: twinKey, version: twinVersion },
     items: items.map((item) => ({ ...item })),
     promptVersion: PROMPT_VERSION,
   };

@@ -86,4 +86,10 @@ export {
   pruneNotificationReads,
   readGenerationRequestByJob,
   updateGenerationStatus,
+  createTwinReferenceGate,
+} from "./application";
+export type {
+  TwinReferenceCall,
+  TwinReferenceLatest,
+  TwinReferencePorts,
 } from "./application";
