@@ -298,11 +298,13 @@ describe("판 번호 규칙", () => {
     expect(await rowsOf(user.userId)).toEqual([]);
   });
 
-  it("마지막 판의 파일이 없거나 바뀌었으면 latest 가 판을 주지 않고, 같은 꾸민 값이라도 새 판을 받는다", async () => {
+  it("마지막 판의 파일이 없거나 바뀌었으면 latest 가 판을 주지 않고, 같은 꾸민 값과 같은 바이트라도 파일을 다시 쓴 새 판을 받는다", async () => {
     const day = at("2034-02-05T03:00:00Z");
     const user = await day.signIn();
     const hash = paramsHash("same");
-    expect((await day.put(user.token, "moa", hash, jpeg())).status).toBe(201);
+    // 같은 꾸민 값으로 다시 그리면 같은 바이트가 나와 키가 앞 판과 같다.
+    const bytes = jpeg();
+    expect((await day.put(user.token, "moa", hash, bytes)).status).toBe(201);
     const [first] = await rowsOf(user.userId);
     await store.remove(first?.front_image_key ?? "");
 
@@ -310,18 +312,30 @@ describe("판 번호 규칙", () => {
       version: null,
       paramsHash: null,
     });
-    const renewed = await day.put(user.token, "moa", hash, jpeg());
+    const renewed = await day.put(user.token, "moa", hash, bytes);
     expect(renewed.status).toBe(201);
     expect(((await renewed.json()) as { version: number }).version).toBe(3);
+    expect(await (await day.latest(user.token, "moa")).json()).toEqual({
+      version: 3,
+      paramsHash: hash,
+    });
 
     const [, second] = await rowsOf(user.userId);
+    expect(second?.front_image_key).toBe(first?.front_image_key);
     await writeFile(join(resultDir, second?.front_image_key ?? ""), Buffer.from("changed"));
     expect(await (await day.latest(user.token, "moa")).json()).toEqual({
       version: null,
       paramsHash: null,
     });
-    const third = await day.put(user.token, "moa", hash, jpeg());
-    expect(((await third.json()) as { version: number }).version).toBe(4);
+    const third = await day.put(user.token, "moa", hash, bytes);
+    expect(third.status).toBe(201);
+    expect(await third.json()).toEqual({ version: 4, sha256: sha256(bytes) });
+    expect(await (await day.latest(user.token, "moa")).json()).toEqual({
+      version: 4,
+      paramsHash: hash,
+    });
+    const rewritten = await store.read(second?.front_image_key ?? "");
+    expect(rewritten && sha256(rewritten)).toBe(sha256(bytes));
   });
 
   it("판 번호 1 은 프리셋 기본 행, 2 이상은 그 사용자의 행만 준다", async () => {

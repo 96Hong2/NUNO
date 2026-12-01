@@ -135,7 +135,9 @@ export function twinReferenceRoutes({ db, now, store, check }: TwinReferenceDeps
 
   /**
    * 파일을 쓰고 판을 더한다. 새 판이 되지 않았고 같은 키를 가리키는 행도 없으면 방금 쓴 파일을 지운다.
-   * 같은 바이트의 파일이 이미 있었으면 다른 판이 쓰는 파일일 수 있어 다시 쓰지도 지우지도 않는다.
+   * 키가 사진 해시를 담으므로 해시가 맞는 파일이 있으면 다시 쓰지 않는다.
+   * 그 키의 파일이 없거나 해시가 다르면(손상, 덮어쓰기) 다시 쓴다. 같은 키는 같은 바이트라 다른 판을 해치지 않는다.
+   * 처음부터 없던 파일만 지운다. 손상돼 있던 파일은 다른 판이 가리킬 수 있어 바로잡은 채로 둔다.
    */
   async function save(
     userId: string,
@@ -147,10 +149,12 @@ export function twinReferenceRoutes({ db, now, store, check }: TwinReferenceDeps
   ): Promise<AddRow | undefined> {
     const sha256 = sha256Hex(bytes);
     const key = twinReferenceKey(userId, preset, sha256, format);
-    const existed = (await store.read(key)) !== null;
+    const stored = await store.read(key);
+    const existed = stored !== null;
+    const intact = stored !== null && sha256Hex(stored) === sha256;
     let row: AddRow | undefined;
     try {
-      if (!existed) await store.put(key, bytes, format.contentType);
+      if (!intact) await store.put(key, bytes, format.contentType);
       [row] = await db.query<AddRow>(
         "SELECT * FROM nuno_add_twin_reference($1, $2, $3, $4, $5, $6, $7, $8)",
         [userId, preset, key, sha256, paramsHash, now(), TWIN_REFERENCES_PER_DAY, reuse],
