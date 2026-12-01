@@ -35,6 +35,14 @@ const sendToServer =
 // 기기에 적는 중인 기록. 화면은 기다리지 않지만, e2e 는 새로고침 전에 이 기록이 끝나기를 기다린다.
 const writes = new Set<Promise<void>>();
 
+/**
+ * 사용 이벤트를 적기 전에 기기를 읽는 일(코디의 옷장 칸 찾기 등)도 기다릴 기록에 넣는다.
+ * 화면이 알림을 띄우기 전에 불러야 e2e 의 `nunoUsageSettled()` 가 그 일을 놓치지 않는다.
+ */
+export function trackUsageWork(work: Promise<void>): void {
+  track(work);
+}
+
 function track(work: Promise<void>): void {
   const done = work.catch(() => undefined);
   writes.add(done);
