@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { API_URL, makeResult, signInWithGold } from "./server-looks";
 
 // 기대값은 로드맵 T11 DoD D5, D6, D7 문장과 plan_T11 「화면 문구」 표(와이어프레임 v31)에서 가져온다.
 test.use({ viewport: { width: 390, height: 844 } });
@@ -181,4 +182,94 @@ test("D7: 판매처 링크가 있는 옷 상세의 공유 버튼은 링크를 �
   await expect(page.getByRole("heading", { name: "H라인 스커트", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "공유", exact: true })).toHaveCount(0);
   await shot(page, "d7-no-link-no-share");
+});
+
+const COAT = { key: "w21", name: "그레이 더블 울 하프코트", category: "outer" };
+const KNIT = "줄무늬 니트";
+const GONE = "이 휴대폰 「내 옷」에 없어요";
+
+test("D5: 룩북 크게 보기의 입은 옷 시트에서 옷장 옷은 옷 상세, 기본 제공 옷은 기본 제공 옷 상세를 열고, 지운 옷 줄은 눌리지 않는다", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const token = await signInWithGold(page, 12);
+
+  // 「내 옷」 에 니트를 넣고, 옷 상세 주소에서 옷 ID 를 읽는다.
+  await page.getByRole("tab", { name: "피팅룸" }).click();
+  await page.getByRole("tablist", { name: "피팅룸 칸" }).getByRole("tab", { name: "옷장" }).click();
+  await addGarment(page, "knit-stripe.jpg", KNIT);
+  await page.getByRole("button", { name: KNIT, exact: true }).click();
+  await expect(page.getByRole("heading", { name: KNIT, level: 1 })).toBeVisible();
+  const garmentId = /\/garment\/([^/?#]+)/.exec(page.url())?.[1] ?? "";
+  expect(garmentId).not.toBe("");
+  await page.getByRole("button", { name: "뒤로" }).click();
+
+  // 코트로 만든 완성 룩을 니트도 입은 룩으로 「모든 룩」 에 저장한다.
+  const jobId = await makeResult(page, token, COAT);
+  const kept = await page.request.post(`${API_URL}/v1/generation-jobs/${jobId}/keep`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: {
+      wornItems: [
+        { id: `s:${COAT.key}`, name: COAT.name, category: COAT.category, closet: null },
+        { id: `g:${garmentId}`, name: KNIT, category: "top", closet: "mine" },
+      ],
+    },
+  });
+  expect(kept.ok()).toBe(true);
+
+  await page.getByRole("tablist", { name: "피팅룸 칸" }).getByRole("tab", { name: "룩북" }).click();
+  await page.getByRole("button", { name: /^모든 룩 룩북 보기/ }).click();
+  await expect(page.getByRole("heading", { name: "모든 룩" })).toBeVisible();
+  const book = page.getByTestId("lookbook-book");
+  await book.getByRole("button", { name: "입은 옷 2벌 보기", exact: true }).click();
+  const worn = page.getByRole("dialog", { name: "입은 옷 2개" });
+  await expect(worn).toBeVisible();
+  const knitBox = worn.getByRole("checkbox", { name: `${KNIT} 고르기` });
+  const coatBox = worn.getByRole("checkbox", { name: `${COAT.name} 고르기` });
+
+  // 옷장 옷 줄은 옷 상세를 연다. 돌아오면 고른 체크가 남는다.
+  await knitBox.click();
+  await worn.getByRole("button", { name: `${KNIT} 상세 보기` }).click();
+  await expect(page.getByRole("heading", { name: KNIT, level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "옷 삭제" })).toBeVisible();
+  await shot(page, "d5-book-garment-detail");
+  await page.getByRole("button", { name: "뒤로" }).click();
+  await expect(worn).toBeVisible();
+  await expect(knitBox).toHaveAttribute("aria-checked", "true");
+
+  // 기본 제공 옷 줄은 기본 제공 옷 상세를 연다. 담고 돌아오면 그 줄이 「옷장에 있음」 이 되고 고른 체크는 남는다.
+  await expect(worn.getByText("옷장에 있음")).toHaveCount(1);
+  await worn.getByRole("button", { name: `${COAT.name} 상세 보기` }).click();
+  await expect(page.getByRole("heading", { name: COAT.name, level: 1 })).toBeVisible();
+  await detail(page).getByRole("button", { name: "옷장에 담기", exact: true }).click();
+  await expect(toast(page)).toContainText(`${COAT.name}를 담은 옷에 추가했어요`);
+  await detail(page).getByRole("button", { name: "뒤로" }).click();
+  await expect(worn).toBeVisible();
+  await expect(worn.getByText("옷장에 있음")).toHaveCount(2);
+  await expect(knitBox).toHaveAttribute("aria-checked", "true");
+
+  // 둘 다 고른 채 니트 상세에서 「옷 삭제」 를 하고 돌아온다.
+  await coatBox.click();
+  await expect(worn.getByRole("button", { name: "트윈에 입혀 보기 2" })).toBeVisible();
+  await worn.getByRole("button", { name: `${KNIT} 상세 보기` }).click();
+  await page.getByRole("button", { name: "옷 삭제" }).click();
+  await page
+    .getByRole("dialog", { name: "이 옷을 삭제할까요?" })
+    .getByRole("button", { name: "삭제", exact: true })
+    .click();
+  await expect(worn).toBeVisible();
+
+  // 지운 옷 줄: 체크 상자와 상세 보기 버튼이 없고, 줄 글자를 눌러도 옷 상세가 뜨지 않는다.
+  await expect(worn.getByText(GONE, { exact: true })).toBeVisible();
+  await expect(knitBox).toHaveCount(0);
+  await expect(worn.getByRole("button", { name: `${KNIT} 상세 보기` })).toHaveCount(0);
+  await worn.getByText(KNIT, { exact: true }).click();
+  await expect(page.getByRole("heading", { name: KNIT, level: 1 })).toHaveCount(0);
+  await expect(worn).toBeVisible();
+
+  // 고른 줄에서 지운 옷이 빠져 버튼 수가 남은 한 벌이다.
+  await expect(coatBox).toHaveAttribute("aria-checked", "true");
+  await expect(worn.getByRole("button", { name: "트윈에 입혀 보기 1" })).toBeVisible();
+  await expect(worn.getByRole("button", { name: "전체 선택 해제" })).toBeVisible();
+  await shot(page, "d5-book-gone-row");
 });

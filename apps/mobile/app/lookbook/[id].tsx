@@ -97,12 +97,16 @@ export default function LookbookBookScreen() {
     return loaded;
   }, [id]);
   // 입은 옷 시트를 연 채 옷 상세에 다녀오면 「옷장에 있음」 이 바뀌었을 수 있어 시트 줄도 다시 읽는다.
-  // 고른 줄은 그대로 둔다.
+  // 고른 줄은 남기되, 옷 상세에서 지워 고를 수 없게 된 줄은 뺀다.
   const wornLook = useRef<BookLook | null>(null);
   useFocusEffect(
     useCallback(() => {
       void reload();
-      if (wornLook.current) void loadWornRows(wornLook.current).then(setWornRows);
+      if (!wornLook.current) return;
+      void loadWornRows(wornLook.current).then((rows) => {
+        setWornRows(rows);
+        setWornPicked((keys) => keys.filter((k) => rows.some((r) => r.key === k && !r.gone)));
+      });
     }, [reload]),
   );
 
