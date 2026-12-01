@@ -158,6 +158,7 @@ interface Created {
   created_at: Date | null;
   expires_at: Date | null;
   copy_r2_key: string | null;
+  result_key: string | null;
   reused: boolean;
   error_code: string | null;
 }
@@ -225,6 +226,27 @@ const linkRow = async (token: string) =>
 const linksOfLook = async (lookId: string) =>
   admin.query<{ id: string }>("SELECT id FROM share_links WHERE look_id = $1", [lookId]);
 
+/**
+ * 다른 연결의 호출이 행 잠금을 기다리기 시작할 때까지 기다린다.
+ * 잠금을 잡지 않는 구현이면 호출이 먼저 끝나므로 그때 바로 돌아온다.
+ */
+async function waitForLockWait(pending: Promise<unknown>, fn: string) {
+  let done = false;
+  const finish = () => {
+    done = true;
+  };
+  void pending.then(finish, finish);
+  for (let i = 0; i < 250 && !done; i += 1) {
+    const [row] = await admin.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM pg_stat_activity
+       WHERE wait_event_type = 'Lock' AND position($1 in query) > 0`,
+      [fn],
+    );
+    if ((row?.n ?? 0) > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+
 describe("링크 만들기", () => {
   it("D2: 같은 요청 ID 로 다섯 번을 한꺼번에 불러도 링크는 1개이고 모두 같은 토큰을 받는다", async () => {
     const at = new Date("2031-01-02T01:00:00Z");
@@ -235,7 +257,13 @@ describe("링크 만들기", () => {
     );
     expect(results.every((row) => row.error_code === null)).toBe(true);
     expect(new Set(results.map((row) => row.token)).size).toBe(1);
+    expect(new Set(results.map((row) => row.copy_r2_key)).size).toBe(1);
     expect(results.filter((row) => !row.reused)).toHaveLength(1);
+    // API 는 원본 키를 받은 호출에서만 사본을 쓴다. 다섯 번 눌러도 사본은 한 장이다.
+    expect(results.filter((row) => row.result_key !== null)).toHaveLength(1);
+    expect(results.find((row) => !row.reused)?.result_key).toMatch(
+      new RegExp(`^u/${owner.userId}/looks/`),
+    );
     expect(await linksOfLook(lookId)).toHaveLength(1);
     expect(results[0]?.expires_at?.getTime()).toBe(later(at, DAY_MS).getTime());
   });
@@ -250,7 +278,11 @@ describe("링크 만들기", () => {
     }
     for (const days of [0, 2, 14, 31, -1, null]) {
       const created = await createLink(at, owner.userId, lookId, { days });
-      expect({ days, error: created.error_code }).toEqual({ days, error: "invalid_expiry" });
+      expect({ days, error: created.error_code, key: created.result_key }).toEqual({
+        days,
+        error: "invalid_expiry",
+        key: null,
+      });
     }
     expect(await linksOfLook(lookId)).toHaveLength(3);
   });
@@ -260,29 +292,118 @@ describe("링크 만들기", () => {
     const { owner, lookId } = await savedLook(at);
     await setSwitch("create_share_link", false);
     try {
-      expect((await createLink(at, owner.userId, lookId)).error_code).toBe("switch_off");
+      const created = await createLink(at, owner.userId, lookId);
+      expect({ error: created.error_code, key: created.result_key }).toEqual({
+        error: "switch_off",
+        key: null,
+      });
     } finally {
       await setSwitch("create_share_link", true);
     }
     expect(await linksOfLook(lookId)).toHaveLength(0);
   });
 
-  it("D25: 남의 룩 ID 로는 not_found 이고, 원본 키 조회도 그 사용자의 룩에서만 행을 준다", async () => {
+  it("D25: 남의 룩 ID 로는 not_found 이고 원본 키를 주지 않으며, 원본 키는 주인의 룩 결과 키다", async () => {
     const at = new Date("2031-01-05T01:00:00Z");
-    const { owner, lookId } = await savedLook(at);
+    const { owner, lookId, resultId } = await savedLook(at);
     const other = await login(at);
-    expect((await createLink(at, other.userId, lookId)).error_code).toBe("not_found");
+    const stolen = await createLink(at, other.userId, lookId);
+    expect({ error: stolen.error_code, key: stolen.result_key }).toEqual({
+      error: "not_found",
+      key: null,
+    });
     expect(await linksOfLook(lookId)).toHaveLength(0);
 
-    const mine = await api.query<{ result_key: string }>(
-      "SELECT * FROM nuno_share_source($1, $2)",
-      [owner.userId, lookId],
+    const mine = await createLink(at, owner.userId, lookId);
+    const [result] = await admin.query<{ r2_key: string }>(
+      "SELECT r2_key FROM generation_results WHERE id = $1",
+      [resultId],
     );
-    expect(mine).toHaveLength(1);
-    expect(mine[0]?.result_key.startsWith(`u/${owner.userId}/looks/`)).toBe(true);
-    expect(
-      await api.query("SELECT * FROM nuno_share_source($1, $2)", [other.userId, lookId]),
-    ).toHaveLength(0);
+    expect(mine.result_key).toBe(result?.r2_key);
+  });
+
+  it("사본 쓰기에 실패한 링크는 지울 수 있고, 같은 요청 ID 로 다시 만들면 새 링크다", async () => {
+    const at = new Date("2031-01-07T01:00:00Z");
+    const { owner, lookId } = await savedLook(at);
+    const requestId = randomUUID();
+    const first = await createLink(at, owner.userId, lookId, { requestId });
+    const discard = (userId: string, linkId: string | null) =>
+      api.query<{ outcome: string }>("SELECT nuno_discard_share_link($1, $2) AS outcome", [
+        userId,
+        linkId,
+      ]);
+    const other = await login(at);
+    expect((await discard(other.userId, first.link_id))[0]?.outcome).toBe("not_found");
+    expect((await discard(owner.userId, first.link_id))[0]?.outcome).toBe("discarded");
+    expect(await linksOfLook(lookId)).toHaveLength(0);
+
+    const again = await createLink(at, owner.userId, lookId, { requestId });
+    expect(again.reused).toBe(false);
+    expect(again.result_key).not.toBeNull();
+    expect(again.link_id).not.toBe(first.link_id);
+
+    // 열린 적이 있거나 닫힌 링크는 지우지 않는다.
+    expect(await view(again.token as string, at, { count: true })).toHaveLength(1);
+    expect((await discard(owner.userId, again.link_id))[0]?.outcome).toBe("not_found");
+    const closed = await createLink(at, owner.userId, lookId);
+    await api.query("SELECT nuno_revoke_share_link($1, $2, $3)", [
+      owner.userId,
+      closed.link_id,
+      at,
+    ]);
+    expect((await discard(owner.userId, closed.link_id))[0]?.outcome).toBe("not_found");
+    expect(await linksOfLook(lookId)).toHaveLength(2);
+  });
+
+  it("신고가 결과를 숨기는 중에 만든 링크는 신고가 끝난 뒤 not_found 다", async () => {
+    const at = new Date("2031-01-08T01:00:00Z");
+    const { owner, lookId, resultId } = await savedLook(at);
+    const reporter = await login(at);
+    let pending: Promise<Created> | undefined;
+    await admin.transaction(async (tx) => {
+      const [report] = await tx.query<{ outcome: string }>(
+        "SELECT outcome FROM nuno_submit_report($1, $2, 'sexual', NULL, $3)",
+        [reporter.userId, resultId, at],
+      );
+      expect(report?.outcome).toBe("hidden");
+      pending = createLink(at, owner.userId, lookId);
+      await waitForLockWait(pending, "nuno_create_share_link");
+    });
+    const created = await (pending as Promise<Created>);
+    expect(created.error_code).toBe("not_found");
+    expect(await linksOfLook(lookId)).toHaveLength(0);
+  });
+
+  it("링크를 만드는 중에 들어온 바로 숨기는 신고는 끝난 뒤 새 링크도 report 로 닫는다", async () => {
+    const at = new Date("2031-01-09T01:00:00Z");
+    const { owner, lookId, resultId } = await savedLook(at);
+    const reporter = await login(at);
+    const linkId = randomUUID();
+    const token = newToken();
+    let pending: Promise<{ outcome: string }[]> | undefined;
+    await admin.transaction(async (tx) => {
+      const [created] = await tx.query<Created>(
+        "SELECT * FROM nuno_create_share_link($1, $2, $3, $4, $5, 7, $6, $7)",
+        [
+          owner.userId,
+          lookId,
+          linkId,
+          token,
+          randomUUID(),
+          `u/${owner.userId}/share/${linkId}.jpg`,
+          at,
+        ],
+      );
+      expect(created?.error_code).toBeNull();
+      pending = api.query<{ outcome: string }>(
+        "SELECT outcome FROM nuno_submit_report($1, $2, 'sexual', NULL, $3)",
+        [reporter.userId, resultId, at],
+      );
+      await waitForLockWait(pending, "nuno_submit_report");
+    });
+    expect((await (pending as Promise<{ outcome: string }[]>))[0]?.outcome).toBe("hidden");
+    expect(await linkRow(token)).toMatchObject({ revoke_reason: "report" });
+    expect(await view(token, at)).toHaveLength(0);
   });
 
   it("신고로 숨긴 결과가 있는 계정은 다른 룩으로도 링크를 만들지 못한다(report_blocked)", async () => {
@@ -379,6 +500,16 @@ describe("받는 화면 열기 판정과 다섯 닫힘", () => {
     expect(await linkRow(token)).toMatchObject({ revoked_at: null });
     await admin.query("UPDATE users SET status = 'active' WHERE id = $1", [owner.userId]);
     expect(await view(token, at)).toHaveLength(1);
+  });
+
+  it("D7: 예약 단계가 사본을 지운 링크는 정지를 풀어도 닫힌 채다", async () => {
+    const at = new Date("2031-02-08T01:00:00Z");
+    const { owner, lookId } = await savedLook(at);
+    const token = await createdToken(at, owner.userId, lookId);
+    await admin.query("UPDATE users SET status = 'suspended' WHERE id = $1", [owner.userId]);
+    await admin.query("UPDATE share_links SET copy_deleted_at = $1 WHERE token = $2", [at, token]);
+    await admin.query("UPDATE users SET status = 'active' WHERE id = $1", [owner.userId]);
+    expect(await view(token, at)).toHaveLength(0);
   });
 
   it("D7: 계정 삭제를 신청하면 링크가 deletion 으로 닫히고, 기한 안에 로그인해 취소해도 닫힌 채다", async () => {
@@ -534,6 +665,37 @@ describe("링크로 신고와 차단", () => {
     expect((await report(second))[0]?.outcome).toBe("already_reported");
     expect((await report(newToken()))[0]?.outcome).toBe("not_found");
     expect(await view(first, at)).toHaveLength(1);
+  });
+
+  it("공유 중지, 만료로 닫힌 토큰과 주인을 차단한 사람의 신고는 앱과 웹 모두 not_found 다", async () => {
+    const at = new Date("2031-04-05T01:00:00Z");
+    const { owner, lookId, resultId } = await savedLook(at);
+    const revoked = await createLink(at, owner.userId, lookId);
+    await api.query("SELECT nuno_revoke_share_link($1, $2, $3)", [
+      owner.userId,
+      revoked.link_id,
+      at,
+    ]);
+    const expiring = await createdToken(at, owner.userId, lookId, 1);
+    const afterExpiry = later(at, DAY_MS);
+    const reporter = await login(at);
+    const report = (userId: string | null, token: string, when: Date) =>
+      api.query<{ report_id: string | null; outcome: string }>(
+        "SELECT * FROM nuno_report_share_link($1, $2, 'sexual', NULL, $3)",
+        [userId, token, when],
+      );
+    for (const userId of [reporter.userId, null]) {
+      expect((await report(userId, revoked.token as string, at))[0]?.outcome).toBe("not_found");
+      expect((await report(userId, expiring, afterExpiry))[0]?.outcome).toBe("not_found");
+    }
+
+    const open = await createdToken(at, owner.userId, lookId);
+    await api.query("SELECT nuno_block($1, $2, $3)", [reporter.userId, open, at]);
+    expect((await report(reporter.userId, open, at))[0]?.outcome).toBe("not_found");
+    expect(
+      await admin.query("SELECT id FROM reports WHERE target_result_id = $1", [resultId]),
+    ).toEqual([]);
+    expect(await view(open, at)).toHaveLength(1);
   });
 
   it("웹 신고는 신고자 없이 source web 으로 남고, 사유와 관계없이 숨기지 않으며, 처리 전 같은 결과는 한 줄이다", async () => {

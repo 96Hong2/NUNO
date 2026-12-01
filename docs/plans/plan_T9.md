@@ -481,13 +481,23 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | 단순함(의견 갈림) | 쓰이지 않는 `NUNO_SHARE_BASE_URL` | 반영. 방식 1 에서는 두 앞부분이 같고 도메인이 아직 없어 그날 PR 에서 더한다(결정 8) |
 | 여러 관점 | 검증자 둘이 모두 부정한 8건 | 반영 안 함. 두 검증자가 모두 결함이 아니라고 판정 |
 
+## 코드 리뷰 반영
+
+| PR | 지적 | 반영 |
+| --- | --- | --- |
+| A | 닫힌 링크 토큰으로도 신고가 접수됨 | 반영. 열기 판정과 같은 조건 `nuno_open_share_link` 로 찾고, 앱 신고는 주인을 차단한 사람도 not_found |
+| A | 만들기와 바로 숨기는 신고가 줄을 서지 않아 새 링크가 열린 채 남음 | 반영. 만들기가 결과 행을 `FOR SHARE` 로 잠근 뒤 숨김과 `report_blocked` 를 봄. 두 순서 시험 추가 |
+| A | `nuno_share_source` 뒤 거절이나 reused 면 행 없는 사본이 남음 | 반영. `nuno_share_source` 를 없애고 만들기가 새로 넣을 때만 원본 키를 줌. 사본 실패는 `nuno_discard_share_link` |
+| A | 사본을 지운 링크가 정지 해제 뒤 다시 열림 | 반영. 열기 조건에 `copy_deleted_at IS NULL` 을 더하고 시험 추가 |
+
 ## 구현 중 바뀐 것
 
 - 공유 웹 방식 시험(12/1): 두 방식 모두 기준 셋을 통과했고, 배포할 곳이 늘지 않는 방식 1 을 골랐다(`evidence/T9/share-web-trial.md`).
-- PR A: 사본 키를 API 가 정해 만들기 함수에 넘긴다(`p_link_id`, `p_copy_key`). 사본을 먼저 쓰고 행을 넣어, 사본 없는 링크가 생기지 않는다.
-- PR A: 사본을 만들기 전에 원본 키를 읽는 함수 `nuno_share_source` 를 더했다. 만들기 함수는 같은 조건을 다시 본다.
+- PR A: 사본 키를 API 가 정해 만들기 함수에 넘긴다(`p_link_id`, `p_copy_key`). 행을 먼저 넣고, 새로 넣었을 때만 돌려주는 원본 키 `result_key` 로 사본을 쓴다. 토큰은 사본을 다 쓴 뒤 앱에 준다.
+- PR A: 사본 쓰기에 실패하면 API 가 `nuno_discard_share_link` 로 그 행을 지운다. 열린 적이 없고 닫히지 않은 링크만 지운다.
+- PR A: 받는 화면은 사본을 지운 링크(`copy_deleted_at`)도 닫는다. 정지한 주인의 사본을 예약 단계가 지운 뒤에는 정지를 풀어도 닫힌 채다(결정 20).
 - PR A: 열기 판정은 `nuno_view_share_link(토큰, 보는 사람, 셀지, 시각)` 이다. 보는 사람이 주인을 차단했으면 닫힌다(결정 19).
-- PR A: 토큰 신고는 DB 함수 `nuno_report_share_link` 하나가 앱 신고와 웹 신고를 함께 받는다. `nuno_block` 은 차단 시각 `p_now` 를 더 받는다.
+- PR A: 토큰 신고는 DB 함수 `nuno_report_share_link` 하나가 앱 신고와 웹 신고를 함께 받는다. 받는 화면이 열리는 링크만 받는다. `nuno_block` 은 차단 시각 `p_now` 를 더 받는다.
 - PR A: 만료일이 1, 7, 30 이 아니면 `invalid_expiry` 다.
 
 ## DoD 판정
