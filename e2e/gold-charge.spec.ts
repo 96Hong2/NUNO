@@ -56,7 +56,21 @@ const balanceOf = async (page: Page, token: string) =>
 function sql(query: string): string {
   return execFileSync(
     "docker",
-    ["compose", "exec", "-T", "postgres", "psql", "-U", "postgres", "-d", "nuno_e2e", "-t", "-A", "-c", query],
+    [
+      "compose",
+      "exec",
+      "-T",
+      "postgres",
+      "psql",
+      "-U",
+      "postgres",
+      "-d",
+      "nuno_e2e",
+      "-t",
+      "-A",
+      "-c",
+      query,
+    ],
     { encoding: "utf8" },
   ).trim();
 }
@@ -71,8 +85,9 @@ function setChargeSwitch(on: boolean): void {
 async function setTestPaymentDelay(page: Page, ms: number) {
   await page.waitForFunction(() => "nunoSetTestPaymentDelay" in globalThis);
   await page.evaluate(async (delay) => {
-    const set = (globalThis as unknown as { nunoSetTestPaymentDelay: (ms: number) => Promise<void> })
-      .nunoSetTestPaymentDelay;
+    const set = (
+      globalThis as unknown as { nunoSetTestPaymentDelay: (ms: number) => Promise<void> }
+    ).nunoSetTestPaymentDelay;
     await set(delay);
   }, ms);
 }
@@ -129,7 +144,9 @@ test("D2: 50골드 시험 결제는 「결제를 확인하고 있어요」 뒤�
   await chargeSheet(page).getByRole("button", { name: "5,000원 결제하기" }).click();
   await expect(testPayment(page).getByText("5,000원", { exact: true })).toBeVisible();
   await testPayment(page).getByRole("button", { name: "결제하기" }).click();
-  await expect(chargeSheet(page).getByText("결제를 확인하고 있어요", { exact: true })).toBeVisible();
+  await expect(
+    chargeSheet(page).getByText("결제를 확인하고 있어요", { exact: true }),
+  ).toBeVisible();
   await expect(toast(page)).toHaveText("50골드를 충전했어요. 내 골드 50", { timeout: 15_000 });
   await expect(chargeSheet(page)).toHaveCount(0);
   const wallet = page.getByTestId("gold-screen");
@@ -166,7 +183,9 @@ test("D2: 결제 확인이 10초 안에 되지 않으면 「골드 확인이 늦
     `UPDATE purchase_attempts SET reconciled_at = now() WHERE user_id =
      (SELECT user_id FROM auth_identities WHERE subject = '${subject}')`,
   );
-  await expect(chargeSheet(page).getByText("결제를 확인하고 있어요", { exact: true })).toBeVisible();
+  await expect(
+    chargeSheet(page).getByText("결제를 확인하고 있어요", { exact: true }),
+  ).toBeVisible();
   await expect(toast(page)).toContainText("골드 확인이 늦어지고 있어요", { timeout: 20_000 });
   await expect(toast(page).getByRole("button", { name: "구매 내역 복원" })).toBeVisible();
   expect(await balanceOf(page, token)).toBe(0);
@@ -212,7 +231,9 @@ test("D3: 「구매 내역 복원」 을 두 번 눌러도 빠진 골드가 없�
   setChargeSwitch(false);
   try {
     await page.reload();
-    await expect(page.getByTestId("gold-screen").getByText("50골드", { exact: true })).toBeVisible();
+    await expect(
+      page.getByTestId("gold-screen").getByText("50골드", { exact: true }),
+    ).toBeVisible();
     await expect(page.getByRole("button", { name: "충전하기" })).toHaveCount(0);
     await page.getByRole("button", { name: "뒤로" }).click();
 
@@ -229,7 +250,9 @@ test("D3: 「구매 내역 복원」 을 두 번 눌러도 빠진 골드가 없�
       response.url().endsWith("/v1/feature-switches"),
     );
     await page.getByRole("tab", { name: "마이" }).click();
-    const body = (await (await switches).json()) as { switches: { key: string; enabled: boolean }[] };
+    const body = (await (await switches).json()) as {
+      switches: { key: string; enabled: boolean }[];
+    };
     expect(body.switches).toContainEqual({ key: "charge_gold", enabled: false });
     await expect(page.getByRole("button", { name: "프로필 편집" })).toBeVisible();
     await expect(page.getByRole("button", { name: "골드 충전" })).toHaveCount(0);
@@ -308,9 +331,30 @@ test("「완성 룩 만들기」 골드 부족 상태의 「골드 충전」 은
   try {
     await expect(make.getByText("부족한 골드", { exact: true })).toBeVisible();
   } catch (caught) {
-    console.log("진단: 시트 글자", await make.innerText().catch(() => "(시트 없음)"));
-    console.log("진단: 화면 글자", await page.locator("body").innerText().catch(() => ""));
-    console.log("진단: 골드 응답", JSON.stringify(await call(page, token, "GET", "/v1/gold").catch(() => null)));
+    mark("시트 기다림 끝");
+    const dialogs = await page
+      .getByRole("dialog")
+      .evaluateAll((nodes) =>
+        nodes.map(
+          (node) =>
+            `${node.getAttribute("aria-label")}: ${(node as HTMLElement).innerText.slice(0, 300)}`,
+        ),
+      );
+    console.log("진단: 열린 시트", JSON.stringify(dialogs));
+    console.log(
+      "진단: 화면 글자",
+      (await page.evaluate(() => document.body.innerText)).slice(0, 1500),
+    );
+    await expect(make.getByText("부족한 골드", { exact: true }))
+      .toBeVisible({ timeout: 20_000 })
+      .then(
+        () => mark("20초 안에는 보임"),
+        () => mark("20초에도 안 보임"),
+      );
+    console.log(
+      "진단: 골드 응답",
+      JSON.stringify(await call(page, token, "GET", "/v1/gold").catch(() => null)),
+    );
     throw caught;
   }
   await make.getByRole("button", { name: "골드 충전" }).click();
