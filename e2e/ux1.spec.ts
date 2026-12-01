@@ -239,7 +239,8 @@ test.describe("빈 저장소", () => {
     await expect(tour).toContainText(
       `마음에 드는 코디는 「이대로 입히기」${WJ}로 AI 완성 룩을 만들 수 있어요`,
     );
-    await expect(tour.getByRole("img", { name: "완성 룩 사진 예시" })).toBeVisible();
+    // 사진 틀(div role=img)과 불러온 뒤 안에 생기는 <img alt> 가 같은 이름이라 틀을 가리킨다.
+    await expect(tour.locator('div[role="img"][aria-label="완성 룩 사진 예시"]')).toBeVisible();
     // 예시 사진이 실제로 그려졌다: 사진 파일을 받아 가로 픽셀이 있고, 칸 배경에 그 사진이 깔렸다.
     await expect
       .poll(() =>
@@ -260,7 +261,7 @@ test.describe("빈 저장소", () => {
     // 카드 상자는 예시 사진과 「다음」 을 함께 담은 가장 안쪽 상자다(문서 순서로 마지막).
     const tourCard = tour
       .locator("div")
-      .filter({ has: page.getByRole("img", { name: "완성 룩 사진 예시" }) })
+      .filter({ has: page.locator('div[role="img"][aria-label="완성 룩 사진 예시"]') })
       .filter({ has: page.getByRole("button", { name: "다음" }) })
       .last();
     for (const width of [375, 390]) {
