@@ -9,4 +9,4 @@ export type {
 } from "./domain";
 export { createSerialQueue } from "./domain";
 export type { MigrationOptions, MigrationReport } from "./application";
-export { runMigrations } from "./application";
+export { ensureInstallMarker, resetDeviceDb, runMigrations } from "./application";

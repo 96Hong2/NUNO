@@ -37,6 +37,8 @@
 | 기능 스위치 바꾸기(운영 명령) | `apps/api/src/composition/ops.ts`. `pnpm --filter api ops switch <키> on\|off --reason <까닭>` |
 | 운영자 SQL 조회(미처리 신고 등) | `apps/api/ops/sql/`. 관리 계정으로 돌린다 |
 | 「신고하기」 시트 사유 문구와 시트 상태 | `packages/safety` |
+| 「계정 삭제」 화면 줄, 기기의 삭제 신청 기록 기한 판정, 로그인 결과 알림 | `packages/safety` 의 `account-deletion.ts` |
+| 기기 DB 초기화(「이 휴대폰에서도 삭제」) | `packages/device-db` 의 `resetDeviceDb` |
 | 사용 이벤트 여덟의 꼴, 기기 `device_events` 표, 가입 뒤 올리기 | `packages/usage`. 서버 받기와 속성 검사는 `apps/api/src/usage` |
 | 공유 링크와 공유 중지 | `packages/share`: T9 에서 new:context 로 만든다 |
 | 시계 포트와 한국 날짜 헬퍼, ID 포트(시험용 고정 시계와 순번 ID 포함) | `packages/clock`, `packages/ids` |

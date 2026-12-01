@@ -23,6 +23,8 @@ interface OverlaySheetProps {
   hideClose?: boolean;
   /** 시트 최대 높이. 안쪽 목록이 길어지는 시트가 준다. 넘치는 몫은 안쪽 ScrollView 가 스크롤한다 */
   maxHeight?: DimensionValue;
+  /** 제목 줄 수. 기본은 한 줄이고 넘치면 줄인다. 긴 확인 질문을 제목으로 쓰는 시트가 2 를 준다 */
+  titleLines?: number;
   children: ReactNode;
 }
 
@@ -37,6 +39,7 @@ export function OverlaySheet({
   headerAction,
   hideClose = false,
   maxHeight,
+  titleLines = 1,
   children,
 }: OverlaySheetProps) {
   useToastOverSheet(visible);
@@ -55,7 +58,7 @@ export function OverlaySheet({
       >
         <View style={styles.grip} />
         <View style={styles.head}>
-          <Text role="heading" aria-level={3} style={styles.title} numberOfLines={1}>
+          <Text role="heading" aria-level={3} style={styles.title} numberOfLines={titleLines}>
             {title}
           </Text>
           {headerAction}
