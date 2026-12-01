@@ -12,7 +12,7 @@ export interface SessionStore {
   read(): Promise<string | null>;
   write(token: string): Promise<void>;
   clear(): Promise<void>;
-  /** 시험 로그인 subject. 웹 개발 빌드에서만 있고 기기에서는 null 이다 */
+  /** 시험 로그인 subject. 웹 개발 빌드와 기기 시험 빌드에서만 있고 나머지는 null 이다 */
   devSubject(): string | null;
   readPurchaseAttemptAt(): Promise<string | null>;
   writePurchaseAttemptAt(at: string): Promise<void>;
@@ -28,7 +28,8 @@ export const sessionStore: SessionStore = {
   read: () => getItemAsync(TOKEN_KEY),
   write: (token) => setItemAsync(TOKEN_KEY, token),
   clear: () => deleteItemAsync(TOKEN_KEY),
-  devSubject: () => null,
+  // 기기 시험 빌드는 사용자 하나로 충분해 고정 subject 를 쓴다
+  devSubject: () => (process.env.EXPO_PUBLIC_DEV_SIGN_IN === "1" ? "ios-dev" : null),
   readPurchaseAttemptAt: () => getItemAsync(PURCHASE_ATTEMPT_KEY),
   writePurchaseAttemptAt: (at) => setItemAsync(PURCHASE_ATTEMPT_KEY, at),
   clearDevSubject: () => Promise.resolve(),

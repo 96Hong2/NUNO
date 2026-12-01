@@ -173,9 +173,13 @@ export async function loadAccount(): Promise<AccountState> {
   };
 }
 
-/** 가입 시트 「시험 계정으로 계속하기」 를 보일지. 웹 개발 빌드에서만 보인다 */
+/**
+ * 가입 시트 「시험 계정으로 계속하기」 를 보일지. 웹 개발 빌드와, EXPO_PUBLIC_DEV_SIGN_IN=1 로 구운 기기 시험 빌드에서 보인다.
+ * 출시 서버는 시험 로그인 주소를 열지 않아 이 값이 켜져도 로그인되지 않는다.
+ */
 export function canDevSignIn(): boolean {
-  return __DEV__ && Platform.OS === "web" && hasApiServer();
+  if (!hasApiServer()) return false;
+  return (__DEV__ && Platform.OS === "web") || process.env.EXPO_PUBLIC_DEV_SIGN_IN === "1";
 }
 
 /**
