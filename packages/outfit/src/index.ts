@@ -22,6 +22,7 @@ export {
   searchOutfits,
   slotOf,
   suggestGarments,
+  suggestionPool,
   todayLook,
   twinTodayLook,
   toggleGarment,
@@ -40,6 +41,7 @@ export type {
   SampleGarmentKey,
   SampleStage,
   SuggestCandidate,
+  SuggestSource,
 } from "./domain";
 export {
   createOutfitTables,

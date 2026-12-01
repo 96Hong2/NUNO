@@ -20,7 +20,13 @@ export {
 export { MAX_RECENT, recordRecent, type RecentOutfit } from "./recent";
 export { searchOutfits } from "./outfit-search";
 export { firstFreeSlot, SAVED_SLOTS, savedOutfitTitle } from "./saved";
-export { MAX_SUGGESTIONS, suggestGarments, type SuggestCandidate } from "./suggest";
+export {
+  MAX_SUGGESTIONS,
+  suggestGarments,
+  suggestionPool,
+  type SuggestCandidate,
+  type SuggestSource,
+} from "./suggest";
 export {
   defaultOutfit,
   isSampleGarmentKey,

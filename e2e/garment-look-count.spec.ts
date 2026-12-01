@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 // plan_W27 기획 확인 답 12, 15, 17번. 기대값은 기획자가 정한 결정에서 가져온다.
 // 12: 옷장에 넣은 기본 제공 옷은 그 옷이 든 룩(기기 견본 룩, 서버 완성 룩)도 「룩 N개에 썼어요」 에 센다.
 // 15: 무대 단추 이름은 「완성된 룩 보기」 다.
-// 17: 온보딩을 건너뛴 사용자에게도 홈에서 처음 둘러보기 「1 / 2」 가 뜬다.
+// 17: 온보딩을 건너뛴 사용자에게도 홈에서 처음 둘러보기 「1 / 3」 이 뜬다.
 test.use({ viewport: { width: 390, height: 844 } });
 
 const EVIDENCE = "docs/plans/evidence/W27/answers";
@@ -79,7 +79,7 @@ test.describe("빈 저장소", () => {
     await page.screenshot({ path: `${EVIDENCE}/12_기기견본룩_내옷카드_룩1개에썼어요.png` });
   });
 
-  test("온보딩 트윈 고르기에서 「건너뛰기」 를 눌러도 홈에서 처음 둘러보기 「1 / 2」 가 뜬다", async ({
+  test("온보딩 트윈 고르기에서 「건너뛰기」 를 눌러도 홈에서 처음 둘러보기 「1 / 3」 이 뜬다", async ({
     page,
   }) => {
     await page.goto("/");
@@ -89,11 +89,14 @@ test.describe("빈 저장소", () => {
     await expect(page.getByRole("tab", { name: "홈" })).toBeVisible();
     const tour = page.getByRole("dialog", { name: "처음 둘러보기" });
     await expect(tour).toBeVisible();
-    await expect(tour).toContainText("1 / 2");
-    await expect(tour).toContainText(
-      "여기를 누르면 옷을 골라 트윈에 입혀요. 겹쳐 입혀 보기는 늘 무료예요",
-    );
-    await page.screenshot({ path: `${EVIDENCE}/17_온보딩건너뛴사용자_홈_처음둘러보기_1of2.png` });
+    await expect(tour).toContainText("1 / 3");
+    await expect(tour).toContainText("「코디」\u2060를 누르면 옷을 골라 트윈에 입힐 수 있어요");
+    await expect(tour).toContainText("겹쳐 입혀 보기는 언제나 무료예요");
+    // 처음 둘러보기 창이 서서히 나타나는 움직임을 끝낸 모습으로 찍는다.
+    await page.screenshot({
+      path: `${EVIDENCE}/17_온보딩건너뛴사용자_홈_처음둘러보기_1of3.png`,
+      animations: "disabled",
+    });
   });
 });
 

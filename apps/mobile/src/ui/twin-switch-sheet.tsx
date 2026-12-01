@@ -1,5 +1,6 @@
 import { PRESET_TWINS, type PresetTwinKey } from "@nuno/twin";
 import { Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { useToastOverSheet } from "./app-toast";
 import { TWIN_ASSETS } from "./twin-assets";
 
 interface TwinSwitchSheetProps {
@@ -11,6 +12,7 @@ interface TwinSwitchSheetProps {
 
 /** 홈 「트윈 바꾸기」 시트. 프리셋 여섯을 둥근 얼굴로 보이고 지금 트윈에 테두리를 붙인다. */
 export function TwinSwitchSheet({ visible, current, onPick, onClose }: TwinSwitchSheetProps) {
+  useToastOverSheet(visible);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable role="button" style={styles.backdrop} onPress={onClose} aria-label="닫기" />

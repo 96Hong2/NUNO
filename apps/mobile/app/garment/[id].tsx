@@ -12,7 +12,7 @@ import {
   type SimilarItem,
 } from "../../src/composition/wardrobe";
 import { wearGarment } from "../../src/composition/outfit";
-import { useAppToast } from "../../src/ui/app-toast";
+import { useAppToast, useToastOverSheet } from "../../src/ui/app-toast";
 import { CHERRY, formatPrice } from "../../src/ui/garment-card";
 import { withObject } from "../../src/ui/korean-particle";
 import { SimilarGarmentsSheet } from "../../src/ui/similar-garments-sheet";
@@ -30,6 +30,8 @@ export default function GarmentDetailScreen() {
   const toast = useAppToast();
   const [garment, setGarment] = useState<GarmentDetail | null | undefined>(undefined);
   const [confirming, setConfirming] = useState(false);
+  // 「이 옷을 삭제할까요?」 시트가 열린 동안 뜬 알림은 시트를 가리지 않게 화면 위쪽에 그린다.
+  useToastOverSheet(confirming);
   // 「유사 상품」 시트. null 이면 닫혀 있고, items 가 null 이면 후보를 읽는 중이다.
   const [similar, setSimilar] = useState<{ items: SimilarItem[] | null } | null>(null);
   const [footerHeight, setFooterHeight] = useState(FOOTER_FALLBACK);

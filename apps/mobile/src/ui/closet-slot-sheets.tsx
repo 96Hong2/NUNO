@@ -70,7 +70,7 @@ interface ClosetSlotGuard {
 /**
  * 옷장이 찼는지 보고, 찼으면 「옷장 N칸이 다 찼어요」 → (가입 전이면 가입 시트) → 「옷장 칸 추가」 로 잇는다.
  * onNotice 는 칸 시트 흐름이 알림으로 끝날 때(추가 성공, 실패) 알림을 띄우기 직전에 부른다.
- * 옷 추가 시트처럼 알림을 가리는 Modal 을 닫을 때 쓴다. 닫지 않으면 알림이 그 시트 뒤에 가려진다.
+ * 칸 시트 흐름이 끝나면 옷 추가 시트도 함께 닫을 때 쓴다.
  */
 export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): ClosetSlotGuard {
   const toast = useAppToast();
@@ -192,7 +192,7 @@ export function useClosetSlotGuard(options: { onNotice?: () => void } = {}): Clo
     });
 
   // 「N골드 충전하고 계속하기」: 충전이 끝나면 칸 추가를 이어 간다. 결제 없이 닫으면 「옷장 칸 추가」 로 돌아온다.
-  // 취소, 늦어짐, 실패는 칸 시트를 닫고 충전 알림을 보인다(이 Modal 이 열려 있으면 알림이 가려진다).
+  // 취소, 늦어짐, 실패는 칸 시트를 닫고 충전 알림을 보인다.
   const chargeAndContinue = (need: number) => {
     setStep({ kind: "charging" });
     charge.open({

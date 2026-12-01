@@ -1,4 +1,5 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
+import { StyleSheet } from "react-native";
 
 // 네이티브 생년월일 칸. 웹은 birth-date-field.web.tsx 다(datetimepicker 가 웹에서 아무것도 그리지 않는다).
 // 값은 `YYYY-MM-DD` 문자열로 주고받는다. Date 는 기기 현지 연, 월, 일로만 바꾼다.
@@ -32,6 +33,10 @@ export function BirthDateField({ value, min, max, onChange }: BirthDateFieldProp
       minimumDate={toDate(min)}
       maximumDate={toDate(max)}
       onValueChange={(_, date) => onChange(toText(date))}
+      style={styles.wheel}
     />
   );
 }
+
+// 와이어프레임 바퀴 높이 200. 가운데 선택 띠는 iOS 가 그린다.
+const styles = StyleSheet.create({ wheel: { height: 200 } });

@@ -11,10 +11,14 @@ import {
 } from "react";
 import { useIsFocused } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ToastLayer } from "./app-toast-layer";
 
 // 화면을 옮겨 가도 남는 알림 띠. 「옷장에서 보기」, 「되돌리기」 같은 단추를 붙인다.
 // 옷 넣기처럼 다른 화면에서 끝난 일을 돌아온 화면에 알릴 때 쓴다.
+// 띠는 RN Modal 과 시트를 포함한 모든 화면보다 앞 층(ToastLayer)에 그린다.
 // 시트가 열려 있으면 띠를 화면 위쪽에 그린다. 띠를 띄운 뒤에 시트가 열려도 그릴 때 다시 정한다.
+// iOS 는 띠를 띄운 뒤 열린 Modal 이 층을 덮으므로, show() 번호나 시트 수가 바뀌면 층을 다시 붙인다(ToastLayer stamp).
 // 띠에서 단추가 아닌 자리는 누름을 아래 화면으로 넘긴다(와이어프레임 pointer-events:none).
 
 export interface ToastAction {
@@ -23,6 +27,8 @@ export interface ToastAction {
 }
 
 interface ToastState {
+  /** show() 를 부를 때마다 하나씩 는다 */
+  id: number;
   message: string;
   actions: ToastAction[];
   bottom: number;
@@ -49,13 +55,15 @@ const PLAIN_MS = 2000;
 const WITH_ACTIONS_MS = 5000;
 /** 하단 탭 위 */
 const DEFAULT_BOTTOM = 96;
-/** 시트가 열려 있을 때 화면 위에서 띄울 거리(와이어프레임 v26 top 56px) */
+/** 시트가 열려 있을 때 화면 위(아이폰은 상태 표시줄 아래)에서 띄울 거리(와이어프레임 v26 top 56px) */
 const TOP_OVER_SHEET = 56;
 
 export function AppToastProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ToastState | null>(null);
   const [openSheets, setOpenSheets] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const shown = useRef(0);
+  const insets = useSafeAreaInsets();
 
   const countSheet = useCallback(() => {
     setOpenSheets((count) => count + 1);
@@ -75,7 +83,8 @@ export function AppToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback(
     (message: string, actions: ToastAction[] = [], options: ToastOptions = {}) => {
       clearTimeout(timer.current);
-      setState({ message, actions, bottom: options.bottom ?? DEFAULT_BOTTOM });
+      shown.current += 1;
+      setState({ id: shown.current, message, actions, bottom: options.bottom ?? DEFAULT_BOTTOM });
       timer.current = setTimeout(
         () => setState(null),
         actions.length > 0 ? WITH_ACTIONS_MS : PLAIN_MS,
@@ -94,31 +103,35 @@ export function AppToastProvider({ children }: { children: ReactNode }) {
           <View style={styles.root}>
             {children}
             {state ? (
-              <View
-                role="alert"
-                pointerEvents="box-none"
-                style={[
-                  styles.toast,
-                  openSheets > 0 ? { top: TOP_OVER_SHEET } : { bottom: state.bottom },
-                ]}
-              >
-                <View pointerEvents="none" style={styles.textBox}>
-                  <Text style={styles.text}>{state.message}</Text>
+              <ToastLayer stamp={`${state.id}-${openSheets}`}>
+                <View
+                  role="alert"
+                  pointerEvents="box-none"
+                  style={[
+                    styles.toast,
+                    openSheets > 0
+                      ? { top: insets.top + TOP_OVER_SHEET }
+                      : { bottom: state.bottom },
+                  ]}
+                >
+                  <View pointerEvents="none" style={styles.textBox}>
+                    <Text style={styles.text}>{state.message}</Text>
+                  </View>
+                  {state.actions.map((action) => (
+                    <Pressable
+                      key={action.label}
+                      role="button"
+                      hitSlop={8}
+                      onPress={() => {
+                        hide();
+                        action.onPress();
+                      }}
+                    >
+                      <Text style={styles.action}>{action.label}</Text>
+                    </Pressable>
+                  ))}
                 </View>
-                {state.actions.map((action) => (
-                  <Pressable
-                    key={action.label}
-                    role="button"
-                    hitSlop={8}
-                    onPress={() => {
-                      hide();
-                      action.onPress();
-                    }}
-                  >
-                    <Text style={styles.action}>{action.label}</Text>
-                  </Pressable>
-                ))}
-              </View>
+              </ToastLayer>
             ) : null}
           </View>
         </OpenSheetsContext.Provider>
@@ -143,6 +156,14 @@ export function useToastOverSheet(open: boolean): void {
 /** 앞 화면에 열린 시트가 하나라도 있으면 true. 탭 막대 위에 따로 얹은 단추가 시트 위에 겹치지 않게 숨길 때 쓴다 */
 export function useSheetOpen(): boolean {
   return useContext(OpenSheetsContext) > 0;
+}
+
+/**
+ * 아래에 높이 54 이하 단추 하나만 바닥 12 + safe area 위에 붙인 화면에서 알림을 그 단추 위로 띄울 거리.
+ * 단추 위에 안내 글처럼 다른 줄이 더 있으면 이 값을 쓰지 않고 아래 칸 높이를 재서 그 위로 띄운다.
+ */
+export function toastAboveFooter(bottomInset: number): number {
+  return 12 + bottomInset + 54 + 12;
 }
 
 export function useAppToast(): AppToast {

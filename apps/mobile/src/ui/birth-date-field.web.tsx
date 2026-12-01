@@ -14,7 +14,9 @@ export function BirthDateField({ value, min, max, onChange }: BirthDateFieldProp
       style={{
         fontSize: 20,
         padding: 12,
-        border: "1px solid #d0d0d0",
+        color: "#151314",
+        backgroundColor: "#fff",
+        border: "1px solid #E7E6E3",
         borderRadius: 12,
         width: "100%",
         boxSizing: "border-box",

@@ -83,6 +83,7 @@ test("D18 웹 몫: 빈 기기에서 생년월일, 트윈 고르기, 옷 추가, 
   await page.getByRole("button", { name: "건너뛰기" }).click();
   const tour = page.getByRole("dialog", { name: "처음 둘러보기" });
   await tour.getByRole("button", { name: "다음" }).click();
+  await tour.getByRole("button", { name: "다음" }).click();
   await tour.getByRole("button", { name: "시작하기" }).click();
   await expect(tour).toHaveCount(0);
   await expect(page.getByRole("img", { name: "하린 기본 코디" }).first()).toBeVisible();

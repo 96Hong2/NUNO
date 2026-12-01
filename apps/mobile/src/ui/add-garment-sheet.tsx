@@ -1,6 +1,7 @@
 import { closetSlotsLabel, type GarmentMethod } from "@nuno/wardrobe";
 import { useRef } from "react";
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useToastOverSheet } from "./app-toast";
 import { useClosetSlotGuard, useClosetSlotLimit } from "./closet-slot-sheets";
 
 interface AddGarmentSheetProps {
@@ -27,6 +28,7 @@ const SHEET_ANIMATION = Platform.OS === "web" ? "none" : "slide";
 export function AddGarmentSheet({ visible, counts, onPick, onClose }: AddGarmentSheetProps) {
   const limit = useClosetSlotLimit();
   const slots = useClosetSlotGuard({ onNotice: onClose });
+  useToastOverSheet(visible);
   // 방법 단추를 빠르게 두 번 눌러도 칸 검사와 사진 고르기를 한 번만 한다.
   const picking = useRef(false);
   const pick = async (method: GarmentMethod) => {

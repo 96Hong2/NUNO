@@ -17,6 +17,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type ImageSourcePropType,
   type ScrollViewInstance,
   type ViewInstance,
 } from "react-native";
@@ -430,12 +431,18 @@ export default function HomeScreen() {
         visible={!profile.tourSeen && (looks !== null || failed.recentLooks)}
         lead={looks !== null && looks.length > 0}
         anchorRef={coordiButton}
-        photo={twin ? LOOK_PHOTOS[RECOMMENDED_LOOKS[twin]?.[0]?.key ?? ""] : undefined}
+        photo={tourPhoto(twin)}
         onAddGarment={() => void finishTour().then(() => setAdding(true))}
         onDone={() => void finishTour()}
       />
     </View>
   );
+}
+
+/** 처음 둘러보기 2 / 3 의 완성 룩 사진. 트윈을 읽기 전이나 사진이 없는 트윈이면 기본 트윈의 사진을 쓴다. */
+function tourPhoto(twin: PresetTwinKey | null): ImageSourcePropType | undefined {
+  const firstLook = (key: string) => LOOK_PHOTOS[RECOMMENDED_LOOKS[key]?.[0]?.key ?? ""];
+  return (twin ? firstLook(twin) : undefined) ?? firstLook(DEFAULT_PRESET_TWIN);
 }
 
 interface StageButtonProps {
