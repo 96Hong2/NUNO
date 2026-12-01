@@ -71,7 +71,13 @@ describe("similarGarments", () => {
     ]);
   });
 
-  it("이름이 같은 후보는 한 번만 넣고 고른 옷과 이름이 같으면 뺀다", () => {
+  it("이름이 같은 옷장 옷도 같은 분류, 같은 색이면 넣는다", () => {
+    const named = closet("x", "블랙 상의", "black");
+    const pool = [named, closet("y", "블랙 상의", "black"), closet("z", "블랙 상의", "black")];
+    expect(similarGarments(named, pool).map((item) => item.id)).toEqual(["y", "z"]);
+  });
+
+  it("기본 제공 옷은 고른 옷이나 앞서 넣은 후보와 이름이 같으면 뺀다", () => {
     const pool = [
       sample("same", "검정 니트 A"),
       closet("b", "니트", "black"),

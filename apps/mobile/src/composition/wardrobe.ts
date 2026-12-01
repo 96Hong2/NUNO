@@ -16,6 +16,7 @@ import {
   parseMeasurements,
   parsePriceKrw,
   readGarment,
+  searchGarments,
   setFavorite,
   similarGarments,
   updateGarmentFit,
@@ -238,11 +239,12 @@ export async function loadGarment(id: string): Promise<GarmentDetail | null> {
   return { ...card, cutoutUri: await garmentMedia.resolve(garment.cutoutPath) };
 }
 
-/** 「검색」 의 「상품」 묶음: 두 칸 옷을 카드 그림 주소와 함께 읽는다. 「내 옷」 을 앞에 둔다 */
-export async function loadAllGarmentCards(): Promise<GarmentCard[]> {
+/** 「검색」 의 「상품」 묶음: 두 칸 옷 중 검색어에 맞는 옷만 카드 그림 주소와 함께 읽는다. 「내 옷」 을 앞에 둔다 */
+export async function searchGarmentCards(query: string): Promise<GarmentCard[]> {
   const { db } = await getDeviceDb();
   const [mine, wanted] = await Promise.all([listCloset(db, "mine"), listCloset(db, "wanted")]);
-  return Promise.all([...mine, ...wanted].map(withThumb));
+  // 그림 주소는 맞은 옷에만 만든다. 웹에서는 주소 하나마다 OPFS 파일을 연다.
+  return Promise.all(searchGarments([...mine, ...wanted], query).map(withThumb));
 }
 
 /** 「유사 상품」 시트의 카드 하나. 옷장 옷은 카드 그림과 칸, 기본 제공 옷은 견본 키를 함께 준다 */

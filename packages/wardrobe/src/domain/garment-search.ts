@@ -46,7 +46,8 @@ export function similarScore(target: SimilarCandidate, candidate: SimilarCandida
 
 /**
  * 고른 옷과 비슷한 옷. 같은 분류만 보고, 옷장 옷은 점수 2 이상, 기본 제공 옷은 1 이상이면 넣는다.
- * 고른 옷 자신과 이름이 같은 후보(같은 상품)는 뺀다. 옷장 옷을 앞에, 그 안에서는 점수 높은 순, 최대 5개다.
+ * 고른 옷은 id 로만 뺀다. 옷 추가 화면은 이름을 「블랙 상의」 처럼 색과 분류로 붙여 옷장 옷끼리 이름이 같기 쉽다.
+ * 기본 제공 옷만 고른 옷이나 앞서 넣은 후보와 이름이 같으면 뺀다. 옷장 옷을 앞에, 그 안에서는 점수 높은 순, 최대 5개다.
  */
 export function similarGarments(
   target: SimilarCandidate,
@@ -61,7 +62,7 @@ export function similarGarments(
   ordered.forEach((candidate, order) => {
     if (candidate.id === target.id) return;
     const key = fold(candidate.name);
-    if (seen.has(key)) return;
+    if (candidate.kind === "sample" && seen.has(key)) return;
     const score = similarScore(target, candidate);
     if (score < (candidate.kind === "closet" ? 2 : 1)) return;
     seen.add(key);

@@ -234,7 +234,10 @@ export default function GarmentDetailScreen() {
           garment.closet === "mine"
             ? () => {
                 setSimilar(null);
-                void wearGarment(garment.id).then(goCoordi);
+                void wearGarment(garment.id).then(() => {
+                  goCoordi();
+                  toast.show("코디에 담았어요");
+                });
               }
             : undefined
         }

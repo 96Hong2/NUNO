@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -38,6 +38,7 @@ export default function SearchScreen() {
   const [text, setText] = useState("");
   const [searched, setSearched] = useState<{ query: string; result: SearchResult } | null>(null);
   const [tab, setTab] = useState<Tab>("outfits");
+  const lastQuery = useRef<string | null>(null);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/fitting/closet"));
 
@@ -45,9 +46,19 @@ export default function SearchScreen() {
     const query = text.trim();
     if (query === "") return;
     const result = await searchDevice(query);
+    lastQuery.current = query;
     setSearched({ query, result });
     setTab(result.outfits.length === 0 && result.products.length > 0 ? "products" : "outfits");
   };
+
+  // 결과에서 옷 상세를 열어 옷을 지우거나 칸을 옮기고 돌아오면, 같은 검색어로 결과를 다시 읽는다. 고른 탭은 그대로 둔다.
+  useFocusEffect(
+    useCallback(() => {
+      const query = lastQuery.current;
+      if (query === null) return;
+      void searchDevice(query).then((result) => setSearched({ query, result }));
+    }, []),
+  );
 
   const toCoordi = () => {
     if (router.canDismiss()) router.dismissAll();
@@ -55,7 +66,7 @@ export default function SearchScreen() {
   };
 
   const openOutfit = (hit: SearchOutfitHit) => {
-    if (hit.kind === "look") router.push("/lookbook/all");
+    if (hit.kind === "look") router.push(`/look/${hit.id}`);
     else void wearSearchOutfit(hit.outfit).then(toCoordi);
   };
 
@@ -66,7 +77,6 @@ export default function SearchScreen() {
 
   const outfits = searched?.result.outfits ?? [];
   const products = searched?.result.products ?? [];
-  const shownCount = tab === "outfits" ? outfits.length : products.length;
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -120,7 +130,7 @@ export default function SearchScreen() {
             })}
           </View>
           <ScrollView contentContainerStyle={styles.body}>
-            {shownCount === 0 ? (
+            {outfits.length + products.length === 0 ? (
               <Text style={styles.none}>「{searched.query}」 결과가 없어요.</Text>
             ) : tab === "outfits" ? (
               outfits.map((hit) => (

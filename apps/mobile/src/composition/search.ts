@@ -13,7 +13,7 @@ import { searchGarments, type ClosetKey } from "@nuno/wardrobe";
 import { getDeviceDb } from "./device-db";
 import { changeOutfit, wearSamples } from "./outfit";
 import { loadCurrentTwin } from "./twin";
-import { loadAllGarmentCards } from "./wardrobe";
+import { searchGarmentCards } from "./wardrobe";
 
 // 「검색」: 1차 출시는 기기에 있는 자료만 찾는다. 맞춤 규칙은 세 컨텍스트 도메인의 검색 함수가 갖고,
 // 여기서는 각 결과를 「코디」 와 「상품」 묶음으로 이어 붙이기만 한다.
@@ -22,7 +22,7 @@ import { loadAllGarmentCards } from "./wardrobe";
 export type SearchOutfitHit =
   | { kind: "saved"; key: string; name: string; outfit: Outfit }
   | { kind: "recommended"; key: string; name: string; outfit: Outfit }
-  | { kind: "look"; key: string; name: string };
+  | { kind: "look"; key: string; id: string; name: string };
 
 /** 「상품」 묶음 카드 하나. 옷장 옷과 기본 제공 옷 */
 export type SearchProductHit =
@@ -40,7 +40,7 @@ export async function searchDevice(query: string): Promise<SearchResult> {
     loadCurrentTwin(),
     listSavedOutfits(db),
     listLooks(db),
-    loadAllGarmentCards(),
+    searchGarmentCards(query),
   ]);
   const savedRows = saved.map((item) => ({ ...item, name: item.title }));
   const recommended = RECOMMENDED_LOOKS[twinKey] ?? [];
@@ -58,6 +58,7 @@ export async function searchDevice(query: string): Promise<SearchResult> {
     ...searchLooks(looks, query).map((look): SearchOutfitHit => ({
       kind: "look",
       key: `look:${look.id}`,
+      id: look.id,
       name: look.title,
     })),
     ...searchOutfits(recommended, query).map((look): SearchOutfitHit => ({
@@ -68,7 +69,7 @@ export async function searchDevice(query: string): Promise<SearchResult> {
     })),
   ];
   const products: SearchProductHit[] = [
-    ...searchGarments(garments, query).map((garment): SearchProductHit => ({
+    ...garments.map((garment): SearchProductHit => ({
       kind: "closet",
       key: `g:${garment.id}`,
       id: garment.id,
