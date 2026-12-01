@@ -70,7 +70,8 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 - worker 시험은 가장 오래된 접수 작업부터 선점한다. 그래서 `generation.db.test.ts` 는 다른 시험보다 이른 시각으로 접수한다.
   새 worker 시험은 2021~2029년에서 겹치지 않는 날짜를 맡는다. 2027년은 `upload.db.test.ts` 가 쓴다. 선점이 그 시각으로 상한 지난 앞선 작업을 끝내고 지나간다.
   T8 배정: 계정 삭제 2025(`account/deletion.db.test.ts`), 구매 대조 2026, 신고와 신고 밀림 2028, 알림 목록 2029. 옷장 칸과 차단은 2030 묶음.
-  T9 배정: 공유 링크 2031. `share/share.db.test.ts` 가 1~4월, `share/share-api.db.test.ts` 가 5월부터다.
+  T9 배정: 공유 링크 2031. `share/share.db.test.ts` 가 1~4월, `share/share-api.db.test.ts` 가 5~7월,
+  `share/share-page.db.test.ts` 가 8월부터다.
   사용 이벤트(`usage/events.db.test.ts`)는 2019 다. 확정 단계를 부르므로 다른 시험의 삭제 대기 사용자보다 이른 해를 쓴다.
   확정 단계는 기한이 지난 모든 삭제 대기 사용자를 훑는다. 계정 삭제 시험은 사용자별로 단언하고, 덤프 복원본(test-b)에 남은 앞선 기록은 빼고 센다.
 
@@ -97,6 +98,13 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   닫힌 까닭과 주인, 룩, 결과 ID 는 응답에 넣지 않는다. 조회 수는 `p_count` 가 참일 때만 오른다.
 - 링크를 닫는 함수를 더하거나 결과를 숨기는 함수를 고치면 `share_links.revoked_at` 도 함께 적는다.
 - 웹 신고(`reports.source = 'web'`)는 신고자가 비고 결과를 숨기지 않는다. 같은 결과의 처리 전 웹 신고는 한 줄이다.
+- 공개 주소는 `share/public-routes.ts` 다. 받는 화면 `GET /l/:token`, 사본 그림 `/l/:token/image.jpg`, 웹 신고 양식
+  `GET`, `POST /l/:token/report`, 앱 안 받는 화면 JSON `GET /v1/share-links/:token/view`(로그인)이다. HTML 은 `share/page.ts`.
+  - 모든 응답(닫힌 링크 404 포함)은 `Cache-Control: no-store, private` 다. 사본은 `/v1/files` 서명 주소로 내지 않는다.
+  - 조회 수는 사람이 연 HTML GET 에서만 센다. 미리보기 봇(`PREVIEW_BOT_AGENTS`)과 User-Agent 없는 요청은 세지 않는다.
+- 앱의 토큰 신고는 `POST /v1/share-links/:token/report`(`safety/report-routes.ts`), 차단은 `/block`(`block-routes.ts`)이다.
+- 닫힌 링크(중지, 신고, 삭제 신청, 만료, 주인 정지)의 사본은 worker 단계 `sweepShareCopies`(판 19)가 지우고
+  `copy_deleted_at` 을 적는다. 사본을 지운 링크는 정지를 풀어도 닫힌 채다.
 
 ## 사용 이벤트
 
@@ -128,6 +136,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 | `NUNO_FILE_URL_SECRET` | 결과 사진 서명 주소 HMAC 키. 없으면 API 와 worker 가 시작하지 않는다 |
 | `NUNO_RESULT_DIR` | 로컬 결과 사진 폴더. 없으면 `apps/api/.local-results` |
 | `NUNO_PUBLIC_API_URL` | 서명 주소와 공유 링크 주소(`/l/<토큰>`)의 앞부분. 없으면 `http://localhost:<PORT>` |
+| `NUNO_APP_INTRO_URL` | 웹 받는 화면 「NUNO 에서 나도 입어 보기」 와 「NUNO 둘러보기」 가 가는 주소. 없으면 앱 주소 방식 `nuno://` |
 | `NUNO_FAKE_RESULT_IMAGE` | 가짜 공급사가 결과로 줄 그림 파일. 없으면 1x1 흰 JPEG. 공유 사본은 JPEG 원본만 만든다 |
 | `REVENUECAT_SECRET_KEY` | RevenueCat 비밀 키. 구매 대조가 고객 구매 목록을 읽는다. `NUNO_DEV_ROUTES=1` 이면 가짜 구매 기록을 쓴다. 둘 다 없으면 `/v1/purchases/reconcile` 이 503 `purchases_not_configured`. worker 의 하루 구매 대조도 같은 값을 읽는다 |
 | `REVENUECAT_WEBHOOK_AUTH`, `REVENUECAT_WEBHOOK_HMAC_SECRET` | RevenueCat 웹훅의 Authorization 값과 HMAC 서명 비밀(선택). 인증 값이 없으면 `/v1/purchases/webhook` 이 503 `webhook_not_configured` |

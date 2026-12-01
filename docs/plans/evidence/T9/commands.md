@@ -162,3 +162,116 @@ canvaskit.wasm 을 찾지 못했다. pnpm install 을 다시 돌린다. (Cannot 
 2. `pnpm e2e`: 89건 통과(6.4분). 덮어써진 `evidence/T8` 그림 9개와 `evidence/W27` 그림 1개는 `git restore` 로 되돌렸다.
 3. 잔 격자를 빼고(`grid.face` 없이) 단위 시험을 돌리면 「얼굴 둘레 잔 격자」 시험 둘이 실패한다. 눈 크기 끝값에서 움직인 꼭짓점이 20개를 넘지 못해서다.
 4. 실제 트윈 여섯의 landmarks 로 잰 눈 크기 5 의 최대 이동은 사진 기준 3.0~6.3화소, 움직인 꼭짓점은 307~509개다. 고치기 전에는 꼭짓점 2~5개, 1.6화소 아래였다.
+
+## PR C: 받는 화면 공개 주소, 웹 신고, 토큰 신고와 차단, 닫힌 링크 사본 지우기 (2026-12-01, 브랜치 app/t9-share-page)
+
+포트 환경: `COMPOSE_PROJECT_NAME=nuno-t9c NUNO_DB_PORT=56391 NUNO_TEST_DB_PORT=56392 NUNO_TEST_RESTORE_PORT=56393 NUNO_E2E_API_PORT=8997 NUNO_E2E_PORT=8697`
+
+1. `pnpm verify:fast`: 타입 검사 14개, 린트, 경계 검사(539모듈), 패키지 모양, 단위 시험 44파일 238건, 룰 색인 모두 통과.
+2. `pnpm test:db`: test-a(판 0 → 19) 22파일 231건 통과. test-b(덤프 복원본, 판 19) 22파일 231건 통과.
+3. `pnpm e2e`: 94건 통과(6.5분). 새 시험 `e2e/share-web.spec.ts` 2건 포함. 마지막 서식 정리 뒤 이 파일만 다시 돌려 3건(setup 포함) 통과.
+4. 코드 리뷰 반영 뒤 다시 돌림: `pnpm verify:fast` 단위 시험 44파일 238건, 경계 검사 539모듈 통과. `pnpm test:db` test-a, test-b 모두 22파일 232건 통과(사본 지우기 10분 유예 시험 1건 추가). `pnpm e2e` 94건 통과(6.5분).
+5. main(PR G #61, PR J #63) 위로 다시 얹은 뒤 다시 돌림: `pnpm verify:fast` 단위 시험 47파일 253건, 경계 검사 563모듈 통과. `pnpm test:db` test-a, test-b 모두 22파일 232건 통과. `pnpm e2e` 101건 통과(7.0분). 덮어써진 `evidence/T8`, `evidence/W27`, PR G 와 PR J 의 `evidence/T9` 그림은 `git restore` 로 되돌렸다.
+4. 판정 기록용: `scripts/test-db.mjs` 와 같은 순서로 vitest 만 `--reporter=verbose` 로 돌린 출력 가운데 `share-page.db.test.ts`(test-a).
+
+```
+ ✓ 받는 화면 HTML 과 사본 그림 > D5: 로그인 없이 열면 「AI 생성」, 제목, 만료일, 입은 옷 이름과 분류, 버튼 둘이 있고 차단과 프로필 링크는 없다
+ ✓ 받는 화면 HTML 과 사본 그림 > D5: 입은 옷 이름의 꺾쇠와 따옴표는 글자로 나가고 태그가 되지 않는다
+ ✓ 받는 화면 HTML 과 사본 그림 > D8: 토큰 끝 글자를 바꾸거나 다른 계정 토큰 앞부분을 붙이면 HTML, 그림, JSON 모두 404 다
+ ✓ 받는 화면 HTML 과 사본 그림 > D8: HTML 과 JSON 에 누끼 주소, 주인 ID, 결과 ID, 룩 ID 가 없다(worn_items 에 다른 칸을 넣어도)
+ ✓ 조회 수 > D3: 사람이 연 HTML 한 번에 1 오르고, 그림, JSON, 미리보기 봇, HEAD 요청 뒤에도 1이다
+ ✓ 다섯 닫힘에서 받는 화면과 그림 주소 > D7, D20: 공유 중지하면 다음 요청부터 HTML, 그림, JSON 이 404 이고 모두 no-store 다
+ ✓ 다섯 닫힘에서 받는 화면과 그림 주소 > D7: 앱 받는 화면에서 바로 숨기는 사유(sexual)로 신고하면 세 주소가 바로 닫힌다
+ ✓ 다섯 닫힘에서 받는 화면과 그림 주소 > D7: 주인 계정을 정지하면 세 주소가 바로 닫힌다
+ ✓ 다섯 닫힘에서 받는 화면과 그림 주소 > D7: 계정 삭제를 신청하면 세 주소가 바로 닫히고, 기한 안에 로그인해 취소해도 닫힌 채다
+ ✓ 다섯 닫힘에서 받는 화면과 그림 주소 > D7, D20: 만료 1초 전에는 열리고, 만료 시각과 그 1초 뒤에는 세 주소가 닫힌다
+ ✓ 다섯 닫힘에서 받는 화면과 그림 주소 > 「공유 링크 보기」 스위치가 꺼지면 열린 링크도 세 주소가 404 다
+ ✓ 웹 신고 양식 > 양식에서 「기타」 로 보내면 신고자 없이 web 신고가 남고, 숨기지 않으며, 다시 보내도 한 줄이다
+ ✓ 웹 신고 양식 > 바로 숨기는 사유(sexual)도 웹 신고면 숨기지 않고, 「앱 밖에서 봤어요」 만 본 곳의 주소를 적는다
+ ✓ 웹 신고 양식 > 사유가 없거나 모르는 값이면 400 으로 양식을 다시 보이고, 닫힌 링크는 양식과 보내기 모두 404 다
+ ✓ 앱 받는 화면의 토큰 신고와 차단 > D9: 「기타」 로 신고하면 201 이고, 같은 룩을 다른 링크로 다시 신고하면 409 already_reported 다
+ ✓ 앱 받는 화면의 토큰 신고와 차단 > 「이 사용자 차단」 뒤에는 그 사람의 앱 받는 화면만 404 이고, 자기 링크는 400 self, 응답에 상대 ID 가 없다
+ ✓ 닫힌 링크 사본 지우기 > 공유 중지, 만료, 주인 정지 링크의 사본은 예약 단계가 지우고 시각을 적으며, 열린 링크의 사본은 그대로다
+```
+
+### 띄운 서버에서 D20, D3, D8 (`node scripts/e2e-api.mjs`, http://localhost:8997)
+
+시험 계정으로 저장한 룩 셋에 7일 링크를 하나씩 만들고 curl 로 열었다. 토큰과 ID 는 `<토큰>`, `<링크 ID>` 로 바꿔 적었다.
+만료는 plan 「명령과 DB 판정 방법」 의 SQL 로 e2e DB 관리 계정이 만들었다.
+
+```
+## 공유 중지
+$ curl -sS -o /dev/null -D - http://localhost:8997/l/<토큰>
+HTTP/1.1 200 OK
+cache-control: no-store, private
+content-type: text/html; charset=UTF-8
+$ curl -sS -o /dev/null -D - http://localhost:8997/l/<토큰>/image.jpg
+HTTP/1.1 200 OK
+cache-control: no-store, private
+content-type: image/jpeg
+$ POST /v1/share-links/<링크 ID>/revoke
+{"linkId":"<링크 ID>","revoked":true}
+$ curl -sS -o /dev/null -D - http://localhost:8997/l/<토큰>
+HTTP/1.1 404 Not Found
+cache-control: no-store, private
+content-type: text/html; charset=UTF-8
+$ curl -sS -o /dev/null -D - http://localhost:8997/l/<토큰>/image.jpg
+HTTP/1.1 404 Not Found
+cache-control: no-store, private
+content-type: application/json
+## 만료일 지남
+$ curl -sS -o /dev/null -D - http://localhost:8997/l/<토큰>
+HTTP/1.1 200 OK
+cache-control: no-store, private
+content-type: text/html; charset=UTF-8
+$ curl -sS -o /dev/null -D - http://localhost:8997/l/<토큰>/image.jpg
+HTTP/1.1 200 OK
+cache-control: no-store, private
+content-type: image/jpeg
+$ UPDATE share_links SET created_at = now() - interval '2 days', expires_at = now() - interval '1 second' WHERE token = '<토큰>';
+UPDATE 1
+$ curl -sS -o /dev/null -D - http://localhost:8997/l/<토큰>
+HTTP/1.1 404 Not Found
+cache-control: no-store, private
+content-type: text/html; charset=UTF-8
+$ curl -sS -o /dev/null -D - http://localhost:8997/l/<토큰>/image.jpg
+HTTP/1.1 404 Not Found
+cache-control: no-store, private
+content-type: application/json
+## 조회 수: 열린 링크 하나를 브라우저 UA 로 한 번, 그림과 미리보기 봇으로 한 번씩
+$ curl -A 'Mozilla/5.0 (iPhone) Safari/604.1' <링크>
+open_count = 1
+$ curl <링크>/image.jpg
+$ curl -A 'facebookexternalhit/1.1' <링크>
+$ curl -A 'kakaotalk-scrap/1.0' <링크>
+open_count = 1
+## 받는 화면 HTML 에 ID 와 누끼 주소가 없는지
+주인 ID: 0
+룩 ID: 0
+결과 ID: 0
+nukki: 0
+cutout: 0
+garments/: 0
+/v1/files/: 0
+```
+
+### D7 다섯 닫힘의 주소 몫
+
+| 닫힘 | 만드는 법 | 시험 |
+| --- | --- | --- |
+| 공유 중지 | `POST /v1/share-links/<링크 ID>/revoke` | `share-page.db.test.ts` 「D7, D20: 공유 중지하면…」, e2e 「D7, D20: …」, 위 curl |
+| 신고 | 앱 받는 화면 `POST /v1/share-links/<토큰>/report` 의 `sexual` | 「D7: 앱 받는 화면에서 바로 숨기는 사유(sexual)로…」 |
+| 정지 | 관리 계정 `UPDATE users SET status = 'suspended' WHERE id = …` | 「D7: 주인 계정을 정지하면…」 |
+| 삭제 신청 | `POST /v1/account/deletion-request`, 다음 날 다시 로그인해 취소 | 「D7: 계정 삭제를 신청하면…」 |
+| 만료일 지남 | 앱 시각을 만료 1초 전, 만료 시각, 1초 뒤로 | 「D7, D20: 만료 1초 전에는…」, e2e, 위 curl |
+
+- 다섯 경우 모두 받는 화면 HTML, 사본 그림 `/l/<토큰>/image.jpg`, 앱 JSON `/v1/share-links/<토큰>/view` 세 주소가 다음 요청에서 404 다.
+- 404 응답도 `Cache-Control: no-store, private` 다. 사본 그림은 서명 주소를 쓰지 않아 닫힌 뒤 열리는 시간이 없다.
+
+### D5 「AI 생성」 판정 (e2e `share-web.spec.ts`)
+
+- 로그인하지 않은 새 브라우저 컨텍스트(390x844, 아이폰 Safari User-Agent)로 링크를 열었다. 스크린숏 `c-share-web-page.png`.
+- 그림 왼쪽 위에 「AI 생성」 글자가 있다(그림 폭의 1/4, 높이의 1/8 안). 버튼은 0개, 링크는 「NUNO 에서 나도 입어 보기」, 「이 콘텐츠 신고하기」 둘뿐이고 「차단」 글자가 없다.
+- 그림 주소로 받은 사본과 원본(앱이 받는 서명 주소)을 캔버스로 풀어, 표시 자리(왼쪽 위 3% 여백, 140x44) 평균 화소 차이가 20 보다 크고 가운데 20% 영역은 6 보다 작은 것을 보았다.
+- 웹 신고: 「이 콘텐츠 신고하기」 → 「기타」 → 「신고 보내기」 → 「신고를 보냈어요. 사람이 확인해요」(`c-share-web-report-done.png`). `reports` 에 신고자 없는 web 신고 1줄, 받는 화면은 열린 채다.
+- 닫힌 링크 화면은 `c-share-web-closed.png` 다.
