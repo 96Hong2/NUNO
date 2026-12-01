@@ -24,10 +24,17 @@ import { escalateOverdueReports } from "../safety/worker.ts";
 import { sweepShareCopies, sweepShareCopyTrash } from "../share/worker.ts";
 import { appleFromEnv } from "./apple.ts";
 import { openLocalResults } from "./local-results.ts";
+import { releaseConfigErrors, stopOnReleaseConfigErrors } from "./release-config.ts";
 
 // 작업 worker 시작점. API 서버와 따로 돌고, 같은 DATABASE_URL(nuno_api)과 결과 폴더와 서명 키를 쓴다.
 // 공급사 호출 중에 내려가도 묶인 골드는 다음 예약 작업이 선점 기한을 보고 푼다.
 const env = process.env;
+// 지금 꽂는 생성 공급사와 출력 검사는 둘 다 가짜다. 실제 어댑터를 꽂을 때 이 값을 함께 바꾼다.
+// 출시 설정이면 가짜 어댑터와 개발 전용 값으로는 시작하지 않는다.
+stopOnReleaseConfigErrors(
+  releaseConfigErrors(env, { role: "worker", provider: "fake", imageCheck: "fake" }),
+  "worker",
+);
 const url = env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL 이 없다. nuno_api 접속 주소를 환경 변수로 넣는다");
 const port = Number(env.PORT ?? 8787);

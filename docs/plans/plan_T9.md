@@ -100,8 +100,8 @@
 | --- | --- | --- |
 | `apps/api/db/migrations/0017_share_links.sql` | `share_links` 표, 링크 함수, 차단 만들기, `reports.source`, 신고와 삭제 신청 함수 다시 정의 | 공유 링크와 다섯 닫힘 |
 | `apps/api/db/migrations/0018_share_copy_trash.sql` | 지운 링크 행의 사본 키를 남기는 표와 트리거, 꺼내고 지우는 함수 | 룩을 지워도 사본이 남지 않게 |
-| `apps/api/db/migrations/0019_release_grants.sql` | `nuno_api` 의 시험용 함수 셋 EXECUTE 와 시험용 표 둘 SELECT 를 거둠 | 출시용 DB 에 시험 장치를 두지 않음 |
-| `apps/api/db/dev-grants.sql` (새) | 개발 DB 와 시험 DB 에만 돌리는 GRANT | 개발 서버는 시험 장치를 계속 씀 |
+| `apps/api/db/migrations/0021_release_grants.sql` | `nuno_api` 의 시험용 함수 셋 EXECUTE 와 시험용 표 둘 SELECT 를 거둠 | 출시용 DB 에 시험 장치를 두지 않음 |
+| `apps/api/db/dev-grants.sql` (새), `src/composition/dev-grants.ts` (새, `pnpm --filter api dev-grants`) | 개발 DB 와 시험 DB 에만 돌리는 GRANT 와 그 실행 명령 | 개발 서버는 시험 장치를 계속 씀 |
 | `apps/api/src/share/` (새) | `routes.ts` 로그인 주소, `public-routes.ts` 받는 화면 JSON, `page.ts` 서버 HTML 과 웹 신고 양식, `image-routes.ts` 그림 주소, `ports.ts` 「AI 생성」 넣기 포트, `worker.ts` 사본 지우기, `share.db.test.ts` | ADR 0002 서버 업무 코드 자리 |
 | `apps/api/src/adapters/jpeg-ai-label.ts` 와 `fake-ai-label.ts` (새), 어댑터 시험 | 원본 JPEG 왼쪽 위에 「AI 생성」 그림을 얹어 다시 묶음, 시험 짝 | 그림 라이브러리는 어댑터에 가둠 |
 | `apps/api/assets/ai-label.png` (새) | 미리 그린 「AI 생성」 표시 그림 | 서버에 한글 글꼴이 없어도 됨 |
@@ -275,7 +275,7 @@
 48. **출시 설정은 새 환경 변수 `NUNO_RELEASE=1` 로 켠다.** 켜지면 API 는 `NUNO_DEV_ROUTES` 가 있을 때 시작하지 않고 오류를 남긴다. worker 는 실제 공급사 어댑터와 실제 출력 검사 어댑터가 없으면 시작하지 않는다. 지금은 실제 어댑터가 없으므로 출시 설정 worker 는 시작하지 않는 것이 맞는 동작이다.
     - 이 판정은 순수 함수 `releaseConfigErrors(env)`(`composition/release-config.ts`)로 뺀다. `main.ts` 와 worker 가 시작할 때 부르고, 오류가 있으면 끝난다.
     - vitest 단위 시험이 네 경우를 판정한다. 개발 주소 넷의 404 는 `createApp` 시험으로 본다. 실제 프로세스를 띄우는 확인은 `commands.md` 에 한 번만 기록한다.
-49. **시험용 함수 권한은 판 0019 에서 거두고 `db/dev-grants.sql` 로만 다시 준다.** `scripts/test-db.mjs` 는 test-a 에 dev-grants 를 돌린다. test-b 는 덤프 복원이라 권한이 함께 실린다. `scripts/e2e-api.mjs` 는 `--dev`, `e2e`, `--remote` 셋 모두 dev-grants 를 돌린다. RDS 는 개발 서버라 시험 장치를 계속 쓴다(로드맵 T9-5).
+49. **시험용 함수 권한은 판 0021 에서 거두고 `db/dev-grants.sql` 로만 다시 준다.** `scripts/test-db.mjs` 는 test-a 에 dev-grants 를 돌린다. test-b 는 덤프 복원이라 권한이 함께 실린다. `scripts/e2e-api.mjs` 는 `--dev`, `e2e`, `--remote` 셋 모두 dev-grants 를 돌린다. RDS 는 개발 서버라 시험 장치를 계속 쓴다(로드맵 T9-5).
 50. **출시 DB 꼴 권한 확인은 같은 시험 컨테이너의 새 DB 로 한다.** `test-db.mjs` 끝에 `nuno_release_check` DB 를 만들고 `setup.sql` 과 판만 적용한다. `nuno_api` 로 시험용 함수 셋을 부르면 42501, 시험용 표 둘을 읽으면 42501 인지 본다.
 51. **R2 어댑터는 버킷과 키가 생긴 뒤 별도 PR 로 만든다.** S3 호환 서명은 작은 `aws4fetch` 로 한다. 키가 없는 지금은 만들지 않는다.
 
@@ -322,7 +322,7 @@
 | M | 「치수로 맞추기」 키 칸, `heightCm` 과 무대 배율. 밀리면 빼고 T9 를 닫음 | 없음(체형 편집 와이어프레임 구성) | 「치수로 맞추기」 |
 | I | 얼굴 원 `tabPress`, + 배지, 「피팅룸 + 메뉴」, 「코디 메뉴」 의 「다른 트윈에 입히기」 와 「이대로 입히기」 | D29, D30, D32 | 「피팅룸 + 메뉴」, 「코디 메뉴」, 「다른 트윈에 입히기」 |
 | J | 돋보기 버튼, 「검색」 화면, 세 컨텍스트 검색 함수, 「옷 상세」 의 「유사 상품 비교」 와 「유사 상품」 시트 | D28, D31 | 「검색」, 「유사 상품」, 「유사 상품 비교」 |
-| K | 판 0019, `dev-grants.sql`, `test-db.mjs` 출시 DB 꼴 확인, `releaseConfigErrors` 와 단위 시험, 개발 주소 넷 404 시험 | D21 앞 문장, D22, D24 의 지금 몫 | 없음 |
+| K | 판 0021, `dev-grants.sql`, `test-db.mjs` 출시 DB 꼴 확인, `releaseConfigErrors` 와 단위 시험, 개발 주소 넷 404 시험 | D21 앞 문장, D22, D24 의 지금 몫 | 없음 |
 | L | 공격 시험 명령(공유 종료 링크, 남의 얼굴 앱 흐름), 웹 전체 흐름 e2e `release-flow.spec.ts`(가짜 성공 한 번) | D18 의 웹 몫, D19 의 지금 몫 | 없음 |
 | R2 | R2 `ResultStore` 어댑터, 버킷 환경 변수. 버킷과 키를 받은 뒤 | D23 | 없음 |
 | iOS | 아이폰 프레임 측정, 새 아이폰 전체 흐름, 가짜 150초 지연 실측 | D17, D18 | 없음 |
@@ -382,10 +382,10 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | D17 | 웹에서 프리셋 여섯을 양 끝까지 밀어 눈, 턱선, 어깨 가장자리 스크린숏을 `evidence/T9/presets-extremes/` 에 둔다 | 애플 가입(관문 1 뒤), Xcode, 시험 기기 두 대, Instruments 60프레임 |
 | D18 | `release-flow.spec.ts` 가 가짜 성공 한 번으로 생년월일부터 「공유 중지」 까지 잇는다. 거절과 환급은 `generate.spec.ts` D10, D11 을 가리킨다 | 새로 설치한 아이폰, 실제 공급사 1회, 가짜 150초 지연 1회 |
 | D19 | 공유 종료 링크 공격, 남의 얼굴 앱 흐름 공격 | 실제 공급사와 출력 검사 키, 출시용 서버, 노출 옷 5건 |
-| D21 | 빈 시험 DB 에 판 전체 적용과 DB 시험 | 출시용 Postgres 판 확인, 출시 빌드 프로필(`eas.json`)과 출시 API 주소 |
-| D22 | 로컬에서 출시 설정 판정 단위 시험과 404 확인 | 출시용 서버에서 같은 확인 |
+| D21 | 빈 시험 DB 에 판 전체 적용과 DB 시험, 출시 API 주소 판정 함수 `releaseApiUrlErrors` | 출시용 Postgres 판 확인, 출시 빌드 프로필(`eas.json`)과 출시 API 주소를 그 함수로 확인 |
+| D22 | 로컬에서 출시 설정 판정 단위 시험과 404 확인 | 출시용 서버에서 같은 확인, 실제 공급사와 출력 검사 어댑터를 꽂은 출시 설정 worker 시작 |
 | D23 | 없음 | 출시용과 개발용 R2 버킷, 버킷별 키, R2 PR |
-| D24 | 출시 DB 꼴 `nuno_release_check` 에서 42501 | 출시용 DB 에서 같은 확인 |
+| D24 | 출시 DB 꼴 `nuno_release_check` 에서 시험용 함수 셋, 시험용 표 둘, 시험 계정 로그인 둘이 42501 | 출시용 DB 에서 같은 확인 |
 
 - 아이폰 판정의 150초 지연: 개발 서버에서 `dev provider` 에 `delayMs` 를 시한(150초)보다 길게 주고 「이대로 입히기」 를 누른다. 4분까지 기다려 「만들지 못했어요」 와 「골드를 환불했어요」, 골드 잔액이 접수 전 값으로 돌아온 것을 본다.
 - 남은 조건이 있는 DoD 는 Task 완료 판정에서 빼고 로드맵 「iOS 와 사람 확인 대기」 에 옮긴다.
@@ -393,7 +393,7 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 ## 위험과 되돌리는 법
 
 - 판 0017 은 `nuno_submit_report` 와 `nuno_request_account_deletion` 을 다시 정의한다. 잘못되면 다음 판에서 0016 시점 정의로 되돌린다. 머지한 판은 고치지 않는다.
-- 판 0019 가 RDS 에 들어가면 「시험 계정」, 시험 골드, 가짜 공급사가 42501 로 멈춘다. `pnpm api:rds` 가 dev-grants 를 함께 돌려 막는다. 실패하면 관리 계정으로 `db/dev-grants.sql` 을 돌린다.
+- 판 0021 이 RDS 에 들어가면 「시험 계정」, 시험 골드, 가짜 공급사가 42501 로 멈춘다. `pnpm api:rds` 가 dev-grants 를 함께 돌려 막는다. 실패하면 관리 계정으로 `db/dev-grants.sql` 을 돌린다.
 - 순수 JS 그림 처리는 큰 사진에서 수백 ms 가 걸린다. 링크 만들기 한 번에 한 번이라 받아들인다. 2초를 넘으면 사본 만들기를 worker 단계로 옮긴다.
 - Skia 웹은 `canvaskit.wasm` 을 따로 받아 첫 화면이 늦다. `TwinFigure` 는 wasm 이 오기 전에 base.jpg 를 그대로 보인다. e2e 는 `-ready` 가 붙을 때까지 기다린다.
 - 인형 트윈(모아, 루루, 노엘)은 같은 계수에서 얼굴이 깨질 수 있다. 깨지는 막대는 그 프리셋에서만 범위를 줄인다(기술 검토 ↩️).
@@ -519,6 +519,9 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | M | 「코디」 무대가 처음 값 트윈(키 162cm)은 사진을 상자에 꽉 맞춰 그려, 185cm 트윈보다 크게 보임 | 반영. 막대 값을 받은 무대는 처음 값 사진도 `twinFrame` 키 배율 자리에 그림. e2e 에 145 < 162 < 185 순과 162/145 배율 단언 추가 |
 | M | 「트윈」 칸 이름표에 키 글자가 없음. PR G 가 PR M 으로 미뤘고 와이어프레임에도 있음 | 반영. 이름표를 「하린 162cm」 처럼 저장한 키와 함께 보임. 저장 뒤 이름표 글자를 e2e 로 확인 |
 | M | 위 반영으로 처음 키 162cm 「코디」 무대의 착장 사진이 상자보다 작게 그려져, 사진 바탕이 분홍 위에 옅은 네모로 드러남 | 반영. 배율을 162cm 기준 1 로 바꾸고 처음 값 무대는 사진을 상자에 꽉 맞춘 main 모습으로 되돌림. main 과 같은 계정 그림이 같음을 확인(`M-height-162-coordi-stage-main.png`, `-branch.png`). e2e 에 사진 상자 크기 단언 추가 |
+| K | 판 21 이 시험 계정 로그인을 DB 에서 거두지 않아, 출시 DB 에서도 nuno_api 가 provider 'dev' 로 가입하고 세션을 받음 | 반영. 판 21 이 로그인 본문을 `nuno_sign_in_any` 로 바꿔 거두고, `nuno_sign_in` 은 'dev' 를 42501 로 거절함. 시험 계정은 `nuno_dev_sign_in` 으로만 들어가고 그 권한은 `dev-grants.sql` 만 줌. 출시 DB 꼴 확인에 두 호출을 더해 42501 확인. 개발 DB 에서 `nuno_dev_sign_in` 가입이 되고 `nuno_sign_in('dev')` 는 42501 인 것을 DB 시험 두 건으로 봄 |
+| K | `commands.md` 의 `release-config.test.ts` 시험 수가 vitest 가 세는 수와 다름 | 반영. vitest 출력대로 19건(`releaseConfigErrors` 6건, `releaseApiUrlErrors` 13건)으로 고침 |
+| K | 두 AGENTS.md 의 test:db, db:local, api:rds, migrate 줄이 시험 장치 권한과 출시 DB 꼴 확인을 적지 않음 | 반영. 두 표의 줄(test-a 에 dev-grants, 마지막 출시 DB 꼴 확인, migrate 뒤 dev-grants)과 `test-db.mjs` 머리 주석을 고침. 바로 아래 dev-grants 줄과 규칙 절에 이미 있어 실행이 막히지는 않았음 |
 
 ## 구현 중 바뀐 것
 
@@ -578,6 +581,15 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 - PR D: 웹의 `expo-clipboard` 는 `navigator.clipboard` 가 막혀도 `execCommand` 로 한 번 더 복사해, 권한 없는 컨텍스트에서도 복사 실패가 나지 않았다. 복사 실패 문구는 단위 시험 `share-link.test.ts` 로만 본다.
 - PR D: 「링크를 만들까요?」 시트는 와이어프레임처럼 두 버튼만 두고 머리의 ✕ 를 숨겼다. 바깥을 눌러도 시트만 닫힌다.
 - 웹 신고 기록(12/2, 기획자 판단): 판 17 은 같은 결과에 처리하지 않은 웹 신고가 있으면 사유가 달라도 새 행을 넣지 않아, 「기타」 뒤에 온 「아동 안전」 이 기록되지 않았다. 판 20 `0020_web_report_by_reason.sql` 이 `nuno_report_share_link` 를 다시 정의해 같은 결과, 같은 사유의 처리하지 않은 웹 신고가 있을 때만 행을 넣지 않는다. 시험은 `web-report.db.test.ts`(2032년 1월)다. PR C 가 판 19 로 먼저 머지되어 이 판을 20 으로 옮기고, PR C 시험 `share-page.db.test.ts` 의 「다른 사유로 다시 보내도 한 줄」 단언을 사유마다 한 줄로 고쳤다. 출시 권한 판은 0021 로 민다.
+- PR K: 출시 권한 판은 0021(`0021_release_grants.sql`)이다. PR 66 이 웹 신고 사유별 판을 0020 으로 먼저 넣어 하나 더 밀었다. 판은 세 함수의 PUBLIC EXECUTE 도 거둔다. 함수는 만들 때 PUBLIC 에 EXECUTE 가 붙어 nuno_api 몫만 거두면 그대로 불린다.
+- PR K: dev-grants 는 SQL 파일 하나와 실행 명령 `pnpm --filter api dev-grants`(`composition/dev-grants.ts`) 둘이다. RDS 에는 psql 이 없어 node 로 돌린다. `pnpm db:local` 도 함께 돌린다. `NUNO_RELEASE=1` 이면 이 명령은 멈춘다.
+- PR K: 출시 DB 꼴 확인은 test-b 시험 뒤 test-a 컨테이너의 `nuno_release_check` 에서 한다. nuno_api 로 기능 스위치를 먼저 읽어, 42501 이 로그인 문제가 아님을 함께 본다.
+- PR K: `releaseConfigErrors(env, 대상)` 는 대상(API 또는 worker 와 꽂은 어댑터 종류)을 함께 받는다. 실제 어댑터가 없어 worker 는 환경 변수로 판정할 값이 없기 때문이다. worker 는 지금 `provider: "fake", imageCheck: "fake"` 를 넘긴다.
+- PR K: 출시 설정 API 는 `NUNO_PUBLIC_API_URL` 도 판정한다. 공유 링크 주소의 앞부분이라 localhost 로 두면 링크가 열리지 않는다. 판정 함수 `releaseApiUrlErrors` 는 출시 빌드의 API 주소(`EXPO_PUBLIC_API_URL`) 확인에도 같은 함수를 쓴다(남은 조건: `eas.json` 출시 프로필이 생긴 뒤 빌드 단계에 건다).
+- PR K: worker 는 `NUNO_FAKE_RESULT_IMAGE` 가 있어도 출시 설정에서 시작하지 않는다.
+- PR K: 시험 계정 로그인도 판 21 이 거둔다. 기존 로그인 함수는 `nuno_sign_in_any` 로 이름을 바꿔 nuno_api 권한을 빼고, `nuno_sign_in` 은 'dev' 를 거절하는 얇은 함수로 다시 만든다. 앞으로 로그인 본문을 고치는 판은 `nuno_sign_in_any` 를 고친다.
+- PR K: 개발 주소 넷 404 시험은 실제 DB 시험 `composition/release-routes.db.test.ts` 다. SqlClient 를 목으로 대신하지 않으려고 vitest 단위 시험이 아닌 DB 시험에 두었다. 켠 앱에서는 같은 주소가 404 가 아님(로그인 200, 나머지 401)을 대조로 함께 본다.
+- PR K: 흔들린 e2e `fitting-menu.spec.ts` 「만드는 중인 완성 룩이 있으면…」 은 가짜 공급사가 1초 안에 끝나 작업 화면이 첫 조회부터 결과로 열린 탓이었다(`generate/[jobId].tsx` 는 끝난 작업이면 진행 막대를 그리지 않음). 가입 뒤 그 계정의 가짜 공급사를 20초 늦춰 「만드는 중」 을 반드시 거치게 했다. 메뉴 「이대로 입히기」 가 알림만 띄우는 단언은 그대로다.
 
 ## DoD 판정
 
@@ -603,10 +615,10 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | D18 | | |
 | D19 | | |
 | D20 | 통과 (12/1, PR C). 방식 1 을 고름(12/1 시험) | 띄운 서버에서 공유 중지 링크와 SQL 로 만료시킨 링크의 HTML, 그림 주소가 404 와 `no-store`(`evidence/T9/commands.md`), e2e `share-web.spec.ts` 「D7, D20: …」, `share-page.db.test.ts` 「D7, D20: …」 두 건, `evidence/T9/share-web-trial.md` |
-| D21 | | |
-| D22 | | |
+| D21 | 앞 문장 통과 (12/1, PR K, 로컬 출시 흉내). 새로 띄운 빈 test-a(`postgres:18.3-alpine`)에 판 1~21 을 처음부터 적용해 DB 시험 24파일 239건 통과, 덤프 복원 test-b 도 같은 수. 출시용 Postgres 판, `eas.json` 출시 프로필과 출시 API 주소는 남은 조건 | `pnpm test:db` 출력 「판 옮기기: 0 → 21」, 출시 빌드 주소 판정 함수 `releaseApiUrlErrors` 와 `release-config.test.ts`, 출력은 `evidence/T9/commands.md` 「PR K」 |
+| D22 | 지금 몫 통과 (12/1, PR K, 로컬 출시 흉내). `createApp` 기본값과 출시 꼴 앱에서 `/v1/dev/login`, `gold`, `provider`, `fake-purchases` 가 404. `NUNO_RELEASE=1` 과 `NUNO_DEV_ROUTES=1` 이면 API 가 시작하지 않고, 출시 설정 worker 는 가짜 공급사라 시작하지 않음. 출시 DB 꼴에서 nuno_api 의 시험 계정 로그인(`nuno_dev_sign_in`, `nuno_sign_in('dev', …)`)도 42501. 출시용 서버 확인은 남은 조건 | DB 시험 `release-routes.db.test.ts` 개발 주소 세 건, 단위 시험 `release-config.test.ts`, 띄운 서버 curl 404 넷과 시작 거절 출력은 `evidence/T9/commands.md` 「PR K」 |
 | D23 | | |
-| D24 | | |
+| D24 | 지금 몫 통과 (12/1, PR K, 로컬 출시 흉내). 역할과 판만 적용한 `nuno_release_check` 에서 nuno_api 로 `nuno_grant_test_gold`, `nuno_dev_set_provider_mode`, `nuno_dev_add_fake_purchase` 와 표 `dev_provider_modes`, `dev_fake_purchases` 가 모두 42501. 출시 DB 꼴에서 시험 계정 로그인 둘(`nuno_dev_sign_in`, `nuno_sign_in('dev', …)`)도 42501. 같은 계정으로 기능 스위치는 읽힘. dev-grants 를 돌린 시험 DB 에서는 `nuno_dev_sign_in` 가입이 됨. 출시용 DB 확인은 남은 조건 | 판 `0021_release_grants.sql`, `pnpm test:db` 마지막 단계, `release-routes.db.test.ts` 「D24: 시험 계정 로그인 함수의 DB 권한」 두 건, 일부러 dev-grants 를 돌려 깨뜨린 확인, 출력은 `evidence/T9/commands.md` 「PR K」 |
 | D25 | 통과 (12/1, PR B) | `share-api.db.test.ts` 「D25: 본문에 다른 사진, 다른 주소, 남의 결과 ID 를 넣어도…」 와 「D25: 실제 어댑터로 만든 사본은…」, 어댑터 시험 `jpeg-ai-label.test.ts`, 출력은 `evidence/T9/commands.md` |
 | D26 | 통과 (12/2, PR D). API 몫은 PR B(12/1) | 버튼: `e2e/share-links.spec.ts` 「D26: 「공유 링크 만들기」 스위치를 끄면…」. 운영 명령으로 끈 뒤 룩북 크게 보기 버튼이 눌리지 않고 「지금은 공유 링크를 만들 수 없어요」, 같은 토큰의 만들기 API 503 `switch_off`, 행 0, 다시 켜면 버튼이 켜짐. 그림 `evidence/T9/d26-share-switch-off.png`. API: `share-api.db.test.ts` 「D26: …」, 출력은 `evidence/T9/commands.md` |
 | D27 | 통과 (12/2, PR D) | `e2e/share-links.spec.ts` 「D27: 처음 「공유 링크 만들기」 를 누르면…」. 빈 기기 DB 컨텍스트에서 안내 항목 넷과 「링크는 7일 뒤 자동으로 만료돼요」, 「뒤로」 나가 다시 누르면 「공유 링크 만들기」 화면이 바로 열림, 콘솔 오류 0. 결과 화면 진입점은 「완성 룩 결과 화면: 저장 전에는…」 시험. 그림 `evidence/T9/d27-share-notice.png`, `d-result-share-before-save.png`. 기기 표 규칙은 `share-notice-store.test.ts` |

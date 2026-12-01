@@ -4,8 +4,10 @@
 //   node scripts/e2e-api.mjs --dev  nuno_dev DB 를 없을 때만 만든다(`pnpm api:dev`). 웹은 pnpm web(8090).
 //   node scripts/e2e-api.mjs --remote  개발 서버 DB(RDS)를 쓴다(`pnpm api:rds`). 주소와 비밀번호는 저장소 밖
 //     환경 파일(NUNO_RDS_ENV, 기본 ~/.config/nuno/rds.env)의 DATABASE_ADMIN_URL, DATABASE_URL 에서 읽는다.
-//     Docker DB 와 시험용 준비는 하지 않고 판 옮기기만 한다. 스위치와 공급사 줄은 그 DB 운영자가 정한다.
-// 두 경우 모두 역할 설정, 판 옮기기, 시험용 준비(generate_look, charge_gold, 공유 스위치 둘 켜기, 가짜 공급사 줄)를 한 뒤
+//     Docker DB 와 시험용 준비는 하지 않고 판 옮기기와 시험 장치 권한(db/dev-grants.sql)만 한다.
+//     스위치와 공급사 줄은 그 DB 운영자가 정한다.
+// 로컬 DB 는 역할 설정, 판 옮기기, 시험 장치 권한(db/dev-grants.sql),
+// 시험용 준비(generate_look, charge_gold, 공유 스위치 둘 켜기, 가짜 공급사 줄)를 한 뒤
 // 개발 전용 주소를 켠 API 와 작업 worker 를 같은 환경으로 띄운다. 둘 중 하나가 죽으면 다른 것도 내린다.
 //   --only=api, --only=worker  그 프로세스 하나만 띄운다. 다른 터미널에서 같은 선택지로 나머지 하나를 띄우면
 //     둘이 같은 DB, 결과 폴더, 서명 키를 쓰고, 한쪽을 내려도 다른 쪽은 남는다. 이때는 DB 를 지우지 않는다.
@@ -109,6 +111,11 @@ if (remote) {
     env: { ...process.env, DATABASE_ADMIN_URL: values.DATABASE_ADMIN_URL },
     stdio: ["ignore", "inherit", "inherit"],
   });
+  // 개발 서버는 출시용이 아니라 시험 계정, 시험 골드, 가짜 공급사를 계속 쓴다.
+  run("node", ["apps/api/src/composition/dev-grants.ts"], {
+    env: { ...process.env, DATABASE_ADMIN_URL: values.DATABASE_ADMIN_URL },
+    stdio: ["ignore", "inherit", "inherit"],
+  });
   startServers({
     label: "RDS 개발 DB",
     databaseUrl: values.DATABASE_URL,
@@ -140,6 +147,10 @@ function startLocal() {
   psql(target.db, readFileSync(join(root, "apps/api/db/setup.sql"), "utf8"));
   psql(target.db, `ALTER ROLE nuno_api PASSWORD '${API_PASSWORD}';`);
   run("node", ["apps/api/src/composition/run-migrations.ts"], {
+    env: { ...process.env, DATABASE_ADMIN_URL: url(ADMIN, target.db) },
+    stdio: ["ignore", "inherit", "inherit"],
+  });
+  run("node", ["apps/api/src/composition/dev-grants.ts"], {
     env: { ...process.env, DATABASE_ADMIN_URL: url(ADMIN, target.db) },
     stdio: ["ignore", "inherit", "inherit"],
   });

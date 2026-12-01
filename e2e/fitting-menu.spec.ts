@@ -17,6 +17,9 @@ test.afterEach(() => {
 });
 
 const EVIDENCE = "docs/plans/evidence/T9";
+const API_URL = `http://localhost:${process.env.NUNO_E2E_API_PORT ?? 8877}`;
+const tokenOf = (page: Page) =>
+  page.evaluate(() => localStorage.getItem("nuno.session-token") ?? "");
 const NEW_NAME = "주말 나들이 코디";
 const PRESET_NAMES = ["유나", "하린", "세린", "모아", "루루", "노엘"];
 
@@ -289,6 +292,16 @@ test("만드는 중인 완성 룩이 있으면 「코디 메뉴」 의 「이대
     .getByRole("dialog", { name: "완성 룩을 만들려면 가입이 필요해요" })
     .getByRole("button", { name: "시험 계정으로 계속하기" })
     .click();
+  await expect(
+    page.getByRole("heading", { name: "완성 룩을 만들기 전에 확인해 주세요" }),
+  ).toBeVisible();
+  // 가짜 공급사는 지연이 없으면 1초 안에 끝난다. 작업 화면이 첫 조회부터 결과로 열리면 「만드는 중」 이 그려지지 않는다.
+  // 메뉴를 누르는 동안 작업이 끝나지 않게 이 계정의 가짜 공급사를 20초 늦춘다.
+  const provider = await page.request.post(`${API_URL}/v1/dev/provider`, {
+    headers: { Authorization: `Bearer ${await tokenOf(page)}` },
+    data: { mode: "succeed", delayMs: 20_000 },
+  });
+  expect(provider.ok()).toBe(true);
   await page.getByRole("button", { name: "모두 동의하기" }).click();
   await page.getByRole("button", { name: "동의하고 만들기" }).click();
   await page
