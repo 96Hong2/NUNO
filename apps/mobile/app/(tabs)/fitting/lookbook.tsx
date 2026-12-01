@@ -2,22 +2,29 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { canGenerateLooks } from "../../../src/composition/account";
-import { createLookbook, loadShelf, type ShelfView } from "../../../src/composition/lookbook";
+import { lookbookRenamedMessage } from "@nuno/lookbook";
+import {
+  createLookbook,
+  loadShelf,
+  renameLookbook,
+  type ShelfView,
+} from "../../../src/composition/lookbook";
 import { useAppToast } from "../../../src/ui/app-toast";
 import { BookCover } from "../../../src/ui/book-cover";
-import { NewLookbookSheet } from "../../../src/ui/lookbook-sheets";
+import { NewLookbookSheet, RenameLookbookSheet } from "../../../src/ui/lookbook-sheets";
 
 /** 시트가 열려 있으면 알림을 화면 위쪽에 띄운다. 화면 아래에서 잰 거리는 화면 높이에서 이만큼 뺀 값이다 */
 const TOAST_FROM_TOP = 140;
 
 // 피팅룸 「룩북」: 저장한 룩을 책장으로 보인다. 첫 책은 「모든 룩」, 그다음 가입한 사용자의 서버 룩북들이다.
-// 공개 범위와 「이름 바꾸기」 는 프로필 공개가 생기는 판에서 더한다.
+// 서버 룩북 표지 아래에는 「이름 바꾸기」 가 있다. 공개 범위는 프로필 공개가 생기는 판에서 더한다.
 export default function LookbookScreen() {
   const router = useRouter();
   const toast = useAppToast();
   const overSheet = { bottom: useWindowDimensions().height - TOAST_FROM_TOP };
   const [shelf, setShelf] = useState<ShelfView | null>(null);
   const [creating, setCreating] = useState(false);
+  const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
   const [generateOn, setGenerateOn] = useState(false);
   useEffect(() => {
     void canGenerateLooks().then(setGenerateOn, () => setGenerateOn(false));
@@ -34,6 +41,27 @@ export default function LookbookScreen() {
     }
     setCreating(false);
     toast.show(`「${made.title}」 룩북을 만들었어요`);
+    reload();
+  };
+
+  const rename = async (id: string, title: string) => {
+    const renamed = await renameLookbook(id, title);
+    if (!renamed) {
+      toast.show("룩북 이름을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요", undefined, overSheet);
+      return;
+    }
+    setRenaming(null);
+    // 다시 읽기 전에 책장 이름부터 바꿔 둔다
+    setShelf(
+      (now) =>
+        now && {
+          ...now,
+          books: now.books.map((book) =>
+            book.id === renamed.id ? { ...book, title: renamed.title } : book,
+          ),
+        },
+    );
+    toast.show(lookbookRenamedMessage(renamed.title));
     reload();
   };
 
@@ -87,6 +115,7 @@ export default function LookbookScreen() {
                   onPress={() =>
                     router.push({ pathname: "/lookbook/[id]", params: { id: book.id } })
                   }
+                  onRename={() => setRenaming({ id: book.id, title: book.title })}
                 />
               ))}
               {shelf.signedIn ? (
@@ -106,6 +135,12 @@ export default function LookbookScreen() {
         visible={creating}
         onClose={() => setCreating(false)}
         onCreate={(title) => void create(title)}
+        notify={(message) => toast.show(message, undefined, overSheet)}
+      />
+      <RenameLookbookSheet
+        book={renaming}
+        onClose={() => setRenaming(null)}
+        onRename={(id, title) => void rename(id, title)}
         notify={(message) => toast.show(message, undefined, overSheet)}
       />
     </View>

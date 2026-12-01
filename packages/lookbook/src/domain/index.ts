@@ -5,6 +5,7 @@ export { closetSavedMessage, wornSheetState, type WornSheetState } from "./worn-
 export {
   bookPages,
   LOOKBOOK_TITLE_MAX,
+  lookbookRenamedMessage,
   lookTitleFromNames,
   putBlockedMessage,
   putSheetRows,

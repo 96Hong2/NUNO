@@ -3,6 +3,7 @@ export { closetSavedMessage, savedAgoLabel, searchLooks, wornSheetState } from "
 export {
   bookPages,
   LOOKBOOK_TITLE_MAX,
+  lookbookRenamedMessage,
   lookTitleFromNames,
   putBlockedMessage,
   putSheetRows,
