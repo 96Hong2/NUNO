@@ -200,7 +200,7 @@ export default function TwinBodyScreen() {
   // 손잡이 틀은 옮긴 몸 점을 둘러싼다. 늘리면 틀도 함께 커진다.
   const bodyBox = useMemo<Box | null>(() => {
     if (!landmarks || !pose || stage.width === 0) return null;
-    const frame = twinFrame(stage.width, stage.height, landmarks.image, draft.heightCm);
+    const frame = twinFrame(stage.width, stage.height, landmarks.image, draft);
     const xs = pose.map((point) => frame.left + (point[0] ?? 0.5) * frame.width);
     const ys = pose.map((point) => frame.top + (point[1] ?? 0.5) * frame.height);
     const left = Math.min(...xs) - 10;
@@ -209,7 +209,7 @@ export default function TwinBodyScreen() {
     const top = Math.min(...ys) - frame.height * 0.07;
     const bottom = Math.max(...ys) + 4;
     return { left, top, width: right - left, height: bottom - top };
-  }, [landmarks, pose, stage.width, stage.height, draft.heightCm]);
+  }, [landmarks, pose, stage.width, stage.height, draft]);
 
   const stageHeight = Math.min(360, Math.max(260, screenHeight * 0.42));
 

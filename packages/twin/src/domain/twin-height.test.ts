@@ -19,11 +19,32 @@ describe("키 배율", () => {
     expect(heightScale(Number.NaN)).toBe(1);
   });
 
-  it("무대 배율은 가장 큰 키가 1 이고 어느 키도 1 을 넘지 않는다", () => {
-    expect(stageHeightScale(185)).toBe(1);
+  it("무대 배율은 기본 키 162cm 가 1 이라, 위아래를 어떻게 늘려도 처음 키 트윈 크기는 그대로다", () => {
+    for (let stretchY = 90; stretchY <= 108; stretchY += 1) {
+      expect(stageHeightScale(162, stretchY)).toBe(1);
+    }
+    expect(stageHeightScale(162)).toBe(1);
+  });
+
+  it("162cm 보다 작은 키는 키 배율 그대로 줄어든다", () => {
+    for (let height = 145; height <= 162; height += 1) {
+      expect(stageHeightScale(height)).toBe(heightScale(height));
+      expect(stageHeightScale(height, 108)).toBe(heightScale(height));
+    }
+  });
+
+  it("큰 키는 키 배율과 위아래 늘림을 곱한 값이 1.08 을 넘지 않게 자른다", () => {
+    // 1.08 은 처음 키에 위아래 108% 를 걸었을 때의 높이, 곧 머리가 상자 안에 남는 끝값이다.
+    expect(stageHeightScale(185)).toBeCloseTo(1.08, 10);
+    expect(stageHeightScale(185, 108)).toBe(1);
+    expect(stageHeightScale(170)).toBeCloseTo(heightScale(170), 10);
     for (let height = 145; height <= 185; height += 1) {
-      expect(stageHeightScale(height)).toBeLessThanOrEqual(1);
-      expect(stageHeightScale(height) / stageHeightScale(162)).toBeCloseTo(heightScale(height), 10);
+      for (let stretchY = 90; stretchY <= 108; stretchY += 1) {
+        const scale = stageHeightScale(height, stretchY);
+        expect(scale).toBeLessThanOrEqual(heightScale(height));
+        expect(scale * Math.max(1, stretchY / 100)).toBeLessThanOrEqual(1.08 + 1e-9);
+      }
+      expect(stageHeightScale(height + 1)).toBeGreaterThanOrEqual(stageHeightScale(height));
     }
   });
 });

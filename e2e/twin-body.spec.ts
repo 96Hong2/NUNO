@@ -463,7 +463,7 @@ async function saveHeightAndMeasure(
   text: string,
   label: string,
   evidence: string,
-): Promise<{ cell: number; stage: number }> {
+): Promise<{ cell: number; stage: number; cellBox: number; stageBox: number }> {
   await page.getByRole("textbox", { name: "키", exact: true }).fill(text);
   await expect(figure).toHaveAttribute("aria-label", label);
   await expect(page.getByText(`키 ${text}cm`, { exact: true })).toBeVisible();
@@ -476,15 +476,18 @@ async function saveHeightAndMeasure(
   await expect(cellFigure).toHaveAttribute("aria-label", label);
   await expect(page.getByText(`하린 ${text}cm`, { exact: true })).toBeVisible();
   const cell = await steadyTopHeight(page, cellFigure);
+  const cellBox = (await cellFigure.boundingBox())?.height ?? 0;
   await page.screenshot({ path: `${EVIDENCE}/${evidence}-twin-cell.png` });
 
   await fittingCell(page, "코디").click();
   const stageFigure = await readyFigure(page, "coordi-stage-figure");
   await expect(stageFigure).toHaveAttribute("aria-label", label);
   // 처음 값 장면(사진)과 같은 상자로 재려고 무대 상자 전체를 잰다.
-  const stage = await steadyTopHeight(page, page.getByTestId("coordi-stage-box"));
+  const stageBoxLocator = page.getByTestId("coordi-stage-box");
+  const stage = await steadyTopHeight(page, stageBoxLocator);
+  const stageBox = (await stageBoxLocator.boundingBox())?.height ?? 0;
   await page.screenshot({ path: `${EVIDENCE}/${evidence}-coordi-stage.png` });
-  return { cell, stage };
+  return { cell, stage, cellBox, stageBox };
 }
 
 test("치수로 맞추기: 키를 넣고 저장하면 「트윈」 칸과 「코디」 무대의 트윈이 같은 배율로 커지고, 홈 무대 사진은 그대로다", async ({
@@ -497,11 +500,26 @@ test("치수로 맞추기: 키를 넣고 저장하면 「트윈」 칸과 「코
   const homeBefore = await homeStage.getAttribute("src");
   expect(homeBefore).toBeTruthy();
 
-  // 처음 키 162cm 는 「코디」 무대가 꾸민 트윈 대신 사진을 그린다. 그 사진도 같은 키 배율 자리에 서야 한다.
+  // 처음 키 162cm 는 「코디」 무대가 꾸민 트윈 대신 착장 사진을 그린다. 키 칸이 생기기 전과 같게
+  // 사진을 무대 상자에 꽉 맞춰야 한다(가로 가운데, 세로 가운데, 비율 그대로). 작게 그리면 사진 바탕이 네모로 드러난다.
   await page.getByRole("tab", { name: "피팅룸" }).click();
   await fittingCell(page, "코디").click();
   const defaultStage = page.getByTestId("coordi-stage-box");
-  await expect(defaultStage.locator("img").first()).toBeAttached();
+  // 웹에서는 사진 자리 상자와 그 안의 img 가 같은 이름이다. 바깥 상자가 사진을 그리는 자리다.
+  const lookPhoto = defaultStage.getByRole("img", { name: "코디를 입은 트윈 사진" }).first();
+  await expect(lookPhoto).toBeVisible();
+  const stageRect = await defaultStage.boundingBox();
+  const photoRect = await lookPhoto.boundingBox();
+  if (!stageRect || !photoRect) throw new Error("「코디」 무대가 그려지지 않았어요");
+  // 하린 사진은 900 × 1205 다(assets/twins/harin/landmarks.json).
+  const photoAspect = 900 / 1205;
+  const fitWidth = Math.min(stageRect.width, stageRect.height * photoAspect);
+  expect(Math.abs(photoRect.width - fitWidth)).toBeLessThan(1);
+  expect(Math.abs(photoRect.height - fitWidth / photoAspect)).toBeLessThan(1);
+  expect(Math.abs(photoRect.x - (stageRect.x + (stageRect.width - fitWidth) / 2))).toBeLessThan(1);
+  expect(
+    Math.abs(photoRect.y - (stageRect.y + (stageRect.height - fitWidth / photoAspect) / 2)),
+  ).toBeLessThan(1);
   let stage162 = 0;
   await expect(async () => {
     stage162 = await steadyTopHeight(page, defaultStage);
@@ -530,8 +548,9 @@ test("치수로 맞추기: 키를 넣고 저장하면 「트윈」 칸과 「코
   await page.screenshot({ path: `${EVIDENCE}/M-body-height-185.png` });
   const tall = await saveHeightAndMeasure(page, figure, "185", label(185), "M-height-185");
 
-  // 와이어프레임 v31 배율 1 + (키 - 162) / 162 × 0.9 로 145cm 와 185cm 의 크기 비는 이만큼이다.
-  const scale = (height: number) => 1 + ((height - 162) / 162) * 0.9;
+  // 와이어프레임 v31 배율 1 + (키 - 162) / 162 × 0.9 를 처음 키 162cm 를 1 로 두고 곱한다.
+  // 큰 키는 처음 키에 위아래 108% 를 건 높이(1.08)에서 자른다. 상자 위쪽 여백이 그만큼이라 머리가 잘리지 않는다.
+  const scale = (height: number) => Math.min(1 + ((height - 162) / 162) * 0.9, 1.08);
   const expectedRatio = scale(185) / scale(145);
   const cellRatio = tall.cell / short.cell;
   const stageRatio = tall.stage / short.stage;
@@ -541,17 +560,21 @@ test("치수로 맞추기: 키를 넣고 저장하면 「트윈」 칸과 「코
   expect(stageRatio).toBeLessThan(expectedRatio + 0.03);
   expect(Math.abs(cellRatio - stageRatio)).toBeLessThan(0.03);
 
-  // 처음 키 162cm 도 두 화면에서 145cm 대비 같은 배율이고, 크기는 145 < 162 < 185 순이다.
+  // 185cm 도 머리(무대에서는 겹친 모자) 위에 무대 바탕이 남는다. 머리가 상자 위 끝에서 잘리면
+  // 재기 시작하는 넷째 줄부터 바탕색이 아니어서 높이가 상자 높이 - 3 이 된다.
+  expect(tall.cell).toBeLessThan(tall.cellBox - 3);
+  expect(tall.stage).toBeLessThan(tall.stageBox - 3);
+
+  // 「트윈」 칸은 처음 키 162cm 도 같은 규칙이라 145 < 162 < 185 순이고 162cm 대비 공식 배율이다.
   const defaultRatio = scale(162) / scale(145);
-  for (const [base, tallest, at162] of [
-    [short.cell, tall.cell, cell162],
-    [short.stage, tall.stage, stage162],
-  ] as const) {
-    expect(at162).toBeGreaterThan(base);
-    expect(at162).toBeLessThan(tallest);
-    expect(at162 / base).toBeGreaterThan(defaultRatio - 0.03);
-    expect(at162 / base).toBeLessThan(defaultRatio + 0.03);
-  }
+  expect(cell162).toBeGreaterThan(short.cell);
+  expect(cell162).toBeLessThan(tall.cell);
+  expect(cell162 / short.cell).toBeGreaterThan(defaultRatio - 0.03);
+  expect(cell162 / short.cell).toBeLessThan(defaultRatio + 0.03);
+  expect(tall.cell / cell162).toBeGreaterThan(scale(185) - 0.03);
+  expect(tall.cell / cell162).toBeLessThan(scale(185) + 0.03);
+  // 「코디」 무대의 처음 키는 위에서 본 대로 사진을 상자에 꽉 맞춘 그대로라 145cm 트윈보다 크다.
+  expect(stage162).toBeGreaterThan(short.stage);
 
   await page.getByRole("tab", { name: "홈" }).click();
   await expect(page.getByRole("img", { name: "하린 기본 코디" }).first()).toBeVisible();

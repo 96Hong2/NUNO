@@ -11,11 +11,14 @@ export function heightScale(heightCm: number): number {
 }
 
 /**
- * 무대 상자에 맞춘 트윈 그림에 곱하는 배율. 가장 큰 키가 1 이다.
- * 가장 큰 키에 위아래 108% 를 더해도 머리가 상자 위로 잘리지 않게 다른 키는 그보다 작게 그린다.
+ * 무대 상자에 맞춘 트윈 그림에 곱하는 배율. 기본 키(162cm)가 1 이라 처음 값 트윈은 키 칸이 생기기 전과 같은 크기다.
+ * 상자는 위아래를 가장 크게(108%) 늘려도 머리가 잘리지 않을 만큼만 위쪽 여백을 둔다.
+ * 그래서 키 배율과 위아래 늘림을 곱한 값이 그 끝값(1.08)을 넘으면 끝값에서 자른다. 줄어드는 쪽은 자르지 않는다.
  */
-export function stageHeightScale(heightCm: number): number {
-  return heightScale(heightCm) / heightScale(TWIN_PARAM_RANGES.heightCm.max);
+export function stageHeightScale(heightCm: number, stretchY: number = DEFAULT_TWIN_PARAMS.stretchY): number {
+  const stretch = Math.max(1, clampParam("stretchY", stretchY) / 100);
+  const ceiling = TWIN_PARAM_RANGES.stretchY.max / 100 / stretch;
+  return Math.min(heightScale(heightCm), Math.max(1, ceiling));
 }
 
 /**
