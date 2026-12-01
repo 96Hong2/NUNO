@@ -43,6 +43,7 @@ import {
 } from "@nuno/outfit";
 import { abandonedStep, ADD_SECONDS_MAX, secondsBetween } from "@nuno/usage";
 import { apiRequest, hasApiServer } from "../adapters/api-client";
+import { copyText } from "../adapters/clipboard";
 import { garmentMedia } from "../adapters/garment-media";
 import { pickPhoto, type PickedPhoto } from "../adapters/photo-picker";
 import { systemClock } from "../adapters/system-clock";
@@ -226,6 +227,9 @@ export async function moveToCloset(ids: readonly string[], to: ClosetKey): Promi
   closetChanged();
   return moved;
 }
+
+/** 옷 상세 공유 버튼: 판매처 링크를 클립보드에 쓴다. 쓰지 못하면 false 다 */
+export const copyGarmentLink = (url: string): Promise<boolean> => copyText(url);
 
 export interface GarmentDetail extends GarmentCard {
   cutoutUri: string;

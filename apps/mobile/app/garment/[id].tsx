@@ -3,6 +3,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
+  copyGarmentLink,
   loadGarment,
   loadSimilarGarments,
   moveToCloset,
@@ -15,12 +16,14 @@ import { wearGarment } from "../../src/composition/outfit";
 import { useAppToast, useToastOverSheet } from "../../src/ui/app-toast";
 import { CHERRY, formatPrice } from "../../src/ui/garment-card";
 import { withObject } from "../../src/ui/korean-particle";
+import { ShareIcon } from "../../src/ui/line-icon";
 import { SimilarGarmentsSheet } from "../../src/ui/similar-garments-sheet";
 
 /** 아래 단추 묶음을 재기 전에 쓰는 알림 높이. 단추 두 줄과 여백을 더한 값이다 */
 const FOOTER_FALLBACK = 150;
 
 // 옷 상세: 옷장 카드를 누르면 탭 위로 덮어 연다.
+// 판매처 링크가 있는 옷이면 위 줄 오른쪽 공유 버튼이 링크를 복사한다.
 // 아래 윗줄 왼쪽 단추는 옷이 든 칸에 따라 「내 옷으로 옮기기」(담은 옷)나 「내 옷에 있어요」(내 옷)다.
 // 내 옷 칸 옷이면 그 오른쪽 「트윈에 입혀 보기」 로 지금 코디에 입히고 코디 화면을 연다. 「상품 보기」 는 아랫줄이다.
 // 치수 묶음 아래 「유사 상품 비교」 는 같은 분류의 비슷한 옷을 「유사 상품」 시트로 보인다(앱에 상품 상세가 없어 여기에 둔다).
@@ -82,6 +85,13 @@ export default function GarmentDetailScreen() {
     );
   };
 
+  // 링크가 없는 옷은 공유 버튼을 그리지 않는다.
+  const share = async () => {
+    if (!garment.linkUrl) return;
+    const copied = await copyGarmentLink(garment.linkUrl);
+    toast.show(copied ? "상품 링크를 복사했어요" : "링크를 복사하지 못했어요", [], overFooter);
+  };
+
   const goCoordi = () => {
     if (router.canDismiss()) router.dismissAll();
     router.navigate("/fitting/coordi");
@@ -117,6 +127,11 @@ export default function GarmentDetailScreen() {
         <Pressable role="button" aria-label="뒤로" hitSlop={12} onPress={close}>
           <Text style={styles.back}>‹</Text>
         </Pressable>
+        {garment.linkUrl ? (
+          <Pressable role="button" aria-label="공유" hitSlop={12} onPress={() => void share()}>
+            <ShareIcon color="#151314" />
+          </Pressable>
+        ) : null}
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: footerHeight + 24 }}>
         <View style={styles.photo}>
@@ -282,7 +297,14 @@ const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center", gap: 12 },
   missing: { fontSize: 16, color: "#5F5C56" },
   link: { fontSize: 15, fontWeight: "700", color: "#151314" },
-  top: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
+  top: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 8,
+  },
   back: { fontSize: 28, lineHeight: 30, color: "#151314" },
   photo: { aspectRatio: 1, backgroundColor: "#F2F1EF", padding: 24 },
   image: { width: "100%", height: "100%" },

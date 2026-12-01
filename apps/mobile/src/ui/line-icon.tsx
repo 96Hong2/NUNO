@@ -118,8 +118,41 @@ export function UndoIcon({ color, testID }: LineIconProps) {
   );
 }
 
+/** 옷 상세 위 줄 오른쪽 공유: 위가 열린 상자와 위로 향한 화살표 */
+export function ShareIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={styles.box} aria-hidden>
+      <View style={[styles.shareTray, { borderColor: color }]} />
+      <View style={[styles.shareStem, { backgroundColor: color }]} />
+      <View style={[styles.shareHead, { borderColor: color }]} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   box: { width: SIZE, height: SIZE },
+  shareTray: {
+    position: "absolute",
+    left: 4,
+    top: 10,
+    width: 16,
+    height: 11,
+    borderWidth: STROKE,
+    borderTopWidth: 0,
+    borderBottomLeftRadius: 2,
+    borderBottomRightRadius: 2,
+  },
+  shareStem: { position: "absolute", left: 11.125, top: 3, width: STROKE, height: 12 },
+  shareHead: {
+    position: "absolute",
+    left: 8,
+    top: 3.5,
+    width: 8,
+    height: 8,
+    borderTopWidth: STROKE,
+    borderLeftWidth: STROKE,
+    transform: [{ rotate: "45deg" }],
+  },
   faceOval: {
     position: "absolute",
     left: 6,

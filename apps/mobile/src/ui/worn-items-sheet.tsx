@@ -27,11 +27,13 @@ interface WornItemsSheetProps {
   onWear: () => void;
   onNotice: (message: string) => void;
   onClose: () => void;
+  /** 옷 줄(체크 상자 밖)을 누르면 그 옷 상세를 연다. 고를 수 없는 줄은 누르지 않는다 */
+  onOpen?: (key: string) => void;
 }
 
 /**
  * 룩의 입은 옷 시트: 옷마다 체크 상자, 그림, 종류, 이름, 「옷장에 있음」. 아래 「옷장에 담기」 와 「트윈에 입혀 보기」.
- * 룩 크게 보기와 룩북 크게 보기가 함께 쓴다.
+ * 옷 줄을 누르면 그 옷 상세가 열린다. 룩 크게 보기와 룩북 크게 보기가 함께 쓴다.
  */
 export function WornItemsSheet(props: WornItemsSheetProps) {
   const { rows, picked, onPick, onNotice } = props;
@@ -67,6 +69,7 @@ export function WornItemsSheet(props: WornItemsSheetProps) {
     >
       {rows.map((row) => {
         const on = picked.includes(row.key);
+        const opens = props.onOpen !== undefined && !row.unavailable;
         return (
           <View key={row.key} style={styles.row}>
             {row.unavailable ? (
@@ -84,21 +87,29 @@ export function WornItemsSheet(props: WornItemsSheetProps) {
                 {on ? <Text style={styles.boxMark}>✓</Text> : null}
               </Pressable>
             )}
-            <View style={styles.rowPhoto}>
-              {row.image ? (
-                <Image source={row.image} resizeMode="contain" style={styles.fill} />
-              ) : null}
-            </View>
-            <View style={styles.rowText}>
-              <Text style={styles.muted}>{row.categoryLabel}</Text>
-              <Text style={styles.itemName} numberOfLines={1}>
-                {row.name}
-              </Text>
-              {row.unavailable ? <Text style={styles.muted}>{row.unavailable}</Text> : null}
-              {!row.unavailable && row.inCloset ? (
-                <Text style={styles.inCloset}>옷장에 있음</Text>
-              ) : null}
-            </View>
+            <Pressable
+              role={opens ? "button" : undefined}
+              aria-label={opens ? `${row.fullName ?? row.name} 상세 보기` : undefined}
+              disabled={!opens}
+              onPress={() => props.onOpen?.(row.key)}
+              style={styles.rowBody}
+            >
+              <View style={styles.rowPhoto}>
+                {row.image ? (
+                  <Image source={row.image} resizeMode="contain" style={styles.fill} />
+                ) : null}
+              </View>
+              <View style={styles.rowText}>
+                <Text style={styles.muted}>{row.categoryLabel}</Text>
+                <Text style={styles.itemName} numberOfLines={1}>
+                  {row.name}
+                </Text>
+                {row.unavailable ? <Text style={styles.muted}>{row.unavailable}</Text> : null}
+                {!row.unavailable && row.inCloset ? (
+                  <Text style={styles.inCloset}>옷장에 있음</Text>
+                ) : null}
+              </View>
+            </Pressable>
           </View>
         );
       })}
@@ -151,6 +162,7 @@ const styles = StyleSheet.create({
   boxSpace: { width: 22 },
   boxOn: { borderColor: CHERRY, backgroundColor: CHERRY },
   boxMark: { color: "#fff", fontSize: 13, fontWeight: "800" },
+  rowBody: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
   rowPhoto: { width: 52, height: 52, padding: 4, borderRadius: 8, backgroundColor: "#F4F3F1" },
   rowText: { flex: 1, gap: 2 },
   inCloset: { fontSize: 12, fontWeight: "700", color: CHERRY },
