@@ -721,4 +721,45 @@ describe("닫힌 링크 사본 지우기", () => {
     expect((await appAt(sweepAt)(`/l/${suspendedLink.token}`)).status).toBe(404);
     expect((await appAt(sweepAt)(`/l/${open.token}`)).status).toBe(200);
   });
+
+  it("사본을 쓰기 전에 닫힌 링크는 만든 지 10분이 지나야 가져가, 뒤에 쓴 사본도 지운다", async () => {
+    const at = new Date("2031-12-05T01:00:00Z");
+    const owner = await login(at);
+    const { lookId } = await sharedLook(at, owner);
+    // 만들기 주소가 행을 넣고 사본을 쓰기 전, 그 사이에 공유가 중지된 링크.
+    const linkId = randomUUID();
+    const key = `u/${owner.userId}/share/${linkId}.jpg`;
+    await api.query("SELECT * FROM nuno_create_share_link($1, $2, $3, $4, $5, $6, $7, $8)", [
+      owner.userId,
+      lookId,
+      linkId,
+      randomBytes(24).toString("base64url"),
+      randomUUID(),
+      30,
+      key,
+      at,
+    ]);
+    await api.query("SELECT nuno_revoke_share_link($1, $2, $3)", [owner.userId, linkId, at]);
+    const deletedAt = async () =>
+      (
+        await admin.query<{ copy_deleted_at: Date | null }>(
+          "SELECT copy_deleted_at FROM share_links WHERE id = $1",
+          [linkId],
+        )
+      )[0]?.copy_deleted_at;
+    const sweepUntilEmpty = async (sweepAt: Date) => {
+      for (let round = 0; round < 100; round += 1) {
+        if ((await sweepShareCopies({ db: api, store, now: () => sweepAt })) === 0) return;
+      }
+    };
+
+    await sweepUntilEmpty(new Date(at.getTime() + 60_000));
+    expect(await deletedAt()).toBeNull();
+
+    await store.put(key, twinJpeg, "image/jpeg");
+    const lateSweep = new Date(at.getTime() + 10 * 60_000);
+    await sweepUntilEmpty(lateSweep);
+    expect(await store.read(key)).toBeNull();
+    expect(await deletedAt()).toEqual(lateSweep);
+  });
 });

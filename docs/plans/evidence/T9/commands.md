@@ -163,13 +163,15 @@ canvaskit.wasm 을 찾지 못했다. pnpm install 을 다시 돌린다. (Cannot 
 3. 잔 격자를 빼고(`grid.face` 없이) 단위 시험을 돌리면 「얼굴 둘레 잔 격자」 시험 둘이 실패한다. 눈 크기 끝값에서 움직인 꼭짓점이 20개를 넘지 못해서다.
 4. 실제 트윈 여섯의 landmarks 로 잰 눈 크기 5 의 최대 이동은 사진 기준 3.0~6.3화소, 움직인 꼭짓점은 307~509개다. 고치기 전에는 꼭짓점 2~5개, 1.6화소 아래였다.
 
-## PR C: 받는 화면 공개 주소, 웹 신고, 토큰 신고와 차단, 닫힌 링크 사본 지우기 (2026-12-02, 브랜치 app/t9-share-page)
+## PR C: 받는 화면 공개 주소, 웹 신고, 토큰 신고와 차단, 닫힌 링크 사본 지우기 (2026-12-01, 브랜치 app/t9-share-page)
 
 포트 환경: `COMPOSE_PROJECT_NAME=nuno-t9c NUNO_DB_PORT=56391 NUNO_TEST_DB_PORT=56392 NUNO_TEST_RESTORE_PORT=56393 NUNO_E2E_API_PORT=8997 NUNO_E2E_PORT=8697`
 
 1. `pnpm verify:fast`: 타입 검사 14개, 린트, 경계 검사(539모듈), 패키지 모양, 단위 시험 44파일 238건, 룰 색인 모두 통과.
 2. `pnpm test:db`: test-a(판 0 → 19) 22파일 231건 통과. test-b(덤프 복원본, 판 19) 22파일 231건 통과.
 3. `pnpm e2e`: 94건 통과(6.5분). 새 시험 `e2e/share-web.spec.ts` 2건 포함. 마지막 서식 정리 뒤 이 파일만 다시 돌려 3건(setup 포함) 통과.
+4. 코드 리뷰 반영 뒤 다시 돌림: `pnpm verify:fast` 단위 시험 44파일 238건, 경계 검사 539모듈 통과. `pnpm test:db` test-a, test-b 모두 22파일 232건 통과(사본 지우기 10분 유예 시험 1건 추가). `pnpm e2e` 94건 통과(6.5분).
+5. main(PR G #61, PR J #63) 위로 다시 얹은 뒤 다시 돌림: `pnpm verify:fast` 단위 시험 47파일 253건, 경계 검사 563모듈 통과. `pnpm test:db` test-a, test-b 모두 22파일 232건 통과. `pnpm e2e` 101건 통과(7.0분). 덮어써진 `evidence/T8`, `evidence/W27`, PR G 와 PR J 의 `evidence/T9` 그림은 `git restore` 로 되돌렸다.
 4. 판정 기록용: `scripts/test-db.mjs` 와 같은 순서로 vitest 만 `--reporter=verbose` 로 돌린 출력 가운데 `share-page.db.test.ts`(test-a).
 
 ```

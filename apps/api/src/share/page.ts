@@ -79,7 +79,10 @@ export function expiryText(expiresAt: Date): string {
   return `${kst.getUTCMonth() + 1}월 ${kst.getUTCDate()}일에 링크가 만료돼요`;
 }
 
-/** 웹 신고 사유. 코드는 판 12 `reports.reason` CHECK 와, 순서와 글자는 앱 「신고하기」 시트와 같다. */
+/**
+ * 웹 신고 사유. 코드는 판 12 `reports.reason` CHECK 와, 순서와 사유 글자는 앱 「신고하기」 시트와 같다.
+ * 앱의 보조 글 「가장 먼저 확인해요」 는 두지 않는다. 웹 신고는 사유와 관계없이 바로 숨기지 않고 접수 순으로 확인해서다.
+ */
 export const WEB_REPORT_REASONS: readonly { reason: string; label: string }[] = [
   { reason: "child_safety", label: "아동 안전이 걱정돼요" },
   { reason: "impersonation", label: "특정인을 흉내 내거나 놀려요" },

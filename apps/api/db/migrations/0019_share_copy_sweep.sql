@@ -7,6 +7,8 @@
 CREATE INDEX share_links_copy_left ON share_links (expires_at) WHERE copy_deleted_at IS NULL;
 
 -- 닫혔는데 사본이 남은 링크를 오래된 것부터 p_limit 개 준다.
+-- 만든 지 10분이 안 된 링크는 고르지 않는다. 만들기 주소가 사본을 쓰기 전에 닫힌 링크를 가져가면
+-- 없는 파일을 지우고 시각을 적어, 뒤에 쓴 사본을 지울 줄이 남지 않기 때문이다.
 CREATE FUNCTION nuno_share_copies_due(p_now timestamptz, p_limit integer)
 RETURNS TABLE (link_id uuid, copy_r2_key text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -14,6 +16,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   FROM share_links s
   JOIN users u ON u.id = s.user_id
   WHERE s.copy_deleted_at IS NULL
+    AND s.created_at <= p_now - interval '10 minutes'
     AND (s.revoked_at IS NOT NULL OR s.expires_at <= p_now OR u.status <> 'active')
   ORDER BY least(s.revoked_at, s.expires_at), s.id
   LIMIT greatest(p_limit, 0);

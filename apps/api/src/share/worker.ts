@@ -33,6 +33,7 @@ export async function sweepShareCopyTrash({ db, store }: ShareWorkerDeps): Promi
 /**
  * 닫힌 공유 링크의 사본 파일을 지운다(판 19). 공유 중지, 신고, 삭제 신청, 만료일 지남, 주인 계정 정지가 대상이다.
  * 파일을 먼저 지우고 `copy_deleted_at` 을 적는다. 파일 지우기가 실패하면 시각이 비어 다음 바퀴가 다시 한다.
+ * 만든 지 10분이 안 된 링크는 판 19 함수가 고르지 않는다. 만들기 주소가 사본을 다 쓴 뒤에 지워야 해서다.
  * 계정 삭제 확정은 `u/<사용자 ID>/` 접두어 지우기로 사본도 함께 지우므로 따로 다루지 않는다.
  */
 export async function sweepShareCopies({ db, store, now }: ShareCopySweepDeps): Promise<number> {

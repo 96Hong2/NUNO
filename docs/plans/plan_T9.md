@@ -297,6 +297,11 @@
 | 「내 공유 링크」 카드 | 「링크 복사」, 배지 「만료됨」 |
 | 받는 화면 버튼(앱) | 차단 뒤 「차단했어요」 |
 | 웹 신고 완료 화면 | 「신고를 보냈어요. 사람이 확인해요」 |
+| 웹 받는 화면 맨 위 | 글자 줄 「NUNO」. 앱 밖 브라우저에서 어느 서비스 화면인지 알린다(앱 안 받는 화면에는 없음) |
+| 웹 신고 양식 | 제목 「신고하기」, 묶음 이름 「신고 사유」, 버튼 「신고 보내기」, 「돌아가기」 |
+| 웹 신고 양식 「본 곳의 주소」 칸 | 칸 이름 「본 곳의 주소 (「앱 밖에서 봤어요」 를 골랐을 때)」, 안내 글 「본 곳의 주소를 입력해 주세요」 |
+| 웹 신고 양식 사유 미선택 | 오류 「신고 사유를 골라 주세요」 |
+| 웹 신고 완료 화면 버튼 | 「돌아가기」 |
 | 「유사 상품」 시트 빈 상태 | 「비슷한 옷이 아직 없어요」 |
 
 ## subtask 순서와 PR
@@ -491,6 +496,12 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | A | `nuno_share_source` 뒤 거절이나 reused 면 행 없는 사본이 남음 | 반영. `nuno_share_source` 를 없애고 만들기가 새로 넣을 때만 원본 키를 줌. 사본 실패는 `nuno_discard_share_link` |
 | A | 사본을 지운 링크가 정지 해제 뒤 다시 열림 | 반영. 열기 조건에 `copy_deleted_at IS NULL` 을 더하고 시험 추가 |
 | B | 「AI 생성」 표시와 공유 사본의 새 코드 이름이 GLOSSARY 에 없음 | 반영. GLOSSARY 「공유 링크」 줄 아래에 두 줄을 더하고 PR 표 B 행의 GLOSSARY 칸을 고침 |
+| C | 사본 지우기 예약 단계가 사본을 쓰기 전에 닫힌 링크를 가져가, 뒤에 쓴 사본을 지울 줄이 남지 않음 | 반영. 판 19 `nuno_share_copies_due` 가 만든 지 10분이 지난 링크만 고름. 중지 직후 지우기를 돌린 뒤 사본을 쓰는 DB 시험 추가 |
+| C | D3 판정 칸이 카드 「조회 1회」 화면 몫까지 통과로 읽힘 | 반영. 서버 몫 통과와 PR E 화면 몫으로 나눠 적음 |
+| C | PR C 판정 날짜가 실제로 돌린 날(12/1)과 다름 | 반영. 판정 표와 `commands.md` 제목을 12/1 로 고침 |
+| C | 웹 받는 화면과 웹 신고 양식의 새 문구가 「화면 문구」 표에 없음 | 반영. 「NUNO」 줄(근거 포함), 「신고 사유」, 「본 곳의 주소」 칸, 「돌아가기」, 사유 미선택 오류를 표에 더함 |
+| C | 같은 결과에 미처리 웹 신고가 있으면 뒤 웹 신고의 사유와 주소가 기록되지 않음 | 반영하지 않음. 결정 19 가 정한 동작이고 판 17 은 main 에 머지됨. 사유별로 따로 받을지는 기획자에게 물음 |
+| C | 웹 양식 「아동 안전이 걱정돼요」 에 앱의 보조 글 「가장 먼저 확인해요」 가 없음 | 반영하지 않음. 웹 신고는 사유와 관계없이 바로 숨기지 않고 운영 조회도 접수 순이라, 웹에서는 사실과 다른 안내가 됨. `WEB_REPORT_REASONS` 주석에 까닭을 적음 |
 | J | 「검색」 의 저장한 룩 줄이 그 룩이 아니라 「모든 룩」 첫 장을 엶 | 반영. 결과에 룩 id 를 담고 `/look/<id>` 로 그 룩을 엶 |
 | J | 옷 상세에서 옷을 지우거나 옮기고 돌아와도 지난 검색 결과가 남음 | 반영. 「검색」 화면에 돌아오면 마지막 검색어로 다시 찾음. D31 e2e 에 삭제 뒤 「상품 0」 단언 추가 |
 | J | 「유사 상품」 이 이름이 같은 옷장 옷을 뺌. 이름을 안 고친 옷은 「블랙 상의」 처럼 이름이 같음 | 반영. 옷장 옷은 id 로만 빼고 이름 중복 거르기는 기본 제공 옷에만 둠. 단위 시험과 D28 e2e(이름 칸을 안 고친 두 벌) 추가 |
@@ -539,12 +550,12 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | --- | --- | --- |
 | D1 | | |
 | D2 | | |
-| D3 | 통과 (12/2, PR C). 카드 「조회 1회」 화면은 PR E | `share-page.db.test.ts` 「D3: 사람이 연 HTML 한 번에 1 오르고…」, e2e `share-web.spec.ts` 「D5, D3: …」 의 조회 수와 목록 `openCount`, 띄운 서버 curl, 출력은 `evidence/T9/commands.md` |
+| D3 | 서버 몫 통과 (12/1, PR C). 「내 공유 링크」 카드 「조회 1회」 화면 몫은 PR E | `share-page.db.test.ts` 「D3: 사람이 연 HTML 한 번에 1 오르고…」, e2e `share-web.spec.ts` 「D5, D3: …」 의 조회 수와 목록 `openCount`, 띄운 서버 curl, 출력은 `evidence/T9/commands.md` |
 | D4 | | |
-| D5 | 통과 (12/2, PR C) | e2e `share-web.spec.ts` 「D5, D3: 로그인 없는 브라우저로…」(그림 왼쪽 위 화소 차이 포함), 스크린숏 `evidence/T9/c-share-web-page.png`, `share-page.db.test.ts` 「D5: …」 두 건 |
+| D5 | 통과 (12/1, PR C) | e2e `share-web.spec.ts` 「D5, D3: 로그인 없는 브라우저로…」(그림 왼쪽 위 화소 차이 포함), 스크린숏 `evidence/T9/c-share-web-page.png`, `share-page.db.test.ts` 「D5: …」 두 건 |
 | D6 | | |
-| D7 | 통과 (12/2, PR C). DB 몫은 12/1 PR A | `share-page.db.test.ts` 「다섯 닫힘에서 받는 화면과 그림 주소」 여섯 시험(HTML, 그림, JSON 세 주소), `share.db.test.ts` 일곱 시험, e2e `share-web.spec.ts` 「D7, D20: …」, 스크린숏 `evidence/T9/c-share-web-closed.png`, 출력은 `evidence/T9/commands.md` |
-| D8 | 통과 (12/2, PR C). DB 몫은 12/1 PR A | `share-page.db.test.ts` 「D8: 토큰 끝 글자를 바꾸거나…」, 「D8: HTML 과 JSON 에 누끼 주소…」, `share.db.test.ts` D8 두 건, 띄운 서버 HTML 문자열 검사, 출력은 `evidence/T9/commands.md` |
+| D7 | 통과 (12/1, PR C). DB 몫은 12/1 PR A | `share-page.db.test.ts` 「다섯 닫힘에서 받는 화면과 그림 주소」 여섯 시험(HTML, 그림, JSON 세 주소), `share.db.test.ts` 일곱 시험, e2e `share-web.spec.ts` 「D7, D20: …」, 스크린숏 `evidence/T9/c-share-web-closed.png`, 출력은 `evidence/T9/commands.md` |
+| D8 | 통과 (12/1, PR C). DB 몫은 12/1 PR A | `share-page.db.test.ts` 「D8: 토큰 끝 글자를 바꾸거나…」, 「D8: HTML 과 JSON 에 누끼 주소…」, `share.db.test.ts` D8 두 건, 띄운 서버 HTML 문자열 검사, 출력은 `evidence/T9/commands.md` |
 | D9 | | |
 | D10 | 통과 (12/1, PR G, 웹) | `e2e/twin-edit.spec.ts` 「D10, D12: …」, `evidence/T9/D10-twin-cell-after-coordi.png` |
 | D11 | 통과 (12/1, PR G, 웹). 「체형」 은 체형 편집 화면이 열리는 데까지(결정 36). 체형 편집 안 동작은 PR H | `e2e/twin-edit.spec.ts` 「D11, D32: …」 |
@@ -556,7 +567,7 @@ e2e 는 시험마다 빈 `share_notice` 로 새 브라우저 컨텍스트에서 
 | D17 | | |
 | D18 | | |
 | D19 | | |
-| D20 | 통과 (12/2, PR C). 방식 1 을 고름(12/1 시험) | 띄운 서버에서 공유 중지 링크와 SQL 로 만료시킨 링크의 HTML, 그림 주소가 404 와 `no-store`(`evidence/T9/commands.md`), e2e `share-web.spec.ts` 「D7, D20: …」, `share-page.db.test.ts` 「D7, D20: …」 두 건, `evidence/T9/share-web-trial.md` |
+| D20 | 통과 (12/1, PR C). 방식 1 을 고름(12/1 시험) | 띄운 서버에서 공유 중지 링크와 SQL 로 만료시킨 링크의 HTML, 그림 주소가 404 와 `no-store`(`evidence/T9/commands.md`), e2e `share-web.spec.ts` 「D7, D20: …」, `share-page.db.test.ts` 「D7, D20: …」 두 건, `evidence/T9/share-web-trial.md` |
 | D21 | | |
 | D22 | | |
 | D23 | | |
