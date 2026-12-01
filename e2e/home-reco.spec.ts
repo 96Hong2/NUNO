@@ -139,12 +139,27 @@ test("룩이 있으면 시트를 올렸을 때만 「+ 코디하기」 가 보�
   await expect(page.getByText("저장한 룩 1개")).toBeVisible();
   const floating = page.getByRole("button", { name: "+ 코디하기" });
   await expect(floating).toHaveCount(0);
-  await page.getByRole("button", { name: "최근 저장한 룩" }).click();
+  const lookCell = page.getByRole("button", { name: "최근 저장한 룩" });
+  await lookCell.click();
   await expect(floating).toBeVisible();
   const pill = await box(floating);
   expect(Math.round(pill.height)).toBe(48);
   expect(Math.round(390 - (pill.x + pill.width))).toBe(16);
 
+  // 시트를 올리는 스크롤은 애니메이션이고, 「+ 코디하기」 는 시트 윗변 8 앞에서 먼저 뜬다.
+  // 애니메이션이 남은 채 휠을 굴리면 브라우저가 남은 애니메이션으로 휠 스크롤을 덮어쓴다. 칸 단추 자리가 멈출 때까지 기다린다.
+  let lastY = Number.NaN;
+  await expect
+    .poll(
+      async () => {
+        const { y } = await box(lookCell);
+        const still = y === lastY;
+        lastY = y;
+        return still;
+      },
+      { intervals: [100] },
+    )
+    .toBe(true);
   await page.mouse.move(195, 400);
   await page.mouse.wheel(0, -3000);
   await expect(floating).toHaveCount(0);

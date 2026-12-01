@@ -417,8 +417,10 @@ export default function HomeScreen() {
         onPick={onPickMethod}
         onClose={() => setAdding(false)}
       />
+      {/* 룩 목록을 다 읽은 뒤에 연다. 읽기 전에 열면 「첫 코디를 룩북에 저장했어요」 장이 늦게 끼어들어,
+          보고 있던 1 / 2 장이 바뀌고 그 장에서 누른 「건너뛰기」 가 사라진다. */}
       <FirstTour
-        visible={!profile.tourSeen}
+        visible={!profile.tourSeen && (looks !== null || failed.recentLooks)}
         lead={looks !== null && looks.length > 0}
         anchorRef={coordiButton}
         photo={twin ? LOOK_PHOTOS[RECOMMENDED_LOOKS[twin]?.[0]?.key ?? ""] : undefined}
