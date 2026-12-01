@@ -134,3 +134,31 @@ x 1 dependency violations (1 errors, 0 warnings). 532 modules, 1572 dependencies
 
 - API 역할(`nuno_api`)로 `DELETE FROM looks` 를 하면 그 룩의 `share_links` 행이 CASCADE 로 사라진다. 판 18 트리거가 사본 키를 `share_copy_trash` 에 남겼다.
 - worker 단계 `sweepShareCopyTrash` 를 돌린 뒤 사본 파일과 그 줄이 모두 없었다.
+
+## PR G: Skia 트윈 그림, 「트윈」 칸, 「트윈 꾸미기」 (2026-12-01, 브랜치 app/t9-twin-edit)
+
+포트 환경: `COMPOSE_PROJECT_NAME=nuno-t9g NUNO_DB_PORT=55991 NUNO_TEST_DB_PORT=55992 NUNO_TEST_RESTORE_PORT=55993 NUNO_E2E_API_PORT=8987 NUNO_E2E_PORT=8597`
+
+1. `pnpm verify:fast`: 타입 검사 14개, 린트, 경계 검사(536모듈), 패키지 모양, 단위 시험 42파일 231건, 룰 색인 모두 통과.
+2. `pnpm e2e`: 89건 통과(6.4분). 새 파일 `e2e/twin-edit.spec.ts` 4건이 포함된 숫자다.
+3. 화면 증거(390x844): `D10-twin-cell-after-coordi.png`, `D11-twin-body-open.png`, `twin-edit-face-width-5.png`, `twin-edit-compare.png`, `twin-edit-leave-sheet.png`, `twin-edit-base-locked.png`, `twin-cell-saved-eye-2.png`.
+
+### canvaskit.wasm 이 없을 때 웹 서버가 뜨지 않는지 확인
+
+`node_modules/canvaskit-wasm/bin/full/canvaskit.wasm` 을 잠시 다른 이름으로 옮기고 `pnpm web` 을 돌렸다.
+
+```
+$ node apps/mobile/scripts/copy-canvaskit.mjs && pnpm --filter mobile exec expo start --port 8090
+canvaskit.wasm 을 찾지 못했다. pnpm install 을 다시 돌린다. (Cannot find module '.../node_modules/canvaskit-wasm/bin/full/canvaskit.wasm')
+[ELIFECYCLE] Command failed with exit code 1.
+```
+
+복사 단계가 1 로 끝나 Expo 웹 서버가 뜨지 않았다. 파일을 되돌린 뒤 같은 명령은 복사하고 서버를 띄웠다.
+`playwright.config.ts` 의 웹 서버 명령도 같은 `&&` 줄이다.
+
+### 리뷰 지적 반영 뒤 다시 돌린 검사
+
+1. `pnpm verify:fast`: 타입 검사 14개, 린트, 경계 검사(536모듈), 패키지 모양, 단위 시험 42파일 234건, 룰 색인 모두 통과.
+2. `pnpm e2e`: 89건 통과(6.4분). 덮어써진 `evidence/T8` 그림 9개와 `evidence/W27` 그림 1개는 `git restore` 로 되돌렸다.
+3. 잔 격자를 빼고(`grid.face` 없이) 단위 시험을 돌리면 「얼굴 둘레 잔 격자」 시험 둘이 실패한다. 눈 크기 끝값에서 움직인 꼭짓점이 20개를 넘지 못해서다.
+4. 실제 트윈 여섯의 landmarks 로 잰 눈 크기 5 의 최대 이동은 사진 기준 3.0~6.3화소, 움직인 꼭짓점은 307~509개다. 고치기 전에는 꼭짓점 2~5개, 1.6화소 아래였다.

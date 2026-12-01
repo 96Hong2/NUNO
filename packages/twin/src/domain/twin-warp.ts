@@ -20,6 +20,11 @@ export interface TwinLandmarks {
 export interface MeshGrid {
   cols: number;
   rows: number;
+  /**
+   * 얼굴 둘레 상자(얼굴 폭 변형이 닿는 범위)를 가로세로 몇 칸으로 더 나눌지. 없으면 고른 격자만 쓴다.
+   * 눈 변형 반경은 고른 격자 한 칸보다 작아서, 얼굴 둘레를 잘게 나눠야 눈 크기가 그림에 드러난다.
+   */
+  face?: number;
 }
 
 /**
@@ -34,9 +39,9 @@ export interface TwinMesh {
   indices: number[];
 }
 
-// 막대 한 칸이 바꾸는 비율. 막대 끝(±5)에서 얼굴 폭 ±10%, 눈 ±15%, 어깨 ±15% 다.
-const FACE_WIDTH_PER_STEP = 0.02;
-const EYE_SIZE_PER_STEP = 0.03;
+// 막대 한 칸이 바꾸는 비율. 막대 끝(±5)에서 얼굴 폭 ±15%, 눈 ±40%, 어깨 ±15% 다.
+const FACE_WIDTH_PER_STEP = 0.03;
+const EYE_SIZE_PER_STEP = 0.08;
 const SHOULDER_PER_STEP = 0.03;
 
 // Face Mesh 눈꼬리 점 번호. 양쪽 눈 중심과 크기를 잡는다.
@@ -159,7 +164,7 @@ function eyeModels(landmarks: TwinLandmarks, params: TwinParams): EyeModel[] {
     eyes.push({
       cx: (p.x + q.x) / 2,
       cy: (p.y + q.y) / 2,
-      radius: span * 1.2,
+      radius: span * 1.5,
       scale: params.eyeSize * EYE_SIZE_PER_STEP,
     });
   }
@@ -277,21 +282,54 @@ function gridSize(value: number): number {
   return Number.isFinite(value) ? Math.max(1, Math.floor(value)) : 1;
 }
 
+/** 0~1 사이를 고르게 나눈 선에 [from, to] 를 parts 칸으로 나눈 선을 더해 차례대로 낸다. */
+function gridLines(count: number, from: number, to: number, parts: number): number[] {
+  const lines = new Set<number>();
+  for (let i = 0; i <= count; i += 1) lines.add(i / count);
+  const low = Math.max(0, from);
+  const high = Math.min(1, to);
+  if (parts > 0 && high > low) {
+    for (let i = 0; i <= parts; i += 1) lines.add(low + ((high - low) * i) / parts);
+  }
+  // 고른 선과 거의 겹치는 선은 하나만 남겨 납작한 삼각형을 만들지 않는다.
+  const sorted = [...lines].sort((a, b) => a - b);
+  const minGap = 1e-6;
+  return sorted.filter((value, index) => index === 0 || value - sorted[index - 1]! > minGap);
+}
+
 /**
  * 트윈 사진을 grid 칸으로 나눈 그물의 꼭짓점을 막대 값대로 옮긴다.
  * 얼굴 폭과 눈 크기는 얼굴 점, 체형과 어깨 폭은 몸 점을 기준으로 옮기고, 늘려 맞추기는 마지막에 건다.
+ * grid.face 를 주면 얼굴 둘레 상자 안에 선을 더 긋는다. cols, rows 는 그 선까지 센 칸 수다.
  */
 export function warpMesh(landmarks: TwinLandmarks, params: TwinParams, grid: MeshGrid): TwinMesh {
   const model = buildModel(landmarks, params);
-  const cols = gridSize(grid.cols);
-  const rows = gridSize(grid.rows);
+  const faceParts = grid.face === undefined ? 0 : gridSize(grid.face);
+  const face = faceParts > 0 ? model.face : null;
+  const xs = face
+    ? gridLines(
+        gridSize(grid.cols),
+        (face.cx - 2 * face.halfW) / model.width,
+        (face.cx + 2 * face.halfW) / model.width,
+        faceParts,
+      )
+    : gridLines(gridSize(grid.cols), 0, 0, 0);
+  const ys = face
+    ? gridLines(
+        gridSize(grid.rows),
+        (face.cy - 2 * face.halfH) / model.height,
+        (face.cy + 2 * face.halfH) / model.height,
+        faceParts,
+      )
+    : gridLines(gridSize(grid.rows), 0, 0, 0);
+  const cols = xs.length - 1;
+  const rows = ys.length - 1;
   const textures: TwinPoint[] = [];
   const positions: TwinPoint[] = [];
-  for (let r = 0; r <= rows; r += 1) {
-    for (let c = 0; c <= cols; c += 1) {
-      const source = { x: c / cols, y: r / rows };
-      textures.push(source);
-      positions.push(warpOne(model, source.x, source.y));
+  for (const y of ys) {
+    for (const x of xs) {
+      textures.push({ x, y });
+      positions.push(warpOne(model, x, y));
     }
   }
   const indices: number[] = [];

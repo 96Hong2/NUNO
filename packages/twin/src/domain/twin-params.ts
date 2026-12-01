@@ -114,3 +114,30 @@ export function isDefaultTwinParams(params: TwinParams): boolean {
     params.stretchY === DEFAULT_TWIN_PARAMS.stretchY
   );
 }
+
+/** 두 막대 값이 같은지. 「트윈 꾸미기」 가 저장한 값과 지금 값을 견주어 「저장」 과 나가기 시트를 정한다. */
+export function sameTwinParams(a: TwinParams, b: TwinParams): boolean {
+  return (
+    a.faceWidth === b.faceWidth &&
+    a.eyeSize === b.eyeSize &&
+    a.bodyPreset === b.bodyPreset &&
+    a.shoulderWidth === b.shoulderWidth &&
+    a.stretchX === b.stretchX &&
+    a.stretchY === b.stretchY
+  );
+}
+
+/**
+ * 트윈 그림의 접근 이름. 화면 읽기 도구와 e2e 가 캔버스 안 모습을 이 글로 읽는다.
+ * 예: 「얼굴 폭 0, 눈 크기 2, 처음 체형, 어깨 폭 3, 좌우 104%, 위아래 100%」
+ */
+export function describeTwinParams(params: TwinParams): string {
+  return [
+    `얼굴 폭 ${params.faceWidth}`,
+    `눈 크기 ${params.eyeSize}`,
+    BODY_PRESET_NAMES[params.bodyPreset],
+    `어깨 폭 ${params.shoulderWidth}`,
+    `좌우 ${params.stretchX}%`,
+    `위아래 ${params.stretchY}%`,
+  ].join(", ");
+}

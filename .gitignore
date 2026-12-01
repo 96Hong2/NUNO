@@ -18,6 +18,9 @@ e2e/.auth/
 # 로컬 결과 사진(API 와 worker 의 로컬 디스크 결과 저장)
 apps/api/.local-results/
 
+# Skia 웹 canvaskit.wasm. 웹 서버를 띄울 때 apps/mobile/scripts/copy-canvaskit.mjs 가 복사한다
+apps/mobile/public/canvaskit.wasm
+
 # 기타
 .DS_Store
 *.log

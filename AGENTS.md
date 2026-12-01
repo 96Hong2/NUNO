@@ -22,6 +22,7 @@
 | 바꾸려는 것 | 고칠 곳 |
 | --- | --- |
 | 프리셋 트윈 여섯, 트윈 꾸미기 계산 | `packages/twin` |
+| 트윈 그림(Skia 그물 그리기), 웹 `canvaskit.wasm` 복사 | `apps/mobile/src/ui/twin-figure*.tsx`, `apps/mobile/scripts/copy-canvaskit.mjs` |
 | 생년월일, 좋아하는 스타일, 온보딩과 처음 둘러보기 상태 | `packages/profile`: T2 에서 new:context 로 만든다 |
 | 옷 정보, 옷장 두 칸 「내 옷」 `mine` 과 「담은 옷」 `wanted` | `packages/wardrobe`: T3 에서 new:context 로 만든다 |
 | 겹쳐 입히기 순서, 「내 코디」, 최근 입혀 본 코디 | `packages/outfit`: T4 에서 new:context 로 만든다 |
