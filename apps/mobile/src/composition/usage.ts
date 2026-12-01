@@ -11,6 +11,7 @@ import {
 } from "@nuno/usage";
 import { AppState } from "react-native";
 import { apiRequest } from "../adapters/api-client";
+import { exposeDevHook } from "../adapters/dev-hooks";
 import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
 import { onAccountChange, sessionToken } from "./account";
@@ -30,6 +31,32 @@ const sendToServer =
     if (result.ok) return "accepted";
     return result.status === 400 ? "dropped" : "retryLater";
   };
+
+// 기기에 적는 중인 기록. 화면은 기다리지 않지만, e2e 는 새로고침 전에 이 기록이 끝나기를 기다린다.
+const writes = new Set<Promise<void>>();
+
+/**
+ * 사용 이벤트를 적기 전에 기기를 읽는 일(코디의 옷장 칸 찾기 등)도 기다릴 기록에 넣는다.
+ * 화면이 알림을 띄우기 전에 불러야 e2e 의 `nunoUsageSettled()` 가 그 일을 놓치지 않는다.
+ */
+export function trackUsageWork(work: Promise<void>): void {
+  track(work);
+}
+
+function track(work: Promise<void>): void {
+  const done = work.catch(() => undefined);
+  writes.add(done);
+  void done.then(() => writes.delete(done));
+}
+
+/** 지금 적는 중인 기록과 그 뒤 올리기가 모두 끝날 때까지 기다린다. 기다리는 동안 새로 생긴 기록도 기다린다 */
+async function usageWritesSettled(): Promise<void> {
+  while (writes.size > 0) await Promise.all([...writes]);
+  await running;
+}
+
+// 웹 개발 빌드 시험 함수 `nunoUsageSettled()`. 아이폰 설치 파일과 출시 빌드에서는 걸지 않는다.
+exposeDevHook("nunoUsageSettled", usageWritesSettled);
 
 // 올리기는 한 번에 하나만 돈다. 겹쳐 부르면 앞 올리기가 끝난 뒤 한 번 더 돈다.
 let running: Promise<void> | null = null;
@@ -66,11 +93,13 @@ onAccountChange(() => void syncUsageEvents());
  * `ref` 는 한 번만 적는 키에 붙는다(「이대로 입히기」 요청의 생성 요청 ID).
  */
 export function recordUsage(event: UsageEvent, ref?: string): void {
-  void (async () => {
-    const { db } = await getDeviceDb();
-    await recordDeviceEvent(db, { id: uuidGenerator.next(), event, occurredAt: now(), ref });
-    await syncUsageEvents();
-  })().catch(() => undefined);
+  track(
+    (async () => {
+      const { db } = await getDeviceDb();
+      await recordDeviceEvent(db, { id: uuidGenerator.next(), event, occurredAt: now(), ref });
+      await syncUsageEvents();
+    })(),
+  );
 }
 
 /** 앱을 켤 때. 한국 날짜로 하루에 한 번만 적는다. 알림으로 연 것은 푸시를 붙이는 iOS 묶음에서 채운다 */
@@ -95,15 +124,17 @@ export function recordTryOnRequested(requestId: string, payWith: "trial" | "gold
  */
 export function recordOutfitSaved(closets: readonly ("mine" | "wanted" | null)[]): void {
   recordUsage(outfitSavedEvent(closets));
-  void (async () => {
-    const { db } = await getDeviceDb();
-    const firstOpen = await firstEventAt(db, "app_opened");
-    if (!firstOpen) return;
-    const seconds = secondsBetween(
-      new Date(firstOpen),
-      systemClock.now(),
-      FIRST_OUTFIT_SECONDS_MAX,
-    );
-    recordUsage({ name: "first_outfit_saved", props: { seconds } });
-  })().catch(() => undefined);
+  track(
+    (async () => {
+      const { db } = await getDeviceDb();
+      const firstOpen = await firstEventAt(db, "app_opened");
+      if (!firstOpen) return;
+      const seconds = secondsBetween(
+        new Date(firstOpen),
+        systemClock.now(),
+        FIRST_OUTFIT_SECONDS_MAX,
+      );
+      recordUsage({ name: "first_outfit_saved", props: { seconds } });
+    })(),
+  );
 }
