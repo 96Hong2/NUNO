@@ -18,6 +18,7 @@ import { ToastLayer } from "./app-toast-layer";
 // 옷 넣기처럼 다른 화면에서 끝난 일을 돌아온 화면에 알릴 때 쓴다.
 // 띠는 RN Modal 과 시트를 포함한 모든 화면보다 앞 층(ToastLayer)에 그린다.
 // 시트가 열려 있으면 띠를 화면 위쪽에 그린다. 띠를 띄운 뒤에 시트가 열려도 그릴 때 다시 정한다.
+// iOS 는 띠를 띄운 뒤 열린 Modal 이 층을 덮으므로, show() 번호나 시트 수가 바뀌면 층을 다시 붙인다(ToastLayer stamp).
 // 띠에서 단추가 아닌 자리는 누름을 아래 화면으로 넘긴다(와이어프레임 pointer-events:none).
 
 export interface ToastAction {
@@ -26,6 +27,8 @@ export interface ToastAction {
 }
 
 interface ToastState {
+  /** show() 를 부를 때마다 하나씩 는다 */
+  id: number;
   message: string;
   actions: ToastAction[];
   bottom: number;
@@ -59,6 +62,7 @@ export function AppToastProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ToastState | null>(null);
   const [openSheets, setOpenSheets] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const shown = useRef(0);
   const insets = useSafeAreaInsets();
 
   const countSheet = useCallback(() => {
@@ -79,7 +83,8 @@ export function AppToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback(
     (message: string, actions: ToastAction[] = [], options: ToastOptions = {}) => {
       clearTimeout(timer.current);
-      setState({ message, actions, bottom: options.bottom ?? DEFAULT_BOTTOM });
+      shown.current += 1;
+      setState({ id: shown.current, message, actions, bottom: options.bottom ?? DEFAULT_BOTTOM });
       timer.current = setTimeout(
         () => setState(null),
         actions.length > 0 ? WITH_ACTIONS_MS : PLAIN_MS,
@@ -98,7 +103,7 @@ export function AppToastProvider({ children }: { children: ReactNode }) {
           <View style={styles.root}>
             {children}
             {state ? (
-              <ToastLayer>
+              <ToastLayer stamp={`${state.id}-${openSheets}`}>
                 <View
                   role="alert"
                   pointerEvents="box-none"

@@ -256,11 +256,19 @@ test.describe("빈 저장소", () => {
     await expect(tour.getByText("✦ AI 생성")).toHaveCount(0);
     // 본문은 「마음에 드는 코디는」, 「「이대로 입히기」로」, 「AI 완성 룩을 만들 수 있어요」 세 줄이다.
     // 390 과 375 폭 모두에서 줄마다 한 줄 안에 들어가고 「AI 완성 룩」 중간에서 줄이 바뀌지 않는다.
+    // 카드 폭은 JS 가 창 폭에서 계산하므로, 카드가 새 폭(창 폭 - 32)으로 다시 그려진 뒤에 잰다.
+    // 카드 상자는 예시 사진과 「다음」 을 함께 담은 가장 안쪽 상자다(문서 순서로 마지막).
+    const tourCard = tour
+      .locator("div")
+      .filter({ has: page.getByRole("img", { name: "완성 룩 사진 예시" }) })
+      .filter({ has: page.getByRole("button", { name: "다음" }) })
+      .last();
     for (const width of [375, 390]) {
       await page.setViewportSize({ width, height: 844 });
+      await expect.poll(async () => Math.round((await box(tourCard)).width)).toBe(width - 32);
       expect(await tourLines(page, "마음에", "있어요")).toBe(3);
       expect(await tourLines(page, "마음에", "코디는")).toBe(1);
-      expect(await tourLines(page, "「이대로", "로")).toBe(1);
+      expect(await tourLines(page, "「이대로", `」${WJ}로`)).toBe(1);
       expect(await tourLines(page, "AI", "있어요")).toBe(1);
     }
     await page.screenshot({ path: `${EVIDENCE}/08-tour-2of3.png` });
