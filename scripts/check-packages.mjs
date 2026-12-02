@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SKIP_DIRS = new Set(["node_modules", "dist", "coverage", ".expo", "web-build"]);
+// expo prebuild 가 만드는 네이티브 프로젝트. git 밖 생성물이고 Pods 가 크다
+const GENERATED_DIRS = new Set([join(root, "apps", "mobile", "ios")]);
 const SOURCE_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
 const LAYER_ENTRY = /^(domain|application|testing)\/|^index\.ts$/;
@@ -22,6 +24,7 @@ function walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (SKIP_DIRS.has(entry.name)) continue;
     const full = join(dir, entry.name);
+    if (GENERATED_DIRS.has(full)) continue;
     if (entry.isDirectory()) out.push(...walk(full));
     else out.push(full);
   }

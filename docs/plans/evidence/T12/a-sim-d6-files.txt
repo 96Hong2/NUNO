@@ -1,0 +1,20 @@
+# 넣은 사진(simctl addmedia 전)
+knit-gps-rot90.jpg: type=public.jpeg 546x479 orientation=6 gps={
+    Latitude = "37.5665";
+    LatitudeRef = N;
+    Longitude = "126.978";
+    LongitudeRef = E;
+} exif=있음
+# 옷 담은 뒤 앱 폴더
+Documents/garments/f7bd7b6d-21a5-4ade-a436-059df0e4475c/cutout.png
+Documents/garments/f7bd7b6d-21a5-4ade-a436-059df0e4475c/thumb.png
+cutout.png: type=public.png 479x546 orientation=1 gps=없음 exif=있음
+f7bd7b6d-21a5-4ade-a436-059df0e4475c/cutout.png ['IDAT', 'IEND', 'IHDR', 'eXIf', 'iDOT', 'pHYs', 'sRGB']
+thumb.png: type=public.png 351x400 orientation=1 gps=없음 exif=있음
+f7bd7b6d-21a5-4ade-a436-059df0e4475c/thumb.png ['IDAT', 'IEND', 'IHDR', 'eXIf', 'iDOT', 'pHYs', 'sRGB']
+# cutout.png 의 Exif 칸 전체(색 공간과 픽셀 수만 있다)
+    "{Exif}" =     {
+        ColorSpace = 1;
+        PixelXDimension = 479;
+        PixelYDimension = 546;
+    };

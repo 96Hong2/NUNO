@@ -20,6 +20,13 @@ export const NO_EDITS: GarmentEdits = {
 export interface PreparedPhoto {
   originalUri: string;
   cutoutUri: string;
+  /**
+   * 초안 폴더에 다시 쓴 원본의 앱 문서 폴더 기준 상대 경로(`garment-drafts/<초안 ID>/original.png`).
+   * 앱을 업데이트하면 폴더 주소가 바뀌므로 다시 열 때는 이 경로를 resolve 한다. 웹은 파일을 남기지 않아 null.
+   */
+  originalPath: string | null;
+  /** 누끼의 상대 경로. 배경을 지우지 못했으면 originalPath 와 같다. 웹은 null. */
+  cutoutPath: string | null;
   cutoutSource: CutoutSource;
   /** 사진에 사람이 들었으면 그 얼굴 네모. 사람이 없으면 null. */
   face: Rect | null;
@@ -48,9 +55,13 @@ export interface StoredGarmentFiles {
  * 경로는 앱 문서 폴더 기준 상대 경로(`garments/<옷 ID>/…`)다.
  */
 export interface GarmentMedia {
-  /** 「지우기」, 「되살리기」, 「자르기」, 「돌리기」 를 구울 수 있는지. 아이폰 구현은 Xcode 설치 뒤에 붙는다. */
+  /** 「지우기」, 「되살리기」, 「자르기」, 「돌리기」 를 구울 수 있는지. 아이폰은 붓 굽기를 붙이기 전까지 false 다. */
   editable: boolean;
-  prepare(photoUri: string): Promise<PreparedPhoto>;
+  /**
+   * 고른 사진으로 누끼를 만든다. 아이폰은 원본을 바로 세워 메타데이터 없는 PNG 로 초안 폴더에 다시 쓰고,
+   * 사진 고르기가 앱 캐시에 둔 사본을 지운다. photoUri 가 이미 그 초안의 원본이면 누끼만 다시 만든다.
+   */
+  prepare(photoUri: string, draftId: string): Promise<PreparedPhoto>;
   /** 손본 값을 굽고 투명한 가장자리를 잘라 옷만 남긴다. 「다음」 으로 넘길 때 쓴다. */
   render(photo: PreparedPhoto, edits: GarmentEdits): Promise<RenderedGarment>;
   /** 손보는 동안 보이는 그림. 가장자리를 자르지 않아 붓 자국 좌표가 사진 좌표와 맞는다. */
@@ -59,10 +70,10 @@ export interface GarmentMedia {
   store(id: string, photo: PreparedPhoto, rendered: RenderedGarment): Promise<StoredGarmentFiles>;
   /** 이미 배경이 없는 그림(설치 파일 기본 제공 옷)을 그대로 옷 폴더에 쓴다 */
   storeImage(id: string, imageUri: string): Promise<StoredGarmentFiles>;
-  /** 다 쓴 미리보기 주소를 놓아준다. 웹은 blob 주소를 해제하고, 아이폰은 할 일이 없다. */
+  /** 다 쓴 미리보기 주소를 놓아준다. 웹은 blob 주소를 해제하고, 아이폰은 미리보기 파일을 지운다. */
   release(uri: string): void;
   /**
-   * 옷을 담았거나 추가를 그만둬 초안을 비울 때 고른 원본 사진 사본을 기기에서 지운다.
+   * 옷을 담았거나 추가를 그만둬 초안을 비울 때 고른 원본 사진 사본을 기기에서 지운다. 아이폰은 초안 폴더를 지운다.
    * 저장이 실패해 다시 누를 때 원본이 남아 있도록 그림 저장과 따로 둔다.
    */
   discardOriginal(photo: PreparedPhoto): void;
@@ -70,12 +81,12 @@ export interface GarmentMedia {
   resolve(path: string): Promise<string>;
   /**
    * 저장한 옷 그림을 서버가 받는 꼴(PNG, JPEG)의 바이트로 읽는다. 완성 룩 접수 전에 올릴 때 쓴다.
-   * 아이폰은 고른 사진(HEIC, 위치 정보가 든 JPEG)과 견본 WebP 를 그대로 저장해 두므로 여기서 다시 굽는다.
+   * 아이폰은 예전 판이 고른 사진(HEIC, 위치 정보가 든 JPEG)과 견본 WebP 를 그대로 저장해 두었으므로 여기서 다시 굽는다.
    */
   readForUpload(path: string): Promise<Uint8Array<ArrayBuffer>>;
   remove(id: string): Promise<void>;
   /** 저장한 그림 파일 하나를 지운다. 없으면 그냥 넘어간다 */
   removeFile(path: string): Promise<void>;
-  /** 옷 그림 폴더를 통째로 지운다. 「이 휴대폰에서도 삭제」 가 쓴다. 없으면 그냥 넘어간다 */
+  /** 옷 그림 폴더와 초안 폴더를 통째로 지운다. 「이 휴대폰에서도 삭제」 가 쓴다. 없으면 그냥 넘어간다 */
   removeAll(): Promise<void>;
 }

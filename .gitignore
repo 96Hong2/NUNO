@@ -9,6 +9,8 @@ dist/
 web-build/
 .expo/
 expo-env.d.ts
+# expo prebuild 가 만드는 네이티브 프로젝트
+apps/mobile/ios/
 
 # 시험 결과
 playwright-report/
