@@ -6,10 +6,13 @@ import { expect, test, type Page } from "@playwright/test";
 
 /** 붓 「보통」 반지름(그림 폭 대비). cutout.tsx 의 BRUSHES 와 같다 */
 const BRUSH_RADIUS = 0.03;
-/** 획을 긋는 높이(그림 높이 대비)와 가로 구간 */
+/** 획을 긋는 높이(그림 높이 대비)와 가로 구간. 좌우가 뒤집혀도 잡히게 가운데에서 비켜 둔다 */
 const LINE_Y = 0.5;
-const LINE_FROM = 0.35;
-const LINE_TO = 0.65;
+const LINE_FROM = 0.3;
+const LINE_TO = 0.55;
+
+// 휴대폰 폭으로 연다. 넓은 화면에서는 그림이 1000px 넘게 커져 수십 px 어긋남이 획 굵기 안에 묻힌다.
+test.use({ viewport: { width: 390, height: 844 } });
 
 const EVIDENCE = "docs/plans/evidence/T12";
 const shot = (page: Page, name: string) =>
@@ -91,16 +94,22 @@ test("「지우기」 로 문지른 자리만 투명해지고 「복원」 으�
   const box = await preview(page).boundingBox();
   if (!box) throw new Error("미리보기 그림이 화면에 없다");
   // 획 반 굵기를 그림 높이 비율로 바꾼 값. 이 안은 지워지고, 두 배 밖은 그대로여야 한다.
+  // 가로로도 획 양 끝 바로 안쪽은 지워지고, 끝에서 반지름 두 배 넘게 떨어진 곳은 그대로여야 한다.
   const half = (BRUSH_RADIUS * box.width) / box.height;
   const inside = [
-    [0.5, LINE_Y],
+    [LINE_FROM + 0.01, LINE_Y],
     [0.42, LINE_Y + half / 2],
-    [0.58, LINE_Y - half / 2],
+    [0.48, LINE_Y - half / 2],
+    [LINE_TO - 0.01, LINE_Y],
   ] as const;
   const outside = [
-    [0.5, LINE_Y + half * 2],
-    [0.5, LINE_Y - half * 2],
+    [0.42, LINE_Y + half * 2],
+    [0.42, LINE_Y - half * 2],
+    [LINE_FROM - BRUSH_RADIUS * 2 - 0.01, LINE_Y],
+    [LINE_TO + BRUSH_RADIUS * 2 + 0.01, LINE_Y],
   ] as const;
+  const cleared = inside.map(() => 0);
+  const solid = inside.map(() => 255);
   // 견본 니트는 이 점들이 모두 옷 위라 처음에는 불투명하다(누끼 WebP 는 옷 위 알파가 254 안팎이다).
   const before = await alphaAt(page, [...inside, ...outside]);
   for (const alpha of before) expect(alpha).toBeGreaterThanOrEqual(250);
@@ -109,17 +118,17 @@ test("「지우기」 로 문지른 자리만 투명해지고 「복원」 으�
   const erasedFrom = await preview(page).getAttribute("src");
   await rub(page);
   await expect.poll(() => preview(page).getAttribute("src")).not.toBe(erasedFrom);
-  await expect.poll(() => alphaAt(page, inside)).toEqual([0, 0, 0]);
+  await expect.poll(() => alphaAt(page, inside)).toEqual(cleared);
   expect(await alphaAt(page, outside)).toEqual(outsideBefore);
   await shot(page, "b-web-brush-erased");
 
   await pickTool(page, "복원", "지운 부분을 문질러 복원해요");
-  expect(await alphaAt(page, inside)).toEqual([0, 0, 0]);
+  expect(await alphaAt(page, inside)).toEqual(cleared);
   const restoredFrom = await preview(page).getAttribute("src");
   await rub(page);
   await expect.poll(() => preview(page).getAttribute("src")).not.toBe(restoredFrom);
   // 「복원」 은 그 자리에 원본 사진(JPEG, 알파 255)을 되돌린다.
-  await expect.poll(() => alphaAt(page, inside)).toEqual([255, 255, 255]);
+  await expect.poll(() => alphaAt(page, inside)).toEqual(solid);
   expect(await alphaAt(page, outside)).toEqual(outsideBefore);
   await shot(page, "b-web-brush-restored");
 });
