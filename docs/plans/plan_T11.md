@@ -1,6 +1,6 @@
 # plan_T11: 와이어프레임 v31 1차 출시 화면의 빈 곳 채우기
 
-> 로드맵: `docs/roadmap.md` 「T11」. 작성 2026-12-02. 상태: 진행 중
+> 로드맵: `docs/roadmap.md` 「T11」. 작성 2026-12-02. 상태: 완료(PR 85~88)
 
 ## 목표
 
@@ -112,7 +112,23 @@
 
 ## 구현 중 바뀐 것
 
+- PR A: 의견 보내기가 실패하면 시트를 둔 채 「의견을 보내지 못했어요. 잠시 후 다시 시도해 주세요」 를 띄운다. 그사이 결과가 숨겨지거나 지워졌으면 시트를 닫고 「이 완성 룩을 찾지 못했어요」 화면으로 바꾼다. 활성이 아닌 계정은 403 `account_inactive` 다.
+- PR B: 웹에서 PATCH 를 보내려고 서버 CORS 허용 메서드와 앱 API 클라이언트에 PATCH 를 더했다. 알림은 받침에 따라 「으로」 와 「로」 를 고른다(와이어프레임 원본 동작).
+- PR C: 견본 옷 상세는 새 라우트 `garment/sample/[key]`(화면 이름 「기본 제공 옷 상세」)다. 와이어프레임 캡처대로 「트윈에 입혀 보기」 도 둔다. 「옷장에 있어요」 를 누르면 담은 옷이면 「이미 담은 옷에 있어요」 와 「내 옷으로 옮기기」, 내 옷이면 「이미 내 옷에 있어요」 가 뜬다.
+- PR D: 프로필 이름이 없으면 설정 카드에 「이름 정하기」 를 보인다(마이와 같은 문구). 「내 트윈」 에서 트윈을 바꿔도 알림은 띄우지 않는다(지금 코디 칸 동작 그대로).
+
 ## DoD 판정
 
 | 번호 | 판정 | 증거 |
 | --- | --- | --- |
+| D1 | 통과 | `e2e/result-feedback.spec.ts`, `docs/plans/evidence/T11/d1-*.png`(PR 85) |
+| D2 | 통과 | `apps/api/src/generation/result-feedback.db.test.ts`, `docs/plans/evidence/T11/d2-test-db.txt`, `result-gone-deleted.png`, `result-gone-hidden.png` |
+| D3 | 통과 | `e2e/lookbook-rename.spec.ts`, `docs/plans/evidence/T11/D3-1~4`(PR 88) |
+| D4 | 통과 | `apps/api/src/lookbook/rename.db.test.ts`: 빈 이름, 공백, 13자, 숫자, null 은 400 `invalid_title`, 남의 룩북과 없는 룩북은 404 |
+| D5 | 통과 | `docs/plans/evidence/T11/d5-sample-detail.jpg`, `d5-back-to-sheet.jpg`, `d5-book-garment-detail.jpg`, `d5-book-gone-row.jpg`(PR 87) |
+| D6 | 통과 | `docs/plans/evidence/T11/d6-kept-toast.jpg`, `d6-closet-wanted.jpg`, `d6-closet-full.jpg` |
+| D7 | 통과 | `docs/plans/evidence/T11/d7-share-copied.jpg`, `d7-no-link-no-share.jpg` |
+| D8 | 통과 | `docs/plans/evidence/T11/D8_홈무대_트윈꾸미기.png`, `D8_트윈꾸미기_화면.png`(PR 86) |
+| D9 | 통과 | `docs/plans/evidence/T11/D9_내트윈_시트.png`, `D9_유나로_바꾼뒤_시트.png` |
+| D10 | 통과 | `docs/plans/evidence/T11/D10_가입전_설정.png`, `D10_설정위_프로필편집시트.png`, `D10_마이_바꾼이름.png`, `D10_가입뒤_설정.png` |
+| D11 | 통과 | PR 85~88 의 CI `verify`(빠른 검사, DB 시험, e2e). PR 86 첫 실행에서 `e2e/twin-reference.spec.ts` 1건이 한 번 실패했고, 재실행과 로컬 재현에서 통과했다. 네 PR 을 합친 main 은 이 마감 PR 의 CI 로 다시 본다 |
