@@ -294,6 +294,8 @@ export const garmentMedia: GarmentMedia = {
       return {
         originalUri,
         cutoutUri: fixture.cutoutUri,
+        originalPath: null,
+        cutoutPath: null,
         cutoutSource: "fixture",
         face: fixture.face,
         hadPerson: fixture.face !== null,
@@ -305,6 +307,8 @@ export const garmentMedia: GarmentMedia = {
     return {
       originalUri,
       cutoutUri: flat ? remember(await toBlob(flat)) : originalUri,
+      originalPath: null,
+      cutoutPath: null,
       cutoutSource: flat ? "simple" : "none",
       face: null,
       hadPerson: false,

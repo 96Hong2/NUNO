@@ -1,10 +1,14 @@
-import type { GarmentMedia, PreparedPhoto, RenderedGarment } from "@nuno/wardrobe";
+import type { GarmentEdits, GarmentMedia, PreparedPhoto, RenderedGarment } from "@nuno/wardrobe";
 import { Directory, File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
-import { Image } from "react-native";
+import GarmentVision from "../../modules/garment-vision";
 
 /** 올리기용으로 다시 구울 때 긴 변 상한. 기술 검토의 옷 원본 기준과 같다 */
 const UPLOAD_MAX_SIDE = 2048;
+/** 카드 그림의 긴 변. 웹 어댑터와 같다 */
+const THUMB_SIDE = 400;
+/** 손보던 옷의 원본과 누끼를 두는 앱 문서 폴더. `garment-drafts/<초안 ID>/` */
+const DRAFTS = "garment-drafts";
 
 const startsWith = (bytes: Uint8Array, head: readonly number[]) =>
   bytes.length >= head.length && head.every((b, i) => bytes[i] === b);
@@ -16,84 +20,137 @@ const mayBeTransparent = (bytes: Uint8Array) =>
     bytes.length >= 12 &&
     String.fromCharCode(...bytes.slice(8, 12)) === "WEBP");
 
-function size(uri: string): Promise<{ width: number; height: number }> {
-  return new Promise((resolve, reject) => {
-    Image.getSize(uri, (width, height) => resolve({ width, height }), reject);
-  });
-}
-
-function untouched(photo: PreparedPhoto): Promise<RenderedGarment> {
-  return Promise.resolve({
-    cutoutUri: photo.cutoutUri,
-    aspect: photo.width / Math.max(1, photo.height),
-    pixels: new Uint8ClampedArray(0),
-  });
+/** 앱 캐시 폴더의 파일을 지운다. 사진 고르기 사본과 다 쓴 미리보기가 여기 있다. 사진 앱의 원래 사진은 건드리지 않는다 */
+function deleteCached(uri: string): void {
+  if (!uri.startsWith(Paths.cache.uri)) return;
+  const file = new File(uri);
+  if (file.exists) file.delete();
 }
 
 /**
- * 아이폰 옷 그림 어댑터의 자리. Apple Vision 누끼, 손보기 굽기, 다시 인코딩해 위치 정보 지우기는 Xcode 를 설치한 뒤 붙인다.
- * 그때까지는 고른 사진을 그대로 옷 그림으로 쓰고, 앱 문서 폴더 `garments/<옷 ID>/` 에 복사한다.
- * 원본 사진은 옷 폴더에 따로 두지 않는다. 원본 칸에는 누끼 경로를 적는다.
- * 완성 룩 접수 때 올리는 그림만 서버가 받는 꼴(PNG, JPEG)로 다시 구워 위치 정보를 지운다.
+ * 자르기와 돌리기만 구운 그림. 붓 자국은 아직 굽지 않는다(editable 이 false 라 화면이 붓을 받지 않는다).
+ * 사람이 든 사진은 자르기로 얼굴을 뺀 뒤에만 넘어오므로, 저장한 그림에 얼굴이 남지 않게 자르기는 꼭 굽는다.
+ */
+async function bake(photo: PreparedPhoto, edits: GarmentEdits): Promise<RenderedGarment> {
+  const { crop, rotation } = edits;
+  const whole = crop.x === 0 && crop.y === 0 && crop.width === 1 && crop.height === 1;
+  if (whole && rotation === 0) {
+    return {
+      cutoutUri: photo.cutoutUri,
+      aspect: photo.width / Math.max(1, photo.height),
+      pixels: new Uint8ClampedArray(0),
+    };
+  }
+  const context = ImageManipulator.manipulate(photo.cutoutUri);
+  if (!whole) {
+    const originX = Math.round(crop.x * photo.width);
+    const originY = Math.round(crop.y * photo.height);
+    context.crop({
+      originX,
+      originY,
+      width: Math.max(1, Math.min(photo.width - originX, Math.round(crop.width * photo.width))),
+      height: Math.max(1, Math.min(photo.height - originY, Math.round(crop.height * photo.height))),
+    });
+  }
+  if (rotation !== 0) context.rotate(rotation);
+  const image = await context.renderAsync();
+  try {
+    const saved = await image.saveAsync({ format: SaveFormat.PNG });
+    return {
+      cutoutUri: saved.uri,
+      aspect: saved.width / Math.max(1, saved.height),
+      pixels: new Uint8ClampedArray(0),
+    };
+  } finally {
+    image.release();
+    context.release();
+  }
+}
+
+/** 그림을 PNG 로 다시 구워 target 에 쓴다. maxSide 를 주면 긴 변을 그만큼으로 줄인다 */
+async function writePng(from: string, target: File, maxSide?: number): Promise<void> {
+  const context = ImageManipulator.manipulate(
+    from,
+    maxSide ? { maxWidth: maxSide, maxHeight: maxSide } : undefined,
+  );
+  const image = await context.renderAsync();
+  let saved: File | null = null;
+  try {
+    saved = new File((await image.saveAsync({ format: SaveFormat.PNG })).uri);
+    if (target.exists) target.delete();
+    await saved.copy(target);
+  } finally {
+    image.release();
+    context.release();
+    if (saved?.exists) saved.delete();
+  }
+}
+
+/** 옷 폴더에 누끼 PNG 와 긴 변 400 카드 그림 PNG 를 쓴다. 원본 칸에는 누끼 경로를 적는다 */
+async function writeGarmentFiles(id: string, imageUri: string) {
+  const directory = new Directory(Paths.document, "garments", id);
+  directory.create({ intermediates: true, idempotent: true });
+  await writePng(imageUri, new File(directory, "cutout.png"));
+  await writePng(imageUri, new File(directory, "thumb.png"), THUMB_SIDE);
+  const cutoutPath = `garments/${id}/cutout.png`;
+  return { originalPath: cutoutPath, cutoutPath, thumbPath: `garments/${id}/thumb.png` };
+}
+
+/**
+ * 아이폰 옷 그림 어댑터.
+ * - prepare 는 네이티브 모듈 garment-vision 이 사진을 바로 세워 긴 변 1024 PNG 로 다시 쓰고(위치 정보가 빠진다),
+ *   Apple Vision 으로 배경을 지우고 얼굴을 찾는다. 결과는 앱 문서 폴더 `garment-drafts/<초안 ID>/` 에 둔다.
+ * - 옷 폴더 `garments/<옷 ID>/` 에는 PNG 누끼와 카드 그림만 쓴다. 원본 사진은 옷 폴더에 두지 않는다.
  */
 export const garmentMedia: GarmentMedia = {
   editable: false,
 
-  async prepare(photoUri) {
-    const { width, height } = await size(photoUri);
-    return {
-      originalUri: photoUri,
-      cutoutUri: photoUri,
-      cutoutSource: "none",
-      face: null,
-      hadPerson: false,
-      width,
-      height,
-    };
-  },
-
-  render: untouched,
-  renderPreview: untouched,
-
-  async store(id, _photo, rendered) {
-    const directory = new Directory(Paths.document, "garments", id);
-    directory.create({ intermediates: true, idempotent: true });
-    const copy = async (from: string, name: string) => {
-      const target = new File(directory, name);
-      if (target.exists) target.delete();
-      await new File(from).copy(target);
-      return `garments/${id}/${name}`;
-    };
-    const cutoutPath = await copy(rendered.cutoutUri, "cutout.png");
-    const thumbPath = await copy(rendered.cutoutUri, "thumb.png");
-    return { originalPath: cutoutPath, cutoutPath, thumbPath };
-  },
-
-  async storeImage(id, imageUri) {
-    const directory = new Directory(Paths.document, "garments", id);
-    directory.create({ intermediates: true, idempotent: true });
-    const paths = {
-      originalPath: `garments/${id}/cutout.png`,
-      cutoutPath: `garments/${id}/cutout.png`,
-      thumbPath: `garments/${id}/thumb.png`,
-    };
-    for (const name of ["cutout.png", "thumb.png"]) {
-      const target = new File(directory, name);
-      if (target.exists) target.delete();
-      await new File(imageUri).copy(target);
+  async prepare(photoUri, draftId) {
+    const folder = `${DRAFTS}/${draftId}`;
+    try {
+      const result = await GarmentVision.prepare(
+        photoUri,
+        new Directory(Paths.document, DRAFTS, draftId).uri,
+      );
+      return {
+        originalUri: result.originalUri,
+        cutoutUri: result.cutoutUri,
+        originalPath: `${folder}/original.png`,
+        cutoutPath: `${folder}/${result.cutoutSource === "vision" ? "cutout.png" : "original.png"}`,
+        cutoutSource: result.cutoutSource,
+        face: result.face,
+        hadPerson: result.face !== null,
+        width: result.width,
+        height: result.height,
+      };
+    } finally {
+      // 사진 고르기가 앱 캐시에 둔 사본은 다시 쓴 원본이 생겼거나 읽지 못한 사진이라 남길 까닭이 없다.
+      deleteCached(photoUri);
     }
-    return paths;
   },
 
-  release() {
-    // 아이폰 파일 주소는 놓아줄 것이 없다.
+  render: bake,
+  renderPreview: bake,
+
+  store(id, _photo, rendered) {
+    return writeGarmentFiles(id, rendered.cutoutUri);
+  },
+
+  storeImage(id, imageUri) {
+    // 설치 파일 기본 제공 옷 그림(WebP)도 PNG 로 다시 굽는다.
+    return writeGarmentFiles(id, imageUri);
+  },
+
+  release(uri) {
+    // 미리보기와 구운 그림은 앱 캐시 폴더에 있다. 초안 폴더의 원본과 누끼는 discardOriginal 이 지운다.
+    deleteCached(uri);
   },
 
   discardOriginal(photo) {
-    // 사진 고르기가 앱 캐시 폴더에 둔 원본 사본만 지운다. 사진 앱의 원래 사진은 건드리지 않는다.
-    if (!photo.originalUri.startsWith(Paths.cache.uri)) return;
-    const original = new File(photo.originalUri);
-    if (original.exists) original.delete();
+    const [root, draftId] = photo.originalPath?.split("/") ?? [];
+    if (root !== DRAFTS || !draftId) return;
+    const directory = new Directory(Paths.document, DRAFTS, draftId);
+    if (directory.exists) directory.delete();
   },
 
   resolve(path) {
@@ -101,7 +158,7 @@ export const garmentMedia: GarmentMedia = {
   },
 
   async readForUpload(path) {
-    // 저장한 그림은 고른 사진 그대로라 HEIC 이거나, 위치 정보가 든 JPEG 이거나, 크다.
+    // 예전 판이 저장한 그림은 고른 사진 그대로라 HEIC 이거나, 위치 정보가 든 JPEG 이거나, 크다.
     // 올릴 그림은 늘 긴 변 2,048 안으로 다시 구워 서버가 받는 꼴로 만들고 메타데이터를 지운다.
     const file = new File(Paths.document, path);
     const head = new Uint8Array(await file.arrayBuffer()).slice(0, 12);
@@ -140,8 +197,10 @@ export const garmentMedia: GarmentMedia = {
   },
 
   removeAll() {
-    const directory = new Directory(Paths.document, "garments");
-    if (directory.exists) directory.delete();
+    for (const name of ["garments", DRAFTS]) {
+      const directory = new Directory(Paths.document, name);
+      if (directory.exists) directory.delete();
+    }
     return Promise.resolve();
   },
 };

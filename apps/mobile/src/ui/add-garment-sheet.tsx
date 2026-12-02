@@ -31,18 +31,36 @@ export function AddGarmentSheet({ visible, counts, onPick, onClose }: AddGarment
   useToastOverSheet(visible);
   // 방법 단추를 빠르게 두 번 눌러도 칸 검사와 사진 고르기를 한 번만 한다.
   const picking = useRef(false);
+  // 아이폰은 닫히는 중인 Modal 위에 사진 고르기 창을 띄우면 그 창이 바로 함께 닫힌다.
+  // 시트를 먼저 닫고, 다 닫힌 뒤(onDismiss) 고른 방법을 넘긴다.
+  const afterDismiss = useRef<GarmentMethod | null>(null);
   const pick = async (method: GarmentMethod) => {
     if (picking.current) return;
     picking.current = true;
     try {
-      await slots.guard(1, () => onPick(method));
+      await slots.guard(1, () => {
+        if (Platform.OS !== "ios") return onPick(method);
+        afterDismiss.current = method;
+        onClose();
+      });
     } finally {
       picking.current = false;
     }
   };
+  const dismissed = () => {
+    const method = afterDismiss.current;
+    afterDismiss.current = null;
+    if (method) onPick(method);
+  };
   return (
     <>
-      <Modal visible={visible} transparent animationType={SHEET_ANIMATION} onRequestClose={onClose}>
+      <Modal
+        visible={visible}
+        transparent
+        animationType={SHEET_ANIMATION}
+        onRequestClose={onClose}
+        onDismiss={dismissed}
+      >
         <Pressable role="button" style={styles.backdrop} onPress={onClose} aria-label="닫기" />
         <View role="dialog" aria-label="옷을 어떻게 추가할까요?" style={styles.sheet}>
           <View style={styles.grip} />

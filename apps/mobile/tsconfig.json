@@ -9,5 +9,5 @@
     "isolatedModules": true,
     "types": ["expo/types"]
   },
-  "include": ["app", "src"]
+  "include": ["app", "src", "modules"]
 }

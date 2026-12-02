@@ -439,8 +439,10 @@ export async function startGarmentDraft(method: GarmentMethod): Promise<StartRes
   const picked = await pickPhoto(method);
   if (picked.kind !== "picked") return picked;
   clearDraft();
-  const photo = await garmentMedia.prepare(picked.uri);
-  draft = { id: uuidGenerator.next(), method, photo, edits: NO_EDITS, rendered: null, form: null };
+  // 초안 ID 를 먼저 정한다. 아이폰은 이 ID 의 초안 폴더에 원본과 누끼를 쓴다.
+  const id = uuidGenerator.next();
+  const photo = await garmentMedia.prepare(picked.uri, id);
+  draft = { id, method, photo, edits: NO_EDITS, rendered: null, form: null };
   draftStartedAt = systemClock.now();
   return { kind: "ready", draft };
 }
@@ -449,7 +451,7 @@ export async function startGarmentDraft(method: GarmentMethod): Promise<StartRes
 export async function retryDraftCutout(): Promise<boolean> {
   const current = draft;
   if (!current) return false;
-  const photo = await garmentMedia.prepare(current.photo.originalUri);
+  const photo = await garmentMedia.prepare(current.photo.originalUri, current.id);
   draft = { ...current, photo, edits: NO_EDITS, rendered: null };
   return photo.cutoutSource !== "none";
 }

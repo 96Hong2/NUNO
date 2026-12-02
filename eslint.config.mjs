@@ -17,6 +17,8 @@ export default defineConfig(
     "**/coverage/",
     "**/.expo/",
     "**/web-build/",
+    // expo prebuild 가 만드는 네이티브 프로젝트(git 밖 생성물)
+    "apps/mobile/ios/",
     "docs/plans/evidence/",
   ]),
 

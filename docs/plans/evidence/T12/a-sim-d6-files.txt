@@ -1,0 +1,107 @@
+# 1회차: 옷 폴더 PNG 확인
+# 넣은 사진(simctl addmedia 전)
+knit-gps-rot90.jpg: type=public.jpeg 546x479 orientation=6 gps={
+    Latitude = "37.5665";
+    LatitudeRef = N;
+    Longitude = "126.978";
+    LongitudeRef = E;
+} exif=있음
+# 옷 담은 뒤 앱 폴더
+Documents/garments/f7bd7b6d-21a5-4ade-a436-059df0e4475c/cutout.png
+Documents/garments/f7bd7b6d-21a5-4ade-a436-059df0e4475c/thumb.png
+cutout.png: type=public.png 479x546 orientation=1 gps=없음 exif=있음
+f7bd7b6d-21a5-4ade-a436-059df0e4475c/cutout.png ['IDAT', 'IEND', 'IHDR', 'eXIf', 'iDOT', 'pHYs', 'sRGB']
+thumb.png: type=public.png 351x400 orientation=1 gps=없음 exif=있음
+f7bd7b6d-21a5-4ade-a436-059df0e4475c/thumb.png ['IDAT', 'IEND', 'IHDR', 'eXIf', 'iDOT', 'pHYs', 'sRGB']
+# cutout.png 의 Exif 칸 전체(색 공간과 픽셀 수만 있다)
+    "{Exif}" =     {
+        ColorSpace = 1;
+        PixelXDimension = 479;
+        PixelYDimension = 546;
+    };
+
+# 2회차(2026-12-02 23:16, 같은 Release 빌드, 시뮬레이터 「iPhone 17」)
+# 사진 보관함의 같은 JPEG(IMG_0009, 위도 37.5665 경도 126.978, 방향 6)를 「앨범에서 고르기」로 골랐다.
+# 시뮬레이터는 배경 지우기가 늘 실패해 「배경을 지우지 못했어요」로 간다.
+# 순서: 고른 직후 폴더 목록 → 초안 원본 속성 → 「다시 시도」 앞뒤 stat → 「직접 다듬기」, 「다음」 두 번, 「내 옷에 추가」 → 담은 뒤 폴더 목록.
+# 앱 폴더는 xcrun simctl get_app_container <UDID> app.nuno.mobile.dev data 기준 상대 경로다.
+
+## 사진_고른_직후 (23:16:19)
+$ ls -R Library/Caches/ImagePicker Library/Caches/ImageManipulator Documents/garment-drafts
+Documents/garment-drafts:
+2801d3cf-eb4d-4c02-aadd-eda0a5a6f0f0
+
+Documents/garment-drafts/2801d3cf-eb4d-4c02-aadd-eda0a5a6f0f0:
+original.png
+
+Library/Caches/ImageManipulator:
+
+Library/Caches/ImagePicker:
+$ find Library/Caches Documents -type f \( -iname '*.jp*g' -o -iname '*.heic' -o -iname '*.png' \)
+Documents/garment-drafts/2801d3cf-eb4d-4c02-aadd-eda0a5a6f0f0/original.png
+Documents/garments/493e095d-01ea-4f99-88b8-6746022c1c8c/cutout.png
+Documents/garments/493e095d-01ea-4f99-88b8-6746022c1c8c/thumb.png
+Documents/garments/f7bd7b6d-21a5-4ade-a436-059df0e4475c/cutout.png
+Documents/garments/f7bd7b6d-21a5-4ade-a436-059df0e4475c/thumb.png
+$ swift meta.swift dump 2801d3cf-eb4d-4c02-aadd-eda0a5a6f0f0/original.png
+original.png: type=public.png 479x546 orientation=nil gps=없음 exif=있음
+$ stat original.png
+2801d3cf-eb4d-4c02-aadd-eda0a5a6f0f0/original.png 수정=23:16:09 바이트=240437
+$ swift props.swift original.png (Exif 칸 전체)
+    "{Exif}" =     {
+        ColorSpace = 1;
+        PixelXDimension = 479;
+        PixelYDimension = 546;
+    };
+## 「다시 시도」 누르기 전 (23:16:29)
+$ stat -f '수정 시각, 만든 시각, inode, 크기' original.png; md5
+2801d3cf-eb4d-4c02-aadd-eda0a5a6f0f0/original.png 수정=23:16:09 만듦=23:16:09 inode=16303258 바이트=240437
+fc085f160da75e37b3cec3dce3979c9d
+(「다시 시도」 를 누르자 「이번에도 배경을 지우지 못했어요. 직접 다듬어 주세요」 알림이 떴다: a-sim-retry-keeps-original.png)
+## 「다시 시도」 누른 뒤 (23:16:39)
+$ ls -R Documents/garment-drafts
+2801d3cf-eb4d-4c02-aadd-eda0a5a6f0f0
+
+./2801d3cf-eb4d-4c02-aadd-eda0a5a6f0f0:
+original.png
+$ stat, md5
+2801d3cf-eb4d-4c02-aadd-eda0a5a6f0f0/original.png 수정=23:16:09 만듦=23:16:09 inode=16303258 바이트=240437
+fc085f160da75e37b3cec3dce3979c9d
+
+## 옷을_담은_뒤 (23:17:08)
+$ ls -R Library/Caches/ImagePicker Library/Caches/ImageManipulator Documents/garment-drafts
+Documents/garment-drafts:
+
+Library/Caches/ImageManipulator:
+
+Library/Caches/ImagePicker:
+$ find Library/Caches Documents -type f \( -iname '*.jp*g' -o -iname '*.heic' -o -iname '*.png' \)
+Documents/garments/2801d3cf-eb4d-4c02-aadd-eda0a5a6f0f0/cutout.png
+Documents/garments/2801d3cf-eb4d-4c02-aadd-eda0a5a6f0f0/thumb.png
+Documents/garments/493e095d-01ea-4f99-88b8-6746022c1c8c/cutout.png
+Documents/garments/493e095d-01ea-4f99-88b8-6746022c1c8c/thumb.png
+Documents/garments/f7bd7b6d-21a5-4ade-a436-059df0e4475c/cutout.png
+Documents/garments/f7bd7b6d-21a5-4ade-a436-059df0e4475c/thumb.png
+$ ls -la Documents/garment-drafts
+total 0
+drwxr-xr-x  2 hong  staff   64 Dec  2 23:17 .
+drwxr-xr-x  5 hong  staff  160 Dec  2 22:56 ..
+$ ls -R tmp
+TemporaryItems
+
+tmp/TemporaryItems:
+$ find . -type f -newermt <5분 전> (앱 폴더 전체에서 최근 5분 안에 생긴 그림 파일)
+./Documents/garments/2801d3cf-eb4d-4c02-aadd-eda0a5a6f0f0/cutout.png
+./Documents/garments/2801d3cf-eb4d-4c02-aadd-eda0a5a6f0f0/thumb.png
+$ md5 로 고른 원본 사본 찾기(초안 원본 fc085f16...)
+0
+$ swift meta.swift dump garments/2801d3cf-.../cutout.png thumb.png
+cutout.png: type=public.png 479x546 orientation=1 gps=없음 exif=있음
+thumb.png: type=public.png 351x400 orientation=1 gps=없음 exif=있음
+
+# 판정
+- 초안 원본 original.png: PNG, 방향대로 세운 479x546, 위치 정보 없음. Exif 칸은 색 공간과 픽셀 수뿐이다
+- 사진을 고른 직후 Library/Caches/ImagePicker 는 비어 있다
+- 「다시 시도」 앞뒤로 original.png 의 inode, 만든 시각, 수정 시각, 크기, md5 가 같다. 원본은 다시 쓰이지 않고 남는다
+- 옷을 담은 뒤 Documents/garment-drafts 와 Library/Caches 아래 그림 파일이 없다. 앱 폴더 전체에서 초안 원본과 md5 가 같은 파일은 0개다
+- 새 옷 garments/2801d3cf-.../cutout.png, thumb.png 는 PNG 이고 위치 정보가 없다

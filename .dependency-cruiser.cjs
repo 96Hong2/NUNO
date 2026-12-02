@@ -31,6 +31,8 @@ const FEATURE_SDKS = [
   // 공유 사본의 「AI 생성」 그림 처리(apps/api/src/adapters/jpeg-ai-label.ts)
   "jpeg-js",
   "pngjs",
+  // Apple Vision 누끼 로컬 Expo 모듈(apps/mobile/src/adapters/garment-media.ts)
+  "apps/mobile/modules/garment-vision",
 ].join("|");
 
 /** @type {import('dependency-cruiser').IConfiguration} */
@@ -119,7 +121,8 @@ module.exports = {
       severity: "error",
       comment:
         "바깥 SDK 는 apps/<앱>/src/adapters/ 에서만 import 한다. 어댑터는 composition 에서 연다. 화면은 composition 의 함수를 불러 쓰고 어댑터를 직접 import 하지 않는다.",
-      from: { pathNot: "^apps/[^/]+/src/adapters/" },
+      // 로컬 Expo 모듈은 자기 폴더 안 파일끼리 import 한다.
+      from: { pathNot: ["^apps/[^/]+/src/adapters/", "^apps/mobile/modules/garment-vision/"] },
       to: { path: `(^|node_modules/)(${FEATURE_SDKS})(/|$)` },
     },
     {
