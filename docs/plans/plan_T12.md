@@ -100,6 +100,7 @@ B 와 C 는 A 의 초안 폴더 꼴에 기대 차례로 한다.
 | --- | --- |
 | 피팅룸 「옷장」 칸 위 줄 | 손보던 옷이 있어요 |
 | 그 줄의 버튼 | 이어서 하기, 삭제 |
+| 「이어서 하기」 가 초안을 읽지 못할 때 알림 | 손보던 옷을 열지 못했어요. 사진을 다시 골라 주세요 |
 
 ## 리뷰 반영
 
@@ -130,7 +131,30 @@ B 와 C 는 A 의 초안 폴더 꼴에 기대 차례로 한다.
 
 ## 구현 중 바뀐 것
 
+- 아이폰 「옷을 어떻게 추가할까요?」 시트는 시트를 먼저 닫고, 닫힌 뒤에 사진 고르기를 연다. 닫히는 시트 위에서 연 사진 고르기 창이 바로 닫혔다(PR 91).
+- 붓 굽기 전에도 사람 사진의 얼굴을 뺀 자르기가 저장되게, 첫 PR 에서 자르기와 회전만 먼저 구웠다(PR 91). PR 92 에서 Skia 굽기로 바꿨다.
+- 스크롤은 손가락이 편집 면에 닿아 있는 동안만 끈다. 도구를 고른 동안 내내 끄면 낮은 화면에서 그림까지 스크롤할 수 없었다(PR 92).
+- 아이폰은 「배경을 지웠어요」 에서 도구를 고른 동안, 「옷만 보이도록 잘라 주세요」 에서는 늘 옆으로 밀어 뒤로 가기를 끈다. 가로 붓 획이 뒤로 가기로 끊겼다(PR 92).
+- 옷 넣기 단계 화면(`FlowScreen`) 위 줄이 안전 영역만큼 내려온다. 「‹」 가 상태 막대에 겹쳐 눌리지 않았다(PR 92).
+- Skia 굽기는 화면 밖 GPU 표면이 아니라 CPU 표면(`Surface.Make`)을 쓴다. 트윈 그리기와 같다(PR 92).
+- 앱이 꺼져 남은 손보기 미리보기 그림(`Caches/garment-edit`)은 앱 시작 정리, 옷장 줄 「삭제」, 「이 휴대폰에서도 삭제」 가 지운다(PR 92, 93).
+- 포트 `discardOriginal` 을 `removeDraft` 로 바꿨다. 웹 `listFolders` 는 빈 목록이라 웹은 앱 시작 때 옷 폴더를 훑지 않는다(PR 93).
+- 사람이 든 사진의 「옷만 보이도록 잘라 주세요」 를 닫으면 초안을 지운다. 그대로 두면 나간 옷이 옷장 줄에 다시 떴다(PR 93).
+- 「배경을 지우지 못했어요」 를 건너뛸지는 손본 값이 아니라 사용자가 「직접 다듬기」 나 도구를 눌렀는지로 정하고, 초안 사진 JSON 에 함께 남긴다(PR 93).
+- 「이어서 하기」 가 초안을 읽지 못하면 알림 「손보던 옷을 열지 못했어요. 사진을 다시 골라 주세요」 를 띄운다. 화면 문구 표에 더했다(PR 93).
+
 ## DoD 판정
 
 | DoD | 판정 | 증거 |
 | --- | --- | --- |
+| D1 | 일부 통과, 실기기 확인 남음 | 얼굴 아래 자르기와 저장 그림의 얼굴 없음은 시뮬레이터 통과(`a-sim-person-*.png`). 시뮬레이터는 Vision 누끼가 「Could not create inference context」 로 늘 실패해, 배경이 지워진 옷은 실기기에서 본다 |
+| D2 | 통과 | `c-sim-d7-closet-row.png`, `c-sim-d8-added-no-row.png` |
+| D3 | 통과 | `b-sim-d3-failed-tools.png`, `b-sim-d4-erased.png` |
+| D4 | 통과 | `b-sim-d4-erased.png`(지운 자리에 바둑판무늬), `b-sim-d4-restored.png`, `b-sim-d4-crop.png`, `b-sim-d4-info-cropped-rotated.png`, `b-sim-d4-fit-cropped-rotated.png`, `b-sim-erase-no-scroll-no-back.png` |
+| D5 | 통과 | `b-sim-d5-brown.png` |
+| D6 | 통과 | `a-sim-d6-files.txt`(1회차, 2회차), `a-sim-cutout-failed-upright.png`, `a-sim-added-upright.png`, `a-sim-retry-keeps-original.png` |
+| D7 | 통과 | `c-sim-d7-*.png`, `c-sim-d7-discard.txt`, `c-sim-review-*.png` |
+| D8 | 일부 통과, 마지막 문장 환경 없음 | 담기 뒤 0행, 앱 시작 정리, 담기 직후 끄기는 `c-sim-d8-sweep.txt`, `c-sim-d8-after-add-kill.txt`. 「이 휴대폰에서도 삭제」 는 신청 7일 뒤에만 뜨고 기한 기록이 키체인에 있어 시뮬레이터에서 띄우지 못했다. 지우는 순서는 `account.ts` 의 `deleteDeviceRecords` 와 `garment-media.ts` 의 `removeAll` 로 확인했다 |
+| D9 | 통과 | PR 91, 92, 93 의 CI 필수 검사 `verify`(`pnpm verify` 전체) 통과. 새 e2e `garment-brush.spec.ts` 는 붓 좌표를 20px 어긋나게 바꾸면 실패한다 |
+
+머지: PR 91 `043d1b7`, PR 92 `7496e03`, PR 93 `d893a1f`.
