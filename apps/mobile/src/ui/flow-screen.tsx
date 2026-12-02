@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface FlowScreenProps {
   /** 오른쪽 위 「2 / 4」. 없으면 비운다. */
@@ -13,14 +14,18 @@ interface FlowScreenProps {
   /** 화면 아래에 붙는 단추 */
   footer?: ReactNode;
   dark?: boolean;
+  /** 본문 스크롤. 손가락으로 붓이나 자르기 모서리를 끄는 동안 끈다 */
+  scrollEnabled?: boolean;
 }
 
 /** 옷 넣기 네 단계 화면의 공통 틀: 위 줄, 제목, 설명, 본문, 아래 단추 */
 export function FlowScreen(props: FlowScreenProps) {
   const dark = props.dark === true;
+  // 머리줄 없이 열리는 화면이라 아이폰 상태 막대만큼 내려야 「‹」 가 눌린다.
+  const insets = useSafeAreaInsets();
   return (
     <View style={[styles.screen, dark && styles.screenDark]}>
-      <View style={styles.top}>
+      <View style={[styles.top, { paddingTop: 16 + insets.top }]}>
         <Pressable
           role="button"
           aria-label={props.backKind === "close" ? "닫기" : "뒤로"}
@@ -33,7 +38,11 @@ export function FlowScreen(props: FlowScreenProps) {
         </Pressable>
         {props.step ? <Text style={[styles.step, dark && styles.light]}>{props.step}</Text> : null}
       </View>
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={styles.body}
+        keyboardShouldPersistTaps="handled"
+        scrollEnabled={props.scrollEnabled !== false}
+      >
         <Text role="heading" aria-level={1} style={[styles.title, dark && styles.light]}>
           {props.title}
         </Text>
@@ -77,7 +86,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 20,
-    paddingTop: 16,
     paddingBottom: 8,
   },
   back: { fontSize: 28, lineHeight: 30, color: "#151314" },

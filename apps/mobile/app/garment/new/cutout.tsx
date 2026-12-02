@@ -1,6 +1,7 @@
 import { faceStillVisible, type BrushStroke, type GarmentEdits } from "@nuno/wardrobe";
 import {
   Redirect,
+  Stack,
   useIsFocused,
   useLocalSearchParams,
   usePreventRemove,
@@ -56,6 +57,7 @@ export default function CutoutScreen() {
   const [view, setView] = useState<"original" | "cutout">("cutout");
   const [image, setImage] = useState<{ uri: string; aspect: number; key: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [touching, setTouching] = useState(false);
   // 배경을 지우지 못한 사진(웹에서 바탕이 고르지 않은 사진 등)은 실패 화면부터 보인다.
   const [failed, setFailed] = useState(draft?.photo.cutoutSource === "none");
   const toast = useAppToast();
@@ -207,9 +209,13 @@ export default function CutoutScreen() {
   // 지금 도구와 손본 값으로 구운 그림이 오기 전에는 칠하지 못하게 한다. 옛 그림 좌표에 획이 저장되지 않게 하려고서다.
   const fresh = image?.key === bakeKey;
   const mode: EditMode = fresh ? tool : null;
+  // 몸짓과 스크롤은 고른 도구로 끈다. 굽는 사이 mode 가 잠깐 비어도 문지르면 화면이 밀리거나 뒤로 가지 않게 하려고서다.
+  const toolActive = !showOriginal && tool !== null;
 
   return (
     <View style={styles.root}>
+      {/* 아이폰은 화면 아무 곳에서나 옆으로 밀면 뒤로 간다. 붓과 자르기를 쓰는 동안은 그 몸짓이 획을 끊지 않게 끈다. */}
+      <Stack.Screen options={{ gestureEnabled: !toolActive }} />
       <FlowScreen
         step="2 / 4"
         title={failed ? "배경을 지우지 못했어요" : "배경을 지웠어요"}
@@ -219,6 +225,7 @@ export default function CutoutScreen() {
             : "잘 지워졌으면 「다음」을 눌러요. 남은 부분은 「지우기」로 다듬어요"
         }
         onBack={() => router.back()}
+        scrollEnabled={!touching}
         footer={
           failed ? (
             <>
@@ -236,10 +243,12 @@ export default function CutoutScreen() {
           imageUri={showOriginal ? draft.photo.originalUri : (image?.uri ?? draft.photo.cutoutUri)}
           aspect={showOriginal || tool ? fullAspect : (image?.aspect ?? fullAspect)}
           mode={showOriginal ? null : mode}
+          active={toolActive}
           brushRadius={radius}
           crop={edits.crop}
           onStroke={addStroke}
           onCropChange={(crop) => change({ ...edits, crop })}
+          onTouchingChange={setTouching}
           dark={showOriginal}
         >
           {tool ? (
