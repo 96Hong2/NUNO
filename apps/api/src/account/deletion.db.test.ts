@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeAppleAuth, type FakeAppleAuth } from "../adapters/fake-apple-auth.ts";
 import { createFakeImageCheck } from "../adapters/fake-image-check.ts";
 import { createFakeProvider } from "../adapters/fake-provider.ts";
-import { createLocalResultStore, type LocalResultStore } from "../adapters/local-result-store.ts";
+import { createLocalResultStore } from "../adapters/local-result-store.ts";
+import { createR2ResultStore } from "../adapters/r2-result-store.ts";
 import { seedPresetTwins } from "../composition/seed-preset-twins.ts";
 import { createMemoryOperatorAlert } from "../adapters/operator-alert.ts";
 import { openPostgres } from "../adapters/postgres.ts";
@@ -41,14 +42,17 @@ const SEED_PROVIDER = `db-test-deletion-${randomUUID()}`;
 const SECRET = "db-test";
 const DAY_MS = 24 * 60 * 60 * 1000;
 let resultDir = "";
-let store: LocalResultStore;
+let localStore: ResultStore;
+/** 시험이 쓰는 결과 저장소. 기본은 로컬 폴더이고, R2 확정 시험만 잠시 R2 저장소로 바꾼다. */
+let store: ResultStore;
 
 const pgError = (error: unknown) => (error as { code?: string }).code;
 const later = (at: Date, ms: number) => new Date(at.getTime() + ms);
 
 beforeAll(async () => {
   resultDir = await mkdtemp(join(tmpdir(), "nuno-deletion-"));
-  store = createLocalResultStore({ dir: resultDir, secret: SECRET, publicUrl: "http://api.test" });
+  localStore = createLocalResultStore({ dir: resultDir, secret: SECRET, publicUrl: "http://api.test" });
+  store = localStore;
   await seedPresetTwins(store);
   await admin.query("UPDATE feature_switches SET enabled = true WHERE key = 'generate_look'");
   await admin.query(
@@ -725,6 +729,45 @@ describe("계정 삭제 확정", () => {
         user.subject,
       ]),
     ).toBe(0);
+  });
+
+  it("T13 D2: 결과 저장소가 R2 버킷이어도 7일 뒤 확정이 그 사용자의 u/, gen30/, job-in/ 파일을 모두 지운다", async () => {
+    const r2 = createR2ResultStore({
+      endpoint: process.env.TEST_S3_ENDPOINT ?? "",
+      bucket: process.env.TEST_S3_BUCKET ?? "",
+      accessKeyId: process.env.TEST_S3_ACCESS_KEY_ID ?? "",
+      secretAccessKey: process.env.TEST_S3_SECRET_ACCESS_KEY ?? "",
+    });
+    const filesInR2 = async (userId: string) => ({
+      u: (await r2.listKeys(`u/${userId}/`)).length,
+      gen30: (await r2.listKeys(`gen30/${userId}/`)).length,
+      "job-in": (await r2.listKeys(`job-in/${userId}/`)).length,
+    });
+    store = r2;
+    try {
+      await seedPresetTwins(r2);
+      const at = new Date("2025-09-01T01:00:00Z");
+      const user = await readyUser(at);
+      await uploadPhoto(at, user.token);
+      const saved = await makeResult(at, user.token);
+      const keep = await appAt(at)(`/v1/generation-jobs/${saved.jobId}/keep`, user.token, {
+        wornItems: [],
+      });
+      expect(keep.status).toBe(200);
+      await makeResult(later(at, 60_000), user.token);
+      expect(await filesInR2(user.userId)).toEqual({ u: 1, gen30: 1, "job-in": 1 });
+
+      const requestAt = later(at, 120_000);
+      expect((await requestDeletion(requestAt, user.token)).status).toBe(200);
+      const due = later(requestAt, 7 * DAY_MS);
+      await confirmDueDeletions(deletionDeps(due));
+
+      expect(await userExists(user.userId)).toBe(false);
+      expect(await filesInR2(user.userId)).toEqual({ u: 0, gen30: 0, "job-in": 0 });
+      expect((await r2.listKeys("preset/harin/")).length).toBe(1);
+    } finally {
+      store = localStore;
+    }
   });
 
   it("D16: Apple 토큰 철회가 실패하면 자격 행이 남고 확정을 미룬다. 다음 철회 시각 뒤 예약 작업이 철회를 다시 부른다", async () => {

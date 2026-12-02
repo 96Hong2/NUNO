@@ -31,6 +31,8 @@ const FEATURE_SDKS = [
   // 공유 사본의 「AI 생성」 그림 처리(apps/api/src/adapters/jpeg-ai-label.ts)
   "jpeg-js",
   "pngjs",
+  // R2(S3 호환) 요청 서명(apps/api/src/adapters/r2-result-store.ts)
+  "aws4fetch",
   // Apple Vision 누끼 로컬 Expo 모듈(apps/mobile/src/adapters/garment-media.ts)
   "apps/mobile/modules/garment-vision",
 ].join("|");

@@ -18,14 +18,24 @@ export function isSafeKey(key: string): boolean {
   return KEY.test(key) && noDotParts(key);
 }
 
-const isResultKey = (key: string) => isSafeKey(key) && RESULT_KEY.test(key);
+/** 서명 주소로 내보낼 수 있는 키인지. 두 저장 어댑터가 같은 규칙을 쓴다. */
+export const isResultKey = (key: string): boolean => isSafeKey(key) && RESULT_KEY.test(key);
+
+/**
+ * 서명 주소의 끝 시각(초). `now` 에서 {@link RESULT_URL_TTL_SECONDS} 뒤이고, `notAfter` 가 더 이르면 그 시각이다.
+ * 보관 기한 직전에 받은 주소가 기한 뒤에 열리지 않는다.
+ */
+export function signedUrlExpiry(now: Date, notAfter?: Date): number {
+  const ttlEnd = Math.floor(now.getTime() / 1000) + RESULT_URL_TTL_SECONDS;
+  return notAfter ? Math.min(ttlEnd, Math.floor(notAfter.getTime() / 1000)) : ttlEnd;
+}
 
 const signature = (secret: string, key: string, exp: number) =>
   createHmac("sha256", secret).update(`${key}\n${exp}`).digest("base64url");
 
 /**
  * `/v1/files/<키>?exp=<초>&sig=<HMAC-SHA256>` 주소를 만든다.
- * `notAfter` 가 있으면 주소 기한을 그 시각 이전으로 자른다. 보관 기한 직전에 받은 주소가 기한 뒤에 열리지 않는다.
+ * 기한은 {@link signedUrlExpiry} 로 정한다.
  */
 export function signFileUrl(
   baseUrl: string,
@@ -35,8 +45,7 @@ export function signFileUrl(
   notAfter?: Date,
 ): { url: string; expiresAt: string } {
   if (!isResultKey(key)) throw new Error(`결과 파일 키 꼴이 아니다: ${key}`);
-  const ttlEnd = Math.floor(now.getTime() / 1000) + RESULT_URL_TTL_SECONDS;
-  const exp = notAfter ? Math.min(ttlEnd, Math.floor(notAfter.getTime() / 1000)) : ttlEnd;
+  const exp = signedUrlExpiry(now, notAfter);
   const url = `${baseUrl.replace(/\/$/, "")}/v1/files/${key}?exp=${exp}&sig=${signature(secret, key, exp)}`;
   return { url, expiresAt: new Date(exp * 1000).toISOString() };
 }

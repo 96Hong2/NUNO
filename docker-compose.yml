@@ -3,6 +3,8 @@
 #   postgres:      로컬 개발 DB(nuno). pnpm db:local 이 역할과 판을 적용한다.
 #   test-a, test-b: pnpm test:db 가 프로젝트 이름 nuno-test 로 띄우고 끝나면 지운다.
 #                   test-b 는 역할만 만든 「다른 Postgres」 로, test-a 의 덤프를 넣어 본다.
+#   test-s3:        pnpm test:db 가 함께 띄우는 S3 호환 서버 Garage. R2 어댑터 시험이 붙는다.
+#   s3:             pnpm api:dev --s3 가 띄우는 개발용 Garage. 버킷과 키는 scripts/garage.mjs 가 만든다.
 x-postgres: &postgres
   image: postgres:18.3-alpine@sha256:54451ecb8ab38c24c3ec123f2fd501303a3a1856a5c66e98cecf2460d5e1e9d7
   environment:
@@ -11,6 +13,16 @@ x-postgres: &postgres
     POSTGRES_DB: nuno
   healthcheck:
     test: ["CMD-SHELL", "pg_isready -U postgres -d nuno"]
+    interval: 2s
+    timeout: 3s
+    retries: 30
+
+x-garage: &garage
+  image: dxflrs/garage:v2.1.0@sha256:4c9b34c113e61358466e83fd6e7d66e6d18657ede14b776eb78a93ee8da7cf6a
+  volumes:
+    - ./docker/garage.toml:/etc/garage.toml:ro
+  healthcheck:
+    test: ["CMD", "/garage", "status"]
     interval: 2s
     timeout: 3s
     retries: 30
@@ -30,3 +42,19 @@ services:
     profiles: [test]
     ports:
       - "127.0.0.1:${NUNO_TEST_RESTORE_PORT:-54331}:5432"
+  test-s3:
+    <<: *garage
+    profiles: [test]
+    ports:
+      - "127.0.0.1:${NUNO_TEST_S3_PORT:-39001}:3900"
+  s3:
+    <<: *garage
+    profiles: [s3]
+    volumes:
+      - ./docker/garage.toml:/etc/garage.toml:ro
+      - garage-dev:/var/lib/garage
+    ports:
+      - "127.0.0.1:${NUNO_S3_PORT:-39000}:3900"
+
+volumes:
+  garage-dev:
