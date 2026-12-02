@@ -805,7 +805,7 @@ flowchart LR
 
 기획자 지시(2026-12-03): 「일단 다음 작업부터 구현 진행해줘」. 계획과 DoD 원문은 `docs/plans/plan_T13.md` 다.
 
-- 📌 상태: 실제 R2 확인 남음. D1~D6 통과(Garage). D7 은 CI, D8 은 Cloudflare 계정과 R2 키를 기다린다
+- 📌 상태: 실제 R2 확인 남음. PR 95, 96 머지. D1~D7 통과(시험 서버 Garage). D8 은 Cloudflare 계정과 R2 키를 기다린다
 - 목표: API 와 worker 가 서버 사진을 로컬 폴더 대신 R2 비공개 버킷에 두고, 앱에는 만료가 있는 서명 주소로만 보여 준다.
 - subtask: T13-1 R2 어댑터와 Garage 시험, T13-2 저장소 고르기와 출시 설정 검사, T13-3 웹 화면 확인.
 - T8 D10, T9 D23, T10 D18 의 로컬 몫(S3 호환 서버 Garage)을 이 Task 의 D2, D4, D3 과 D6 으로 판정한다. 실제 R2 버킷은 D8 로 남는다.
