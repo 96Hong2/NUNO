@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface FlowScreenProps {
   /** 오른쪽 위 「2 / 4」. 없으면 비운다. */
@@ -20,9 +21,11 @@ interface FlowScreenProps {
 /** 옷 넣기 네 단계 화면의 공통 틀: 위 줄, 제목, 설명, 본문, 아래 단추 */
 export function FlowScreen(props: FlowScreenProps) {
   const dark = props.dark === true;
+  // 머리줄 없이 열리는 화면이라 아이폰 상태 막대만큼 내려야 「‹」 가 눌린다.
+  const insets = useSafeAreaInsets();
   return (
     <View style={[styles.screen, dark && styles.screenDark]}>
-      <View style={styles.top}>
+      <View style={[styles.top, { paddingTop: 16 + insets.top }]}>
         <Pressable
           role="button"
           aria-label={props.backKind === "close" ? "닫기" : "뒤로"}
@@ -83,7 +86,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 20,
-    paddingTop: 16,
     paddingBottom: 8,
   },
   back: { fontSize: 28, lineHeight: 30, color: "#151314" },

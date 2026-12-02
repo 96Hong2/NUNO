@@ -190,6 +190,9 @@ export const garmentMedia: GarmentMedia = {
       const directory = new Directory(Paths.document, name);
       if (directory.exists) directory.delete();
     }
+    // 손보는 동안 구운 미리보기에도 사진 내용이 남는다. 기기에서 지울 때 함께 지운다.
+    const baked = new Directory(Paths.cache, BAKED);
+    if (baked.exists) baked.delete();
     return Promise.resolve();
   },
 };

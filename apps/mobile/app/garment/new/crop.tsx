@@ -77,7 +77,7 @@ export default function CropScreen() {
         </>
       }
     >
-      {/* 이 화면은 늘 자르기나 가리기 붓을 쓴다. 옆으로 밀어 뒤로 가는 몸짓이 획을 끊지 않게 끈다. 뒤로는 ‹ 로 간다. */}
+      {/* 이 화면은 늘 자르기나 가리기 붓을 쓴다. 옆으로 밀어 뒤로 가는 몸짓이 획을 끊지 않게 끈다. 뒤로는 안전 영역 아래로 내린 ‹ 로 간다. */}
       <Stack.Screen options={{ gestureEnabled: false }} />
       <EditSurface
         imageUri={draft.photo.originalUri}

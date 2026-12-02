@@ -16,6 +16,8 @@ interface EditSurfaceProps {
   /** 그림 가로 / 세로 */
   aspect: number;
   mode: EditMode;
+  /** 도구를 골랐는지. 그림을 굽느라 mode 가 잠깐 비어도 닿은 동안 스크롤을 끄게 한다. 없으면 mode 로 판단한다. */
+  active?: boolean;
   /** 사진 폭 대비 붓 반지름 */
   brushRadius: number;
   crop: Rect;
@@ -190,7 +192,7 @@ export function EditSurface(props: EditSurfaceProps) {
       onResponderTerminationRequest={() => false}
       // 응답자보다 먼저 오는 닿기 이벤트에서 스크롤을 끈다. 스크롤이 손가락을 잡기 전에 꺼야 한다.
       onTouchStart={() => {
-        if (mode) props.onTouchingChange?.(true);
+        if (props.active ?? mode !== null) props.onTouchingChange?.(true);
       }}
       onTouchEnd={() => props.onTouchingChange?.(false)}
       onTouchCancel={() => props.onTouchingChange?.(false)}
