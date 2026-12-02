@@ -32,6 +32,11 @@ function deleteCached(uri: string): void {
 const BAKED = "garment-edit";
 let bakedCount = 0;
 
+function clearBaked(): void {
+  const baked = new Directory(Paths.cache, BAKED);
+  if (baked.exists) baked.delete();
+}
+
 /**
  * 손본 값(붓 자국, 자르기, 돌리기)을 Skia 로 구워 캐시 폴더의 새 이름 PNG 에 쓴다.
  * 같은 주소를 다시 쓰면 화면의 Image 가 새 그림을 다시 읽지 않아, 구울 때마다 이름을 바꾼다.
@@ -93,6 +98,7 @@ async function writeGarmentFiles(id: string, imageUri: string) {
  */
 export const garmentMedia: GarmentMedia = {
   editable: true,
+  keepsDrafts: true,
 
   async prepare(photoUri, draftId) {
     const folder = `${DRAFTS}/${draftId}`;
@@ -131,15 +137,31 @@ export const garmentMedia: GarmentMedia = {
   },
 
   release(uri) {
-    // 미리보기와 구운 그림은 앱 캐시 폴더에 있다. 초안 폴더의 원본과 누끼는 discardOriginal 이 지운다.
+    // 미리보기와 구운 그림은 앱 캐시 폴더에 있다. 초안 폴더의 원본과 누끼는 removeDraft 가 지운다.
     deleteCached(uri);
   },
 
-  discardOriginal(photo) {
-    const [root, draftId] = photo.originalPath?.split("/") ?? [];
-    if (root !== DRAFTS || !draftId) return;
+  clearPreviews() {
+    clearBaked();
+    return Promise.resolve();
+  },
+
+  removeDraft(draftId) {
     const directory = new Directory(Paths.document, DRAFTS, draftId);
     if (directory.exists) directory.delete();
+    return Promise.resolve();
+  },
+
+  listFolders() {
+    const names = (name: string) => {
+      const directory = new Directory(Paths.document, name);
+      if (!directory.exists) return [];
+      return directory
+        .list()
+        .filter((entry) => entry instanceof Directory)
+        .map((entry) => entry.name.replace(/\/$/, ""));
+    };
+    return Promise.resolve({ garmentIds: names("garments"), draftIds: names(DRAFTS) });
   },
 
   resolve(path) {
@@ -191,8 +213,7 @@ export const garmentMedia: GarmentMedia = {
       if (directory.exists) directory.delete();
     }
     // 손보는 동안 구운 미리보기에도 사진 내용이 남는다. 기기에서 지울 때 함께 지운다.
-    const baked = new Directory(Paths.cache, BAKED);
-    if (baked.exists) baked.delete();
+    clearBaked();
     return Promise.resolve();
   },
 };

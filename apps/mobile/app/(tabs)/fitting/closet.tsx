@@ -18,11 +18,16 @@ import { useCallback, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { loadGarmentLookCounts } from "../../../src/composition/lookbook";
 import {
+  discardStoredDraft,
   loadCloset,
+  loadStoredDraft,
   moveToCloset,
   onClosetChange,
+  onStoredDraftChange,
+  resumeGarmentDraft,
   toggleFavorite,
   type ClosetView,
+  type StoredDraftSummary,
 } from "../../../src/composition/wardrobe";
 import { AddGarmentSheet } from "../../../src/ui/add-garment-sheet";
 import { useAppToast } from "../../../src/ui/app-toast";
@@ -41,7 +46,10 @@ const CLOSET_HINT: Record<ClosetKey, string> = {
 };
 
 const EMPTY_COPY: Record<ClosetKey, { title: string; hint: string }> = {
-  mine: { title: "아직 추가한 옷이 없어요", hint: "옷 사진을 찍거나 앨범에서 골라 옷장에 추가해요" },
+  mine: {
+    title: "아직 추가한 옷이 없어요",
+    hint: "옷 사진을 찍거나 앨범에서 골라 옷장에 추가해요",
+  },
   wanted: {
     title: "아직 담은 옷이 없어요",
     hint: "사고 싶은 옷 사진을 찍거나 앨범에서 골라 담아 보세요",
@@ -49,6 +57,13 @@ const EMPTY_COPY: Record<ClosetKey, { title: string; hint: string }> = {
 };
 
 const ALL: GarmentFilter = { kind: "all" };
+
+const DRAFT_SCREENS = {
+  crop: "/garment/new/crop",
+  cutout: "/garment/new/cutout",
+  info: "/garment/new/info",
+  fit: "/garment/new/fit",
+} as const;
 
 const sameFilter = (a: GarmentFilter, b: GarmentFilter) =>
   a.kind === b.kind &&
@@ -87,6 +102,8 @@ export default function ClosetScreen() {
   const moving = params.moving === "1";
   const setMoving = (next: boolean) => router.setParams({ moving: next ? "1" : undefined });
   const [picked, setPicked] = useState<string[]>([]);
+  const [storedDraft, setStoredDraft] = useState<StoredDraftSummary | null>(null);
+  const [resuming, setResuming] = useState(false);
   const { start } = useStartGarment(closet);
   const chip = chipBy[closet];
   const filter = filterBy[closet];
@@ -99,13 +116,20 @@ export default function ClosetScreen() {
   useFocusEffect(
     useCallback(() => {
       void reload();
+      const readDraft = () => loadStoredDraft().then(setStoredDraft, () => setStoredDraft(null));
+      void readDraft();
+      const stopDraft = onStoredDraftChange(() => void readDraft());
       // 룩 수는 서버 「모든 룩」 을 읽어 늦게 올 수 있다. 오기 전에는 카드 아래 줄을 비운다.
       setLookCountsFailed(false);
       loadGarmentLookCounts().then(setLookCounts, () => {
         setLookCounts(null);
         setLookCountsFailed(true);
       });
-      return onClosetChange(() => void reload());
+      const stopCloset = onClosetChange(() => void reload());
+      return () => {
+        stopDraft();
+        stopCloset();
+      };
     }, [reload]),
   );
 
@@ -129,6 +153,30 @@ export default function ClosetScreen() {
     if (method === "camera")
       router.push({ pathname: "/garment/new/shoot", params: { from: closet } });
     else void start("album");
+  };
+
+  // 「이어서 하기」: 손보던 단계까지 화면을 차례로 쌓아, 뒤로 가면 앞 단계가 열린다.
+  const resumeDraft = async (id: string) => {
+    if (resuming) return;
+    setResuming(true);
+    try {
+      const result = await resumeGarmentDraft(id);
+      if (result.kind === "missing") {
+        setStoredDraft(null);
+        toast.show("손보던 옷을 열지 못했어요. 사진을 다시 골라 주세요");
+        return;
+      }
+      for (const step of result.trail) {
+        router.push({ pathname: DRAFT_SCREENS[step], params: { from: closet } });
+      }
+    } finally {
+      setResuming(false);
+    }
+  };
+
+  const dropDraft = async (id: string) => {
+    setStoredDraft(null);
+    await discardStoredDraft(id);
   };
 
   const flipFavorite = async (id: string, favorite: boolean) => {
@@ -179,6 +227,27 @@ export default function ClosetScreen() {
         옷장
       </Text>
       <ScrollView contentContainerStyle={[styles.body, moving && styles.bodyMoving]}>
+        {storedDraft && !moving ? (
+          <View style={styles.draftRow}>
+            <Text style={styles.draftTitle}>손보던 옷이 있어요</Text>
+            <Pressable
+              role="button"
+              hitSlop={8}
+              onPress={() => void dropDraft(storedDraft.id)}
+              style={styles.draftDrop}
+            >
+              <Text style={styles.draftDropLabel}>삭제</Text>
+            </Pressable>
+            <Pressable
+              role="button"
+              aria-disabled={resuming}
+              onPress={() => void resumeDraft(storedDraft.id)}
+              style={styles.draftResume}
+            >
+              <Text style={styles.draftResumeLabel}>이어서 하기</Text>
+            </Pressable>
+          </View>
+        ) : null}
         <View style={styles.segment}>
           {(["mine", "wanted"] as const).map((key) => {
             const on = key === closet;
@@ -379,6 +448,27 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 16, paddingBottom: 40 },
   // 여러 벌 옮기기 중에는 목록 끝에 빈 자리 80 을 둔다.
   bodyMoving: { paddingBottom: 80 },
+  draftRow: {
+    marginTop: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingLeft: 16,
+    paddingRight: 8,
+    paddingVertical: 8,
+    borderRadius: 14,
+    backgroundColor: SURFACE,
+  },
+  draftTitle: { flex: 1, fontSize: 15, fontWeight: "600", color: INK },
+  draftDrop: { paddingHorizontal: 10, paddingVertical: 8 },
+  draftDropLabel: { fontSize: 14, fontWeight: "600", color: INK_2 },
+  draftResume: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: INK,
+  },
+  draftResumeLabel: { fontSize: 14, fontWeight: "700", color: "#fff" },
   segment: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: LINE },
   segmentItem: {
     flex: 1,

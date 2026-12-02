@@ -12,8 +12,8 @@ import {
   SIZE_LABELS,
   type Placement,
 } from "@nuno/wardrobe";
-import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Image,
   PanResponder,
@@ -32,6 +32,7 @@ import {
   clearDraft,
   currentDraft,
   loadGarment,
+  markDraftStep,
   saveDraft,
   saveGarmentFit,
   updateDraft,
@@ -124,6 +125,12 @@ export default function FitScreen() {
       },
     }),
   ).current;
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!edit) markDraftStep("fit");
+    }, [edit]),
+  );
 
   useEffect(() => {
     void loadCurrentTwin().then(setTwin);

@@ -1,0 +1,26 @@
+## 사람이 든 사진: 자르기 영역을 줄이고 「이대로 자르기」, 「배경을 지우지 못했어요」 의 「직접 다듬기」, 「지우기」 붓 한 획 뒤(앱을 끄기 전)
+garment_drafts 행: fda0083e-620f-4ebd-824f-d9f2053e6c0a step=cutout
+사진 값: {"cutoutSource":"none","face":{"x":0.44104424118995667,"height":0.0936017856001854,"width":0.12529179453849792,"y":0.09991870075464249},"hadPerson":true,"width":765,"height":1024,"originalChosen":true}
+자르기 영역: {"x":0.08,"y":0.21352048635482787,"width":0.6629873860372175,"height":0.35335849453689183}
+획 수: 1
+Library/Caches/garment-edit: [1796228398149-3.png ]
+## xcrun simctl terminate 로 앱을 강제로 끈 직후
+Library/Caches/garment-edit: [1796228398149-3.png ]
+## 앱을 다시 켜고 5초 뒤(앱 시작 정리)
+Library/Caches/garment-edit: 폴더 없음
+garment_drafts 행: fda0083e-620f-4ebd-824f-d9f2053e6c0a
+## 「이어서 하기」 로 2 / 4 가 실패 화면 없이 열리고, ‹ 로 자르기 화면에 간 뒤 손대지 않고 「이대로 자르기」
+자르기 영역: {"x":0.08,"y":0.21352048635482787,"width":0.6629873860372175,"height":0.35335849453689183}
+획 수: 1
+originalChosen: 1
+Library/Caches/garment-edit: [1796228447903-2.png ]
+## 다시 강제로 끈 직후
+Library/Caches/garment-edit: [1796228447903-2.png ]
+## 다시 켜고 5초 뒤(앱 시작 정리)
+Library/Caches/garment-edit: []
+## 「삭제」 경로를 따로 보려고, 시작 정리가 끝난 뒤 끄기 직전 미리보기 파일을 같은 자리에 다시 넣음
+Library/Caches/garment-edit: [1796228447903-2.png ]
+## 옷장 「손보던 옷이 있어요」 줄의 「삭제」 를 누른 뒤
+garment_drafts 행 수: 0
+garment-drafts 폴더: []
+Library/Caches/garment-edit: 폴더 없음

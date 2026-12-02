@@ -5,15 +5,18 @@ import { Asset } from "expo-asset";
  * 웹 화면 테스트의 견본 옷 사진. 원본은 `e2e/fixtures/garments/<키>.jpg`, 미리 만든 누끼는 `assets/dev-garments/<키>.webp` 다.
  * 키는 원본 파일의 SHA-256 이다. 원본을 바꾸면 해시도 다시 적는다.
  * 사람 사진(person-yuna)은 프리셋 트윈 유나의 기본 코디 그림이다. 누끼는 MediaPipe 사람 분할로, face 는 몸 점의 얼굴 자리로 잡았다.
+ * person-yuna-nocut 은 같은 그림을 JPEG 품질 70 으로 다시 저장한 사본이다. 누끼가 없어, 얼굴은 찾았지만
+ * 배경을 지우지 못한 사진(아이폰 Vision 실패)을 웹에서 본다.
  * 이 파일은 웹 어댑터만 불러서 아이폰 설치 파일에는 들어가지 않는다.
  */
 export interface GarmentFixture {
-  cutoutUri: string;
+  /** 미리 만든 누끼. null 이면 배경을 지우지 못한 사진으로 본다 */
+  cutoutUri: string | null;
   face: Rect | null;
 }
 
-const fixture = (module: number, face: Rect | null): GarmentFixture => ({
-  cutoutUri: Asset.fromModule(module).uri,
+const fixture = (module: number | null, face: Rect | null): GarmentFixture => ({
+  cutoutUri: module === null ? null : Asset.fromModule(module).uri,
   face,
 });
 
@@ -69,5 +72,12 @@ export const GARMENT_FIXTURES: Record<string, GarmentFixture | undefined> = {
     require("../../assets/dev-garments/person-yuna.webp") as number,
     { x: 0.4293, y: 0.0361, width: 0.1483, height: 0.2029 },
   ),
+  // person-yuna-nocut
+  "2d16d34d00802ef78fa4d363469fa5410366b353b1af0235bf53b0879f44a473": fixture(null, {
+    x: 0.4293,
+    y: 0.0361,
+    width: 0.1483,
+    height: 0.2029,
+  }),
 };
 /* eslint-enable @typescript-eslint/no-require-imports */

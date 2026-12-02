@@ -340,3 +340,9 @@ export async function listGarmentsWithPerson(
   );
   return rows.map((row) => row.garment_id);
 }
+
+/** 옷장 두 칸의 옷 ID 모두. 앱을 켤 때 옷 행이 없는 그림 폴더를 찾는 데 쓴다 */
+export async function listGarmentIds(db: SqlExecutor): Promise<string[]> {
+  const rows = await db.all<{ id: string }>("SELECT id FROM garments");
+  return rows.map((row) => row.id);
+}

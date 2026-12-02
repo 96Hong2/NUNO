@@ -26,6 +26,16 @@ export {
 } from "./closet-filter";
 export { pickGarmentColor } from "./dominant-color";
 export {
+  draftStepTrail,
+  NO_EDITS,
+  readDraftContent,
+  type DraftContent,
+  type DraftForm,
+  type DraftPhoto,
+  type GarmentDraftStep,
+  type GarmentEdits,
+} from "./garment-draft";
+export {
   cleanMeasurementText,
   filterGarments,
   followGarmentName,

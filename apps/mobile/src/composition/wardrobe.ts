@@ -3,10 +3,15 @@ import {
   closetHasRoom,
   countCloset,
   defaultGarmentName,
+  draftStepTrail,
   deleteGarment,
+  deleteGarmentDraft,
   forgetStoredOriginal,
   insertGarment,
   listCloset,
+  listGarmentDraftIds,
+  listGarmentDrafts,
+  listGarmentIds,
   listRecentGarments,
   listStoredOriginals,
   moveGarments,
@@ -16,24 +21,22 @@ import {
   parseMeasurements,
   parsePriceKrw,
   readGarment,
+  saveGarmentDraft,
   searchGarments,
   setFavorite,
   similarGarments,
   updateGarmentFit,
   type ClosetCounts,
   type ClosetKey,
+  type DraftForm,
   type Garment,
-  type GarmentCategory,
-  type GarmentColor,
+  type GarmentDraftStep,
   type GarmentEdits,
   type GarmentFit,
   type GarmentMethod,
-  type Placement,
   type PreparedPhoto,
   type RenderedGarment,
-  type Season,
   type SimilarCandidate,
-  type SizeLabel,
 } from "@nuno/wardrobe";
 import {
   isSampleGarmentKey,
@@ -345,8 +348,9 @@ export async function removeGarment(id: string): Promise<void> {
 let originalsSwept: Promise<void> | undefined;
 
 /**
- * 원본 사진을 옷 폴더에 쓰던 앱이 남긴 원본 파일을 지운다. 앱을 켤 때 한 번 부른다.
- * 지금 앱은 배경을 지운 뒤 원본을 남기지 않는다(「사진 보관 안내」).
+ * 앱을 켤 때 한 번 부른다. 원본 사진을 옷 폴더에 쓰던 앱이 남긴 원본 파일을 지우고(「사진 보관 안내」),
+ * 옷 행이 없는 옷 폴더와 초안 행이 없는 초안 폴더, 폴더가 없거나 읽을 수 없는 초안 행을 지운다.
+ * 담기 도중 앱이 꺼지면 그림 파일만 남거나 초안 폴더만 남는다. 손보던 중 구운 미리보기도 남는다.
  */
 export function removeLeftoverOriginals(): Promise<void> {
   originalsSwept ??= (async () => {
@@ -355,6 +359,27 @@ export function removeLeftoverOriginals(): Promise<void> {
       await garmentMedia.removeFile(originalPath);
       await forgetStoredOriginal(db, id);
     }
+    // 폴더를 먼저 읽고 행을 읽는다. 그 사이에 담긴 옷은 행이 있어 지우지 않는다.
+    const folders = await garmentMedia.listFolders();
+    const garmentIds = new Set(await listGarmentIds(db));
+    for (const id of folders.garmentIds) {
+      if (!garmentIds.has(id)) await garmentMedia.remove(id);
+    }
+    if (!garmentMedia.keepsDrafts) return;
+    await runDraftWork(async () => {
+      const kept = new Set(folders.draftIds);
+      const readable = new Set(
+        (await listGarmentDrafts(db)).filter((row) => kept.has(row.id)).map((row) => row.id),
+      );
+      for (const id of await listGarmentDraftIds(db)) {
+        if (!readable.has(id) && id !== draft?.id) await deleteGarmentDraft(db, id);
+      }
+      for (const id of folders.draftIds) {
+        if (!readable.has(id) && id !== draft?.id) await garmentMedia.removeDraft(id);
+      }
+      // 앞서 앱이 꺼지며 남긴 미리보기다. 지금 손보는 옷이 있으면 그 미리보기가 화면에 있어 두고 간다.
+      if (!draft) await garmentMedia.clearPreviews();
+    });
   })().catch(() => {
     originalsSwept = undefined;
   });
@@ -363,54 +388,128 @@ export function removeLeftoverOriginals(): Promise<void> {
 
 // ── 옷 넣기 네 단계 ─────────────────────────────────────────────
 
-/** 손보기 중인 옷. 사진을 고를 때 만들고, 담거나 나가면 비운다. 앱을 다시 열면 남지 않는다. */
+/**
+ * 손보기 중인 옷. 사진을 고를 때 만들고, 담거나 나가면 비운다.
+ * 아이폰은 기기 DB `garment_drafts` 와 초안 폴더에 남겨, 앱이 꺼져도 옷장의 「이어서 하기」 로 다시 연다.
+ */
 export interface GarmentDraft {
   id: string;
   method: GarmentMethod;
+  /** 지금 열린 단계. 다시 열 때 이 화면까지 쌓는다 */
+  step: GarmentDraftStep;
   photo: PreparedPhoto;
   edits: GarmentEdits;
   /** 「다음」 으로 넘길 때 구운 누끼 */
   rendered: RenderedGarment | null;
   /** 3 / 4, 4 / 4 에 적은 값. 앞 화면에 갔다 와도 남는다. */
   form: DraftForm | null;
+  /** 「배경을 지우지 못했어요」 에서 원본 손보기를 골랐는지. 다시 열면 실패 화면을 건너뛴다 */
+  originalChosen: boolean;
 }
 
-/** 「어떤 옷인가요?」 와 「트윈에 맞춰 보세요」 입력 칸. 글자 칸은 적은 그대로 둔다. */
-export interface DraftForm {
-  category: GarmentCategory;
-  color: GarmentColor;
-  seasons: Season[];
-  name: string;
-  /** 사용자가 이름을 고쳤으면 true. 그 전까지는 색과 종류를 바꾸면 이름이 따라 바뀐다. */
-  nameEdited: boolean;
-  closet: ClosetKey;
-  brand: string;
-  price: string;
-  link: string;
-  sizeLabel: SizeLabel | null;
-  measurements: Record<string, string>;
-  placement: Placement;
-}
+export type { DraftForm };
 
 let draft: GarmentDraft | null = null;
 /** 사진을 고른 시각. 「옷 추가 완료」 의 걸린 초를 센다 */
 let draftStartedAt: Date | null = null;
 /** 담기를 마친 초안 ID. 이 초안을 비울 때는 「옷 추가 중단」 을 적지 않는다 */
 let savedDraftId: string | null = null;
+/** 담기를 시작한 초안 ID. 담는 동안과 담은 뒤에는 초안 행을 다시 쓰지 않는다 */
+let savingDraftId: string | null = null;
+
+// 초안 행과 초안 폴더 일은 차례로 한다. 지운 뒤에 앞서 걸린 쓰기가 행을 되살리지 않게 하려고서다.
+let draftWork: Promise<void> = Promise.resolve();
+
+function runDraftWork(work: () => Promise<void>): Promise<void> {
+  const next = draftWork.then(work);
+  draftWork = next.catch(() => undefined);
+  return next;
+}
+
+let draftWriteQueued = false;
+
+/**
+ * 지금 초안을 행에 쓴다. 붓 한 획, 자르기 끌기, 글자 하나마다 불려도 밀린 쓰기는 하나로 모은다.
+ * 쓸 때 지금 초안을 읽으므로 그 사이 비운 초안은 쓰지 않는다.
+ */
+function writeDraft(): void {
+  if (!garmentMedia.keepsDrafts || draftWriteQueued) return;
+  draftWriteQueued = true;
+  void runDraftWork(async () => {
+    draftWriteQueued = false;
+    const current = draft;
+    if (!current || current.id === savingDraftId) return;
+    const { originalPath, cutoutPath } = current.photo;
+    if (!originalPath || !cutoutPath) return;
+    const { db } = await getDeviceDb();
+    await saveGarmentDraft(
+      db,
+      {
+        id: current.id,
+        method: current.method,
+        step: current.step,
+        originalPath,
+        cutoutPath,
+        photo: { ...current.photo, originalChosen: current.originalChosen },
+        edits: current.edits,
+        form: current.form,
+      },
+      now(),
+    );
+  }).catch(() => undefined);
+}
+
+// 초안 행을 지우면 옷장 「손보던 옷이 있어요」 줄이 다시 읽는다. 「나가기」 로 닫힌 화면이 초안을 비우는 때는 옷장이 다시 보인 뒤다.
+const storedDraftListeners = new Set<() => void>();
+
+export function onStoredDraftChange(listener: () => void): () => void {
+  storedDraftListeners.add(listener);
+  return () => storedDraftListeners.delete(listener);
+}
+
+/** 초안 행과 초안 폴더를 지운다. 행을 먼저 지운다. 폴더만 남으면 앱을 켤 때 지운다 */
+function removeStoredDraft(id: string): Promise<void> {
+  return runDraftWork(async () => {
+    if (garmentMedia.keepsDrafts) {
+      const { db } = await getDeviceDb();
+      await deleteGarmentDraft(db, id);
+    }
+    await garmentMedia.removeDraft(id);
+  }).finally(() => {
+    for (const listener of storedDraftListeners) listener();
+  });
+}
+
+/** 앱이 꺼지기 전 손보던 옷의 미리보기를 지운다. 지금 손보는 옷이 있으면 그 화면이 쓰고 있어 두고 간다 */
+function clearLeftoverPreviews(): Promise<void> {
+  return runDraftWork(async () => {
+    if (!draft) await garmentMedia.clearPreviews();
+  });
+}
 
 export function currentDraft(): GarmentDraft | null {
   return draft;
 }
 
-export function updateDraft(patch: Partial<Omit<GarmentDraft, "id" | "method" | "photo">>): void {
+export function updateDraft(
+  patch: Partial<Omit<GarmentDraft, "id" | "method" | "photo" | "step">>,
+): void {
   if (!draft) return;
   // 구운 그림을 바꾸거나 비우면 앞 그림 주소를 놓는다.
   const old = draft.rendered?.cutoutUri;
   if ("rendered" in patch && old && old !== patch.rendered?.cutoutUri) garmentMedia.release(old);
   draft = { ...draft, ...patch };
+  if ("edits" in patch || "form" in patch || "originalChosen" in patch) writeDraft();
 }
 
-/** 담거나 나가면 초안과 그 그림 주소를 놓아주고, 고른 원본 사진 사본을 지운다. */
+/** 단계 화면이 열릴 때 부른다. 앱이 꺼진 뒤 다시 열 단계다 */
+export function markDraftStep(step: GarmentDraftStep): void {
+  if (!draft || draft.step === step) return;
+  draft = { ...draft, step };
+  writeDraft();
+}
+
+/** 담거나 나가면 초안과 그 그림 주소를 놓아주고, 초안 행과 고른 원본 사진 사본(초안 폴더)을 지운다. */
 export function clearDraft(): void {
   if (draft && draft.id !== savedDraftId) {
     recordUsage({
@@ -421,7 +520,7 @@ export function clearDraft(): void {
     });
   }
   if (draft) {
-    garmentMedia.discardOriginal(draft.photo);
+    void removeStoredDraft(draft.id).catch(() => undefined);
     garmentMedia.release(draft.photo.originalUri);
     garmentMedia.release(draft.photo.cutoutUri);
     if (draft.rendered) garmentMedia.release(draft.rendered.cutoutUri);
@@ -429,7 +528,95 @@ export function clearDraft(): void {
   draft = null;
 }
 
+/** 옷장 「손보던 옷이 있어요」 줄에 보일 초안. 마지막에 고친 초안 하나다 */
+export interface StoredDraftSummary {
+  id: string;
+  step: GarmentDraftStep;
+}
+
+export async function loadStoredDraft(): Promise<StoredDraftSummary | null> {
+  if (!garmentMedia.keepsDrafts) return null;
+  // 앱을 켤 때 정리가 끝난 뒤에 읽는다. 폴더가 없는 행을 줄로 보이지 않게 하려고서다.
+  await removeLeftoverOriginals();
+  await draftWork;
+  const { db } = await getDeviceDb();
+  const [latest] = await listGarmentDrafts(db);
+  return latest ? { id: latest.id, step: latest.step } : null;
+}
+
+/** 손보던 옷 줄의 「삭제」 */
+export async function discardStoredDraft(id: string): Promise<void> {
+  if (draft?.id === id) {
+    clearDraft();
+    await draftWork;
+    return;
+  }
+  await removeStoredDraft(id);
+  await clearLeftoverPreviews();
+}
+
+export type ResumeResult =
+  | { kind: "ready"; trail: GarmentDraftStep[] }
+  /** 초안 파일을 읽지 못했다. 초안은 지웠다 */
+  | { kind: "missing" };
+
+/**
+ * 「이어서 하기」: 초안 행을 읽어 사진 경로를 화면 주소로 바꾸고, 3 / 4 이상이면 누끼를 다시 굽는다.
+ * trail 은 화면이 차례로 쌓을 단계다.
+ */
+export async function resumeGarmentDraft(id: string): Promise<ResumeResult> {
+  if (draft?.id === id)
+    return { kind: "ready", trail: draftStepTrail(draft.step, draft.photo.hadPerson) };
+  const { db } = await getDeviceDb();
+  const row = (await listGarmentDrafts(db)).find((item) => item.id === id);
+  if (!row) return { kind: "missing" };
+  try {
+    const { originalChosen, ...stored } = row.photo;
+    const photo: PreparedPhoto = {
+      ...stored,
+      originalUri: await garmentMedia.resolve(row.originalPath),
+      cutoutUri: await garmentMedia.resolve(row.cutoutPath),
+      originalPath: row.originalPath,
+      cutoutPath: row.cutoutPath,
+    };
+    const rendered =
+      row.step === "info" || row.step === "fit"
+        ? await garmentMedia.render(photo, row.edits)
+        : null;
+    if (draft) clearDraft();
+    draft = {
+      id: row.id,
+      method: row.method,
+      step: row.step,
+      photo,
+      edits: row.edits,
+      rendered,
+      form: row.form,
+      originalChosen,
+    };
+    draftStartedAt = systemClock.now();
+    return { kind: "ready", trail: draftStepTrail(row.step, photo.hadPerson) };
+  } catch {
+    await removeStoredDraft(id).catch(() => undefined);
+    return { kind: "missing" };
+  }
+}
+
 export const garmentEditable = garmentMedia.editable;
+
+/** 기기에 남은 초안 행과 초안 폴더를 모두 지운다 */
+function discardAllStoredDrafts(): Promise<void> {
+  if (!garmentMedia.keepsDrafts) return Promise.resolve();
+  return runDraftWork(async () => {
+    const { db } = await getDeviceDb();
+    const ids = new Set(await listGarmentDraftIds(db));
+    for (const id of (await garmentMedia.listFolders()).draftIds) ids.add(id);
+    for (const id of ids) {
+      await deleteGarmentDraft(db, id);
+      await garmentMedia.removeDraft(id);
+    }
+  });
+}
 
 export type StartResult =
   { kind: "ready"; draft: GarmentDraft } | Exclude<PickedPhoto, { kind: "picked" }>;
@@ -439,11 +626,23 @@ export async function startGarmentDraft(method: GarmentMethod): Promise<StartRes
   const picked = await pickPhoto(method);
   if (picked.kind !== "picked") return picked;
   clearDraft();
+  // 새 사진을 고르면 앱을 끄기 전에 손보던 옷도 버린다. 손보던 옷은 한 벌만 둔다.
+  await discardAllStoredDrafts();
   // 초안 ID 를 먼저 정한다. 아이폰은 이 ID 의 초안 폴더에 원본과 누끼를 쓴다.
   const id = uuidGenerator.next();
   const photo = await garmentMedia.prepare(picked.uri, id);
-  draft = { id, method, photo, edits: NO_EDITS, rendered: null, form: null };
+  draft = {
+    id,
+    method,
+    step: photo.hadPerson ? "crop" : "cutout",
+    photo,
+    edits: NO_EDITS,
+    rendered: null,
+    form: null,
+    originalChosen: false,
+  };
   draftStartedAt = systemClock.now();
+  writeDraft();
   return { kind: "ready", draft };
 }
 
@@ -452,7 +651,8 @@ export async function retryDraftCutout(): Promise<boolean> {
   const current = draft;
   if (!current) return false;
   const photo = await garmentMedia.prepare(current.photo.originalUri, current.id);
-  draft = { ...current, photo, edits: NO_EDITS, rendered: null };
+  draft = { ...current, photo, edits: NO_EDITS, rendered: null, originalChosen: false };
+  writeDraft();
   return photo.cutoutSource !== "none";
 }
 
@@ -479,13 +679,22 @@ export async function saveDraft(): Promise<{ id: string; closet: ClosetKey; name
     throw new Error("추가할 옷 정보가 없어요. 사진을 다시 골라 주세요");
   const { form, rendered } = current;
   const name = normalizeGarmentName(form.name, defaultGarmentName(form.color, form.category));
-  const files = await garmentMedia.store(current.id, current.photo, rendered);
+  // 담는 동안 걸린 초안 쓰기를 먼저 마친다. 담은 뒤 그 쓰기가 지운 초안 행을 되살리지 않게 하려고서다.
+  savingDraftId = current.id;
+  await draftWork;
+  const files = await garmentMedia
+    .store(current.id, current.photo, rendered)
+    .catch((error: unknown) => {
+      savingDraftId = null;
+      throw error;
+    });
   const { db } = await getDeviceDb();
   const maskEdited = current.edits.strokes.some((stroke) => stroke.mode !== "cover");
   // 기록을 넣지 못하면 먼저 쓴 그림 파일을 지운다. 같은 ID 로 이미 들어간 옷이면 넣지 않을 뿐 실패가 아니다.
+  // 초안 행은 옷 행과 한 트랜잭션에서 지운다. 담은 직후 앱이 꺼져도 담은 옷이 손보던 옷으로 다시 뜨지 않는다.
   await db
-    .transaction((tx) =>
-      insertGarment(
+    .transaction(async (tx) => {
+      await insertGarment(
         tx,
         {
           ...files,
@@ -507,9 +716,11 @@ export async function saveDraft(): Promise<{ id: string; closet: ClosetKey; name
           maskEdited,
         },
         now(),
-      ),
-    )
+      );
+      await deleteGarmentDraft(tx, current.id);
+    })
     .catch(async (error: unknown) => {
+      savingDraftId = null;
       await garmentMedia.remove(current.id);
       throw error;
     });

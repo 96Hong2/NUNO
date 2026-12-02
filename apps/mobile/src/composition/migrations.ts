@@ -2,7 +2,7 @@ import type { Migration } from "@nuno/device-db";
 import { addProfileDetails, createProfileTable } from "@nuno/profile";
 import { createTwinChoiceTable, createTwinParamsTable } from "@nuno/twin";
 import { createLookTables } from "@nuno/lookbook";
-import { addGarmentSampleKey, createGarmentTables } from "@nuno/wardrobe";
+import { addGarmentSampleKey, createGarmentDraftTable, createGarmentTables } from "@nuno/wardrobe";
 import { createOutfitTables } from "@nuno/outfit";
 import { createDeviceEventTable } from "@nuno/usage";
 import { createShareNoticeTable } from "@nuno/share";
@@ -27,6 +27,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 11, ...createDeviceEventTable },
   { version: 12, ...createTwinParamsTable },
   { version: 13, ...createShareNoticeTable },
+  { version: 14, ...createGarmentDraftTable },
 ];
 
 export const VERSION_TABLE = "schema_migrations";

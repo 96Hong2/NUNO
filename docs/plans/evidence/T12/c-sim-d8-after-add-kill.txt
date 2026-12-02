@@ -1,0 +1,14 @@
+## 「담은 옷에 추가」 직후 앱을 강제로 끈 때
+garments|5
+garment_drafts|0
+garment-drafts 폴더:
+## 앱을 다시 켠 뒤
+garments|5
+garment_drafts|0
+garment-drafts 폴더:
+옷 행마다 cutout.png:
+2801d3cf-eb4d-4c02-aadd-eda0a5a6f0f0 cutout.png 있음
+493e095d-01ea-4f99-88b8-6746022c1c8c cutout.png 있음
+bd689542-1097-4d32-b1ae-a76285657ca0 cutout.png 있음
+ec657816-acc1-44a6-8c67-01790def6562 cutout.png 있음
+f7bd7b6d-21a5-4ade-a436-059df0e4475c cutout.png 있음

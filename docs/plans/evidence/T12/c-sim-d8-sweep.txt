@@ -1,0 +1,21 @@
+## 앱을 끄고 켜기 전
+<앱 폴더>/Documents/garment-drafts:
+orphan-draft
+
+<앱 폴더>/Documents/garments:
+2801d3cf-eb4d-4c02-aadd-eda0a5a6f0f0
+493e095d-01ea-4f99-88b8-6746022c1c8c
+bd689542-1097-4d32-b1ae-a76285657ca0
+f7bd7b6d-21a5-4ade-a436-059df0e4475c
+orphan-garment
+## 앱을 다시 켠 뒤
+<앱 폴더>/Documents/garment-drafts:
+
+<앱 폴더>/Documents/garments:
+2801d3cf-eb4d-4c02-aadd-eda0a5a6f0f0
+493e095d-01ea-4f99-88b8-6746022c1c8c
+bd689542-1097-4d32-b1ae-a76285657ca0
+f7bd7b6d-21a5-4ade-a436-059df0e4475c
+## 기기 DB
+garments|4
+garment_drafts|0

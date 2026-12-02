@@ -38,4 +38,6 @@ Expo SDK 58 과 Expo Router 앱이다. 워크스페이스 필터 이름은 `mobi
 
 ## iOS
 
-- 이 Mac 에는 Xcode 가 없다. iOS 시뮬레이터 확인(D20)은 Xcode 를 설치한 뒤에 한다.
+- 아이폰 확인은 `apps/mobile` 에서 `CI=1 npx expo prebuild -p ios --clean` 뒤 Xcode 로 시뮬레이터 빌드를 한다.
+- prebuild 로 생기는 `ios/` 와 `app.json` 에 임시로 넣은 `bundleIdentifier` 는 커밋하지 않는다.
+- 손보던 옷 초안은 아이폰만 남긴다. 앱 문서 폴더 `garment-drafts/` 와 기기 DB `garment_drafts` 를 함께 본다.
