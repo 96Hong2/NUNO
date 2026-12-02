@@ -1,6 +1,6 @@
 # plan_T13: 서버 사진 저장을 Cloudflare R2(S3 호환) 비공개 버킷으로 옮기는 어댑터
 
-> 로드맵: `docs/roadmap.md` 「T13」. 작성 2026-12-03. 상태: 리뷰 반영
+> 로드맵: `docs/roadmap.md` 「T13」. 작성 2026-12-03. 상태: 구현과 화면 확인 끝, 실제 R2 확인(D8) 남음
 
 ## 목표
 
@@ -82,10 +82,24 @@ API 와 worker 가 결과 사진, 꾸민 트윈 정면 사진, 생성 입력 사
 
 ## 구현 중 바뀐 것
 
+- R2 어댑터는 포트에 더해 `listKeys(prefix)` 를 낸다. 시험이 버킷 안 파일 수를 세는 데 쓴다.
+- 「남은 시간 1초 안」 은 초를 내린 값이 아니라 밀리초로 판정한다. 내린 값으로는 0.5초 남은 경우가 1초로 셈해졌다.
+- Garage 의 「이미 만듦」 판정은 버킷 목록이 아니라 노드 배치 판으로 한다. 배치 전에는 버킷 목록이 오류다.
+- 시작점 셋은 `openResultStoreOrExit` 로 연다. 설정 오류를 한 줄로 남기고 끝낸다.
+- 덧붙임 compose 파일로 Postgres 를 띄우면 컨테이너가 다시 만들어져 떠 있던 8787 개발 서버가 내려갔다. 같은 명령으로 다시 띄웠다(이 Mac 의 Docker 네트워크 주소 부족 탓, 저장소 코드와 무관).
+
 ## DoD 판정
 
 | 번호 | 판정 | 증거 |
 | --- | --- | --- |
+| D1 | 통과 | `r2-result-store.db.test.ts` 「R2 저장소 왕복」 두 시험. `pnpm test:db` 두 회차 통과(각 276건) |
+| D2 | 통과 | 같은 파일 「접두어 지우기」(2,005개), `account/deletion.db.test.ts` 「T13 D2」 R2 확정 시험 |
+| D3 | 통과 | 같은 파일 「R2 서명 주소」 세 시험. 만료 뒤 Garage 는 400 |
+| D4 | 통과 | 같은 파일 「R2 버킷별 키」. 개발 키로 출시 버킷 읽기, 쓰기가 `r2_AccessDenied` |
+| D5 | 통과 | 명령 출력: API, worker, 시드가 빠진 R2 설정 이름을 남기고 끝남. 출시 설정과 로컬 폴더는 `releaseConfigErrors` 오류. `release-config.test.ts` 21건 |
+| D6 | 통과 | `evidence/T13/d6-1-result.jpg`, `d6-2-lookbook.jpg`, `d6-3-share-web.jpg`, `d6-3-share-app.jpg`, `d6-3-share-links-card.jpg`, `d6-4-twin-key.txt`, `d6-4-result-after-twin-edit.jpg`. 사진 요청은 Garage 서명 주소 200, 받는 화면은 API `/l/<토큰>/image.jpg` 200, 콘솔 오류 없음 |
+| D7 | 판정 대기 | 로컬 `pnpm verify:fast`, `pnpm test:db` 통과. CI `verify` 는 PR 에서 본다 |
+| D8 | 환경 없음 | Cloudflare 계정과 R2 키 대기 |
 
 ## 리뷰 반영
 
