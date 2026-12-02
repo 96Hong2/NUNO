@@ -127,7 +127,7 @@ flowchart LR
   - 타입 검사, ESLint, dependency-cruiser 경계 검사, 단위 시험을 `pnpm verify:fast` 로 묶는다.
   - GitHub Actions 에 `pnpm verify` 를 필수 검사로 걸고, main 은 PR 과 squash 로만 받게 보호한다.
 - T1-4. Claude Code 훅 셋과 작업 루프 스킬 연결하기
-  - PreToolUse 는 보호 경로 편집, `--no-verify`, 기존 시험 파일 고치기를 막는다.
+  - PreToolUse 는 보호 경로 편집과 `--no-verify` 를 막는다(기존 시험 파일 막기는 12/2 PR 82 에서 뺐다).
   - PreToolUse 훅에 `"onFailure": "block"` 을 단다. 훅의 검사 루트는 `input.cwd` 의 git 최상위로 잡는다.
   - PostToolUse 는 고친 파일 하나만 포맷하고 그 파일 하나만 린트한다.
   - Stop 은 `pnpm verify:fast` 를 돌린다. 전역 `task-dod-loop` 스킬을 `AGENTS.md` 의 작업 루프 줄에서 가리킨다.
