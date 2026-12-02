@@ -13,6 +13,8 @@ interface FlowScreenProps {
   /** 화면 아래에 붙는 단추 */
   footer?: ReactNode;
   dark?: boolean;
+  /** 본문 스크롤. 손가락으로 붓이나 자르기 모서리를 끄는 동안 끈다 */
+  scrollEnabled?: boolean;
 }
 
 /** 옷 넣기 네 단계 화면의 공통 틀: 위 줄, 제목, 설명, 본문, 아래 단추 */
@@ -33,7 +35,11 @@ export function FlowScreen(props: FlowScreenProps) {
         </Pressable>
         {props.step ? <Text style={[styles.step, dark && styles.light]}>{props.step}</Text> : null}
       </View>
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={styles.body}
+        keyboardShouldPersistTaps="handled"
+        scrollEnabled={props.scrollEnabled !== false}
+      >
         <Text role="heading" aria-level={1} style={[styles.title, dark && styles.light]}>
           {props.title}
         </Text>

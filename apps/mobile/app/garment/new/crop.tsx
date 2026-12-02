@@ -1,5 +1,5 @@
 import { faceStillVisible, type BrushStroke, type Rect } from "@nuno/wardrobe";
-import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { currentDraft, updateDraft } from "../../../src/composition/wardrobe";
@@ -27,6 +27,7 @@ export default function CropScreen() {
   const [crop, setCrop] = useState<Rect>(() => startCrop(draft?.photo.face ?? null));
   const [covers, setCovers] = useState<BrushStroke[]>([]);
   const [covering, setCovering] = useState(false);
+  const [touching, setTouching] = useState(false);
 
   const leaving = useRef(false);
   useFocusEffect(
@@ -59,6 +60,7 @@ export default function CropScreen() {
       title="옷만 보이도록 잘라 주세요"
       sub="사진에 사람이 보여요. 얼굴과 몸은 보내기 전에 가려요. 옷만 남도록 자르기 영역을 맞춰 주세요."
       onBack={() => router.back()}
+      scrollEnabled={!touching}
       footer={
         <>
           <PrimaryButton label="이대로 자르기" onPress={proceed} />
@@ -68,11 +70,15 @@ export default function CropScreen() {
             onPress={() => setCovering(!covering)}
             style={styles.cover}
           >
-            <Text style={styles.coverLabel}>{covering ? "자르기 영역 맞추기" : "붓으로 가리기"}</Text>
+            <Text style={styles.coverLabel}>
+              {covering ? "자르기 영역 맞추기" : "붓으로 가리기"}
+            </Text>
           </Pressable>
         </>
       }
     >
+      {/* 이 화면은 늘 자르기나 가리기 붓을 쓴다. 옆으로 밀어 뒤로 가는 몸짓이 획을 끊지 않게 끈다. 뒤로는 ‹ 로 간다. */}
+      <Stack.Screen options={{ gestureEnabled: false }} />
       <EditSurface
         imageUri={draft.photo.originalUri}
         aspect={draft.photo.width / Math.max(1, draft.photo.height)}
@@ -82,6 +88,7 @@ export default function CropScreen() {
         onStroke={(stroke) => setCovers([...covers, stroke])}
         marks={covers}
         onCropChange={setCrop}
+        onTouchingChange={setTouching}
         dark
       >
         {faceVisible ? (

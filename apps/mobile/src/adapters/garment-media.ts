@@ -2,6 +2,7 @@ import type { GarmentEdits, GarmentMedia, PreparedPhoto, RenderedGarment } from 
 import { Directory, File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import GarmentVision from "../../modules/garment-vision";
+import { bakeGarment } from "./garment-bake";
 
 /** 올리기용으로 다시 구울 때 긴 변 상한. 기술 검토의 옷 원본 기준과 같다 */
 const UPLOAD_MAX_SIDE = 2048;
@@ -27,44 +28,31 @@ function deleteCached(uri: string): void {
   if (file.exists) file.delete();
 }
 
+/** 구운 그림을 두는 앱 캐시 폴더. release 가 다 쓴 파일을 지운다 */
+const BAKED = "garment-edit";
+let bakedCount = 0;
+
 /**
- * 자르기와 돌리기만 구운 그림. 붓 자국은 아직 굽지 않는다(editable 이 false 라 화면이 붓을 받지 않는다).
- * 사람이 든 사진은 자르기로 얼굴을 뺀 뒤에만 넘어오므로, 저장한 그림에 얼굴이 남지 않게 자르기는 꼭 굽는다.
+ * 손본 값(붓 자국, 자르기, 돌리기)을 Skia 로 구워 캐시 폴더의 새 이름 PNG 에 쓴다.
+ * 같은 주소를 다시 쓰면 화면의 Image 가 새 그림을 다시 읽지 않아, 구울 때마다 이름을 바꾼다.
+ * 사람이 든 사진은 자르기와 가리기로 얼굴을 뺀 뒤에만 넘어오므로, 저장한 그림에 얼굴이 남지 않는다.
  */
-async function bake(photo: PreparedPhoto, edits: GarmentEdits): Promise<RenderedGarment> {
-  const { crop, rotation } = edits;
-  const whole = crop.x === 0 && crop.y === 0 && crop.width === 1 && crop.height === 1;
-  if (whole && rotation === 0) {
-    return {
-      cutoutUri: photo.cutoutUri,
-      aspect: photo.width / Math.max(1, photo.height),
-      pixels: new Uint8ClampedArray(0),
-    };
-  }
-  const context = ImageManipulator.manipulate(photo.cutoutUri);
-  if (!whole) {
-    const originX = Math.round(crop.x * photo.width);
-    const originY = Math.round(crop.y * photo.height);
-    context.crop({
-      originX,
-      originY,
-      width: Math.max(1, Math.min(photo.width - originX, Math.round(crop.width * photo.width))),
-      height: Math.max(1, Math.min(photo.height - originY, Math.round(crop.height * photo.height))),
-    });
-  }
-  if (rotation !== 0) context.rotate(rotation);
-  const image = await context.renderAsync();
-  try {
-    const saved = await image.saveAsync({ format: SaveFormat.PNG });
-    return {
-      cutoutUri: saved.uri,
-      aspect: saved.width / Math.max(1, saved.height),
-      pixels: new Uint8ClampedArray(0),
-    };
-  } finally {
-    image.release();
-    context.release();
-  }
+async function bake(
+  photo: PreparedPhoto,
+  edits: GarmentEdits,
+  options: { trim: boolean },
+): Promise<RenderedGarment> {
+  const baked = await bakeGarment(photo, edits, options);
+  const directory = new Directory(Paths.cache, BAKED);
+  directory.create({ intermediates: true, idempotent: true });
+  bakedCount += 1;
+  const file = new File(directory, `${Date.now()}-${bakedCount}.png`);
+  await file.write(baked.png);
+  return {
+    cutoutUri: file.uri,
+    aspect: baked.width / Math.max(1, baked.height),
+    pixels: baked.pixels,
+  };
 }
 
 /** 그림을 PNG 로 다시 구워 target 에 쓴다. maxSide 를 주면 긴 변을 그만큼으로 줄인다 */
@@ -100,10 +88,11 @@ async function writeGarmentFiles(id: string, imageUri: string) {
  * 아이폰 옷 그림 어댑터.
  * - prepare 는 네이티브 모듈 garment-vision 이 사진을 바로 세워 긴 변 1024 PNG 로 다시 쓰고(위치 정보가 빠진다),
  *   Apple Vision 으로 배경을 지우고 얼굴을 찾는다. 결과는 앱 문서 폴더 `garment-drafts/<초안 ID>/` 에 둔다.
+ * - 손본 값(붓 자국, 자르기, 돌리기)은 garment-bake 가 Skia 로 굽는다. 웹 어댑터와 같은 순서다.
  * - 옷 폴더 `garments/<옷 ID>/` 에는 PNG 누끼와 카드 그림만 쓴다. 원본 사진은 옷 폴더에 두지 않는다.
  */
 export const garmentMedia: GarmentMedia = {
-  editable: false,
+  editable: true,
 
   async prepare(photoUri, draftId) {
     const folder = `${DRAFTS}/${draftId}`;
@@ -129,8 +118,8 @@ export const garmentMedia: GarmentMedia = {
     }
   },
 
-  render: bake,
-  renderPreview: bake,
+  render: (photo, edits) => bake(photo, edits, { trim: true }),
+  renderPreview: (photo, edits) => bake(photo, edits, { trim: false }),
 
   store(id, _photo, rendered) {
     return writeGarmentFiles(id, rendered.cutoutUri);
