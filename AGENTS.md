@@ -47,6 +47,7 @@
 | 「공유 링크 만들기」 만료일 칸, 시트 문구, 공유 전 안내 항목과 본 시각 표, 카드 상태와 날짜 글자 | `packages/share`: T9 에서 new:context 로 만들었다. 서버는 `apps/api/src/share`, 복사는 `apps/mobile/src/adapters/clipboard.ts` |
 | 공유 링크 서버와 받는 화면(웹 HTML, 사본 그림, 웹 신고 양식) | `apps/api/src/share`. 받는 화면은 `public-routes.ts`, `page.ts` |
 | 공유 링크 서버 주소, 사본의 「AI 생성」 | `apps/api/src/share`(ADR 0002). 그림 처리 `adapters/jpeg-ai-label.ts` |
+| 서버 사진 저장소(로컬 폴더, R2 비공개 버킷)와 고르는 환경 변수 | `apps/api/src/adapters/r2-result-store.ts`, `local-result-store.ts`, 고르기 `apps/api/src/composition/result-store.ts`. 시험 서버 Garage 는 `scripts/garage.mjs` |
 | 시계 포트와 한국 날짜 헬퍼, ID 포트(시험용 고정 시계와 순번 ID 포함) | `packages/clock`, `packages/ids` |
 | 기기 저장 판과 옮기기 단계 | 각 컨텍스트가 자기 표의 옮기기 단계를 낸다. 순서는 `apps/mobile/src/composition/migrations.ts` 한 곳(T2-1 에서 만든다) |
 | 앱 화면과 라우트, 기기 SDK 어댑터, composition | `apps/mobile`. 그 폴더 `AGENTS.md` 를 따른다 |

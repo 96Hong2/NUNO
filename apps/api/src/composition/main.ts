@@ -8,8 +8,8 @@ import { openPostgres } from "../adapters/postgres.ts";
 import { createRevenueCatSource } from "../adapters/revenuecat.ts";
 import { createApp } from "../app.ts";
 import { appleFromEnv } from "./apple.ts";
-import { openLocalResults } from "./local-results.ts";
 import { releaseConfigErrors, stopOnReleaseConfigErrors } from "./release-config.ts";
+import { openResultStoreOrExit } from "./result-store.ts";
 
 // API 서버 시작점. DATABASE_URL 은 nuno_api 접속 주소다(비밀번호 포함, 저장소에 두지 않는다).
 const env = process.env;
@@ -29,8 +29,8 @@ const webOrigins = (env.NUNO_WEB_ORIGINS ?? "")
   .map((origin) => origin.trim())
   .filter((origin) => origin.length > 0);
 
-// 결과 사진은 로컬 디스크에 두고 이 서버의 서명 주소로 내보낸다. R2 어댑터는 버킷과 키가 오면 더한다.
-const { store, secret } = openLocalResults(env, port);
+// 결과 사진 저장소. NUNO_STORAGE=r2 면 R2 비공개 버킷의 서명 주소를, 아니면 이 서버의 `/v1/files` 서명 주소를 준다.
+const { store, fileSecret } = openResultStoreOrExit(env, port, "API");
 
 const db = openPostgres(url);
 // 구매 목록: 개발 서버는 가짜 구매 기록, 운영은 RevenueCat. 둘 다 없으면 구매 대조가 503 이다.
@@ -52,7 +52,7 @@ const app = createApp(db, {
   apple,
   results: store,
   imageCheck: createFakeImageCheck(),
-  files: { secret, read: (key) => store.read(key) },
+  files: fileSecret ? { secret: fileSecret, read: (key) => store.read(key) } : null,
   purchases,
   webhook,
   alerts: createLogOperatorAlert(),
