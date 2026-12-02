@@ -6,7 +6,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 
 | 명령 | 하는 일 |
 | --- | --- |
-| `pnpm test:db` (루트) | 로컬 Postgres 를 띄워 test-a 에 역할 설정, 판 옮기기, 시험 장치 권한(dev-grants)을 적용하고 DB 시험, 덤프 복원 시험을 돈다. 끝으로 dev-grants 없이 판만 적용한 출시 DB 꼴에서 시험 장치가 권한 오류(42501)인지 본다 |
+| `pnpm test:db` (루트) | 로컬 Postgres 를 띄워 test-a 에 역할 설정, 판 옮기기, 시험 장치 권한(dev-grants)을 적용하고 DB 시험, 덤프 복원 시험을 돈다. 끝으로 dev-grants 없이 판만 적용한 출시 DB 꼴에서 시험 장치가 권한 오류(42501)인지 본다. R2 어댑터 시험용 Garage(`test-s3`)도 띄운다. worktree 둘에서 함께 돌리면 `COMPOSE_PROJECT_NAME`, DB 포트 셋, `NUNO_TEST_S3_PORT` 를 서로 다르게 준다 |
 | `pnpm db:local` (루트) | 로컬 개발 DB(127.0.0.1:54329, nuno)를 띄우고 역할, 판, 시험 장치 권한을 적용한다 |
 | `pnpm --filter api migrate` | `DATABASE_ADMIN_URL`(관리자) 로 판을 옮긴다. API 는 켜질 때 판을 옮기지 않는다. 개발 DB 와 시험 DB 는 이어서 `pnpm --filter api dev-grants` 를 돌린다 |
 | `pnpm --filter api dev-grants` | 개발 DB 와 시험 DB 에만 시험 장치 권한(`db/dev-grants.sql`)을 준다. 출시용 DB 에는 돌리지 않는다 |

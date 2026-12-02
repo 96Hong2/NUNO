@@ -34,6 +34,14 @@ const signature = (secret: string, key: string, exp: number) =>
   createHmac("sha256", secret).update(`${key}\n${exp}`).digest("base64url");
 
 /**
+ * 서명 주소에 1초 넘게 남는 기한을 줄 수 있는지. S3 쿼리 서명은 1초 이상이어야 하므로
+ * 보관 기한이 1초도 남지 않은 결과는 두 저장소 모두 주소를 주지 않고 기한이 지난 것으로 본다.
+ */
+export function hasSignableTime(now: Date, notAfter?: Date): boolean {
+  return signedUrlExpiry(now, notAfter) * 1000 - now.getTime() >= 1000;
+}
+
+/**
  * `/v1/files/<키>?exp=<초>&sig=<HMAC-SHA256>` 주소를 만든다.
  * 기한은 {@link signedUrlExpiry} 로 정한다.
  */

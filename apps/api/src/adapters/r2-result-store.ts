@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
 import { AwsClient } from "aws4fetch";
 import type { ResultStore } from "../generation/ports.ts";
-import { isResultKey, isSafeKey, signedUrlExpiry } from "../generation/signed-url.ts";
+import {
+  hasSignableTime,
+  isResultKey,
+  isSafeKey,
+  signedUrlExpiry,
+} from "../generation/signed-url.ts";
 
 export interface R2ResultStoreConfig {
   /** S3 API 주소. R2 는 `https://<계정 ID>.r2.cloudflarestorage.com`, 로컬 시험은 Garage 주소다. */
@@ -158,8 +163,8 @@ export function createR2ResultStore(config: R2ResultStoreConfig): R2ResultStore 
     async signedUrl(key, now, notAfter) {
       if (!isResultKey(key)) throw new Error(`결과 파일 키 꼴이 아니다: ${key}`);
       const exp = signedUrlExpiry(now, notAfter);
-      // 남은 시간이 1초가 안 되면 X-Amz-Expires 를 1 이상으로 줄 수 없다. 주소를 만들지 않는다.
-      if (exp * 1000 - now.getTime() < 1000) throw new Error("서명 주소 기한이 1초도 남지 않았다");
+      // 남은 시간이 1초가 안 되면 X-Amz-Expires 를 1 이상으로 줄 수 없다. 부르는 쪽이 hasSignableTime 으로 먼저 거른다.
+      if (!hasSignableTime(now, notAfter)) throw new Error("서명 주소 기한이 1초도 남지 않았다");
       const seconds = exp - Math.floor(now.getTime() / 1000);
       const signed = await client.sign(`${objectUrl(key)}?X-Amz-Expires=${seconds}`, {
         aws: { signQuery: true, datetime: amzDate(now) },

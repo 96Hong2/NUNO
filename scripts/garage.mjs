@@ -19,25 +19,31 @@ export const GARAGE_BUCKETS = {
 
 /**
  * `garage(args)` 는 그 컨테이너 안에서 `/garage <args>` 를 돌려 출력을 돌려주는 함수다.
- * 이미 노드를 배치했으면 아무것도 하지 않는다(개발용 Garage 는 볼륨에 남는다).
+ * 단계마다 이미 있는지 보고 없는 것만 만든다. 중간에 끊긴 개발용 Garage(볼륨에 남는다)도 다음에 마저 만든다.
  */
 export function setupGarage(garage) {
-  // 노드 배치 전에는 버킷 목록도 오류다. 배치 판이 0 이 아니면 이미 만든 것으로 본다.
-  if (!/layout version: 0\b/.test(garage(["layout", "show"]))) return;
-  const node = garage(["node", "id", "-q"]).trim().split("@")[0];
-  garage(["layout", "assign", "-z", "local", "-c", "1G", node]);
-  garage(["layout", "apply", "--version", "1"]);
+  // 노드 배치 전에는 키와 버킷 목록도 오류다. 배치 판이 0 일 때만 배치한다.
+  if (/layout version: 0\b/.test(garage(["layout", "show"]))) {
+    const node = garage(["node", "id", "-q"]).trim().split("@")[0];
+    garage(["layout", "assign", "-z", "local", "-c", "1G", node]);
+    garage(["layout", "apply", "--version", "1"]);
+  }
+  const keys = garage(["key", "list"]);
+  const buckets = garage(["bucket", "list"]);
   for (const target of Object.values(GARAGE_BUCKETS)) {
-    garage([
-      "key",
-      "import",
-      "--yes",
-      "-n",
-      target.keyName,
-      target.accessKeyId,
-      target.secretAccessKey,
-    ]);
-    garage(["bucket", "create", target.bucket]);
+    if (!keys.includes(target.accessKeyId)) {
+      garage([
+        "key",
+        "import",
+        "--yes",
+        "-n",
+        target.keyName,
+        target.accessKeyId,
+        target.secretAccessKey,
+      ]);
+    }
+    if (!buckets.includes(target.bucket)) garage(["bucket", "create", target.bucket]);
+    // 같은 권한을 다시 주어도 그대로다. 끊긴 뒤에도 권한이 빠지지 않게 늘 부른다.
     garage([
       "bucket",
       "allow",

@@ -7,6 +7,7 @@ import { keepResult } from "../lookbook/keep-result.ts";
 import type { ResultStore } from "./ports.ts";
 import { requestHash } from "./request-hash.ts";
 import { manifestTwin, twinReferenceRow } from "./twin-reference.ts";
+import { hasSignableTime } from "./signed-url.ts";
 import { manifestUploadIds } from "./upload-check.ts";
 import { QUEUE_WAIT_SECONDS } from "./worker.ts";
 import { isPastRetention } from "./result-retention.ts";
@@ -80,10 +81,12 @@ export function generationRoutes({ db, now, store }: GenerationDeps): Hono<AuthE
     // 신고나 계정 삭제 신청으로 숨긴 결과의 작업은 없는 작업과 같다.
     if (!row || row.hidden_at !== null) return null;
     const at = now();
-    // 저장하지 않은 결과는 보관 기한이 지나면 정리 전이라도 주소를 주지 않는다.
+    // 저장하지 않은 결과는 보관 기한이 지나면 정리 전이라도 주소를 주지 않는다. 1초도 안 남았으면 지난 것으로 본다.
     const viewable =
       row.storage_state === "kept" ||
-      (row.storage_state === "gen30" && !isPastRetention(row.delete_due_at, at));
+      (row.storage_state === "gen30" &&
+        !isPastRetention(row.delete_due_at, at) &&
+        hasSignableTime(at, row.delete_due_at ?? undefined));
     const showResult = row.status === "succeeded" && row.r2_key !== null && viewable;
     // gen30 주소는 보관 기한을 넘겨 살지 않는다. 정리가 파일을 지우기 전에도 기한 뒤에는 403 이다.
     const notAfter = row.storage_state === "gen30" ? (row.delete_due_at ?? undefined) : undefined;

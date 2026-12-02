@@ -8,6 +8,7 @@
 // 3. 출시 DB 꼴: test-a 의 새 DB nuno_release_check 에 역할과 판만 적용한다(dev-grants 없음).
 //    nuno_api 로 시험 계정 로그인 둘과 시험용 함수 셋을 부르고 시험용 표 둘을 읽으면 권한 오류(42501)인지 본다.
 // R2 어댑터 시험: 같은 프로젝트로 S3 호환 서버 Garage(test-s3)를 띄워 버킷 둘과 버킷별 키를 만들고 주소와 키를 넘긴다.
+// worktree 둘에서 함께 돌릴 때는 COMPOSE_PROJECT_NAME 과 DB 포트 셋에 더해 NUNO_TEST_S3_PORT(기본 39001)도 서로 다르게 준다.
 // 끝나면 시험 컨테이너를 지운다. 로컬 개발 DB(postgres 서비스)는 건드리지 않는다.
 // `pnpm db:local`(--local): 로컬 개발 DB nuno 에 역할, 판, 시험 장치 권한을 적용한다.
 // 두 경우 모두 하루 전체 예산 기본값을 넉넉히 넣는다. 판은 기본값을 넣지 않아 없으면 상한 0원이다.
