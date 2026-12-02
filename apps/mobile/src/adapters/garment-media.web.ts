@@ -60,7 +60,8 @@ function context(element: HTMLCanvasElement): CanvasRenderingContext2D {
 function toBlob(element: HTMLCanvasElement, type = "image/png", quality?: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     element.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error("이미지를 만들지 못했어요. 다시 시도해 주세요"))),
+      (blob) =>
+        blob ? resolve(blob) : reject(new Error("이미지를 만들지 못했어요. 다시 시도해 주세요")),
       type,
       quality,
     );
@@ -284,6 +285,8 @@ const resolved = new Map<string, string>();
 
 export const garmentMedia: GarmentMedia = {
   editable: true,
+  // 웹 원본은 메모리의 blob 주소라 새로고침하면 사라진다. 손보던 옷을 남기지 않는다.
+  keepsDrafts: false,
 
   async prepare(photoUri) {
     const blob = await blobOf(photoUri);
@@ -325,8 +328,14 @@ export const garmentMedia: GarmentMedia = {
     URL.revokeObjectURL(uri);
   },
 
-  discardOriginal() {
+  removeDraft() {
     // 웹 원본은 blob 주소라 release 가 해제한다. 따로 지울 파일이 없다.
+    return Promise.resolve();
+  },
+
+  listFolders() {
+    // 웹은 초안 폴더가 없고, 옷 폴더는 저장이 실패하면 그 자리에서 지운다(saveDraft). 앱을 켤 때 훑지 않는다.
+    return Promise.resolve({ garmentIds: [], draftIds: [] });
   },
 
   renderPreview: (photo, edits) => renderEdits(photo, edits, { trim: false }),

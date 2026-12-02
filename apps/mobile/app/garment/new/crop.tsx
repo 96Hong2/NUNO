@@ -1,8 +1,13 @@
 import { faceStillVisible, type BrushStroke, type Rect } from "@nuno/wardrobe";
 import { Redirect, Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { currentDraft, updateDraft } from "../../../src/composition/wardrobe";
+import {
+  clearDraft,
+  currentDraft,
+  markDraftStep,
+  updateDraft,
+} from "../../../src/composition/wardrobe";
 import { useAppToast } from "../../../src/ui/app-toast";
 import { EditSurface } from "../../../src/ui/edit-surface";
 import { FlowScreen, PrimaryButton } from "../../../src/ui/flow-screen";
@@ -30,9 +35,13 @@ export default function CropScreen() {
   const [touching, setTouching] = useState(false);
 
   const leaving = useRef(false);
+  // 이 화면은 첫 단계라 닫히면 넣던 옷을 그만둔 것이다. 초안 행과 초안 폴더도 지운다.
+  // 담기를 마쳐 단계 화면을 모두 닫을 때는 초안이 이미 비어 있어 아무 일도 하지 않는다.
+  useEffect(() => () => clearDraft(), []);
   useFocusEffect(
     useCallback(() => {
       leaving.current = false;
+      markDraftStep("crop");
     }, []),
   );
 

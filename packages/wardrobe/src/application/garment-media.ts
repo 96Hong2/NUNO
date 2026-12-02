@@ -1,20 +1,4 @@
-import type { BrushStroke, CutoutSource, Rect } from "../domain";
-
-/** 「배경을 지웠어요」 와 「옷만 보이도록 잘라 주세요」 에서 손본 값. 그림에 굽기 전까지 이 값만 들고 다닌다. */
-export interface GarmentEdits {
-  /** 원본 사진 대비 남길 네모 */
-  crop: Rect;
-  /** 시계 방향 90도 단위 */
-  rotation: 0 | 90 | 180 | 270;
-  /** 「지우기」, 「되살리기」, 「붓으로 가리기」 자국. 원본 사진 비율 좌표다. */
-  strokes: BrushStroke[];
-}
-
-export const NO_EDITS: GarmentEdits = {
-  crop: { x: 0, y: 0, width: 1, height: 1 },
-  rotation: 0,
-  strokes: [],
-};
+import type { CutoutSource, GarmentEdits, Rect } from "../domain";
 
 /** 고른 사진에서 누끼를 만든 결과. uri 는 화면이 바로 그릴 수 있는 주소다. */
 export interface PreparedPhoto {
@@ -55,8 +39,13 @@ export interface StoredGarmentFiles {
  * 경로는 앱 문서 폴더 기준 상대 경로(`garments/<옷 ID>/…`)다.
  */
 export interface GarmentMedia {
-  /** 「지우기」, 「되살리기」, 「자르기」, 「돌리기」 를 구울 수 있는지. 아이폰은 붓 굽기를 붙이기 전까지 false 다. */
+  /** 「지우기」, 「되살리기」, 「자르기」, 「돌리기」 를 구울 수 있는지 */
   editable: boolean;
+  /**
+   * 손보던 옷의 원본과 누끼를 앱이 꺼져도 남는 초안 폴더에 두는지. 아이폰은 true 다.
+   * 웹은 원본이 메모리에만 있어 false 이고, 그때는 초안 행도 쓰지 않는다.
+   */
+  keepsDrafts: boolean;
   /**
    * 고른 사진으로 누끼를 만든다. 아이폰은 원본을 바로 세워 메타데이터 없는 PNG 로 초안 폴더에 다시 쓰고,
    * 사진 고르기가 앱 캐시에 둔 사본을 지운다. photoUri 가 이미 그 초안의 원본이면 누끼만 다시 만든다.
@@ -73,10 +62,12 @@ export interface GarmentMedia {
   /** 다 쓴 미리보기 주소를 놓아준다. 웹은 blob 주소를 해제하고, 아이폰은 미리보기 파일을 지운다. */
   release(uri: string): void;
   /**
-   * 옷을 담았거나 추가를 그만둬 초안을 비울 때 고른 원본 사진 사본을 기기에서 지운다. 아이폰은 초안 폴더를 지운다.
+   * 초안 폴더를 지운다. 옷을 담았거나 추가를 그만둬 초안을 비울 때 쓴다. 웹은 지울 파일이 없다.
    * 저장이 실패해 다시 누를 때 원본이 남아 있도록 그림 저장과 따로 둔다.
    */
-  discardOriginal(photo: PreparedPhoto): void;
+  removeDraft(draftId: string): Promise<void>;
+  /** 앱 문서 폴더에 남은 옷 폴더와 초안 폴더의 ID. 앱을 켤 때 행이 없는 폴더를 지우는 데 쓴다 */
+  listFolders(): Promise<{ garmentIds: string[]; draftIds: string[] }>;
   /** 저장한 그림 경로를 화면이 그릴 주소로 바꾼다. */
   resolve(path: string): Promise<string>;
   /**

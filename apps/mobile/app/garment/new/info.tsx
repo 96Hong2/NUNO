@@ -10,10 +10,15 @@ import {
   SEASONS,
   colorLabel,
 } from "@nuno/wardrobe";
-import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { currentDraft, updateDraft, type DraftForm } from "../../../src/composition/wardrobe";
+import {
+  currentDraft,
+  markDraftStep,
+  updateDraft,
+  type DraftForm,
+} from "../../../src/composition/wardrobe";
 import { useAppToast } from "../../../src/ui/app-toast";
 import { FlowScreen, PrimaryButton } from "../../../src/ui/flow-screen";
 
@@ -66,6 +71,7 @@ export default function InfoScreen() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [triedNext, setTriedNext] = useState(false);
   const leaving = useRef(false);
+  useFocusEffect(useCallback(() => markDraftStep("info"), []));
 
   if (!draft?.rendered || !form) return <Redirect href="/fitting/closet" />;
 

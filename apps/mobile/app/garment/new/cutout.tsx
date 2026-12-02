@@ -2,17 +2,20 @@ import { faceStillVisible, type BrushStroke, type GarmentEdits } from "@nuno/war
 import {
   Redirect,
   Stack,
+  useFocusEffect,
   useIsFocused,
   useLocalSearchParams,
   usePreventRemove,
   useRouter,
 } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   clearDraft,
   currentDraft,
+  draftWasEdited,
   garmentEditable,
+  markDraftStep,
   renderDraft,
   releaseDraftImage,
   renderDraftPreview,
@@ -59,9 +62,13 @@ export default function CutoutScreen() {
   const [busy, setBusy] = useState(false);
   const [touching, setTouching] = useState(false);
   // 배경을 지우지 못한 사진(웹에서 바탕이 고르지 않은 사진 등)은 실패 화면부터 보인다.
-  const [failed, setFailed] = useState(draft?.photo.cutoutSource === "none");
+  // 손보던 옷을 다시 열었는데 이미 손본 값이 있으면 실패 화면을 건너뛰고 손보던 그림을 보인다.
+  const [failed, setFailed] = useState(
+    draft?.photo.cutoutSource === "none" && !draftWasEdited(draft),
+  );
   const toast = useAppToast();
   const focused = useIsFocused();
+  useFocusEffect(useCallback(() => markDraftStep("cutout"), []));
   const [discardOpen, setDiscardOpen] = useState(false);
   const [discarded, setDiscarded] = useState(false);
   const pendingLeave = useRef<(() => void) | null>(null);

@@ -7,6 +7,7 @@ export {
   forgetStoredOriginal,
   insertGarment,
   listCloset,
+  listGarmentIds,
   listClosetSampleGarments,
   listClosetSampleKeys,
   listGarmentsWithPerson,
@@ -22,8 +23,14 @@ export {
   type NewGarment,
 } from "./garment-store";
 export {
-  NO_EDITS,
-  type GarmentEdits,
+  createGarmentDraftTable,
+  deleteGarmentDraft,
+  listGarmentDraftIds,
+  listGarmentDrafts,
+  saveGarmentDraft,
+  type GarmentDraftRow,
+} from "./garment-draft-store";
+export {
   type GarmentMedia,
   type PreparedPhoto,
   type RenderedGarment,
