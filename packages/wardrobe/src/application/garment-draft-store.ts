@@ -77,6 +77,7 @@ export async function saveGarmentDraft(
     hadPerson: draft.photo.hadPerson,
     width: draft.photo.width,
     height: draft.photo.height,
+    originalChosen: draft.photo.originalChosen,
   };
   await db.run(
     `INSERT INTO garment_drafts (id, method, step, original_path, cutout_path, photo, edits, form, created_at, updated_at)

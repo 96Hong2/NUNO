@@ -30,13 +30,6 @@ export const NO_EDITS: GarmentEdits = {
   strokes: [],
 };
 
-/** 손본 값이 하나라도 있는지. 손보던 옷을 다시 열 때 실패 화면 대신 손보던 그림을 보일지 정한다 */
-export function hasGarmentEdits(edits: GarmentEdits): boolean {
-  const { crop } = edits;
-  const fullCrop = crop.x === 0 && crop.y === 0 && crop.width === 1 && crop.height === 1;
-  return !fullCrop || edits.rotation !== 0 || edits.strokes.length > 0;
-}
-
 /** 「어떤 옷인가요?」 와 「트윈에 맞춰 보세요」 입력 칸. 글자 칸은 적은 그대로 둔다. */
 export interface DraftForm {
   category: GarmentCategory;
@@ -72,6 +65,11 @@ export interface DraftPhoto {
   hadPerson: boolean;
   width: number;
   height: number;
+  /**
+   * 「배경을 지우지 못했어요」 에서 원본을 직접 손보기로 골랐는지.
+   * 다시 열면 이 값이 true 일 때만 실패 화면을 건너뛴다. 「다시 시도」 로 사진 값을 새로 만들면 false 다.
+   */
+  originalChosen: boolean;
 }
 
 /** 저장해 둔 값을 읽어 되살린 초안 내용 */
@@ -148,6 +146,7 @@ function readPhoto(value: unknown): DraftPhoto | null {
     hadPerson: value.hadPerson === true || face !== null,
     width,
     height,
+    originalChosen: value.originalChosen === true,
   };
 }
 

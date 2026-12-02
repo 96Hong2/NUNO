@@ -13,7 +13,6 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   clearDraft,
   currentDraft,
-  draftWasEdited,
   garmentEditable,
   markDraftStep,
   renderDraft,
@@ -62,9 +61,10 @@ export default function CutoutScreen() {
   const [busy, setBusy] = useState(false);
   const [touching, setTouching] = useState(false);
   // 배경을 지우지 못한 사진(웹에서 바탕이 고르지 않은 사진 등)은 실패 화면부터 보인다.
-  // 손보던 옷을 다시 열었는데 이미 손본 값이 있으면 실패 화면을 건너뛰고 손보던 그림을 보인다.
+  // 실패 화면에서 원본 손보기를 고른 옷을 다시 열면 실패 화면을 건너뛰고 손보던 그림을 보인다.
+  // 손본 값으로 정하지 않는다. 사람이 든 사진은 자르기 화면에서 늘 자르기 영역을 정해 넘어온다.
   const [failed, setFailed] = useState(
-    draft?.photo.cutoutSource === "none" && !draftWasEdited(draft),
+    draft?.photo.cutoutSource === "none" && !draft.originalChosen,
   );
   const toast = useAppToast();
   const focused = useIsFocused();
@@ -150,8 +150,15 @@ export default function CutoutScreen() {
     updateDraft({ edits: next, rendered: null });
   };
 
-  const pickTool = (key: Tool) => {
+  // 실패 화면에서 원본 손보기로 넘어간다. 이 선택은 초안에 남겨 다시 열 때도 실패 화면을 건너뛴다.
+  const chooseOriginal = () => {
+    if (!failed) return;
     setFailed(false);
+    updateDraft({ originalChosen: true });
+  };
+
+  const pickTool = (key: Tool) => {
+    chooseOriginal();
     setView("cutout");
     if (key === "rotate") {
       setTool(null);
@@ -180,7 +187,7 @@ export default function CutoutScreen() {
   };
 
   const trimByHand = () => {
-    setFailed(false);
+    chooseOriginal();
     setView("cutout");
     setTool("erase");
   };

@@ -37,6 +37,7 @@ const draft = {
     hadPerson: false,
     width: 768,
     height: 1024,
+    originalChosen: false,
   },
   edits: NO_EDITS,
   form: null,
@@ -67,6 +68,16 @@ describe("손보던 옷 표", () => {
     );
     expect((await listGarmentDrafts(db)).map((row) => row.id)).toEqual(["d-1"]);
     expect((await listGarmentDraftIds(db)).sort()).toEqual(["d-1", "d-2"]);
+  });
+
+  it("원본 손보기를 고른 값을 사진 값과 함께 남긴다", async () => {
+    await saveGarmentDraft(
+      db,
+      { ...draft, photo: { ...draft.photo, cutoutSource: "none", originalChosen: true } },
+      FIRST,
+    );
+    const [row] = await listGarmentDrafts(db);
+    expect(row?.photo).toMatchObject({ cutoutSource: "none", originalChosen: true });
   });
 
   it("지우면 행이 없다", async () => {

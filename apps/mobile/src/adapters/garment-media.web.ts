@@ -296,10 +296,10 @@ export const garmentMedia: GarmentMedia = {
     if (fixture) {
       return {
         originalUri,
-        cutoutUri: fixture.cutoutUri,
+        cutoutUri: fixture.cutoutUri ?? originalUri,
         originalPath: null,
         cutoutPath: null,
-        cutoutSource: "fixture",
+        cutoutSource: fixture.cutoutUri ? "fixture" : "none",
         face: fixture.face,
         hadPerson: fixture.face !== null,
         width: original.width,
@@ -326,6 +326,11 @@ export const garmentMedia: GarmentMedia = {
     if (!blobs.has(uri)) return;
     blobs.delete(uri);
     URL.revokeObjectURL(uri);
+  },
+
+  clearPreviews() {
+    // 웹 미리보기는 blob 주소라 새로고침하면 사라진다. 남는 파일이 없다.
+    return Promise.resolve();
   },
 
   removeDraft() {

@@ -7,7 +7,6 @@ import {
   deleteGarment,
   deleteGarmentDraft,
   forgetStoredOriginal,
-  hasGarmentEdits,
   insertGarment,
   listCloset,
   listGarmentDraftIds,
@@ -351,7 +350,7 @@ let originalsSwept: Promise<void> | undefined;
 /**
  * 앱을 켤 때 한 번 부른다. 원본 사진을 옷 폴더에 쓰던 앱이 남긴 원본 파일을 지우고(「사진 보관 안내」),
  * 옷 행이 없는 옷 폴더와 초안 행이 없는 초안 폴더, 폴더가 없거나 읽을 수 없는 초안 행을 지운다.
- * 담기 도중 앱이 꺼지면 그림 파일만 남거나 초안 폴더만 남는다.
+ * 담기 도중 앱이 꺼지면 그림 파일만 남거나 초안 폴더만 남는다. 손보던 중 구운 미리보기도 남는다.
  */
 export function removeLeftoverOriginals(): Promise<void> {
   originalsSwept ??= (async () => {
@@ -378,6 +377,8 @@ export function removeLeftoverOriginals(): Promise<void> {
       for (const id of folders.draftIds) {
         if (!readable.has(id) && id !== draft?.id) await garmentMedia.removeDraft(id);
       }
+      // 앞서 앱이 꺼지며 남긴 미리보기다. 지금 손보는 옷이 있으면 그 미리보기가 화면에 있어 두고 간다.
+      if (!draft) await garmentMedia.clearPreviews();
     });
   })().catch(() => {
     originalsSwept = undefined;
@@ -402,6 +403,8 @@ export interface GarmentDraft {
   rendered: RenderedGarment | null;
   /** 3 / 4, 4 / 4 에 적은 값. 앞 화면에 갔다 와도 남는다. */
   form: DraftForm | null;
+  /** 「배경을 지우지 못했어요」 에서 원본 손보기를 골랐는지. 다시 열면 실패 화면을 건너뛴다 */
+  originalChosen: boolean;
 }
 
 export type { DraftForm };
@@ -447,7 +450,7 @@ function writeDraft(): void {
         step: current.step,
         originalPath,
         cutoutPath,
-        photo: current.photo,
+        photo: { ...current.photo, originalChosen: current.originalChosen },
         edits: current.edits,
         form: current.form,
       },
@@ -477,6 +480,13 @@ function removeStoredDraft(id: string): Promise<void> {
   });
 }
 
+/** 앱이 꺼지기 전 손보던 옷의 미리보기를 지운다. 지금 손보는 옷이 있으면 그 화면이 쓰고 있어 두고 간다 */
+function clearLeftoverPreviews(): Promise<void> {
+  return runDraftWork(async () => {
+    if (!draft) await garmentMedia.clearPreviews();
+  });
+}
+
 export function currentDraft(): GarmentDraft | null {
   return draft;
 }
@@ -489,7 +499,7 @@ export function updateDraft(
   const old = draft.rendered?.cutoutUri;
   if ("rendered" in patch && old && old !== patch.rendered?.cutoutUri) garmentMedia.release(old);
   draft = { ...draft, ...patch };
-  if ("edits" in patch || "form" in patch) writeDraft();
+  if ("edits" in patch || "form" in patch || "originalChosen" in patch) writeDraft();
 }
 
 /** 단계 화면이 열릴 때 부른다. 앱이 꺼진 뒤 다시 열 단계다 */
@@ -542,6 +552,7 @@ export async function discardStoredDraft(id: string): Promise<void> {
     return;
   }
   await removeStoredDraft(id);
+  await clearLeftoverPreviews();
 }
 
 export type ResumeResult =
@@ -560,8 +571,9 @@ export async function resumeGarmentDraft(id: string): Promise<ResumeResult> {
   const row = (await listGarmentDrafts(db)).find((item) => item.id === id);
   if (!row) return { kind: "missing" };
   try {
+    const { originalChosen, ...stored } = row.photo;
     const photo: PreparedPhoto = {
-      ...row.photo,
+      ...stored,
       originalUri: await garmentMedia.resolve(row.originalPath),
       cutoutUri: await garmentMedia.resolve(row.cutoutPath),
       originalPath: row.originalPath,
@@ -580,6 +592,7 @@ export async function resumeGarmentDraft(id: string): Promise<ResumeResult> {
       edits: row.edits,
       rendered,
       form: row.form,
+      originalChosen,
     };
     draftStartedAt = systemClock.now();
     return { kind: "ready", trail: draftStepTrail(row.step, photo.hadPerson) };
@@ -588,9 +601,6 @@ export async function resumeGarmentDraft(id: string): Promise<ResumeResult> {
     return { kind: "missing" };
   }
 }
-
-/** 손보던 옷을 다시 열었을 때 실패 화면 대신 손보던 그림을 보일지. 손본 값이 있으면 그렇다 */
-export const draftWasEdited = (current: GarmentDraft): boolean => hasGarmentEdits(current.edits);
 
 export const garmentEditable = garmentMedia.editable;
 
@@ -629,6 +639,7 @@ export async function startGarmentDraft(method: GarmentMethod): Promise<StartRes
     edits: NO_EDITS,
     rendered: null,
     form: null,
+    originalChosen: false,
   };
   draftStartedAt = systemClock.now();
   writeDraft();
@@ -640,7 +651,7 @@ export async function retryDraftCutout(): Promise<boolean> {
   const current = draft;
   if (!current) return false;
   const photo = await garmentMedia.prepare(current.photo.originalUri, current.id);
-  draft = { ...current, photo, edits: NO_EDITS, rendered: null };
+  draft = { ...current, photo, edits: NO_EDITS, rendered: null, originalChosen: false };
   writeDraft();
   return photo.cutoutSource !== "none";
 }

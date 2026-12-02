@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_PLACEMENT } from "./placement";
-import { draftStepTrail, hasGarmentEdits, NO_EDITS, readDraftContent } from "./garment-draft";
+import { draftStepTrail, NO_EDITS, readDraftContent } from "./garment-draft";
 
 const photo = JSON.stringify({
   cutoutSource: "vision",
@@ -40,7 +40,14 @@ describe("손보던 옷 초안 읽기", () => {
     });
     expect(content).toEqual({
       step: "fit",
-      photo: { cutoutSource: "vision", face: null, hadPerson: false, width: 768, height: 1024 },
+      photo: {
+        cutoutSource: "vision",
+        face: null,
+        hadPerson: false,
+        width: 768,
+        height: 1024,
+        originalChosen: false,
+      },
       edits,
       form,
     });
@@ -171,18 +178,22 @@ describe("다시 열 때 쌓을 화면", () => {
   });
 });
 
-describe("손본 값이 있는지", () => {
-  it("자르기, 회전, 붓 자국 중 하나라도 있으면 손본 것이다", () => {
-    expect(hasGarmentEdits(NO_EDITS)).toBe(false);
-    expect(hasGarmentEdits({ ...NO_EDITS, rotation: 90 })).toBe(true);
-    expect(
-      hasGarmentEdits({ ...NO_EDITS, crop: { x: 0.08, y: 0.08, width: 0.84, height: 0.84 } }),
-    ).toBe(true);
-    expect(
-      hasGarmentEdits({
-        ...NO_EDITS,
-        strokes: [{ mode: "erase", radius: 0.03, points: [{ x: 0, y: 0 }] }],
-      }),
-    ).toBe(true);
+describe("배경을 지우지 못한 사진에서 원본 손보기를 골랐는지", () => {
+  it("저장한 값이 true 일 때만 고른 것으로 읽는다", () => {
+    const read = (originalChosen: unknown) =>
+      readDraftContent({
+        step: "cutout",
+        photo: JSON.stringify({
+          ...(JSON.parse(photo) as Record<string, unknown>),
+          cutoutSource: "none",
+          originalChosen,
+        }),
+        edits: "{}",
+        form: null,
+      })?.photo.originalChosen;
+    expect(read(true)).toBe(true);
+    expect(read(false)).toBe(false);
+    expect(read("true")).toBe(false);
+    expect(read(undefined)).toBe(false);
   });
 });

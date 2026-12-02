@@ -27,7 +27,6 @@ export {
 export { pickGarmentColor } from "./dominant-color";
 export {
   draftStepTrail,
-  hasGarmentEdits,
   NO_EDITS,
   readDraftContent,
   type DraftContent,

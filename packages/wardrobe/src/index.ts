@@ -25,7 +25,6 @@ export {
   followGarmentName,
   GARMENT_CATEGORIES,
   GARMENT_COLORS,
-  hasGarmentEdits,
   isClosetKey,
   linkHost,
   lookUseLabel,
