@@ -94,6 +94,8 @@ API 와 worker 가 결과 사진, 꾸민 트윈 정면 사진, 생성 입력 사
 
 ## DoD 판정
 
+머지 커밋: 계획 ac4d8d8(PR 95), 구현 0ac0345(PR 96).
+
 | 번호 | 판정 | 증거 |
 | --- | --- | --- |
 | D1 | 통과 | `r2-result-store.db.test.ts` 「R2 저장소 왕복」 두 시험. `pnpm test:db` 두 회차 통과(각 276건) |
@@ -102,7 +104,7 @@ API 와 worker 가 결과 사진, 꾸민 트윈 정면 사진, 생성 입력 사
 | D4 | 통과 | 같은 파일 「R2 버킷별 키」. 개발 키로 출시 버킷 읽기, 쓰기가 `r2_AccessDenied` |
 | D5 | 통과 | 명령 출력: API, worker, 시드가 빠진 R2 설정 이름을 남기고 끝남. 출시 설정과 로컬 폴더는 `releaseConfigErrors` 오류. `release-config.test.ts` 21건 |
 | D6 | 통과 | `evidence/T13/d6-1-result.jpg`, `d6-2-lookbook.jpg`, `d6-3-share-web.jpg`, `d6-3-share-app.jpg`, `d6-3-share-links-card.jpg`, `d6-4-twin-key.txt`, `d6-4-result-after-twin-edit.jpg`. 사진 요청은 Garage 서명 주소 200, 받는 화면은 API `/l/<토큰>/image.jpg` 200, 콘솔 오류 없음 |
-| D7 | 판정 대기 | 로컬 `pnpm verify:fast`, `pnpm test:db` 통과. CI `verify` 는 PR 에서 본다 |
+| D7 | 통과 | 로컬 `pnpm verify:fast`, `pnpm test:db` 통과. PR 96 의 CI 필수 검사 `verify`(test:db 와 e2e 포함) 통과 |
 | D8 | 환경 없음 | Cloudflare 계정과 R2 키 대기 |
 
 ## 리뷰 반영
