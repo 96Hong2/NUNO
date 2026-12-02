@@ -6,7 +6,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 
 | 명령 | 하는 일 |
 | --- | --- |
-| `pnpm test:db` (루트) | 로컬 Postgres 를 띄워 test-a 에 역할 설정, 판 옮기기, 시험 장치 권한(dev-grants)을 적용하고 DB 시험, 덤프 복원 시험을 돈다. 끝으로 dev-grants 없이 판만 적용한 출시 DB 꼴에서 시험 장치가 권한 오류(42501)인지 본다 |
+| `pnpm test:db` (루트) | 로컬 Postgres 를 띄워 test-a 에 역할 설정, 판 옮기기, 시험 장치 권한(dev-grants)을 적용하고 DB 시험, 덤프 복원 시험을 돈다. 끝으로 dev-grants 없이 판만 적용한 출시 DB 꼴에서 시험 장치가 권한 오류(42501)인지 본다. R2 어댑터 시험용 Garage(`test-s3`)도 띄운다. worktree 둘에서 함께 돌리면 `COMPOSE_PROJECT_NAME`, DB 포트 셋, `NUNO_TEST_S3_PORT` 를 서로 다르게 준다 |
 | `pnpm db:local` (루트) | 로컬 개발 DB(127.0.0.1:54329, nuno)를 띄우고 역할, 판, 시험 장치 권한을 적용한다 |
 | `pnpm --filter api migrate` | `DATABASE_ADMIN_URL`(관리자) 로 판을 옮긴다. API 는 켜질 때 판을 옮기지 않는다. 개발 DB 와 시험 DB 는 이어서 `pnpm --filter api dev-grants` 를 돌린다 |
 | `pnpm --filter api dev-grants` | 개발 DB 와 시험 DB 에만 시험 장치 권한(`db/dev-grants.sql`)을 준다. 출시용 DB 에는 돌리지 않는다 |
@@ -16,6 +16,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 | `pnpm --filter api seed-preset-twins` | 프리셋 트윈 여섯의 기본 사진(앱 `assets/twins/<프리셋>/base.jpg`)을 저장소 `preset/<프리셋>/1.jpg` 에 넣는다. 판 번호 1 작업의 입력이라 서버마다 한 번 돌린다 |
 | `pnpm --filter api worker` | 작업 worker 를 띄운다. API 와 같은 `DATABASE_URL`, 결과 폴더, 서명 키를 쓴다 |
 | `pnpm api:dev` (루트) | 로컬 DB `nuno_dev` 에 판을 옮기고 개발 전용 주소를 켠 API 와 worker 를 8787 에 띄운다. e2e 는 같은 스크립트가 `nuno_e2e` 로 띄운다 |
+| `pnpm api:dev --s3` (루트) | 위와 같고, 결과 사진을 개발용 Garage(`s3` 프로필, 39000) 버킷에 둔다. 버킷과 키는 `scripts/garage.mjs` |
 | `node scripts/e2e-api.mjs [--dev] --only=api` 또는 `--only=worker` | API 나 worker 하나만 띄운다. 터미널 둘에서 하나씩 띄우면 한쪽만 내렸다 띄울 수 있다. DB 를 지우지 않는다 |
 | `pnpm api:rds` (루트) | 개발 서버 DB(RDS Postgres 18, DB `nuno`)를 쓴다. 판 옮기기와 시험 장치 권한은 관리 계정 `nuno`, API 는 `nuno_api`. 접속 주소는 `NUNO_RDS_ENV`(기본 `~/.config/nuno/rds.env`)에서 읽는다. RDS 는 SSL 이 강제라 주소에 `sslmode` 를 붙인다 |
 
@@ -57,7 +58,9 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 - 저장하지 않은 결과(gen30)는 `delete_due_at` 이 지나면 조회가 주소를 주지 않고 저장이 404 다(정리 전에도).
   예약 작업 `expireResults` 가 파일을 먼저 지우고 `nuno_expire_result` 로 deleted 를 적는다. 저장한 결과는 고르지 않는다.
 - 여러 사용자를 도는 정리는 한 건마다 트랜잭션 하나로 부른다. 한 트랜잭션이 여러 사용자 행을 잠그지 않는다.
-- 결과 사진은 포트 `ResultStore` 다. 지금은 로컬 디스크와 `/v1/files` 서명 주소(기한 `RESULT_URL_TTL_SECONDS`)뿐이다.
+- 결과 사진은 포트 `ResultStore` 다. 구현은 로컬 폴더(`/v1/files` 서명 주소)와 R2 비공개 버킷(버킷 서명 주소) 둘이다.
+  고르는 곳은 `composition/result-store.ts` 의 `openResultStore` 하나다. 키 꼴과 기한(`RESULT_URL_TTL_SECONDS`)은 `signed-url.ts` 를 함께 쓴다.
+  R2 어댑터 시험은 `pnpm test:db` 가 띄우는 S3 호환 서버 Garage(`test-s3`)에 붙는다. 실제 R2 와 다른 점은 plan_T13 위험 절이다.
   gen30 결과의 주소 기한은 보관 기한(`delete_due_at`)을 넘지 않는다(`signedUrl` 의 `notAfter`).
 - 옷 사진은 판 0007 `uploads` 다. 앱은 `POST /v1/uploads` 로 발급받고 `PUT /v1/uploads/:id` 로 올린다.
   - PUT 은 그 사용자의 줄인지 본 뒤 본문을 받는다. 크기 `UPLOAD_MAX_BYTES`, 형식 PNG, JPEG 를 검사하고 `job-in/` 에 둔다.
@@ -155,7 +158,9 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 | `NUNO_RELEASE` | `1` 이면 출시 설정이다. `NUNO_DEV_ROUTES`, 출시용이 아닌 `NUNO_PUBLIC_API_URL`, 가짜 공급사가 있으면 시작하지 않는다 |
 | `NUNO_WEB_ORIGINS` | CORS 로 받을 웹 출처(쉼표 목록). 없으면 CORS 머리글을 내지 않는다 |
 | `APPLE_BUNDLE_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_TOKEN_ENC_KEY` | Apple 로그인과 토큰 철회. 하나라도 없으면 `/v1/auth/apple` 이 503 `apple_not_configured` 다. worker 도 같은 값을 읽어 계정 삭제 확정 때 철회하고, 없으면 Apple 자격이 있는 계정의 철회를 실패로 적는다 |
-| `NUNO_FILE_URL_SECRET` | 결과 사진 서명 주소 HMAC 키. 없으면 API 와 worker 가 시작하지 않는다 |
+| `NUNO_STORAGE` | 결과 사진 저장소. `r2` 면 R2 비공개 버킷, 없거나 `local` 이면 로컬 폴더. 출시 설정은 `r2` 여야 시작한다 |
+| `NUNO_R2_ENDPOINT`, `NUNO_R2_BUCKET`, `NUNO_R2_ACCESS_KEY_ID`, `NUNO_R2_SECRET_ACCESS_KEY` | R2 S3 API 주소, 버킷, 그 버킷만 쓰는 키. `NUNO_STORAGE=r2` 인데 하나라도 없으면 API, worker, 시드가 시작하지 않는다 |
+| `NUNO_FILE_URL_SECRET` | 로컬 폴더 저장의 서명 주소 HMAC 키. 로컬 폴더인데 없으면 API 와 worker 가 시작하지 않는다 |
 | `NUNO_RESULT_DIR` | 로컬 결과 사진 폴더. 없으면 `apps/api/.local-results` |
 | `NUNO_PUBLIC_API_URL` | 서명 주소와 공유 링크 주소(`/l/<토큰>`)의 앞부분. 없으면 `http://localhost:<PORT>` |
 | `NUNO_APP_INTRO_URL` | 웹 받는 화면 「NUNO 에서 나도 입어 보기」 와 「NUNO 둘러보기」 가 가는 주소. 없으면 앱 주소 방식 `nuno://` |

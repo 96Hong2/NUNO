@@ -49,6 +49,7 @@ export function releaseApiUrlErrors(value: string | undefined): string[] {
 /**
  * 출시 설정으로 띄울 때 막아야 할 설정을 찾는다. NUNO_RELEASE 가 1 이 아니면 판정하지 않고 빈 배열이다.
  * - API, worker 공통: NUNO_DEV_ROUTES 가 있으면 개발 전용 주소와 가짜 구매 기록이 켜진다.
+ *   결과 사진 저장소가 R2(NUNO_STORAGE=r2)여야 한다. 출시용 서버 디스크에는 사진을 두지 않는다.
  * - API: 공유 링크와 서명 주소의 앞부분(NUNO_PUBLIC_API_URL)이 출시용 주소여야 한다.
  *   트윈 사진 올리기에 실제 이미지 검사 어댑터가 있어야 한다.
  * - worker: 실제 생성 공급사와 실제 출력 검사 어댑터가 있어야 하고, 가짜 결과 그림을 쓰지 않는다.
@@ -59,6 +60,11 @@ export function releaseConfigErrors(env: Env, target: ReleaseTarget): string[] {
   if (present(env.NUNO_DEV_ROUTES)) {
     errors.push(
       "NUNO_DEV_ROUTES 가 있다. 출시 설정에서는 시험 계정 로그인, 시험 골드 지급, 가짜 공급사 선택, 가짜 구매 주소를 달지 않는다",
+    );
+  }
+  if ((env.NUNO_STORAGE ?? "").trim() !== "r2") {
+    errors.push(
+      "NUNO_STORAGE 가 r2 가 아니다. 출시 설정에서는 결과 사진을 로컬 폴더가 아닌 R2 비공개 버킷에 둔다",
     );
   }
   if (target.role === "api") {

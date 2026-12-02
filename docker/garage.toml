@@ -1,0 +1,12 @@
+# 로컬과 CI 의 S3 호환 시험 서버 Garage 설정. R2 대신 R2 어댑터(apps/api/src/adapters/r2-result-store.ts)를 시험한다.
+# rpc_secret 은 이 컨테이너 안에서만 쓰는 로컬 값이다. 노드 하나라 밖으로 RPC 를 열지 않는다.
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+replication_factor = 1
+rpc_bind_addr = "[::]:3901"
+rpc_secret = "6e756e6f2d6c6f63616c2d6761726167652d7270632d7365637265742d303031"
+
+[s3_api]
+s3_region = "auto"
+api_bind_addr = "[::]:3900"

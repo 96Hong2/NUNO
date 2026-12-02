@@ -7,7 +7,9 @@
 //    덤프에 권한이 함께 실려 dev-grants 를 따로 돌리지 않는다.
 // 3. 출시 DB 꼴: test-a 의 새 DB nuno_release_check 에 역할과 판만 적용한다(dev-grants 없음).
 //    nuno_api 로 시험 계정 로그인 둘과 시험용 함수 셋을 부르고 시험용 표 둘을 읽으면 권한 오류(42501)인지 본다.
-// 끝나면 두 컨테이너를 지운다. 로컬 개발 DB(postgres 서비스)는 건드리지 않는다.
+// R2 어댑터 시험: 같은 프로젝트로 S3 호환 서버 Garage(test-s3)를 띄워 버킷 둘과 버킷별 키를 만들고 주소와 키를 넘긴다.
+// worktree 둘에서 함께 돌릴 때는 COMPOSE_PROJECT_NAME 과 DB 포트 셋에 더해 NUNO_TEST_S3_PORT(기본 39001)도 서로 다르게 준다.
+// 끝나면 시험 컨테이너를 지운다. 로컬 개발 DB(postgres 서비스)는 건드리지 않는다.
 // `pnpm db:local`(--local): 로컬 개발 DB nuno 에 역할, 판, 시험 장치 권한을 적용한다.
 // 두 경우 모두 하루 전체 예산 기본값을 넉넉히 넣는다. 판은 기본값을 넣지 않아 없으면 상한 0원이다.
 // Docker 가 없으면 건너뛰지 않고 멈춘다. 비밀번호는 docker-compose.yml 과 여기의 로컬 전용 값이다.
@@ -15,6 +17,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { GARAGE_BUCKETS, setupGarage } from "./garage.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ADMIN = "postgres:nuno-local";
@@ -29,6 +32,7 @@ const PORTS = {
   postgres: Number(process.env.NUNO_DB_PORT ?? 54329),
   "test-a": Number(process.env.NUNO_TEST_DB_PORT ?? 54330),
   "test-b": Number(process.env.NUNO_TEST_RESTORE_PORT ?? 54331),
+  "test-s3": Number(process.env.NUNO_TEST_S3_PORT ?? 39001),
 };
 
 function run(command, args, options = {}) {
@@ -185,6 +189,14 @@ function dbTests(service) {
       TEST_DATABASE_API_URL: url(`nuno_api:${API_PASSWORD}`, service),
       // 시험이 행 수를 세고, 스위치와 공급사 줄을 넣었다 되돌릴 때 쓰는 관리자 주소.
       TEST_DATABASE_ADMIN_URL: url(ADMIN, service),
+      // R2 어댑터 시험이 붙는 Garage. 시험마다 새 사용자 ID 접두어를 써서 두 회차가 서로 흔들지 않는다.
+      TEST_S3_ENDPOINT: `http://127.0.0.1:${PORTS["test-s3"]}`,
+      TEST_S3_BUCKET: GARAGE_BUCKETS.dev.bucket,
+      TEST_S3_ACCESS_KEY_ID: GARAGE_BUCKETS.dev.accessKeyId,
+      TEST_S3_SECRET_ACCESS_KEY: GARAGE_BUCKETS.dev.secretAccessKey,
+      TEST_S3_OTHER_BUCKET: GARAGE_BUCKETS.release.bucket,
+      TEST_S3_OTHER_ACCESS_KEY_ID: GARAGE_BUCKETS.release.accessKeyId,
+      TEST_S3_OTHER_SECRET_ACCESS_KEY: GARAGE_BUCKETS.release.secretAccessKey,
     },
   });
 }
@@ -207,7 +219,8 @@ if (local) {
 let failed = false;
 try {
   docker(["down", "-v"]);
-  docker(["up", "-d", "--wait", "test-a", "test-b"]);
+  docker(["up", "-d", "--wait", "test-a", "test-b", "test-s3"]);
+  setupGarage((args) => docker(["exec", "-T", "test-s3", "/garage", ...args]));
   setupRoles("test-a");
   migrate("test-a");
   devGrants("test-a");

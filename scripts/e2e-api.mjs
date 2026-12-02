@@ -12,6 +12,9 @@
 // 띄우기 전에 결과 폴더에 프리셋 트윈 기본 사진 여섯(판 번호 1 작업의 입력)을 넣는다. 세 경우 모두 같다.
 //   --only=api, --only=worker  그 프로세스 하나만 띄운다. 다른 터미널에서 같은 선택지로 나머지 하나를 띄우면
 //     둘이 같은 DB, 결과 폴더, 서명 키를 쓰고, 한쪽을 내려도 다른 쪽은 남는다. 이때는 DB 를 지우지 않는다.
+//   --s3  결과 사진을 로컬 폴더 대신 S3 호환 서버 Garage(docker-compose.yml 의 s3, 프로필 s3)에 둔다.
+//     Garage 를 띄워 버킷과 키를 만들고(scripts/garage.mjs) NUNO_STORAGE=r2 와 R2 설정을 시드, API, worker 에 넘긴다.
+//     앱이 받는 사진 주소는 Garage 의 서명 주소(http://localhost:<NUNO_S3_PORT, 기본 39000>)다.
 // 로컬 DB 의 시험용 준비에는 하루 전체 예산 기본값도 든다. 판은 기본값을 넣지 않아 없으면 공급사를 부르지 않는다.
 // 운영 DB 의 스위치는 운영자 몫이라 이 스크립트가 닿지 않는다.
 // 비밀번호는 docker-compose.yml 과 scripts/test-db.mjs 의 로컬 전용 값이다.
@@ -20,6 +23,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { r2Env, setupGarage } from "./garage.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ADMIN = "postgres:nuno-local";
@@ -27,6 +31,8 @@ const API_PASSWORD = "nuno-api-local";
 const DB_PORT = Number(process.env.NUNO_DB_PORT ?? 54329);
 const dev = process.argv.includes("--dev");
 const remote = process.argv.includes("--remote");
+const s3 = process.argv.includes("--s3");
+const S3_PORT = Number(process.env.NUNO_S3_PORT ?? 39000);
 const onlyArg = process.argv.find((arg) => arg.startsWith("--only="));
 const only = onlyArg?.slice("--only=".length);
 if (only !== undefined && only !== "api" && only !== "worker") {
@@ -181,6 +187,16 @@ function startLocal() {
   });
 }
 
+/** --s3 이면 개발용 Garage 를 띄우고 R2 설정을 돌려준다. 아니면 빈 값이다. */
+function storageEnv() {
+  if (!s3) return {};
+  run("docker", ["compose", "--profile", "s3", "up", "-d", "--wait", "s3"]);
+  setupGarage((args) =>
+    run("docker", ["compose", "--profile", "s3", "exec", "-T", "s3", "/garage", ...args]),
+  );
+  return r2Env(`http://localhost:${S3_PORT}`);
+}
+
 function startServers({ label, databaseUrl, port, origins, resultDir }) {
   const serverEnv = {
     ...process.env,
@@ -193,6 +209,7 @@ function startServers({ label, databaseUrl, port, origins, resultDir }) {
     NUNO_RESULT_DIR: resultDir,
     NUNO_FILE_URL_SECRET: FILE_URL_SECRET,
     NUNO_FAKE_RESULT_IMAGE: FAKE_RESULT_IMAGE,
+    ...storageEnv(),
   };
 
   // 판 번호 1 작업은 이 사진이 없으면 공급사를 부르지 않고 input_invalid 로 끝난다. 같은 바이트를 다시 써도 된다.
@@ -231,5 +248,6 @@ function startServers({ label, databaseUrl, port, origins, resultDir }) {
       : only === "api"
         ? `API http://localhost:${port} 만`
         : "worker 만";
-  console.log(`${label}, ${started}, 웹 출처 ${origins}, 결과 폴더 ${resultDir}`);
+  const storage = s3 ? `결과 버킷 ${serverEnv.NUNO_R2_BUCKET}(Garage ${serverEnv.NUNO_R2_ENDPOINT})` : `결과 폴더 ${resultDir}`;
+  console.log(`${label}, ${started}, 웹 출처 ${origins}, ${storage}`);
 }

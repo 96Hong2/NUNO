@@ -1,0 +1,12 @@
+# D6 넷째 단계: 「트윈 꾸미기」 저장 뒤 「이대로 입히기」 (2026-12-03, 8878 서버, Garage nuno-dev)
+
+## 버킷의 꾸민 정면 사진 키와 서명 없이 연 결과
+u/37ed5195-94d2-41ca-91de-0d2d98325df6/twin/harin/470ba57cdad84ef874e8d5cdb783cae8ce8dbf895781311e6c1dba1c3aa16442.jpg
+서명 없이 GET http://localhost:39000/nuno-dev/<위 키> → 403
+
+## twin_reference_sets (사용자 판)
+harin|2|u/37ed5195-94d2-41ca-91de-0d2d98325df6/twin/harin/470ba57cdad84ef874e8d5cdb783cae8ce8dbf895781311e6c1dba1c3aa16442.jpg
+
+## 두 작업의 트윈 입력(앞: 꾸미기 전, 뒤: 꾸미기 뒤)
+{"preset": "harin", "version": 1}
+{"preset": "harin", "version": 2}
