@@ -38,6 +38,10 @@ export interface CatalogItem {
   spot?: BodySpot;
   favorite: boolean;
   sample: boolean;
+  /** 옷장 「내 옷」 칸의 옷. 「내 옷으로만 추천」 이 이 옷에서만 고른다 */
+  owned: boolean;
+  /** 옷장 「담은 옷」 칸의 옷. 옷 목록에는 보이지 않고 「전체 옷장 추천」 과 무대 그림에만 쓴다 */
+  wanted: boolean;
 }
 
 const SAMPLE_ITEMS: CatalogItem[] = (Object.keys(SAMPLE_GARMENTS) as SampleGarmentKey[]).map(
@@ -59,13 +63,18 @@ const SAMPLE_ITEMS: CatalogItem[] = (Object.keys(SAMPLE_GARMENTS) as SampleGarme
       spot: garment.stage,
       favorite: false,
       sample: true,
+      owned: false,
+      wanted: false,
     };
   },
 );
 
-/** 옷장 옷(넣은 차례) 뒤에 견본 옷을 둔다. */
-export function buildCatalog(garments: readonly GarmentDetail[]): CatalogItem[] {
-  const mine = garments.map((garment): CatalogItem => {
+/** 「내 옷」(넣은 차례), 「담은 옷」, 견본 옷 차례로 둔다. */
+export function buildCatalog(
+  garments: readonly GarmentDetail[],
+  wantedGarments: readonly GarmentDetail[] = [],
+): CatalogItem[] {
+  const closetItem = (garment: GarmentDetail, owned: boolean): CatalogItem => {
     const ref: GarmentRef = { kind: "garment", id: garment.id };
     return {
       ref,
@@ -79,9 +88,15 @@ export function buildCatalog(garments: readonly GarmentDetail[]): CatalogItem[] 
       placement: garment.placement ?? DEFAULT_PLACEMENT,
       favorite: garment.isFavorite,
       sample: false,
+      owned,
+      wanted: !owned,
     };
-  });
-  return [...mine, ...SAMPLE_ITEMS];
+  };
+  return [
+    ...garments.map((garment) => closetItem(garment, true)),
+    ...wantedGarments.map((garment) => closetItem(garment, false)),
+    ...SAMPLE_ITEMS,
+  ];
 }
 
 export function pieceOf(item: CatalogItem): OutfitPiece {

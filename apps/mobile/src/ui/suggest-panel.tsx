@@ -1,4 +1,4 @@
-import type { SuggestSource } from "@nuno/outfit";
+import type { SuggestScope } from "@nuno/outfit";
 import { categoryLabel } from "@nuno/wardrobe";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { CatalogItem } from "./coordi-catalog";
@@ -13,7 +13,8 @@ const LINE = "#E7E6E3";
 interface SuggestPanelProps {
   /** 칸을 열거나 「다시 추천」 을 누른 순간 고정한 목록. 입히고 벗겨도 바뀌지 않는다 */
   picks: readonly CatalogItem[];
-  source: SuggestSource;
+  /** 「코디 추천」 시트에서 고른 범위. 부제가 이것으로 갈린다 */
+  scope: SuggestScope;
   isWorn: (item: CatalogItem) => boolean;
   onWear: (item: CatalogItem) => void;
   onDetail: (item: CatalogItem) => void;
@@ -22,19 +23,19 @@ interface SuggestPanelProps {
 }
 
 /**
- * 무대 「내 옷으로 추천」 이 여는 「지금 코디에 어울리는 옷」. 내 옷에서 고르고, 내 옷이 없으면 기본 제공 옷에서 고른다.
+ * 「코디 추천」 시트에서 범위를 고르면 열리는 「지금 코디에 어울리는 옷」.
  * 「입혀 보기」 를 누르면 입고 「입는 중」 이 되며, 다시 누르면 벗는다. 내 옷 그림을 누르면 옷 상세를 연다.
  * 위아래 선이 화면 폭 끝까지 가도록 옷 목록 좌우 여백 밖으로 낸다.
  */
 export function SuggestPanel(props: SuggestPanelProps) {
-  const { picks, source } = props;
+  const { picks, scope } = props;
   return (
     <View role="region" aria-label="지금 코디에 어울리는 옷" style={styles.panel}>
       <View style={styles.head}>
         <View style={styles.flex}>
           <Text style={styles.title}>지금 코디에 어울리는 옷</Text>
           <Text style={styles.sub}>
-            {source === "closet" ? "내 옷장에서 골랐어요" : "기본 제공 옷에서 골랐어요"}
+            {scope === "mine" ? "내 옷에서 골랐어요" : "전체 옷장에서 골랐어요"}
           </Text>
         </View>
         <Pressable role="button" onPress={props.onRetry} style={styles.retry}>
@@ -45,7 +46,12 @@ export function SuggestPanel(props: SuggestPanelProps) {
           </View>
           <Text style={styles.retryLabel}>다시 추천</Text>
         </Pressable>
-        <Pressable role="button" aria-label="추천 닫기" onPress={props.onClose} style={styles.close}>
+        <Pressable
+          role="button"
+          aria-label="추천 닫기"
+          onPress={props.onClose}
+          style={styles.close}
+        >
           <CloseIcon color={SUB} />
         </Pressable>
       </View>
@@ -56,9 +62,7 @@ export function SuggestPanel(props: SuggestPanelProps) {
       >
         {picks.map((item) => {
           const worn = props.isWorn(item);
-          const photo = (
-            <Image source={item.thumb} resizeMode="contain" style={styles.fill} />
-          );
+          const photo = <Image source={item.thumb} resizeMode="contain" style={styles.fill} />;
           return (
             <View key={item.key} style={styles.pick}>
               {item.ref.kind === "garment" ? (

@@ -34,21 +34,23 @@ export function suggestGarments(
   return picks;
 }
 
-/** 추천 후보를 어디서 골랐는지. 칸 부제가 이것으로 갈린다 */
-export type SuggestSource = "closet" | "samples";
+/** 「코디 추천」 시트에서 고른 범위. 「내 옷으로만 추천」 은 mine, 「전체 옷장 추천」 은 all 이다 */
+export type SuggestScope = "mine" | "all";
+
+/** 추천 후보 하나. owned 는 옷장 「내 옷」 칸에 있는 옷일 때만 true 다(담은 옷과 기본 제공 옷은 false) */
+export interface PoolCandidate extends SuggestCandidate {
+  owned: boolean;
+}
 
 /**
- * 「내 옷으로 추천」 후보: 추천하는 종류(액세서리 제외)의 내 옷이 한 벌이라도 있으면 내 옷만,
- * 없으면 기본 제공 옷에서 고른다. 액세서리만 넣은 사람도 기본 제공 옷에서 고른다.
- * 후보에는 추천하는 종류만 남긴다. 둘 다 없으면 빈 목록이다. 출처는 내 옷에서 고를 때만 "closet" 이다.
+ * 범위에 맞는 추천 후보. mine 은 「내 옷」 만, all 은 내 옷, 담은 옷, 기본 제공 옷을 모두 쓴다.
+ * 어느 범위든 추천하는 종류(액세서리 제외)만 남긴다. 고를 옷이 없으면 빈 목록이다.
  */
-export function suggestionPool<T extends SuggestCandidate>(
-  closet: readonly T[],
-  samples: readonly T[],
-): { source: SuggestSource; pool: readonly T[] } {
-  const suggestable = (item: T) => ORDER.includes(item.category);
-  const mine = closet.filter(suggestable);
-  return mine.length > 0
-    ? { source: "closet", pool: mine }
-    : { source: "samples", pool: samples.filter(suggestable) };
+export function suggestionPool<T extends PoolCandidate>(
+  candidates: readonly T[],
+  scope: SuggestScope,
+): T[] {
+  return candidates.filter(
+    (item) => ORDER.includes(item.category) && (scope === "all" || item.owned),
+  );
 }

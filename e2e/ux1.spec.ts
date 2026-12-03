@@ -332,18 +332,27 @@ async function openCoordi(page: Page) {
 
 const panelOf = (page: Page) => page.getByRole("region", { name: "지금 코디에 어울리는 옷" });
 
+/** 무대 「코디 추천」 을 누르고 범위 시트에서 scope 항목을 고른다 */
+async function suggestFrom(page: Page, scope: "내 옷으로만 추천" | "전체 옷장 추천") {
+  await page.getByRole("button", { name: "코디 추천", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "어떤 옷으로 추천할까요?" })
+    .getByRole("button", { name: scope })
+    .click();
+}
+
 for (const size of [
   { width: 390, height: 844 },
   { width: 375, height: 667 },
 ]) {
-  test(`U15, U16: ${size.width}x${size.height} 에서 옷 목록을 내린 채 「내 옷으로 추천」 을 눌러도 추천 칸이 화면 안에 열린다`, async ({
+  test(`U15, U16: ${size.width}x${size.height} 에서 옷 목록을 내린 채 「코디 추천」 으로 추천해도 추천 칸이 화면 안에 열린다`, async ({
     page,
   }) => {
     await page.setViewportSize(size);
     await openCoordi(page);
     const list = page.getByRole("list", { name: "옷 목록" });
     await list.getByRole("button").last().scrollIntoViewIfNeeded();
-    await page.getByRole("button", { name: "내 옷으로 추천" }).click();
+    await suggestFrom(page, "전체 옷장 추천");
     const panel = panelOf(page);
     await expect(panel).toBeVisible();
     const area = await box(panel);
@@ -355,7 +364,7 @@ for (const size of [
     // U16: 안내 줄 없음, 간격, 단추 크기, 선의 가로 끝
     await expect(page.getByText("「입혀 보기」를 눌러야 트윈이 입어요")).toHaveCount(0);
     const title = await box(panel.getByText("지금 코디에 어울리는 옷", { exact: true }));
-    const sub = await box(panel.getByText("기본 제공 옷에서 골랐어요", { exact: true }));
+    const sub = await box(panel.getByText("전체 옷장에서 골랐어요", { exact: true }));
     expect(Math.round(sub.y - (title.y + title.height))).toBe(2);
     const retry = await box(panel.getByRole("button", { name: "다시 추천" }));
     const close = await box(panel.getByRole("button", { name: "추천 닫기" }));
@@ -370,16 +379,16 @@ for (const size of [
   });
 }
 
-test("U22, U23: 내 옷이 없으면 기본 제공 옷에서 추천하고, 「입혀 보기」 는 「입는 중」 으로 바뀌었다가 다시 누르면 벗긴다", async ({
+test("U22, U23: 내 옷이 없을 때 「전체 옷장 추천」 은 기본 제공 옷에서 추천하고, 「입혀 보기」 는 「입는 중」 으로 바뀌었다가 다시 누르면 벗긴다", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openCoordi(page);
   await page.getByRole("button", { name: "옷 비우기" }).click();
   await expect(toast(page)).toContainText("옷을 모두 비웠어요");
-  await page.getByRole("button", { name: "내 옷으로 추천" }).click();
+  await suggestFrom(page, "전체 옷장 추천");
   const panel = panelOf(page);
-  await expect(panel).toContainText("기본 제공 옷에서 골랐어요");
+  await expect(panel).toContainText("전체 옷장에서 골랐어요");
   const wears = panel.getByRole("button", { name: / 입혀 보기$/ });
   expect(await wears.count()).toBeGreaterThanOrEqual(1);
   const names = await labelsOf(wears);
@@ -454,7 +463,7 @@ async function addGarment(page: Page, file: string, name: string, category: stri
 test.describe("내 옷을 넣은 저장소", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("U29: 내 옷이 있으면 「내 옷장에서 골랐어요」 이고, 추천 칸 그 옷 그림을 누르면 옷 상세가 열리며, 거기서 삭제하면 추천 칸에서 빠진다", async ({
+  test("U29: 내 옷이 있으면 「내 옷으로만 추천」 이 「내 옷에서 골랐어요」 이고, 추천 칸 그 옷 그림을 누르면 옷 상세가 열리며, 거기서 삭제하면 추천 칸에서 빠진다", async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -464,9 +473,9 @@ test.describe("내 옷을 넣은 저장소", () => {
     await expect(page.getByRole("button", { name: `무대의 ${knit}` })).toBeVisible();
     await page.getByRole("button", { name: "옷 비우기" }).click();
     await expect(toast(page)).toContainText("옷을 모두 비웠어요");
-    await page.getByRole("button", { name: "내 옷으로 추천" }).click();
+    await suggestFrom(page, "내 옷으로만 추천");
     const panel = panelOf(page);
-    await expect(panel).toContainText("내 옷장에서 골랐어요");
+    await expect(panel).toContainText("내 옷에서 골랐어요");
     await page.screenshot({ path: `${EVIDENCE}/15-suggest-closet.png` });
     await panel.getByRole("button", { name: `${knit} 상세` }).click();
     await expect(page).toHaveURL(/\/garment\//);
@@ -478,7 +487,7 @@ test.describe("내 옷을 넣은 저장소", () => {
       .getByRole("dialog", { name: "이 옷을 삭제할까요?" })
       .getByRole("button", { name: "삭제", exact: true })
       .click();
-    await expect(page.getByRole("button", { name: "내 옷으로 추천" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "코디 추천", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: `${knit} 상세` })).toHaveCount(0);
     await expect(panelOf(page)).toHaveCount(0);
   });

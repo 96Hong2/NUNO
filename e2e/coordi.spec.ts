@@ -57,13 +57,39 @@ test("코디를 바꾸면 최근 줄 맨 앞에 「입는 중」 이 붙고 새�
   await expect(sheet.getByRole("button", { name: /코디 입히기$/ })).toHaveCount(1);
 });
 
-test("무대 「내 옷으로 추천」 은 범위 창 없이 내 옷이 없으면 기본 제공 옷에서 고르고, 스토어 범위는 없다", async ({
+test("「코디 추천」 의 「내 옷으로만 추천」 은 내 옷이 없으면 맨 앞 층 알림을 띄우고, 「전체 옷장 추천」 은 기본 제공 옷에서 고르며 스토어 범위는 없다", async ({
   page,
 }) => {
   await openCoordi(page);
-  await page.getByRole("button", { name: "내 옷으로 추천" }).click();
-  await expect(page.getByRole("dialog", { name: "추천 범위" })).toHaveCount(0);
-  const panel = page.getByRole("region", { name: "지금 코디에 어울리는 옷" });
-  await expect(panel).toContainText("기본 제공 옷에서 골랐어요");
+  await page.getByRole("button", { name: "코디 추천", exact: true }).click();
+  const scopes = page.getByRole("dialog", { name: "어떤 옷으로 추천할까요?" });
+  await expect(scopes.getByRole("button", { name: "내 옷으로만 추천" })).toContainText(
+    "옷장 「내 옷」 칸에서만 골라요",
+  );
+  await expect(scopes.getByRole("button", { name: "전체 옷장 추천" })).toContainText(
+    "내 옷, 담은 옷, 기본 제공 옷에서 골라요",
+  );
   await expect(page.getByText(/찜한 스토어 옷|스토어 전체/)).toHaveCount(0);
+
+  // 내 옷이 없으면 추천 칸을 열지 않고, 시트 위 맨 앞 층에 알림과 「옷 추가」 를 띄운다.
+  await scopes.getByRole("button", { name: "내 옷으로만 추천" }).click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("추천할 내 옷이 없어요");
+  await expect(scopes).toBeVisible();
+  const panel = page.getByRole("region", { name: "지금 코디에 어울리는 옷" });
+  await expect(panel).toHaveCount(0);
+  await page.screenshot({ path: "docs/plans/evidence/UX2/X11-no-mine-toast.png" });
+  // 알림의 「옷 추가」 를 누를 수 있어야 맨 앞 층이다.
+  await alert.getByRole("button", { name: "옷 추가" }).click();
+  await expect(page.getByRole("dialog", { name: "옷을 어떻게 추가할까요?" })).toBeVisible();
+  await expect(scopes).toHaveCount(0);
+  await page.getByRole("button", { name: "닫기" }).first().click();
+  await expect(page.getByRole("dialog", { name: "옷을 어떻게 추가할까요?" })).toHaveCount(0);
+
+  // 「전체 옷장 추천」 은 기본 제공 옷에서 고르고, 「기본 제공 옷에서 골랐어요」 글은 없다.
+  await page.getByRole("button", { name: "코디 추천", exact: true }).click();
+  await scopes.getByRole("button", { name: "전체 옷장 추천" }).click();
+  await expect(panel).toContainText("전체 옷장에서 골랐어요");
+  await expect(page.getByText("기본 제공 옷에서 골랐어요")).toHaveCount(0);
+  expect(await panel.getByRole("button", { name: / 입혀 보기$/ }).count()).toBeGreaterThan(0);
 });

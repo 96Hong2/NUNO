@@ -41,7 +41,8 @@ export type {
   SampleGarmentKey,
   SampleStage,
   SuggestCandidate,
-  SuggestSource,
+  PoolCandidate,
+  SuggestScope,
 } from "./domain";
 export {
   createOutfitTables,

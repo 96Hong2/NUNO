@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-// 코디 무대 단추, 「내 옷으로 추천」, 옷 종류 칩 체크, 옷 칸을 올린 상태.
+// 코디 무대 단추, 「코디 추천」, 옷 종류 칩 체크, 옷 칸을 올린 상태, 큰 무대와 기본 무대.
 // 기대값은 와이어프레임 v27 의 피팅룸 코디 화면과 시안 v2 명세 2(피팅룸 코디 무대)에서 가져온다. 크기는 기준 틀 390×844 에서 잰다.
+// 무대 기본 높이는 v27 의 308 이고, 처음 연 무대와 무대를 누른 뒤의 무대는 그보다 15% 크다(plan_UX2 X9, X10).
 test.use({ viewport: { width: 390, height: 844 } });
 
 const box = async (locator: Locator) => {
@@ -11,6 +12,10 @@ const box = async (locator: Locator) => {
 };
 
 const garmentList = (page: Page) => page.getByRole("list", { name: "옷 목록" });
+const BASE_STAGE = 308;
+const BIG_STAGE = Math.round(BASE_STAGE * 1.15);
+const stageHeight = async (page: Page) =>
+  Math.round((await box(page.getByTestId("coordi-stage"))).height);
 
 async function openCoordi(page: Page) {
   await page.goto("/");
@@ -18,16 +23,17 @@ async function openCoordi(page: Page) {
   await expect(page.getByRole("button", { name: "옷 목록 크게 올리기" })).toBeVisible();
 }
 
-test("무대에 「옷 비우기」 와 「내 옷으로 추천」 이 있고 확대 단추가 없으며, ↶ ↷ 는 「전체, 즐겨찾기」 줄 오른쪽에 있다", async ({
+test("무대에 「옷 비우기」 와 「코디 추천」 이 있고 확대 단추가 없으며, ↶ ↷ 는 「전체, 즐겨찾기」 줄 오른쪽에 있다", async ({
   page,
 }) => {
   await openCoordi(page);
   const stage = await box(page.getByTestId("coordi-stage"));
-  expect(Math.round(stage.height)).toBe(308);
+  expect(Math.round(stage.height)).toBe(BIG_STAGE);
 
   const undress = page.getByRole("button", { name: "옷 비우기" });
   await expect(undress).toHaveText("옷 비우기");
-  await expect(page.getByRole("button", { name: "내 옷으로 추천" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "코디 추천", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "내 옷으로 추천" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "트윈 확대" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "트윈 축소" })).toHaveCount(0);
   await expect(page.getByText("＋", { exact: true })).toHaveCount(0);
@@ -62,17 +68,23 @@ test("무대에 「옷 비우기」 와 「내 옷으로 추천」 이 있고 �
   expect(Math.abs(toast.y + toast.height - (stage.y + stage.height - 84))).toBeLessThanOrEqual(2);
 });
 
-test("「내 옷으로 추천」 을 누르면 범위 창 없이 「지금 코디에 어울리는 옷」 이 열리고 코디 묶음이 접힌다", async ({
+test("「코디 추천」 을 누르면 범위 시트가 뜨고, 「전체 옷장 추천」 을 고르면 「지금 코디에 어울리는 옷」 이 열리고 코디 묶음이 접힌다", async ({
   page,
 }) => {
   await openCoordi(page);
   await expect(page.getByRole("list", { name: /^(최근 입혀 본 코디|추천 코디)$/ })).toHaveCount(1);
 
-  await page.getByRole("button", { name: "내 옷으로 추천" }).click();
-  await expect(page.getByRole("dialog", { name: "추천 범위" })).toHaveCount(0);
+  await page.getByRole("button", { name: "코디 추천", exact: true }).click();
+  const scopes = page.getByRole("dialog", { name: "어떤 옷으로 추천할까요?" });
+  await expect(scopes.getByRole("button", { name: "내 옷으로만 추천" })).toBeVisible();
+  await expect(scopes.getByRole("button", { name: "전체 옷장 추천" })).toBeVisible();
+  await page.screenshot({ path: "docs/plans/evidence/UX2/X11-suggest-scope-sheet.png" });
+  await scopes.getByRole("button", { name: "전체 옷장 추천" }).click();
+  await expect(scopes).toHaveCount(0);
   const panel = page.getByRole("region", { name: "지금 코디에 어울리는 옷" });
   await expect(panel).toBeVisible();
-  await expect(panel).toContainText("기본 제공 옷에서 골랐어요");
+  await expect(panel).toContainText("전체 옷장에서 골랐어요");
+  await expect(panel.getByText("기본 제공 옷에서 골랐어요")).toHaveCount(0);
   await expect(page.getByRole("list", { name: "최근 입혀 본 코디", exact: true })).toHaveCount(0);
   await expect(page.getByRole("list", { name: "추천 코디", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "최근 입혀 본 코디", exact: true })).toHaveCount(0);
@@ -133,6 +145,59 @@ test("하의를 입히면 칩이 「하의 ✓」 이고 입은 옷이 둘째 �
   await expect(page.getByRole("list", { name: /^(최근 입혀 본 코디|추천 코디)$/ })).toHaveCount(0);
 
   await back.click();
-  await expect(page.getByRole("button", { name: "내 옷으로 추천" })).toBeVisible();
-  expect(Math.round((await box(page.getByTestId("coordi-stage"))).height)).toBe(308);
+  await expect(page.getByRole("button", { name: "코디 추천", exact: true })).toBeVisible();
+  // 「트윈 크게 보기」 는 무대를 누른 것이라 큰 무대로 돌아온다.
+  await expect.poll(() => stageHeight(page)).toBe(BIG_STAGE);
+});
+
+test("처음 연 무대는 15% 크고, 옷 목록을 누르거나 내리면 기본 높이로 줄며, 무대 어디를 눌러도 다시 커진다", async ({
+  page,
+}) => {
+  await openCoordi(page);
+  await expect.poll(() => stageHeight(page)).toBe(BIG_STAGE);
+  const stage = await box(page.getByTestId("coordi-stage"));
+  // 아래로 늘어나므로 윗변은 그대로이고 옷 칸 시트가 그만큼 아래에서 시작한다.
+  const allBig = await box(page.getByRole("button", { name: "전체", exact: true }));
+  await page.screenshot({ path: "docs/plans/evidence/UX2/X9-big-stage.png" });
+
+  // 무대 단추를 눌러도 큰 무대 그대로다.
+  await page.getByRole("button", { name: "옷 비우기" }).click();
+  await expect(page.getByRole("alert")).toContainText("옷을 모두 비웠어요");
+  expect(await stageHeight(page)).toBe(BIG_STAGE);
+
+  // 옷 목록의 종류 칩을 누르면 기본 높이로 준다. 윗변은 그대로이고 옷 칸이 그만큼 위로 온다.
+  await page.getByRole("button", { name: "하의", exact: true }).click();
+  await expect.poll(() => stageHeight(page)).toBe(BASE_STAGE);
+  expect(Math.round((await box(page.getByTestId("coordi-stage"))).y)).toBe(Math.round(stage.y));
+  const allBase = await box(page.getByRole("button", { name: "전체", exact: true }));
+  expect(Math.round(allBig.y - allBase.y)).toBe(BIG_STAGE - BASE_STAGE);
+  await page.screenshot({ path: "docs/plans/evidence/UX2/X10-base-stage.png" });
+
+  // 기본 무대에서 옷 목록의 아우터를 입힌다.
+  await page.getByRole("button", { name: "아우터", exact: true }).click();
+  await garmentList(page).getByRole("button").nth(1).click();
+  const pieces = page.getByTestId("stage-piece");
+  await expect(pieces).toHaveCount(1);
+  expect(await stageHeight(page)).toBe(BASE_STAGE);
+
+  // 무대 빈 자리(트윈 얼굴 단추 아래 왼쪽 여백)를 누르면 다시 커진다.
+  await page.mouse.click(stage.x + 30, stage.y + 160);
+  await expect.poll(() => stageHeight(page)).toBe(BIG_STAGE);
+  await expect(pieces).toHaveCount(1);
+
+  // 옷 목록을 휠로 내리면 기본 높이로 준다.
+  const listBox = await box(garmentList(page));
+  await page.mouse.move(listBox.x + listBox.width / 2, listBox.y + 20);
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => stageHeight(page)).toBe(BASE_STAGE);
+
+  // 무대의 옷을 누르면 무대가 커지고 그 옷도 벗겨진다.
+  await pieces.first().click();
+  await expect(pieces).toHaveCount(0);
+  await expect.poll(() => stageHeight(page)).toBe(BIG_STAGE);
+  await expect(page.getByRole("alert")).toContainText("아우터를 벗었어요");
+
+  // 손잡이로 옷 목록을 끝까지 올리는 동작은 그대로다.
+  await page.getByRole("button", { name: "옷 목록 크게 올리기" }).click();
+  await expect.poll(() => stageHeight(page)).toBe(80);
 });

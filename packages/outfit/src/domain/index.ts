@@ -25,7 +25,8 @@ export {
   suggestGarments,
   suggestionPool,
   type SuggestCandidate,
-  type SuggestSource,
+  type PoolCandidate,
+  type SuggestScope,
 } from "./suggest";
 export {
   defaultOutfit,
