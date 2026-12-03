@@ -51,8 +51,7 @@ function collectErrors(page: Page): string[] {
   return errors;
 }
 
-const shareButton = (page: Page) =>
-  page.getByRole("button", { name: "공유 링크 만들기", exact: true });
+const shareButton = (page: Page) => page.getByRole("button", { name: "공유하기", exact: true });
 const noticeHeading = (page: Page) =>
   page.getByRole("heading", { name: /링크를 만들기 전에\s*꼭 알아 두세요/ });
 const makeHeading = (page: Page) =>
@@ -178,7 +177,7 @@ test("D4: 「7일」 로 「링크 만들기」 를 누르면 「링크를 만�
   expect(errors).toEqual([]);
 });
 
-test("완성 룩 결과 화면: 저장 전에는 「공유 링크 만들기」 를 누를 수 없고 「내 룩북에 저장하면 링크를 만들 수 있어요」 가 보이며, 저장하면 눌러 안내 화면이 열린다", async ({
+test("완성 룩 결과 화면: 저장 전에는 「공유하기」 를 누를 수 없고 저장 안내 글이 없으며, 저장하면 눌러 안내 화면이 열린다", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -189,13 +188,12 @@ test("완성 룩 결과 화면: 저장 전에는 「공유 링크 만들기」 �
   await expect(page.getByRole("img", { name: "완성 룩 사진" }).first()).toBeVisible();
 
   await expect(shareButton(page)).toBeDisabled();
-  await expect(page.getByText("내 룩북에 저장하면 링크를 만들 수 있어요")).toBeVisible();
+  await expect(page.getByText("저장하면 링크를 만들 수 있어요", { exact: false })).toHaveCount(0);
   await shot(page, "d-result-share-before-save");
 
-  await page.getByRole("button", { name: "내 룩북에 저장" }).click();
+  await page.getByRole("button", { name: "룩북에 저장", exact: true }).click();
   await expect(page.getByRole("button", { name: "룩북에 저장했어요" })).toBeVisible();
   await expect(shareButton(page)).toBeEnabled();
-  await expect(page.getByText("내 룩북에 저장하면 링크를 만들 수 있어요")).toHaveCount(0);
   await shareButton(page).click();
   await expect(noticeHeading(page)).toBeVisible();
   expect(errors).toEqual([]);

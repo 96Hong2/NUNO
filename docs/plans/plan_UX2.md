@@ -72,7 +72,12 @@
 
 ## DoD 판정
 
-(구현 뒤 채운다)
+| DoD | 판정 | 근거 |
+| --- | --- | --- |
+| X1 | 통과 | `grep -rn "AI 생성\|안전 확인 완료" apps/mobile` 0건. `make-look-v27.spec.ts` 가 완성 룩과 룩북 크게 보기의 「AI로 만든 이미지」 를, `ux1.spec.ts` 가 홈 카드와 기기 룩에 표시가 없음을 본다. `evidence/UX2/x1-x2-result-screen.png` |
+| X2 | 통과 | `make-look-v27.spec.ts` 가 「신고」 없음과 입은 옷 목록 아래 왼쪽 「결과가 이상해요」 를 잰다 |
+| X3 | 통과 | `result-feedback.spec.ts` 「불쾌하거나 부적절해요」 시험: 신고 표 1건(other), 의견 표 0건, 숨김 없음. `evidence/UX2/x3-*.png` |
+| X4 | 통과 | 막대 안내 글 없음, 「룩북에 저장」, 「공유하기」 를 `make-look-v27.spec.ts`, `share-links.spec.ts` 가 본다 |
 
 ## 리뷰 반영
 

@@ -182,7 +182,7 @@ export function LeaveResultSheet({
         onPress={onSave}
         style={[styles.primary, styles.inkFill, busy && styles.busy]}
       >
-        <Text style={styles.primaryLabel}>내 룩북에 저장</Text>
+        <Text style={styles.primaryLabel}>룩북에 저장</Text>
       </Pressable>
       <Pressable
         role="button"

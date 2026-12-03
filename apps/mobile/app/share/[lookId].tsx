@@ -18,7 +18,6 @@ import {
   type ShareLook,
 } from "../../src/composition/share";
 import { useAppToast } from "../../src/ui/app-toast";
-import { AiBadge } from "../../src/ui/book-look-image";
 import { STAGE_PINK } from "../../src/ui/coordi-stage";
 import { ShareConfirmSheet } from "../../src/ui/share-confirm-sheet";
 
@@ -115,7 +114,6 @@ export default function ShareMakeScreen() {
                   style={styles.fill}
                 />
               ) : null}
-              <AiBadge />
             </View>
             <View style={styles.cardText}>
               <Text style={styles.lookTitle} numberOfLines={1}>

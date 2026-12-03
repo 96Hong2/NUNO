@@ -1,4 +1,5 @@
 import {
+  AI_IMAGE_NOTE,
   closetLabel,
   isFinishedStatus,
   lookFailureCopy,
@@ -7,7 +8,7 @@ import {
   RESULT_FEEDBACK_FAILED,
   RESULT_FEEDBACK_SENT,
   type ManifestGarment,
-  type ResultFeedbackReason,
+  type ResultFeedbackChoice,
 } from "@nuno/generation";
 import {
   sameOutfit,
@@ -17,7 +18,6 @@ import {
   type OutfitPiece,
   type SampleGarmentKey,
 } from "@nuno/outfit";
-import { EMPTY_REPORT_DRAFT, reportOutcomeMessage, type ReportDraft } from "@nuno/safety";
 import { isPresetTwinKey, type PresetTwinKey } from "@nuno/twin";
 import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -33,7 +33,6 @@ import {
   type JobView,
 } from "../../src/composition/generation";
 import { changeOutfit, loadCoordi } from "../../src/composition/outfit";
-import { sendResultReport } from "../../src/composition/safety";
 import { loadCurrentTwin, switchTwin } from "../../src/composition/twin";
 import { loadClosetImages } from "../../src/composition/wardrobe";
 import { useAppToast } from "../../src/ui/app-toast";
@@ -41,7 +40,6 @@ import { buildCatalog, type CatalogItem } from "../../src/ui/coordi-catalog";
 import { CoordiStage, STAGE_PINK } from "../../src/ui/coordi-stage";
 import { LeaveResultSheet } from "../../src/ui/generate-sheets";
 import { CloseIcon } from "../../src/ui/line-icon";
-import { ReportSheet } from "../../src/ui/report-sheet";
 import { ResultFeedbackSheet } from "../../src/ui/result-feedback-sheet";
 import { ShareLinkButton } from "../../src/ui/share-link-button";
 
@@ -53,7 +51,7 @@ const PHOTO = "#EFEDEA";
 const PAPER = "#FCFBFA";
 /** 작업 상태를 묻는 간격 */
 const POLL_MS = 2000;
-/** 결과 화면 알림은 사진 아래쪽에 겹쳐 띄워 안전 줄과 입은 옷 목록을 가리지 않는다(390×844 기준) */
+/** 결과 화면 알림은 사진 아래쪽에 겹쳐 띄워 입은 옷 목록을 가리지 않는다(390×844 기준) */
 const TOAST_OVER_PHOTO = 336;
 
 /** 입력 목록의 옷 키(`g:<ID>`, `s:<견본 키>`)로 무대 옷을 다시 만든다 */
@@ -81,15 +79,12 @@ export default function GenerateJobScreen() {
   const [twinKey, setTwinKey] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<ReadonlyMap<string, CatalogItem>>(new Map());
   const [saveState, setSaveState] = useState<SaveState>("idle");
-  /** 저장한 룩 ID. 「공유 링크 만들기」 는 저장한 뒤에만 누를 수 있다 */
+  /** 저장한 룩 ID. 「공유하기」 는 저장한 뒤에만 누를 수 있다 */
   const [savedLookId, setSavedLookId] = useState<string | null>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [reportOpen, setReportOpen] = useState(false);
-  const [reportDraft, setReportDraft] = useState<ReportDraft>(EMPTY_REPORT_DRAFT);
-  const [reporting, setReporting] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [feedbackReason, setFeedbackReason] = useState<ResultFeedbackReason | null>(null);
+  const [feedbackReason, setFeedbackReason] = useState<ResultFeedbackChoice | null>(null);
   const [feedbackSending, setFeedbackSending] = useState(false);
   const pendingLeave = useRef<(() => void) | null>(null);
   const saved = saveState === "saved";
@@ -202,27 +197,6 @@ export default function GenerateJobScreen() {
     setBusy(false);
     setLeaveOpen(false);
     pendingLeave.current?.();
-  };
-
-  const openReport = () => {
-    setReportDraft(EMPTY_REPORT_DRAFT);
-    setReportOpen(true);
-  };
-
-  // 「신고 보내기」: 보냈거나 이미 신고했으면 시트를 닫고 알린다. 보내지 못하면 시트를 둔 채 알린다.
-  // 찾지 못한 화면으로 바뀌면 저장하지 않은 결과로 보지 않아 뒤로 가기를 막지 않는다.
-  const sendReport = async () => {
-    if (reporting || !job?.resultId) return;
-    setReporting(true);
-    const outcome = await sendResultReport(job.resultId, reportDraft);
-    setReporting(false);
-    if (outcome !== "failed") setReportOpen(false);
-    toast.show(reportOutcomeMessage(outcome), undefined, { bottom: TOAST_OVER_PHOTO });
-    // 바로 숨기는 사유면 서버가 결과를 숨겨 작업이 없는 것이 된다. 다시 물어 찾지 못한 화면으로 바꾼다.
-    if (outcome === "sent") {
-      const loaded = await loadJob(jobId);
-      if (loaded.kind === "missing") setMissing(true);
-    }
   };
 
   const openFeedback = () => {
@@ -361,31 +335,8 @@ export default function GenerateJobScreen() {
               style={styles.fill}
             />
           ) : null}
-          <View style={styles.badge}>
-            <Text style={styles.badgeLabel}>✦ AI 생성</Text>
-          </View>
-          {job.resultId ? (
-            <Pressable
-              role="button"
-              aria-label="신고"
-              hitSlop={10}
-              onPress={openReport}
-              style={styles.reportButton}
-            >
-              <Text style={styles.badgeLabel}>신고</Text>
-            </Pressable>
-          ) : null}
         </View>
-        <View style={styles.safetyRow}>
-          <View style={styles.safetyPill}>
-            <Text style={styles.safetyLabel}>안전 확인 완료</Text>
-          </View>
-        </View>
-        {job.resultId ? (
-          <Pressable role="button" onPress={openFeedback} style={styles.feedbackButton}>
-            <Text style={styles.feedbackLabel}>{RESULT_FEEDBACK_BUTTON}</Text>
-          </Pressable>
-        ) : null}
+        <Text style={styles.aiNote}>{AI_IMAGE_NOTE}</Text>
         {items.length > 0 ? (
           <View aria-label="입은 옷" style={styles.worn}>
             <Text role="heading" aria-level={2} style={styles.wornTitle}>
@@ -409,9 +360,13 @@ export default function GenerateJobScreen() {
             })}
           </View>
         ) : null}
+        {job.resultId ? (
+          <Pressable role="button" onPress={openFeedback} style={styles.feedbackButton}>
+            <Text style={styles.feedbackLabel}>{RESULT_FEEDBACK_BUTTON}</Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
       <View style={styles.bar}>
-        <Text style={styles.barNote}>저장한 룩은 나만 볼 수 있어요</Text>
         <Pressable
           role="button"
           aria-label={saved ? "룩북에 저장했어요" : undefined}
@@ -423,7 +378,7 @@ export default function GenerateJobScreen() {
             <Text style={styles.savedLabel}>✓ 룩북에 저장했어요</Text>
           ) : (
             <Text style={styles.inkLabel}>
-              {saveState === "failed" ? "다시 저장" : "내 룩북에 저장"}
+              {saveState === "failed" ? "다시 저장" : "룩북에 저장"}
             </Text>
           )}
         </Pressable>
@@ -435,14 +390,6 @@ export default function GenerateJobScreen() {
         onSave={() => void save(true)}
         onLeave={() => void leave()}
         onClose={() => setLeaveOpen(false)}
-      />
-      <ReportSheet
-        visible={reportOpen}
-        draft={reportDraft}
-        busy={reporting}
-        onChange={setReportDraft}
-        onSend={() => void sendReport()}
-        onClose={() => setReportOpen(false)}
       />
       <ResultFeedbackSheet
         visible={feedbackOpen}
@@ -574,41 +521,12 @@ const styles = StyleSheet.create({
   refundLabel: { fontSize: 15, fontWeight: "500", color: INK },
   refundValue: { fontSize: 16, fontWeight: "700", color: INK },
   // 목록 끝에 아래 고정 영역 높이만큼 빈 자리를 둔다
-  resultBody: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 220 },
+  resultBody: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 170 },
   photo: { aspectRatio: 3 / 4, overflow: "hidden", borderRadius: 12, backgroundColor: STAGE_PINK },
   fill: { width: "100%", height: "100%" },
-  badge: {
-    position: "absolute",
-    top: 12,
-    left: 12,
-    height: 24,
-    justifyContent: "center",
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    backgroundColor: "rgba(21,19,20,0.8)",
-  },
-  badgeLabel: { color: "#fff", fontSize: 11, fontWeight: "600" },
-  // 사진 오른쪽 위, 「AI 생성」 배지와 같은 높이와 바탕
-  reportButton: {
-    position: "absolute",
-    top: 12,
-    right: 12,
-    height: 24,
-    justifyContent: "center",
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    backgroundColor: "rgba(21,19,20,0.8)",
-  },
-  safetyRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12 },
-  safetyPill: {
-    height: 24,
-    justifyContent: "center",
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    backgroundColor: SURFACE,
-  },
-  safetyLabel: { fontSize: 12, fontWeight: "600", color: INK },
-  // 안전 줄 아래 밑줄 글자 버튼. 누르는 높이 44
+  // 사진 바로 아래 회색 작은 글자 한 줄
+  aiNote: { marginTop: 6, fontSize: 11, color: SUB },
+  // 입은 옷 목록 다음 맨 아래 왼쪽 밑줄 글자 버튼. 누르는 높이 44
   feedbackButton: { alignSelf: "flex-start", height: 44, justifyContent: "center" },
   feedbackLabel: {
     fontSize: 13,
@@ -616,7 +534,7 @@ const styles = StyleSheet.create({
     color: SUB,
     textDecorationLine: "underline",
   },
-  worn: { marginTop: 8 },
+  worn: { marginTop: 12 },
   wornTitle: { fontSize: 16, fontWeight: "600", color: INK, marginBottom: 4 },
   wornRow: { flexDirection: "row", alignItems: "center", gap: 12, height: 64 },
   wornDivider: { borderTopWidth: 1, borderTopColor: LINE },
@@ -644,5 +562,4 @@ const styles = StyleSheet.create({
     borderTopColor: LINE,
     backgroundColor: "#fff",
   },
-  barNote: { fontSize: 12, color: SUB, textAlign: "center" },
 });

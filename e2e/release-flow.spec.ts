@@ -129,7 +129,9 @@ test("D18 웹 몫: 빈 기기에서 생년월일, 트윈 고르기, 옷 추가, 
   const make = page.getByRole("dialog", { name: "완성 룩 만들기" });
   await expect(make).toBeVisible();
   await make.getByRole("button", { name: "무료로 만들기" }).click();
-  await expect(page.getByText("✦ AI 생성")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("AI로 만든 이미지", { exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(page.getByRole("img", { name: "완성 룩 사진" }).first()).toBeVisible();
   await shot(page, "result");
   const subject = await page.evaluate(() => localStorage.getItem("nuno.dev-subject") ?? "");
@@ -141,13 +143,13 @@ test("D18 웹 몫: 빈 기기에서 생년월일, 트윈 고르기, 옷 추가, 
   ).toBe("succeeded trial");
 
   // 7. 룩북 저장
-  await page.getByRole("button", { name: "내 룩북에 저장" }).click();
+  await page.getByRole("button", { name: "룩북에 저장", exact: true }).click();
   await expect(page.getByRole("button", { name: "룩북에 저장했어요" })).toBeVisible();
   await shot(page, "saved");
   expect(sql(`SELECT count(*) FROM looks WHERE user_id = '${userId}'`)).not.toBe("0");
 
   // 8. 「공유 링크 만들기」: 처음이라 안내를 먼저 보고, 7일 링크를 만들어 복사한다
-  await page.getByRole("button", { name: "공유 링크 만들기", exact: true }).click();
+  await page.getByRole("button", { name: "공유하기", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: /링크를 만들기 전에\s*꼭 알아 두세요/ }),
   ).toBeVisible();

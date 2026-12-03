@@ -62,12 +62,9 @@ describe("공유 링크 만들기 규칙", () => {
     });
   });
 
-  it("스위치가 꺼졌으면 저장 여부와 관계없이 스위치 글을 보이고, 저장 전이면 저장 안내를 보인다", () => {
+  it("스위치가 꺼졌으면 저장 여부와 관계없이 스위치 글을 보이고, 저장 전이면 글 없이 누를 수 없다", () => {
     expect(shareButtonState(true, true)).toEqual({ enabled: true, note: null });
-    expect(shareButtonState(false, true)).toEqual({
-      enabled: false,
-      note: "내 룩북에 저장하면 링크를 만들 수 있어요",
-    });
+    expect(shareButtonState(false, true)).toEqual({ enabled: false, note: null });
     expect(shareButtonState(false, false).note).toBe("지금은 공유 링크를 만들 수 없어요");
     expect(shareButtonState(true, false).enabled).toBe(false);
   });

@@ -146,7 +146,7 @@ test("D2, D3: 「1일」 로 만든 링크는 연타해도 1개이고 「내 공
 
   await page.goto(`/lookbook/all?look=${lookId}`);
   await expect(page.getByTestId("lookbook-book")).toBeVisible();
-  await page.getByRole("button", { name: "공유 링크 만들기", exact: true }).click();
+  await page.getByRole("button", { name: "공유하기", exact: true }).click();
   await page.getByRole("button", { name: "알겠어요" }).click();
   const expiry = page.getByRole("radiogroup", { name: "링크 만료일" });
   await expiry.getByRole("radio", { name: "1일" }).click();
@@ -288,7 +288,7 @@ test("D9: 로그인한 Expo 웹에서 남의 공유 링크 경로를 열면 앱 
   await expect(worn.getByText(COAT.name)).toBeVisible();
   await expect(worn.getByText("아우터")).toBeVisible();
   // RN 웹 그림은 role img 틀 안에 같은 이름의 <img> 를 둔다. 받은 바이트는 <img> 로 본다.
-  const photo = page.getByAltText("AI 생성 완성 룩 사진");
+  const photo = page.getByAltText("완성 룩 사진");
   await expect(photo).toBeVisible();
   await expect
     .poll(() => photo.evaluate((img) => (img as unknown as { naturalWidth: number }).naturalWidth))

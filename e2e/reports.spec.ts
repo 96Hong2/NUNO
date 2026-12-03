@@ -43,14 +43,13 @@ const toast = (page: Page) => page.getByRole("alert");
 const stageButton = (page: Page) => page.getByRole("button", { name: "이대로 입히기" });
 // 웹에서는 사진 틀과 그 안 img 가 같은 이름이라 첫째 것만 본다.
 const resultPhoto = (page: Page) => page.getByRole("img", { name: "완성 룩 사진" }).first();
-const reportSheet = (page: Page) => page.getByRole("dialog", { name: "신고하기" });
 
 async function openCoordi(page: Page) {
   await page.getByRole("tab", { name: "피팅룸" }).click();
   await page.getByRole("tablist", { name: "피팅룸 칸" }).getByRole("tab", { name: "코디" }).click();
 }
 
-test("D5: 완성 룩 결과의 「신고」 로 「신고하기」 시트를 열어 보내면 「신고를 보냈어요. 사람이 확인해요」, 다시 보내면 「이미 신고한 게시물이에요」 가 뜨고 reports 행은 1개다", async ({
+test("내 완성 룩이 「아동 안전이 걱정돼요」 신고로 숨겨지면 결과 화면을 다시 열 때 사진과 「룩북에 저장」 이 없고 「이 완성 룩을 찾지 못했어요」 가 보인다", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -58,66 +57,28 @@ test("D5: 완성 룩 결과의 「신고」 로 「신고하기」 시트를 열
   const jobId = await makeResult(page, token, COAT);
   await page.goto(`/generate/${jobId}`);
   await expect(resultPhoto(page)).toBeVisible();
-
-  await page.getByRole("button", { name: "신고", exact: true }).click();
-  const sheet = reportSheet(page);
-  await expect(sheet).toBeVisible();
-  await expect(
-    sheet.getByText(
-      "신고는 24시간 안에 사람이 확인해요. 신고한 사람이 누구인지는 상대에게 알리지 않아요",
-    ),
-  ).toBeVisible();
-  await expect(sheet.getByText("가장 먼저 확인해요")).toBeVisible();
-  const reasons = sheet.getByRole("radio");
-  await expect(reasons).toHaveCount(8);
-  await expect(sheet.getByRole("radio", { name: "아동 안전이 걱정돼요" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  await expect(
-    sheet.getByRole("radio", { name: "내 사진이나 상품 사진이 허락 없이 쓰였어요" }),
-  ).toBeVisible();
-  await expect(sheet.getByRole("textbox", { name: "본 곳의 주소" })).toHaveCount(0);
-
-  await sheet.getByRole("radio", { name: "앱 밖에서 봤어요" }).click();
-  await sheet.getByRole("textbox", { name: "본 곳의 주소" }).fill("https://example.com/seen");
-  await sheet.getByRole("button", { name: "신고 보내기" }).click();
-  await expect(toast(page)).toHaveText("신고를 보냈어요. 사람이 확인해요");
-  await expect(sheet).toHaveCount(0);
-
-  await page.getByRole("button", { name: "신고", exact: true }).click();
-  await reportSheet(page).getByRole("radio", { name: "기타" }).click();
-  await reportSheet(page).getByRole("button", { name: "신고 보내기" }).click();
-  await expect(toast(page)).toHaveText("이미 신고한 게시물이에요");
+  // 결과 화면에는 「신고」 버튼이 없다. 신고 주소를 앱과 같은 꼴로 바로 부른다.
+  await expect(page.getByRole("button", { name: "신고", exact: true })).toHaveCount(0);
 
   const view = await page.request.get(`${API_URL}/v1/generation-jobs/${jobId}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   const { resultId } = (await view.json()) as { resultId: string };
-  expect(
-    sql(
-      `SELECT count(*) || ' ' || min(reason) || ' ' || min(seen_url) FROM reports WHERE target_result_id = '${resultId}'`,
-    ),
-  ).toBe("1 seen_outside https://example.com/seen");
-  // 「앱 밖에서 봤어요」 는 바로 숨기는 사유가 아니라 결과는 그대로 보인다.
-  await expect(resultPhoto(page)).toBeVisible();
-});
+  const reported = await page.request.post(`${API_URL}/v1/reports`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: {
+      targetKind: "generation_result",
+      targetId: resultId,
+      reason: "child_safety",
+      seenUrl: null,
+    },
+  });
+  expect(reported.ok()).toBe(true);
 
-test("내 완성 룩을 「아동 안전이 걱정돼요」 로 신고하면 결과가 숨겨져 사진과 「내 룩북에 저장」 이 사라지고 「이 완성 룩을 찾지 못했어요」 가 보인다", async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  const token = await signInWithGold(page, 4);
-  const jobId = await makeResult(page, token, COAT);
-  await page.goto(`/generate/${jobId}`);
-  await expect(resultPhoto(page)).toBeVisible();
-
-  await page.getByRole("button", { name: "신고", exact: true }).click();
-  await reportSheet(page).getByRole("button", { name: "신고 보내기" }).click();
-  await expect(toast(page)).toHaveText("신고를 보냈어요. 사람이 확인해요");
+  await page.reload();
   await expect(page.getByText("이 완성 룩을 찾지 못했어요")).toBeVisible();
   await expect(page.getByRole("img", { name: "완성 룩 사진" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "내 룩북에 저장" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "룩북에 저장", exact: true })).toHaveCount(0);
 
   // 저장하지 않은 결과로 보지 않아 「저장하지 않고 나갈까요?」 없이 무대로 돌아간다.
   await page.getByRole("button", { name: "코디로 돌아가기" }).click();

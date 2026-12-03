@@ -2,7 +2,7 @@ import {
   RESULT_FEEDBACK_REASONS,
   RESULT_FEEDBACK_SEND,
   RESULT_FEEDBACK_TITLE,
-  type ResultFeedbackReason,
+  type ResultFeedbackChoice,
 } from "@nuno/generation";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { OverlaySheet } from "./overlay-sheet";
@@ -13,7 +13,7 @@ const LINE = "#E7E6E3";
 const RADIO_OFF = "#CFCCD3";
 
 /**
- * 「어떤 점이 이상한가요?」 시트: 사유 셋 가운데 하나를 고르고 「보내기」 를 누른다.
+ * 「어떤 점이 이상한가요?」 시트: 사유 넷 가운데 하나를 고르고 「보내기」 를 누른다.
  * 사유를 고르기 전에는 「보내기」 가 눌리지 않는다.
  */
 export function ResultFeedbackSheet({
@@ -25,9 +25,9 @@ export function ResultFeedbackSheet({
   onClose,
 }: {
   visible: boolean;
-  reason: ResultFeedbackReason | null;
+  reason: ResultFeedbackChoice | null;
   busy: boolean;
-  onChange: (reason: ResultFeedbackReason) => void;
+  onChange: (reason: ResultFeedbackChoice) => void;
   onSend: () => void;
   onClose: () => void;
 }) {

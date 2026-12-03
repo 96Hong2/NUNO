@@ -33,8 +33,10 @@ async function stripStage(page: Page) {
 }
 
 async function saveResultAndBack(page: Page) {
-  await expect(page.getByText("✦ AI 생성")).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("button", { name: "내 룩북에 저장" }).click();
+  await expect(page.getByText("AI로 만든 이미지", { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.getByRole("button", { name: "룩북에 저장", exact: true }).click();
   await expect(page.getByRole("button", { name: "룩북에 저장했어요" })).toBeVisible();
   await page.getByRole("button", { name: "뒤로" }).click();
   await expect(stageButton(page)).toBeVisible();

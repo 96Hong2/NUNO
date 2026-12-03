@@ -87,8 +87,10 @@ const makeSheet = (page: Page) => page.getByRole("dialog", { name: "완성 룩 �
 /** 무료 장으로 한 장 만들고 결과를 저장한 뒤 무대로 돌아온다. */
 async function makeFreeAndSave(page: Page) {
   await makeSheet(page).getByRole("button", { name: "무료로 만들기" }).click();
-  await expect(page.getByText("✦ AI 생성")).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("button", { name: "내 룩북에 저장" }).click();
+  await expect(page.getByText("AI로 만든 이미지", { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.getByRole("button", { name: "룩북에 저장", exact: true }).click();
   await expect(page.getByRole("button", { name: "룩북에 저장했어요" })).toBeVisible();
   await page.getByRole("button", { name: "뒤로" }).click();
   await expect(stageButton(page)).toBeVisible();
@@ -156,7 +158,9 @@ test("D3~D8: 동의 화면을 먼저 거쳐 무료 장으로 만들고, 만드�
   await expect(page.getByText("완성 룩을 만들고 있어요")).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText(/화면을 닫아도 계속 만들어요/)).toBeVisible();
 
-  await expect(page.getByText("✦ AI 생성")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("AI로 만든 이미지", { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(page.getByRole("img", { name: "완성 룩 사진" }).first()).toBeVisible();
 
   const leave = page.getByRole("dialog", { name: "저장하지 않고 나갈까요?" });
@@ -175,9 +179,9 @@ test("D3~D8: 동의 화면을 먼저 거쳐 무료 장으로 만들고, 만드�
   await page.goBack();
   await expect(leave).toBeVisible();
   await backdrop.click();
-  await expect(page.getByText("✦ AI 생성")).toBeVisible();
+  await expect(page.getByText("AI로 만든 이미지", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "내 룩북에 저장" }).click();
+  await page.getByRole("button", { name: "룩북에 저장", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("모든 룩에 저장했어요");
   await expect(page.getByRole("button", { name: "룩북에 저장했어요" })).toBeVisible();
   await page.getByRole("button", { name: "뒤로" }).click();

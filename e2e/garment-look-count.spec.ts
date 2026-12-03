@@ -55,10 +55,10 @@ test.describe("빈 저장소", () => {
     await expect(
       page.getByRole("img", { name: "트윈이 고른 옷을 입은 사진" }).first(),
     ).toBeVisible();
-    await page.getByRole("button", { name: "내 룩북에 저장" }).click();
+    await page.getByRole("button", { name: "룩북에 저장", exact: true }).click();
     await page
       .getByRole("dialog", { name: "룩북 저장" })
-      .getByRole("button", { name: "내 룩북에 저장" })
+      .getByRole("button", { name: "룩북에 저장", exact: true })
       .click();
     const tour = page.getByRole("dialog", { name: "처음 둘러보기" });
     await tour.getByRole("button", { name: "건너뛰기" }).click();
@@ -145,8 +145,10 @@ test("완성 룩을 만들면 무대 단추가 「완성된 룩 보기」 이고
   await page.screenshot({ path: `${EVIDENCE}/15_무대단추_완성된룩보기.png` });
 
   await chip.click();
-  await expect(page.getByText("✦ AI 생성")).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("button", { name: "내 룩북에 저장" }).click();
+  await expect(page.getByText("AI로 만든 이미지", { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.getByRole("button", { name: "룩북에 저장", exact: true }).click();
   await expect(page.getByRole("button", { name: "룩북에 저장했어요" })).toBeVisible();
   await page.getByRole("button", { name: "뒤로" }).click();
 

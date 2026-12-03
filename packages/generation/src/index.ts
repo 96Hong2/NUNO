@@ -1,5 +1,6 @@
 // @nuno/generation 공개 면. 밖에서 쓰는 이름을 하나씩 적어 내보낸다(export * 금지).
 export {
+  AI_IMAGE_NOTE,
   buildManifest,
   closetLabel,
   consentNeeded,
@@ -30,6 +31,7 @@ export {
   RESULT_FEEDBACK_SEND,
   RESULT_FEEDBACK_SENT,
   RESULT_FEEDBACK_TITLE,
+  resultFeedbackRoute,
   RESULT_GONE_NOTICE,
   SIGNUP_TRIAL_COUNT,
   stageButtonNote,
@@ -67,6 +69,7 @@ export type {
   NotificationKind,
   NotificationTarget,
   PaymentKind,
+  ResultFeedbackChoice,
   ResultFeedbackReason,
   SubmitNext,
   ChargeCheck,

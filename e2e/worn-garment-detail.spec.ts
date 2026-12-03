@@ -28,10 +28,10 @@ async function onboardWithFirstLook(page: Page) {
   await page.getByRole("radio", { name: "코튼 미니" }).click();
   await page.getByRole("button", { name: "이대로 입히기" }).click();
   await expect(page.getByRole("img", { name: "트윈이 고른 옷을 입은 사진" }).first()).toBeVisible();
-  await page.getByRole("button", { name: "내 룩북에 저장" }).click();
+  await page.getByRole("button", { name: "룩북에 저장", exact: true }).click();
   await page
     .getByRole("dialog", { name: "룩북 저장" })
-    .getByRole("button", { name: "내 룩북에 저장" })
+    .getByRole("button", { name: "룩북에 저장", exact: true })
     .click();
   const tour = page.getByRole("dialog", { name: "처음 둘러보기" });
   await tour.getByRole("button", { name: "건너뛰기" }).click();

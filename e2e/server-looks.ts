@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 // 서버 완성 룩을 화면을 거치지 않고 API 로 만들어 저장한다. 판정은 각 시험이 화면에서 한다.
-// 시험 계정 로그인, 동의, 시험용 골드, 접수, 가짜 공급사 결과, 「내 룩북에 저장」 을 앱과 같은 주소로 부른다.
+// 시험 계정 로그인, 동의, 시험용 골드, 접수, 가짜 공급사 결과, 「룩북에 저장」 을 앱과 같은 주소로 부른다.
 
 export const API_URL = `http://localhost:${process.env.NUNO_E2E_API_PORT ?? 8877}`;
 

@@ -133,9 +133,9 @@ test("룩이 있으면 시트를 올렸을 때만 「+ 코디하기」 가 보�
   await page.getByRole("radio", { name: "코튼 미니" }).click();
   await page.getByRole("button", { name: "이대로 입히기" }).click();
   await expect(page.getByRole("img", { name: "트윈이 고른 옷을 입은 사진" }).first()).toBeVisible();
-  await page.getByRole("button", { name: "내 룩북에 저장" }).click();
+  await page.getByRole("button", { name: "룩북에 저장", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "룩북 저장" });
-  await sheet.getByRole("button", { name: "내 룩북에 저장" }).click();
+  await sheet.getByRole("button", { name: "룩북에 저장", exact: true }).click();
   const tour = page.getByRole("dialog", { name: "처음 둘러보기" });
   await tour.getByRole("button", { name: "건너뛰기" }).click();
   await expect(tour).toHaveCount(0);

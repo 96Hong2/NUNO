@@ -65,8 +65,10 @@ async function agree(page: Page) {
 /** 무료 장으로 한 장 만들고 결과를 저장한 뒤 무대로 돌아온다. */
 async function makeFreeAndSave(page: Page) {
   await makeSheet(page).getByRole("button", { name: "무료로 만들기" }).click();
-  await expect(page.getByText("✦ AI 생성")).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("button", { name: "내 룩북에 저장" }).click();
+  await expect(page.getByText("AI로 만든 이미지", { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.getByRole("button", { name: "룩북에 저장", exact: true }).click();
   await expect(page.getByRole("button", { name: "룩북에 저장했어요" })).toBeVisible();
   await page.getByRole("button", { name: "뒤로" }).click();
   await expect(stageButton(page)).toBeVisible();
@@ -123,13 +125,23 @@ test("가입 시트, 무료 상태 시트, 만드는 중, 무대 단추 상태�
   await expect(done).toBeVisible();
   await expect(done).toHaveCSS("background-color", "rgb(21, 19, 20)");
 
-  // 결과 화면 「안전 확인 완료」, 「입은 옷 1벌」 과 옷의 칸, 저장 알림 「모든 룩에 저장했어요」 와 「룩북에서 보기」
+  // 결과 화면: 사진 아래 「AI로 만든 이미지」, 「입은 옷 1벌」 과 옷의 칸, 저장 알림 「모든 룩에 저장했어요」 와 「룩북에서 보기」.
+  // 「안전 확인 완료」, 사진 위 「신고」, 막대의 「저장한 룩은 나만 볼 수 있어요」 는 없다.
   await done.click();
-  await expect(page.getByText("✦ AI 생성")).toBeVisible();
-  await expect(page.getByText("안전 확인 완료", { exact: true })).toBeVisible();
+  await expect(page.getByText("AI로 만든 이미지", { exact: true })).toBeVisible();
+  await expect(page.getByText("안전 확인 완료")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "신고", exact: true })).toHaveCount(0);
+  await expect(page.getByText("저장한 룩은 나만 볼 수 있어요")).toHaveCount(0);
   await expect(page.getByText("주름과 핏은 실제와 다를 수 있어요")).toHaveCount(0);
   const worn = page.getByLabel("입은 옷", { exact: true });
   await expect(worn.getByRole("heading", { name: "입은 옷 1벌" })).toBeVisible();
+  // 「결과가 이상해요」 는 입은 옷 목록 다음 맨 아래 왼쪽에 있다
+  const feedback = page.getByRole("button", { name: "결과가 이상해요" });
+  await feedback.scrollIntoViewIfNeeded();
+  const wornBox = await worn.boundingBox();
+  const feedbackBox = await feedback.boundingBox();
+  expect(wornBox && feedbackBox && feedbackBox.y >= wornBox.y + wornBox.height - 1).toBe(true);
+  expect(wornBox && feedbackBox && Math.abs(feedbackBox.x - wornBox.x) < 2).toBe(true);
   await expect(worn.getByText(COAT)).toBeVisible();
   // 옷장에 넣지 않은 기본 제공 옷이라 칸 이름이 「기본 제공 옷」 이다.
   await expect(worn.getByText("기본 제공 옷", { exact: true })).toBeVisible();
@@ -137,11 +149,16 @@ test("가입 시트, 무료 상태 시트, 만드는 중, 무대 단추 상태�
     0,
   );
 
-  await page.getByRole("button", { name: "내 룩북에 저장" }).click();
+  await page.getByRole("button", { name: "룩북에 저장", exact: true }).click();
   await expect(alert).toContainText("모든 룩에 저장했어요");
   await expect(page.getByRole("button", { name: "룩북에 저장했어요" })).toBeVisible();
   await alert.getByRole("button", { name: "룩북에서 보기" }).click();
   await expect(page).toHaveURL(/\/lookbook\/all/);
+  // 룩북 크게 보기: 사진 위 딱지 없이 사진 바로 아래 「AI로 만든 이미지」 한 줄, 공유 버튼은 「공유하기」
+  const book = page.getByTestId("lookbook-book");
+  await expect(book.getByText("AI로 만든 이미지", { exact: true })).toBeVisible();
+  await expect(book.getByText("AI 생성", { exact: false })).toHaveCount(0);
+  await expect(book.getByRole("button", { name: "공유하기", exact: true })).toBeVisible();
 });
 
 test("무료 장 작업을 가짜 공급사가 안전 기준으로 거절하면 무료 1장을 돌려준 실패 화면과 「코디 바꾸기」 가 뜬다", async ({
@@ -243,7 +260,9 @@ test("옷장에 추가한 내 옷을 입혀 만든 완성 룩은 「입은 옷�
   await dev(page, "provider", { mode: "succeed" });
   await agree(page);
   await makeSheet(page).getByRole("button", { name: "무료로 만들기" }).click();
-  await expect(page.getByText("✦ AI 생성")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("AI로 만든 이미지", { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
   const worn = page.getByLabel("입은 옷", { exact: true });
   await expect(worn.getByText(knit, { exact: true })).toBeVisible();
   await expect(worn.getByText("내 옷장", { exact: true })).toHaveCount(1);

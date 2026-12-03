@@ -9,7 +9,7 @@ const SUB = "#5F5C56";
 const LINE = "#E7E6E3";
 
 /**
- * 「공유 링크 만들기」 진입 버튼. 완성 룩 결과 화면과 룩북 크게 보기가 쓴다.
+ * 「공유하기」 버튼. 완성 룩 결과 화면과 룩북 크게 보기가 쓴다.
  * 이 기기에서 처음 누르면 공유 전 안내를 먼저 열고, 그다음부터는 「공유 링크 만들기」 화면을 바로 연다.
  * lookId 가 null 이면 아직 저장하지 않은 룩이다.
  */
@@ -64,7 +64,7 @@ export function ShareLinkButton({
         onPress={() => void open()}
         style={[chip ? styles.chip : styles.line, !enabled && styles.off]}
       >
-        <Text style={chip ? styles.chipLabel : styles.lineLabel}>공유 링크 만들기</Text>
+        <Text style={chip ? styles.chipLabel : styles.lineLabel}>공유하기</Text>
       </Pressable>
       {note ? <Text style={[styles.note, chip && styles.noteLeft]}>{note}</Text> : null}
     </View>

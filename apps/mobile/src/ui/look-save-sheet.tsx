@@ -129,7 +129,7 @@ export function LookSaveSheet(props: LookSaveSheetProps) {
         onPress={() => !saving && props.onSave(shown)}
         style={styles.save}
       >
-        <Text style={styles.saveLabel}>내 룩북에 저장</Text>
+        <Text style={styles.saveLabel}>룩북에 저장</Text>
       </Pressable>
     </OverlaySheet>
   );
