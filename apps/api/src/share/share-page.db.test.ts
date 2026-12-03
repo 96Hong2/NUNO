@@ -402,7 +402,7 @@ describe("다섯 닫힘에서 받는 화면과 그림 주소", () => {
     expect(after).toMatchObject(CLOSED);
     expect(after.cache).toEqual(["no-store, private", "no-store, private", "no-store, private"]);
     expect(after.deadText).toContain("이 링크는 볼 수 없어요");
-    expect(after.deadText).toContain("기간이 지났거나 만든 사람이 공유를 중지했어요.");
+    expect(after.deadText).toContain("만든 사람이 공유를 중지했어요.");
   });
 
   it("D7: 앱 받는 화면에서 바로 숨기는 사유(sexual)로 신고하면 세 주소가 바로 닫힌다", async () => {
