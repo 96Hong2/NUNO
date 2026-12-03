@@ -1,0 +1,32 @@
+# T7 D24 iPhone 18 Pro 시뮬레이터 (2026-12-03)
+
+## 중계기 기록 (8787 -> 8788)
+proxy 8787 -> 8788
+2026-12-03T13:21:09.204Z POST generation-jobs mode= hold
+held response status 202
+2026-12-03T13:23:03.762Z POST generation-jobs mode= drop
+2026-12-03T13:23:54.258Z POST generation-jobs mode= pass
+
+## 시험 1: 서버 접수 뒤 응답 붙잡음, 앱 끄고 다시 켬
+                  id                  |               user_id                |           idempotency_key            | payment_kind |  status   |         created_at         
+--------------------------------------+--------------------------------------+--------------------------------------+--------------+-----------+----------------------------
+ dd39a40f-1cb5-4ac1-af39-38c817aad225 | 15deadfc-29be-4c0b-a1a1-d667040bdf5d | 8844412f-2ba9-4ab6-b862-024b622cab7e | trial        | succeeded | 2026-12-03 13:21:09.222+00
+(1 row)
+
+                  id                  |               user_id                | amount |  status  
+--------------------------------------+--------------------------------------+--------+----------
+ 95d18fe6-a42b-4ce5-8ce9-7a1304f76b4f | 15deadfc-29be-4c0b-a1a1-d667040bdf5d |      4 | captured
+(1 row)
+
+
+## 시험 2: 요청 끊음(서버 0건), 앱 끄고 다시 켜서 다시 누름
+                  id                  |           idempotency_key            | payment_kind |  status   |         created_at         
+--------------------------------------+--------------------------------------+--------------+-----------+----------------------------
+ f195ddab-2bbb-40ea-bbc9-556526aa1dbd | 1b81d7bf-3a65-49de-b6e7-74be1ec4f275 | trial        | succeeded | 2026-12-03 13:23:54.285+00
+(1 row)
+
+                  id                  | amount |  status  
+--------------------------------------+--------+----------
+ fe042509-ea4c-44a4-9d2c-a35adee62b12 |      4 | captured
+(1 row)
+
