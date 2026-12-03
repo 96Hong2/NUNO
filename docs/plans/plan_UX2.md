@@ -1,7 +1,7 @@
 # plan_UX2: 완성 룩 화면, 공유, 피팅룸 무대 정리
 
 > 로드맵 밖 작업: 기획자가 2026-12-04 아이폰 시뮬레이터 화면을 보고 직접 지시했다.
-> 작성 2026-12-04, 상태: 리뷰 반영, 구현 중
+> 작성 2026-12-04, 상태: 완료(X15 기획자 확인 대기)
 
 ## 목표
 
@@ -79,6 +79,14 @@
 | X3 | 통과 | `result-feedback.spec.ts` 「불쾌하거나 부적절해요」 시험: 신고 표 1건(other), 의견 표 0건, 숨김 없음. `evidence/UX2/x3-*.png` |
 | X4 | 통과 | 막대 안내 글 없음, 「룩북에 저장」, 「공유하기」 를 `make-look-v27.spec.ts`, `share-links.spec.ts` 가 본다 |
 | X5 | 통과 | `share-links.spec.ts`: 저장하지 않은 룩의 「공유하기」 가 저장 뒤 링크 복사, 저장 실패면 링크 0건, 안내와 시트 없음. 세 파일 삭제. `evidence/UX2/x5-*.png` |
-| X6 | 확인 대기 | 어댑터 `share-sheet.ts` 는 만들었다. iOS 시뮬레이터에서 시스템 공유 시트를 눌러 보는 확인이 남았다 |
+| X6 | 통과 (2026-12-04, iPhone 18 Pro 시뮬레이터) | main 958ad7e Release 빌드의 룩북 크게 보기에서 「공유하기」 를 누르면 시스템 공유 시트에 「1개의 이미지 및 1개의 링크」 가 실리고 「Copy」, 「Save Image」 가 보인다(`evidence/UX2/x6-ios-share-sheet.png`). 카카오톡은 시뮬레이터에 깔려 있지 않아 실기기에서 본다 |
 | X7 | 통과 | `share.db.test.ts`: 일수를 비운 링크는 만료 없음, 30일과 3년 뒤에도 열림, 중지와 삭제 신청이면 닫힘, 판 24 적용 때 열린 링크만 만료 시각을 지움. `pnpm test:db` 통과 |
 | X8 | 통과 | `share-web.spec.ts`, `share-page.db.test.ts`, `page.test.ts`: 딱지와 만료일 없음, 맨 아래 「AI로 만든 이미지」 와 「신고」. `share-list.spec.ts`: 카드 만료일 없음과 입은 옷 한 줄씩, 넷 뒤 「…」. `evidence/UX2/x8-*.png` |
+| X9 | 통과 | Expo 웹 390x844 에서 무대 높이 354(전 308). `coordi-v27.spec.ts`, `evidence/UX2/X9-big-stage.png` |
+| X10 | 통과 | 옷 칩을 누르면 308, 무대를 누르면 354 로 돌아옴을 화면에서 재고 `coordi-v27.spec.ts` 가 본다. `evidence/UX2/X10-base-stage.png` |
+| X11 | 통과 | 범위 시트, 내 옷 없음 알림, 내 옷을 모두 입었을 때 알림을 `coordi.spec.ts`, `ux1.spec.ts` 와 화면으로 확인. `evidence/UX2/X11-*.png` |
+| X12 | 통과 | 추천 칸 부제는 「전체 옷장에서 골랐어요」 또는 「내 옷에서 골랐어요」 뿐이다(화면 확인) |
+| X13 | 통과 | PR 100, 101, 102 의 CI 필수 검사 `verify` 통과, 로컬 `pnpm verify:fast` 통과 |
+| X14 | 통과 | `~/Documents/부가업무/NUNO/2_와이어프레임/NUNO 모바일 와이어프레임 v32.html`, html-wrapcheck 1440, 1640 통과 |
+| X15 | 설치 완료, 기획자 확인 대기 | main 958ad7e Release 빌드를 기획자 아이폰(iPhone 17 Pro)에 `devicectl` 로 설치했다. 화면은 기획자가 본다 |
+| X16 | 통과 | PR 100(32b9679), PR 102(f5ae878), PR 101(958ad7e) squash 머지 |
