@@ -1,0 +1,18 @@
+# T13 D8 실제 R2 버킷 시험 (2026-12-03)
+
+버킷: nuno-dev(개발), nuno-prod(출시). 버킷마다 그 버킷만 읽고 쓰는 Object Read & Write 키.
+명령: NUNO_TEST_R2_DEV_ENV, NUNO_TEST_R2_RELEASE_ENV 에 저장소 밖 설정 파일을 주고 pnpm test:db
+
+R2 어댑터 시험: 실제 R2 버킷 nuno-dev, nuno-prod
+DB 시험 1/2: 판을 옮긴 test-a
+ Test Files  29 passed (29)
+      Tests  276 passed (276)
+DB 시험 2/2: 역할만 만든 test-b 에 test-a 덤프를 넣음(판 23), 판 옮기기 없이
+ Test Files  29 passed (29)
+      Tests  276 passed (276)
+
+첫 시도(고치기 전) 실패 2건:
+- D2 2,005개 올리기가 네트워크를 타서 기본 5초 한도를 넘김. 그 시험에만 180초 한도를 줌
+- D3 서명을 뗀 주소에 R2 는 400(InvalidArgument: Authorization), Garage 는 403. 판정을 400 또는 403 으로 맞춤
+
+시험 뒤 버킷: nuno-prod 0개, nuno-dev 는 계정 삭제 시험의 고정 프리셋 사진 6장(preset/<이름>/1.jpg)

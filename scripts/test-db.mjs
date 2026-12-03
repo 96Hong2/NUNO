@@ -9,6 +9,8 @@
 //    nuno_api 로 시험 계정 로그인 둘과 시험용 함수 셋을 부르고 시험용 표 둘을 읽으면 권한 오류(42501)인지 본다.
 // R2 어댑터 시험: 같은 프로젝트로 S3 호환 서버 Garage(test-s3)를 띄워 버킷 둘과 버킷별 키를 만들고 주소와 키를 넘긴다.
 // worktree 둘에서 함께 돌릴 때는 COMPOSE_PROJECT_NAME 과 DB 포트 셋에 더해 NUNO_TEST_S3_PORT(기본 39001)도 서로 다르게 준다.
+// NUNO_TEST_R2_DEV_ENV 와 NUNO_TEST_R2_RELEASE_ENV 에 실제 R2 설정 파일(NUNO_R2_* 꼴) 경로를 주면
+// R2 어댑터 시험이 Garage 대신 그 버킷 둘에 붙는다. 둘 중 하나만 주면 멈춘다.
 // 끝나면 시험 컨테이너를 지운다. 로컬 개발 DB(postgres 서비스)는 건드리지 않는다.
 // `pnpm db:local`(--local): 로컬 개발 DB nuno 에 역할, 판, 시험 장치 권한을 적용한다.
 // 두 경우 모두 하루 전체 예산 기본값을 넉넉히 넣는다. 판은 기본값을 넣지 않아 없으면 상한 0원이다.
@@ -178,10 +180,57 @@ function releaseCheck(service) {
     throw new Error(`출시 DB 꼴에서 nuno_api 가 시험 장치를 썼다: ${leaks.join(", ")}`);
 }
 
+/** NUNO_R2_* 꼴 설정 파일을 읽는다. 값은 출력하지 않는다. */
+function readR2Env(file) {
+  const values = Object.fromEntries(
+    readFileSync(file, "utf8")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith("#") && line.includes("="))
+      .map((line) => [
+        line.slice(0, line.indexOf("=")).trim(),
+        line
+          .slice(line.indexOf("=") + 1)
+          .trim()
+          .replace(/^"(.*)"$/, "$1"),
+      ]),
+  );
+  const names = ["NUNO_R2_ENDPOINT", "NUNO_R2_BUCKET", "NUNO_R2_ACCESS_KEY_ID", "NUNO_R2_SECRET_ACCESS_KEY"];
+  const missing = names.filter((name) => !values[name]);
+  if (missing.length > 0) throw new Error(`${file} 에 ${missing.join(", ")} 이 없다`);
+  return {
+    endpoint: values.NUNO_R2_ENDPOINT,
+    bucket: values.NUNO_R2_BUCKET,
+    accessKeyId: values.NUNO_R2_ACCESS_KEY_ID,
+    secretAccessKey: values.NUNO_R2_SECRET_ACCESS_KEY,
+  };
+}
+
+/** R2 어댑터 시험이 붙을 버킷 둘. 실제 R2 설정 파일이 없으면 Garage 다. */
+function s3Targets() {
+  const devFile = process.env.NUNO_TEST_R2_DEV_ENV;
+  const releaseFile = process.env.NUNO_TEST_R2_RELEASE_ENV;
+  if (!devFile && !releaseFile) {
+    const endpoint = `http://127.0.0.1:${PORTS["test-s3"]}`;
+    return {
+      dev: { endpoint, ...GARAGE_BUCKETS.dev },
+      release: { endpoint, ...GARAGE_BUCKETS.release },
+    };
+  }
+  if (!devFile || !releaseFile) {
+    throw new Error("NUNO_TEST_R2_DEV_ENV 와 NUNO_TEST_R2_RELEASE_ENV 는 함께 준다");
+  }
+  const dev = readR2Env(devFile);
+  const release = readR2Env(releaseFile);
+  if (dev.endpoint !== release.endpoint) throw new Error("두 R2 설정의 NUNO_R2_ENDPOINT 가 다르다");
+  console.log(`R2 어댑터 시험: 실제 R2 버킷 ${dev.bucket}, ${release.bucket}`);
+  return { dev, release };
+}
+
 const maxVersion = (service) =>
   psql(service, "SELECT max(version) FROM schema_migrations;", ["-t", "-A"]).trim();
 
-function dbTests(service) {
+function dbTests(service, s3) {
   run("pnpm", ["exec", "vitest", "run", "-c", "vitest.db.config.ts"], {
     stdio: "inherit",
     env: {
@@ -189,14 +238,14 @@ function dbTests(service) {
       TEST_DATABASE_API_URL: url(`nuno_api:${API_PASSWORD}`, service),
       // 시험이 행 수를 세고, 스위치와 공급사 줄을 넣었다 되돌릴 때 쓰는 관리자 주소.
       TEST_DATABASE_ADMIN_URL: url(ADMIN, service),
-      // R2 어댑터 시험이 붙는 Garage. 시험마다 새 사용자 ID 접두어를 써서 두 회차가 서로 흔들지 않는다.
-      TEST_S3_ENDPOINT: `http://127.0.0.1:${PORTS["test-s3"]}`,
-      TEST_S3_BUCKET: GARAGE_BUCKETS.dev.bucket,
-      TEST_S3_ACCESS_KEY_ID: GARAGE_BUCKETS.dev.accessKeyId,
-      TEST_S3_SECRET_ACCESS_KEY: GARAGE_BUCKETS.dev.secretAccessKey,
-      TEST_S3_OTHER_BUCKET: GARAGE_BUCKETS.release.bucket,
-      TEST_S3_OTHER_ACCESS_KEY_ID: GARAGE_BUCKETS.release.accessKeyId,
-      TEST_S3_OTHER_SECRET_ACCESS_KEY: GARAGE_BUCKETS.release.secretAccessKey,
+      // R2 어댑터 시험이 붙는 버킷 둘(기본 Garage). 시험마다 새 사용자 ID 접두어를 써서 두 회차가 서로 흔들지 않는다.
+      TEST_S3_ENDPOINT: s3.dev.endpoint,
+      TEST_S3_BUCKET: s3.dev.bucket,
+      TEST_S3_ACCESS_KEY_ID: s3.dev.accessKeyId,
+      TEST_S3_SECRET_ACCESS_KEY: s3.dev.secretAccessKey,
+      TEST_S3_OTHER_BUCKET: s3.release.bucket,
+      TEST_S3_OTHER_ACCESS_KEY_ID: s3.release.accessKeyId,
+      TEST_S3_OTHER_SECRET_ACCESS_KEY: s3.release.secretAccessKey,
     },
   });
 }
@@ -217,6 +266,7 @@ if (local) {
 }
 
 let failed = false;
+const s3 = s3Targets();
 try {
   docker(["down", "-v"]);
   docker(["up", "-d", "--wait", "test-a", "test-b", "test-s3"]);
@@ -226,7 +276,7 @@ try {
   devGrants("test-a");
   localBudget("test-a");
   console.log("DB 시험 1/2: 판을 옮긴 test-a");
-  dbTests("test-a");
+  dbTests("test-a", s3);
 
   const dump = docker(["exec", "-T", "test-a", "pg_dump", "-U", "postgres", "-d", "nuno"], {
     maxBuffer: 64 * 1024 * 1024,
@@ -236,7 +286,7 @@ try {
   const [from, to] = [maxVersion("test-a"), maxVersion("test-b")];
   if (from !== to) throw new Error(`복원한 판 번호가 다르다: test-a ${from}, test-b ${to}`);
   console.log(`DB 시험 2/2: 역할만 만든 test-b 에 test-a 덤프를 넣음(판 ${to}), 판 옮기기 없이`);
-  dbTests("test-b");
+  dbTests("test-b", s3);
 
   console.log("출시 DB 꼴 확인: 역할과 판만 적용한 새 DB, dev-grants 없이");
   releaseCheck("test-a");

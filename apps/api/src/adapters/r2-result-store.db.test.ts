@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { RESULT_URL_TTL_SECONDS } from "../generation/signed-url.ts";
 import { createR2ResultStore, type R2ResultStoreConfig } from "./r2-result-store.ts";
 
@@ -33,6 +33,17 @@ const releaseConfig: R2ResultStoreConfig = {
   secretAccessKey: env.TEST_S3_OTHER_SECRET_ACCESS_KEY ?? "",
 };
 const store = createR2ResultStore(devConfig);
+const releaseStore = createR2ResultStore(releaseConfig);
+
+// 시험이 만든 접두어. Garage 는 test:db 가 통째로 지우지만, 실제 R2 버킷에 붙으면 남으므로 끝에 지운다.
+const leftovers: { store: typeof store; prefix: string }[] = [];
+const track = (target: typeof store, prefix: string) => {
+  leftovers.push({ store: target, prefix });
+  return prefix;
+};
+afterAll(async () => {
+  for (const { store: target, prefix } of leftovers) await target.removePrefix(prefix);
+}, 180_000);
 
 const bytes = (...values: number[]) => new Uint8Array(values);
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -41,6 +52,7 @@ const statusOf = async (url: string) => (await fetch(url)).status;
 describe("R2 저장소 왕복", () => {
   it("D1: 올리고 읽고 복사하고 지운다. 없는 키 읽기는 null 이고 없는 키 지우기는 오류가 없다", async () => {
     const user = randomUUID();
+    track(store, `u/${user}/`);
     const key = `u/${user}/look/a.jpg`;
     const copied = `u/${user}/share/a.jpg`;
     await store.put(key, bytes(1, 2, 3), "image/jpeg");
@@ -79,6 +91,8 @@ describe("R2 저장소 접두어 지우기", () => {
   it("D2: 한 사용자 접두어 아래 2,005개를 모두 지우고 다른 사용자 파일은 남긴다", async () => {
     const user = randomUUID();
     const other = randomUUID();
+    track(store, `u/${user}/`);
+    track(store, `u/${other}/`);
     const keys = Array.from({ length: 2005 }, (_, index) => `u/${user}/look/${index}.jpg`);
     for (let start = 0; start < keys.length; start += 50) {
       await Promise.all(
@@ -93,12 +107,13 @@ describe("R2 저장소 접두어 지우기", () => {
 
     expect(await store.listKeys(`u/${user}/`)).toEqual([]);
     expect((await store.listKeys(`u/${other}/`)).sort()).toEqual([...others].sort());
-  });
+    // 실제 R2 에 붙으면 2,005번 올리기가 네트워크를 타서 기본 5초를 넘긴다.
+  }, 180_000);
 });
 
 describe("R2 서명 주소", () => {
-  it("D3: 서명 주소는 기한 안에 200 과 올린 바이트를 주고, 서명을 떼면 403 이다. 기한은 10분이다", async () => {
-    const key = `gen30/${randomUUID()}/result.jpg`;
+  it("D3: 서명 주소는 기한 안에 200 과 올린 바이트를 주고, 서명을 떼면 거절(400 또는 403)이다. 기한은 10분이다", async () => {
+    const key = `${track(store, `gen30/${randomUUID()}/`)}result.jpg`;
     await store.put(key, bytes(9, 8, 7), "image/jpeg");
     const now = new Date();
     const signed = await store.signedUrl(key, now);
@@ -113,11 +128,12 @@ describe("R2 서명 주소", () => {
 
     const unsigned = new URL(signed.url);
     unsigned.search = "";
-    expect(await statusOf(unsigned.toString())).toBe(403);
+    // Garage 는 403, R2 는 400(InvalidArgument: Authorization)을 준다. 어느 쪽이든 사진은 오지 않는다.
+    expect([400, 403]).toContain(await statusOf(unsigned.toString()));
   });
 
   it("D3: notAfter 가 10분보다 이르면 그 시각에 끝나고, 지난 뒤에는 거절된다", async () => {
-    const key = `u/${randomUUID()}/look/a.jpg`;
+    const key = `${track(store, `u/${randomUUID()}/`)}look/a.jpg`;
     await store.put(key, bytes(1), "image/jpeg");
     const now = new Date();
     const notAfter = new Date(now.getTime() + 2000);
@@ -144,11 +160,11 @@ describe("R2 서명 주소", () => {
 });
 
 describe("R2 버킷별 키", () => {
-  it("D4: 개발 버킷 키로는 출시 버킷을 읽거나 쓰지 못한다. 출시 버킷 키는 자기 버킷을 쓴다", async () => {
-    const key = `u/${randomUUID()}/look/a.jpg`;
-    const release = createR2ResultStore(releaseConfig);
-    await release.put(key, bytes(5), "image/jpeg");
-    expect(await release.read(key)).toEqual(bytes(5));
+  it("D4: 개발 버킷 키로는 출시 버킷을 읽거나 쓰지 못한다. 출시 버킷 키도 개발 버킷에 닿지 못한다", async () => {
+    const user = randomUUID();
+    const key = `${track(releaseStore, `u/${user}/`)}look/a.jpg`;
+    await releaseStore.put(key, bytes(5), "image/jpeg");
+    expect(await releaseStore.read(key)).toEqual(bytes(5));
 
     const crossed = createR2ResultStore({ ...devConfig, bucket: releaseConfig.bucket });
     await expect(crossed.put(key, bytes(6), "image/jpeg")).rejects.toMatchObject({
@@ -157,6 +173,17 @@ describe("R2 버킷별 키", () => {
     await expect(crossed.read(key)).rejects.toMatchObject({
       code: expect.stringMatching(/^r2_(403|AccessDenied)$/) as unknown,
     });
-    expect(await release.read(key)).toEqual(bytes(5));
+    expect(await releaseStore.read(key)).toEqual(bytes(5));
+
+    // 두 설정 파일을 뒤바꿔 줘도 한쪽 키가 모든 버킷에 닿는 경우를 놓치지 않게 반대 방향도 본다.
+    const devKey = `${track(store, `u/${user}/`)}look/b.jpg`;
+    await store.put(devKey, bytes(7), "image/jpeg");
+    const reversed = createR2ResultStore({ ...releaseConfig, bucket: devConfig.bucket });
+    await expect(reversed.put(devKey, bytes(8), "image/jpeg")).rejects.toMatchObject({
+      code: expect.stringMatching(/^r2_(403|AccessDenied)$/) as unknown,
+    });
+    await expect(reversed.read(devKey)).rejects.toMatchObject({
+      code: expect.stringMatching(/^r2_(403|AccessDenied)$/) as unknown,
+    });
   });
 });
