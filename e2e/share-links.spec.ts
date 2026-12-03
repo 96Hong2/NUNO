@@ -101,6 +101,51 @@ test("룩북 크게 보기의 「공유하기」 를 누르면 안내, 만들기
       `SELECT expires_at IS NULL FROM share_links WHERE token = '${linkToken}' AND look_id = '${lookId}'`,
     ),
   ).toBe("t");
+
+  // 같은 룩을 다시 공유하면 새 링크를 만들지 않고 열린 링크를 다시 복사한다.
+  await page.evaluate("navigator.clipboard.writeText('')");
+  await shareButton(page).click();
+  await expect.poll(() => page.evaluate<string>("navigator.clipboard.readText()")).toBe(copied);
+  expect(linkCount(lookId!)).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test("완성 룩 결과 화면: 「룩북에 저장」 이 끝나기 전에는 「공유하기」 를 누를 수 없고, 저장이 끝나면 눌러 그 룩의 링크를 복사한다", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  const token = await signInWithGold(page, 4);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: new URL(page.url()).origin,
+  });
+  const jobId = await makeResult(page, token, COAT);
+  // 저장 응답을 붙잡아 두고 그동안 버튼 상태를 본다.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(`${API_URL}/v1/generation-jobs/${jobId}/keep`, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`/generate/${jobId}`);
+  await expect(page.getByRole("img", { name: "완성 룩 사진" }).first()).toBeVisible();
+  await expect(shareButton(page)).toBeEnabled();
+
+  await page.getByRole("button", { name: "룩북에 저장", exact: true }).click();
+  await expect(shareButton(page)).toBeDisabled();
+  release();
+  await expect(page.getByRole("button", { name: "룩북에 저장했어요" })).toBeVisible();
+  await expect(shareButton(page)).toBeEnabled();
+
+  await shareButton(page).click();
+  await expect(page.getByRole("alert").filter({ hasText: "링크를 복사했어요" })).toBeVisible();
+  const lookId = sql(
+    `SELECT l.id FROM looks l JOIN generation_results g ON g.id = l.result_id WHERE g.job_id = '${jobId}'`,
+  );
+  expect(linkCount(lookId)).toBe(1);
   expect(errors).toEqual([]);
 });
 

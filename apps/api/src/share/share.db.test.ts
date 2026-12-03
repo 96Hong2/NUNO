@@ -276,19 +276,78 @@ describe("링크 만들기", () => {
     expect(results[0]?.expires_at?.getTime()).toBe(later(at, DAY_MS).getTime());
   });
 
+  it("같은 룩을 요청 ID 를 바꿔 다시 공유하면 열린 링크를 그대로 주고 사본을 새로 쓰지 않으며, 공유를 중지한 뒤에는 새 링크를 만든다", async () => {
+    const at = new Date("2031-01-02T02:00:00Z");
+    const { owner, lookId } = await savedLook(at);
+    const first = await createLink(at, owner.userId, lookId, { days: null });
+    expect({ error: first.error_code, reused: first.reused }).toEqual({
+      error: null,
+      reused: false,
+    });
+    expect(first.result_key).not.toBeNull();
+
+    // 요청 ID 를 바꿔 한꺼번에 세 번 불러도 같은 링크다. 원본 키를 주지 않으니 API 는 사본을 쓰지 않는다.
+    const again = await Promise.all(
+      [0, 1, 2].map(() => createLink(later(at, 1000), owner.userId, lookId, { days: null })),
+    );
+    expect(
+      again.map((row) => ({
+        error: row.error_code,
+        link: row.link_id,
+        token: row.token,
+        copy: row.copy_r2_key,
+        reused: row.reused,
+        key: row.result_key,
+      })),
+    ).toEqual(
+      [0, 1, 2].map(() => ({
+        error: null,
+        link: first.link_id,
+        token: first.token,
+        copy: first.copy_r2_key,
+        reused: true,
+        key: null,
+      })),
+    );
+    expect(await linksOfLook(lookId)).toHaveLength(1);
+
+    // 같은 사람의 다른 룩은 따로 링크를 받는다.
+    const { lookId: otherLook } = await savedLook(at, owner);
+    const other = await createLink(at, owner.userId, otherLook, { days: null });
+    expect(other.reused).toBe(false);
+    expect(other.link_id).not.toBe(first.link_id);
+
+    await api.query("SELECT nuno_revoke_share_link($1, $2, $3)", [
+      owner.userId,
+      first.link_id,
+      later(at, 2000),
+    ]);
+    const fresh = await createLink(later(at, 3000), owner.userId, lookId, { days: null });
+    expect({ error: fresh.error_code, reused: fresh.reused }).toEqual({
+      error: null,
+      reused: false,
+    });
+    expect(fresh.link_id).not.toBe(first.link_id);
+    expect(fresh.result_key).not.toBeNull();
+    expect(await linksOfLook(lookId)).toHaveLength(2);
+    expect(await view(first.token as string, later(at, 3000))).toHaveLength(0);
+    expect(await view(fresh.token as string, later(at, 3000))).toHaveLength(1);
+  });
+
   it("D2: 일수를 비우면 만료 없는 링크이고, 일수를 주면 1, 7, 30일만 받으며 다른 값은 invalid_expiry 로 링크를 만들지 않는다", async () => {
     const at = new Date("2031-01-03T01:00:00Z");
     const { owner, lookId } = await savedLook(at);
-    for (const days of [1, 7, 30]) {
-      const created = await createLink(at, owner.userId, lookId, { days });
-      expect(created.error_code).toBeNull();
-      expect(created.expires_at?.getTime()).toBe(later(at, days * DAY_MS).getTime());
-    }
+    // 일수를 비운 호출은 같은 룩의 열린 링크를 다시 주므로 먼저 만든다.
     const forever = await createLink(at, owner.userId, lookId, { days: null });
     expect({ error: forever.error_code, expires: forever.expires_at }).toEqual({
       error: null,
       expires: null,
     });
+    for (const days of [1, 7, 30]) {
+      const created = await createLink(at, owner.userId, lookId, { days });
+      expect(created.error_code).toBeNull();
+      expect(created.expires_at?.getTime()).toBe(later(at, days * DAY_MS).getTime());
+    }
     for (const days of [0, 2, 14, 31, -1]) {
       const created = await createLink(at, owner.userId, lookId, { days });
       expect({ days, error: created.error_code, key: created.result_key }).toEqual({

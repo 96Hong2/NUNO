@@ -304,7 +304,7 @@ test("D7, D20: 공유 중지한 링크와 만료일이 지난 링크는 받는 �
       expect(response?.status()).toBe(404);
       expect(response?.headers()["cache-control"]).toBe("no-store, private");
       await expect(guest.getByRole("heading", { name: "이 링크는 볼 수 없어요" })).toBeVisible();
-      await expect(guest.getByText("만든 사람이 공유를 중지했어요.")).toBeVisible();
+      await expect(guest.getByText("공유가 중지됐거나 더는 볼 수 없는 링크예요.")).toBeVisible();
       const image = await anon.request.get(`${link.url}/image.jpg`);
       expect(image.status()).toBe(404);
       expect(image.headers()["cache-control"]).toBe("no-store, private");

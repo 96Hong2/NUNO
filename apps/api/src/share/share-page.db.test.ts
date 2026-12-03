@@ -402,7 +402,7 @@ describe("다섯 닫힘에서 받는 화면과 그림 주소", () => {
     expect(after).toMatchObject(CLOSED);
     expect(after.cache).toEqual(["no-store, private", "no-store, private", "no-store, private"]);
     expect(after.deadText).toContain("이 링크는 볼 수 없어요");
-    expect(after.deadText).toContain("만든 사람이 공유를 중지했어요.");
+    expect(after.deadText).toContain("공유가 중지됐거나 더는 볼 수 없는 링크예요.");
   });
 
   it("D7: 앱 받는 화면에서 바로 숨기는 사유(sexual)로 신고하면 세 주소가 바로 닫힌다", async () => {
@@ -698,11 +698,8 @@ describe("닫힌 링크 사본 지우기", () => {
     const suspended = await login(at);
     const open = await sharedLook(at, owner);
     const revoked = await sharedLook(at, owner);
-    const expiring = await appAt(at)("/v1/share-links", {
-      token: owner.token,
-      body: { lookId: open.lookId, clientRequestId: randomUUID() },
-    });
-    const expiringId = ((await expiring.json()) as { linkId: string }).linkId;
+    // 같은 룩은 열린 링크를 다시 주므로 만료를 흉내 낼 링크는 다른 계정의 룩에 만든다.
+    const expiringId = (await sharedLook(at, await login(at))).linkId;
     // 판 24 전에 만든 1일 링크를 흉내 내 만료 시각을 적는다.
     await admin.query("UPDATE share_links SET expires_at = $1 WHERE id = $2", [
       new Date(at.getTime() + 24 * 60 * 60 * 1000),

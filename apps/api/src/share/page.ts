@@ -197,7 +197,7 @@ export function deadPage(introUrl: string): string {
     `<div class="dead">
 <div class="icon" aria-hidden="true">&#128279;</div>
 <h1>이 링크는 볼 수 없어요</h1>
-<p>만든 사람이 공유를 중지했어요.</p>
+<p>공유가 중지됐거나 더는 볼 수 없는 링크예요.</p>
 </div>
 <a class="btn ghost" href="${esc(introUrl)}">NUNO 둘러보기</a>`,
   );

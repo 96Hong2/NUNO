@@ -1,6 +1,7 @@
 -- 판 24: 공유 링크 만료를 없앤다.
 -- 새 링크는 만료 시각 없이 만들고, 이 판을 적용할 때 아직 열려 있는 링크의 만료 시각도 지운다.
 -- 이미 만료됐거나 닫힌 링크는 그대로 둔다. 공유 중지, 신고, 계정 삭제 신청, 주인 정지로 닫는 것은 그대로다.
+-- 같은 룩에 열린 링크가 있으면 다시 공유해도 새로 만들지 않고 그 링크를 준다.
 -- 판 19 의 사본 지우기 조건(`expires_at <= p_now`)은 만료 시각이 비면 걸리지 않아 고치지 않는다.
 
 ALTER TABLE share_links ALTER COLUMN expires_at DROP NOT NULL;
@@ -95,6 +96,22 @@ BEGIN
     RETURN QUERY SELECT v_link.id, v_link.token, v_link.created_at, v_link.expires_at,
       v_link.copy_r2_key, NULL::text, true, NULL::text;
     RETURN;
+  END IF;
+  -- 같은 룩에 열린 링크가 있으면 요청 ID 가 달라도 그 링크를 준다. 사본도 새로 쓰지 않는다.
+  -- 공유를 중지했거나 닫힌 링크만 있으면 새로 만든다. 일수를 준 호출(API 는 쓰지 않는다)은 늘 새로 만든다.
+  -- 같은 사용자의 호출은 위 users 행 잠금으로 줄을 서므로 열린 링크가 둘 생기지 않는다.
+  IF p_expires_in_days IS NULL THEN
+    SELECT s.* INTO v_link FROM share_links s
+    WHERE s.user_id = p_user_id AND s.look_id = p_look_id
+      AND s.revoked_at IS NULL AND s.copy_deleted_at IS NULL
+      AND (s.expires_at IS NULL OR s.expires_at > p_now)
+    ORDER BY s.created_at DESC, s.id DESC
+    LIMIT 1;
+    IF FOUND THEN
+      RETURN QUERY SELECT v_link.id, v_link.token, v_link.created_at, v_link.expires_at,
+        v_link.copy_r2_key, NULL::text, true, NULL::text;
+      RETURN;
+    END IF;
   END IF;
   IF p_expires_in_days IS NOT NULL AND p_expires_in_days NOT IN (1, 7, 30) THEN
     RETURN QUERY SELECT NULL::uuid, NULL::text, NULL::timestamptz, NULL::timestamptz, NULL::text,

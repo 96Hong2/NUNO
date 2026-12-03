@@ -17,12 +17,15 @@ const LINE = "#E7E6E3";
 export function ShareLinkButton({
   lookId,
   save,
+  busy = false,
   variant = "line",
   toastBottom,
 }: {
   lookId: string | null;
   /** 저장하지 않은 룩을 저장하고 룩 ID 를 돌려준다. 저장 실패 알림은 save 가 띄운다 */
   save?: () => Promise<string | null>;
+  /** 화면이 저장 중이면 true. 저장 중에는 save 가 null 을 돌려주므로 누를 수 없게 둔다 */
+  busy?: boolean;
   /** line 은 흰 바탕 테두리 버튼, chip 은 룩북 actions 줄의 회색 알약 */
   variant?: "line" | "chip";
   /** 알림 띠를 띄울 아래 여백. 없으면 기본 자리다 */
@@ -45,7 +48,8 @@ export function ShareLinkButton({
 
   // 스위치를 읽는 동안에는 켜진 것으로 보고 글을 고르되, 버튼은 누를 수 없게 둔다.
   const state = shareButtonState(switchOn ?? true);
-  const enabled = switchOn !== null && state.enabled && !sharing && (lookId !== null || !!save);
+  const enabled =
+    switchOn !== null && state.enabled && !sharing && !busy && (lookId !== null || !!save);
 
   const share = async () => {
     if (sharing) return;

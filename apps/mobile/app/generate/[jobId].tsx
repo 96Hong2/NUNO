@@ -387,6 +387,7 @@ export default function GenerateJobScreen() {
         <ShareLinkButton
           lookId={savedLookId}
           save={() => save(false)}
+          busy={busy}
           toastBottom={TOAST_OVER_PHOTO}
         />
       </View>

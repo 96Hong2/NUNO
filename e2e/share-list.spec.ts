@@ -391,7 +391,8 @@ test("앱 안 받는 화면: 보는 사이 링크가 닫히면 신고는 닫힌 
   test.setTimeout(180_000);
   const errors = collectErrors(page);
   const ownerToken = await otherAccount(page);
-  // 한 룩에 링크 둘을 만든다. 시험 계정 골드로는 결과를 하나만 만든다.
+  // 한 룩에 링크 둘을 차례로 쓴다. 시험 계정 골드로는 결과를 하나만 만든다.
+  // 같은 룩은 열린 링크를 다시 주므로 둘째 링크는 첫째를 중지한 뒤에 만든다.
   const ownerLook = await keepResult(
     page,
     ownerToken,
@@ -399,7 +400,6 @@ test("앱 안 받는 화면: 보는 사이 링크가 닫히면 신고는 닫힌 
     COAT,
   );
   const revoked = await createLink(page, ownerToken, ownerLook);
-  const hidden = await createLink(page, ownerToken, ownerLook);
 
   await signInWithGold(page, 1);
   const sendReport = async (reason: string) => {
@@ -418,13 +418,16 @@ test("앱 안 받는 화면: 보는 사이 링크가 닫히면 신고는 닫힌 
   );
   await sendReport("기타");
   await expect(page.getByRole("heading", { name: "이 링크는 볼 수 없어요" })).toBeVisible();
-  await expect(page.getByText("만든 사람이 공유를 중지했어요.")).toBeVisible();
+  await expect(page.getByText("공유가 중지됐거나 더는 볼 수 없는 링크예요.")).toBeVisible();
   await expect(page.getByText("신고를 보내지 못했어요. 잠시 후 다시 시도해 주세요")).toHaveCount(0);
   expect(
     sql(
       `SELECT count(*) FROM reports WHERE source = 'app' AND target_result_id = (SELECT result_id FROM share_links WHERE token = '${revoked.token}')`,
     ),
   ).toBe("0");
+
+  const hidden = await createLink(page, ownerToken, ownerLook);
+  expect(hidden.linkId).not.toBe(revoked.linkId);
 
   // 「아동 안전이 걱정돼요」 는 서버가 바로 숨긴다. 보냈다는 알림이 뜨고 화면은 닫힌 화면으로 바뀐다.
   await page.goto(`/l/${hidden.token}`);
@@ -458,7 +461,7 @@ test("앱 안 받는 화면: 로그인하지 않은 Expo 웹으로 열린 링크
   ).toBeVisible();
   await expect(page.getByText("앱에서 공유 링크를 열려면 로그인이 필요해요.")).toBeVisible();
   await expect(page.getByText("이 링크는 볼 수 없어요")).toHaveCount(0);
-  await expect(page.getByText("만든 사람이 공유를 중지했어요.")).toHaveCount(0);
+  await expect(page.getByText("공유가 중지됐거나 더는 볼 수 없는 링크예요.")).toHaveCount(0);
   await shot(page, "e-shared-look-signed-out");
   await page.getByRole("button", { name: "로그인", exact: true }).click();
   await expect(page).toHaveURL(/\/my$/);
