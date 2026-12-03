@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 // 앱 안 받는 화면의 닫힌 링크 문구와 비교한다. 서버는 실행 중에 @nuno/* 를 읽지 못해(ADR 0002) 공개 면을 경로로 연다.
 import { SHARE_DEAD_BODY, SHARE_DEAD_TITLE } from "../../../../packages/share/src/index.ts";
-import { deadPage, expiryText, isPreviewBot, lookTitle } from "./page.ts";
+import { deadPage, isPreviewBot, lookTitle, sharePage } from "./page.ts";
 
 describe("받는 화면 글자", () => {
   it("닫힌 링크 웹 화면은 앱 안 받는 화면과 같은 제목과 본문이다", () => {
@@ -12,10 +12,21 @@ describe("받는 화면 글자", () => {
     expect(html).toContain(`<p>${SHARE_DEAD_BODY}</p>`);
   });
 
-  it("만료일은 한국 날짜로 센다. UTC 15시부터는 다음 날이다", () => {
-    expect(expiryText(new Date("2031-11-24T14:59:59Z"))).toBe("11월 24일에 링크가 만료돼요");
-    expect(expiryText(new Date("2031-11-24T15:00:00Z"))).toBe("11월 25일에 링크가 만료돼요");
-    expect(expiryText(new Date("2031-12-31T15:00:00Z"))).toBe("1월 1일에 링크가 만료돼요");
+  it("받는 화면에는 그림 밖 딱지와 만료일이 없고, 맨 아래에 작은 글자 「AI로 만든 이미지」 와 「신고」 링크가 있다", () => {
+    const html = sharePage({
+      title: "하프코트",
+      items: [{ name: "하프코트", category: "outer" }],
+      pageUrl: "https://example.test/l/abc",
+      imageUrl: "https://example.test/l/abc/image.jpg",
+      reportUrl: "https://example.test/l/abc/report",
+      introUrl: "https://example.test/intro",
+    });
+    expect(html).not.toContain('class="badge"');
+    expect(html).not.toContain("만료");
+    expect(html).toContain(
+      '<footer class="foot"><span>AI로 만든 이미지</span><a href="https://example.test/l/abc/report">신고</a></footer>',
+    );
+    expect(html.indexOf("<footer")).toBeGreaterThan(html.indexOf("NUNO 에서 나도 입어 보기"));
   });
 
   it("룩 제목은 앱 룩북과 같은 규칙이다", () => {

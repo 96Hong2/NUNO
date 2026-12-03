@@ -86,7 +86,6 @@ async function sharedLook(page: Page, token: string) {
   const { lookId } = (await kept.json()) as { lookId: string };
   const created = await call(page.request, token, "POST", "/v1/share-links", {
     lookId,
-    expiresInDays: 7,
     clientRequestId: crypto.randomUUID(),
   });
   expect(created.status()).toBe(201);
@@ -155,7 +154,7 @@ test("공격 1: 공유 중지, 바로 숨기는 사유 신고, 계정 정지, �
       }
     }
 
-    // 다섯 경우를 실제 경로로 닫는다. 정지와 만료는 plan 「명령과 DB 판정 방법」 의 관리 계정 UPDATE 다.
+    // 다섯 경우를 실제 경로로 닫는다. 만료는 판 24 전에 만든 옛 링크를 흉내 낸다. 정지와 만료는 plan 「명령과 DB 판정 방법」 의 관리 계정 UPDATE 다.
     const revoked = await call(
       page.request,
       owner,

@@ -42,8 +42,6 @@ const OVERLAY_SCREENS = [
   "twin/edit",
   "twin/body",
   "search",
-  "share/notice",
-  "share/[lookId]",
   "share-links",
   "l/[token]",
 ];
@@ -70,7 +68,7 @@ export default function RootLayout() {
                   </Stack.Protected>
                   <Stack.Protected guard={done}>
                     <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                    {/* 옷 넣기, 옷 상세, 기본 제공 옷 상세, 룩 크게 보기, 룩북 크게 보기, 룩북 전체 보기, 완성 룩, 내 골드, 설정, 계정 삭제, 트윈 꾸미기, 체형 편집, 검색, 공유 링크 만들기, 내 공유 링크, 앱 안 받는 화면은 탭 위로 덮어 연다. 화면마다 자기 위 줄을 그린다. */}
+                    {/* 옷 넣기, 옷 상세, 기본 제공 옷 상세, 룩 크게 보기, 룩북 크게 보기, 룩북 전체 보기, 완성 룩, 내 골드, 설정, 계정 삭제, 트윈 꾸미기, 체형 편집, 검색, 내 공유 링크, 앱 안 받는 화면은 탭 위로 덮어 연다. 화면마다 자기 위 줄을 그린다. */}
                     {OVERLAY_SCREENS.map((name) => (
                       <Stack.Screen key={name} name={name} options={{ headerShown: false }} />
                     ))}

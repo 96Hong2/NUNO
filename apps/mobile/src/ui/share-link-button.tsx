@@ -1,8 +1,9 @@
-import { shareButtonState } from "@nuno/share";
+import { shareButtonState, shareOutcomeMessage } from "@nuno/share";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { canCreateShareLinks, shareNoticeSeen } from "../composition/share";
+import { canCreateShareLinks, shareSavedLook } from "../composition/share";
+import { useAppToast } from "./app-toast";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -10,21 +11,28 @@ const LINE = "#E7E6E3";
 
 /**
  * 「공유하기」 버튼. 완성 룩 결과 화면과 룩북 크게 보기가 쓴다.
- * 이 기기에서 처음 누르면 공유 전 안내를 먼저 열고, 그다음부터는 「공유 링크 만들기」 화면을 바로 연다.
- * lookId 가 null 이면 아직 저장하지 않은 룩이다.
+ * 누르면 링크를 만들어 앱은 시스템 공유 시트를, 웹은 링크 복사를 연다.
+ * lookId 가 null 이면 아직 저장하지 않은 룩이다. 그때는 save 로 먼저 저장하고, 저장하지 못하면 링크를 만들지 않는다.
  */
 export function ShareLinkButton({
   lookId,
+  save,
   variant = "line",
+  toastBottom,
 }: {
   lookId: string | null;
+  /** 저장하지 않은 룩을 저장하고 룩 ID 를 돌려준다. 저장 실패 알림은 save 가 띄운다 */
+  save?: () => Promise<string | null>;
   /** line 은 흰 바탕 테두리 버튼, chip 은 룩북 actions 줄의 회색 알약 */
   variant?: "line" | "chip";
+  /** 알림 띠를 띄울 아래 여백. 없으면 기본 자리다 */
+  toastBottom?: number;
 }) {
+  const toast = useAppToast();
   const router = useRouter();
   // 스위치를 읽기 전에는 누를 수 없게 둔다. 화면에 돌아올 때마다 다시 읽는다.
   const [switchOn, setSwitchOn] = useState<boolean | null>(null);
-  const [opening, setOpening] = useState(false);
+  const [sharing, setSharing] = useState(false);
   useFocusEffect(
     useCallback(() => {
       let alive = true;
@@ -36,21 +44,31 @@ export function ShareLinkButton({
   );
 
   // 스위치를 읽는 동안에는 켜진 것으로 보고 글을 고르되, 버튼은 누를 수 없게 둔다.
-  const state = shareButtonState(lookId !== null, switchOn ?? true);
-  const enabled = switchOn !== null && state.enabled && !opening;
-  const note = state.note;
+  const state = shareButtonState(switchOn ?? true);
+  const enabled = switchOn !== null && state.enabled && !sharing && (lookId !== null || !!save);
 
-  const open = async () => {
-    if (!lookId || opening) return;
-    setOpening(true);
+  const share = async () => {
+    if (sharing) return;
+    setSharing(true);
     try {
-      if (await shareNoticeSeen()) {
-        router.push({ pathname: "/share/[lookId]", params: { lookId } });
-      } else {
-        router.push({ pathname: "/share/notice", params: { look: lookId } });
+      const id = lookId ?? (save ? await save() : null);
+      if (!id) return;
+      const outcome = await shareSavedLook(id);
+      const message = shareOutcomeMessage(outcome);
+      if (message) {
+        toast.show(
+          message,
+          undefined,
+          toastBottom === undefined ? undefined : { bottom: toastBottom },
+        );
+      }
+      // 서버가 세션을 받지 않으면 기기 세션을 지웠다. 다시 로그인하도록 마이로 간다.
+      if (outcome === "signed_out") {
+        if (router.canDismiss()) router.dismissAll();
+        router.navigate("/my");
       }
     } finally {
-      setOpening(false);
+      setSharing(false);
     }
   };
 
@@ -61,12 +79,12 @@ export function ShareLinkButton({
         role="button"
         disabled={!enabled}
         aria-disabled={!enabled}
-        onPress={() => void open()}
+        onPress={() => void share()}
         style={[chip ? styles.chip : styles.line, !enabled && styles.off]}
       >
         <Text style={chip ? styles.chipLabel : styles.lineLabel}>공유하기</Text>
       </Pressable>
-      {note ? <Text style={[styles.note, chip && styles.noteLeft]}>{note}</Text> : null}
+      {state.note ? <Text style={[styles.note, chip && styles.noteLeft]}>{state.note}</Text> : null}
     </View>
   );
 }

@@ -66,12 +66,12 @@ async function post<T>(page: Page, token: string, path: string, body?: object) {
 }
 
 /** 링크를 API 로 만든다(앱 「만들고 복사하기」 와 같은 주소) */
-async function createLink(page: Page, token: string, lookId: string, days = 7) {
-  const { status, body } = await post<{ linkId: string; url: string; expiresAt: string }>(
+async function createLink(page: Page, token: string, lookId: string) {
+  const { status, body } = await post<{ linkId: string; url: string; expiresAt: string | null }>(
     page,
     token,
     "/v1/share-links",
-    { lookId, expiresInDays: days, clientRequestId: crypto.randomUUID() },
+    { lookId, clientRequestId: crypto.randomUUID() },
   );
   expect(status).toBe(201);
   return { ...body, token: body.url.split("/l/")[1] ?? "" };
@@ -128,77 +128,63 @@ async function openShareLinks(page: Page) {
 const cards = (page: Page) =>
   page.getByRole("list", { name: "내 공유 링크" }).getByRole("listitem");
 
-test("D2, D3: 「1일」 로 만든 링크는 연타해도 1개이고 「내 공유 링크」 카드에 만든 날, 만료일과 함께 보이며, 다른 브라우저로 받는 화면을 한 번 열면 「조회 1회」 가 된다", async ({
+test("D2, D3: 「공유하기」 로 만든 링크는 「내 공유 링크」 카드에 만든 날만 보이고 만료일이 없으며, 입은 옷은 한 줄에 하나씩 넷까지와 「…」 로 보이고, 다른 브라우저로 받는 화면을 한 번 열면 「조회 1회」 가 된다", async ({
   page,
   browser,
 }) => {
   test.setTimeout(180_000);
   const errors = collectErrors(page);
   const token = await signInWithGold(page, 4);
-  const [lookId] = await saveLooks(page, token, [COAT]);
-
-  const requests: string[] = [];
-  page.on("request", (request) => {
-    if (request.method() === "POST" && request.url() === `${API_URL}/v1/share-links`) {
-      requests.push(request.postData() ?? "");
-    }
+  // 입은 옷 여섯 벌로 저장한 룩. 카드에는 넷까지 한 줄에 하나씩, 그 다음 줄이 「…」 다.
+  const jobId = await makeResult(page, token, COAT);
+  const worn = ["울 코트", "니트", "청바지", "로퍼", "토트백", "목도리"];
+  const kept = await post<{ lookId: string }>(page, token, `/v1/generation-jobs/${jobId}/keep`, {
+    wornItems: worn.map((name, index) => ({
+      id: `s:w${index}`,
+      name,
+      category: "top",
+      closet: null,
+    })),
   });
+  expect(kept.status).toBe(200);
+  const lookId = kept.body.lookId;
 
   await page.goto(`/lookbook/all?look=${lookId}`);
   await expect(page.getByTestId("lookbook-book")).toBeVisible();
   await page.getByRole("button", { name: "공유하기", exact: true }).click();
-  await page.getByRole("button", { name: "알겠어요" }).click();
-  const expiry = page.getByRole("radiogroup", { name: "링크 만료일" });
-  await expiry.getByRole("radio", { name: "1일" }).click();
-  await expect(expiry.getByRole("radio", { name: "1일" })).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("button", { name: "링크 만들기", exact: true }).click();
-  const sheet = page.getByRole("dialog", { name: "링크를 만들까요?" });
-  await sheet.getByRole("button", { name: "만들고 복사하기" }).click({ clickCount: 3 });
-  await expect(
-    page.getByRole("alert").filter({ hasText: "링크를 복사했어요. 1일 뒤 만료돼요" }),
-  ).toBeVisible();
-
-  // 앱은 보내는 동안 다시 보내지 않는다(plan 「구현 중 바뀐 것」 PR D). 같은 요청 ID 로 API 를 두 번 더 불러도 같은 링크다.
-  expect(requests.length).toBeGreaterThanOrEqual(1);
-  const first = JSON.parse(requests[0]!) as { clientRequestId: string; expiresInDays: number };
-  expect(first.expiresInDays).toBe(1);
-  const again = await Promise.all(
-    [0, 1].map(() =>
-      post<{ url: string; reused?: boolean }>(page, token, "/v1/share-links", {
-        lookId,
-        expiresInDays: 1,
-        clientRequestId: first.clientRequestId,
-      }),
-    ),
-  );
-  for (const response of again) {
-    expect(response.status).toBe(200);
-    expect(response.body.reused).toBe(true);
-  }
-  expect(again[0]!.body.url).toBe(again[1]!.body.url);
+  await expect(page.getByRole("alert").filter({ hasText: "링크를 복사했어요" })).toBeVisible();
   expect(Number(sql(`SELECT count(*) FROM share_links WHERE look_id = '${lookId}'`))).toBe(1);
-  const [createdAt, expiresAt, linkId] = sql(
-    `SELECT to_json(created_at)#>>'{}', to_json(expires_at)#>>'{}', id FROM share_links WHERE look_id = '${lookId}'`,
+  const [createdAt, expiresNull, linkId, linkToken] = sql(
+    `SELECT to_json(created_at)#>>'{}', expires_at IS NULL, id, token FROM share_links WHERE look_id = '${lookId}'`,
   ).split("|");
-  expect(new Date(expiresAt!).getTime() - new Date(createdAt!).getTime()).toBe(86_400_000);
+  expect(expiresNull).toBe("t");
 
   await openShareLinks(page);
   await expect(page.getByRole("button", { name: "뒤로" })).toBeVisible();
   await expect(cards(page)).toHaveCount(1);
   const card = cards(page).first();
-  await expect(card.getByText(COAT.name, { exact: true })).toBeVisible();
-  await expect(
-    card.getByText(`${kstMonthDay(createdAt!)} 생성, ${kstMonthDay(expiresAt!)} 만료 예정`, {
-      exact: true,
-    }),
-  ).toBeVisible();
+  await expect(card.getByText(`${kstMonthDay(createdAt!)} 생성`, { exact: true })).toBeVisible();
+  await expect(card.getByText(/만료/)).toHaveCount(0);
+  const lines = card.getByLabel("입은 옷", { exact: true });
+  const shown = ["울 코트", "니트", "청바지", "로퍼", "…"];
+  const boxes = [];
+  for (const line of shown) {
+    const text = lines.getByText(line, { exact: true });
+    await expect(text).toBeVisible();
+    boxes.push(await text.boundingBox());
+  }
+  await expect(lines.getByText("토트백")).toHaveCount(0);
+  // 한 줄에 하나씩: 줄마다 앞 줄보다 아래에 있다.
+  for (let index = 1; index < boxes.length; index += 1) {
+    expect((boxes[index]?.y ?? 0) > (boxes[index - 1]?.y ?? 0)).toBe(true);
+  }
   await expect(card.getByText("조회 0회", { exact: true })).toBeVisible();
   await expect(card.getByRole("button", { name: "링크 복사" })).toBeVisible();
   await expect(card.getByRole("button", { name: "공유 중지" })).toBeVisible();
   await shot(page, "e-share-links-d2");
-
+  await page.screenshot({ path: "docs/plans/evidence/UX2/x8-share-links-card.png" });
   // 다른 브라우저(로그인 없음)로 받는 화면을 한 번 연다. 그림 주소와 미리보기 봇은 세지 않는다.
-  const url = again[0]!.body.url;
+  const url = `${API_URL}/l/${linkToken}`;
   expect((await openAsGuest(browser, url)).status).toBe(200);
   expect(Number(sql(`SELECT open_count FROM share_links WHERE id = '${linkId}'`))).toBe(1);
   expect((await page.request.get(`${url}/image.jpg`)).status()).toBe(200);
@@ -283,7 +269,7 @@ test("D9: 로그인한 Expo 웹에서 남의 공유 링크 경로를 열면 앱 
   await signInWithGold(page, 1);
   await page.goto(`/l/${link.token}`);
   await expect(page.getByRole("heading", { name: COAT.name, level: 1 })).toBeVisible();
-  await expect(page.getByText(`${kstMonthDay(link.expiresAt)}에 링크가 만료돼요`)).toBeVisible();
+  await expect(page.getByText(/만료/)).toHaveCount(0);
   const worn = page.getByRole("list", { name: "입은 옷" });
   await expect(worn.getByText(COAT.name)).toBeVisible();
   await expect(worn.getByText("아우터")).toBeVisible();

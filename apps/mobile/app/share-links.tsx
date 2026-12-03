@@ -33,7 +33,8 @@ const SURFACE = "#F4F3F1";
 type Load = { kind: "loading" } | { kind: "ready"; links: MyShareLink[] } | { kind: "failed" };
 
 // 「설정」 의 「내 공유 링크」. 열린 카드에는 「링크 복사」 와 「공유 중지」 가 있다.
-// 「공유 중지」 는 확인 시트 없이 바로 닫는다. 닫힌 카드는 흐리게 「공유 종료」, 만료된 카드는 「만료됨」 배지다.
+// 「공유 중지」 는 확인 시트 없이 바로 닫는다. 닫힌 카드는 흐리게 「공유 종료」, 만료가 있던 옛 링크가 지났으면 「만료됨」 배지다.
+// 카드의 입은 옷은 한 줄에 하나씩 보이고, 만료일은 보이지 않는다.
 // 화면에 돌아올 때마다 다시 읽어 조회 수를 새로 보인다.
 export default function ShareLinksScreen() {
   const router = useRouter();
@@ -153,6 +154,15 @@ function LinkCard({
         <Text style={styles.title} numberOfLines={1}>
           {link.title}
         </Text>
+        {link.wornLines.length > 0 ? (
+          <View aria-label="입은 옷" style={styles.worn}>
+            {link.wornLines.map((line, index) => (
+              <Text key={`${index}-${line}`} style={styles.wornLine} numberOfLines={1}>
+                {line}
+              </Text>
+            ))}
+          </View>
+        ) : null}
         <Text style={styles.sub}>{link.dates}</Text>
         <Text style={styles.sub}>{shareOpenCountLabel(link.openCount)}</Text>
         {open ? (
@@ -215,6 +225,8 @@ const styles = StyleSheet.create({
   cardText: { flex: 1, gap: 4, paddingTop: 2 },
   title: { fontSize: 16, fontWeight: "700", color: INK },
   sub: { fontSize: 13, lineHeight: 18, color: SUB },
+  worn: { gap: 0 },
+  wornLine: { fontSize: 13, lineHeight: 18, color: INK },
   actions: { flexDirection: "row", gap: 8, marginTop: 6 },
   action: {
     paddingHorizontal: 12,
