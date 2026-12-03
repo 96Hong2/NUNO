@@ -23,6 +23,7 @@ export {
   slotOf,
   suggestGarments,
   suggestionPool,
+  suggestInScope,
   todayLook,
   twinTodayLook,
   toggleGarment,
@@ -42,6 +43,7 @@ export type {
   SampleStage,
   SuggestCandidate,
   PoolCandidate,
+  SuggestResult,
   SuggestScope,
 } from "./domain";
 export {

@@ -24,8 +24,10 @@ export {
   MAX_SUGGESTIONS,
   suggestGarments,
   suggestionPool,
+  suggestInScope,
   type SuggestCandidate,
   type PoolCandidate,
+  type SuggestResult,
   type SuggestScope,
 } from "./suggest";
 export {

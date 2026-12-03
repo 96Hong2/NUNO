@@ -4,7 +4,7 @@ import { OverlaySheet } from "./overlay-sheet";
 
 const SCOPES: { scope: SuggestScope; label: string; sub: string }[] = [
   { scope: "mine", label: "내 옷으로만 추천", sub: "옷장 「내 옷」 칸에서만 골라요" },
-  { scope: "all", label: "전체 옷장 추천", sub: "내 옷, 담은 옷, 기본 제공 옷에서 골라요" },
+  { scope: "all", label: "전체 옷장 추천", sub: "내 옷, 기본 제공 옷에서 골라요" },
 ];
 
 interface SuggestScopeSheetProps {

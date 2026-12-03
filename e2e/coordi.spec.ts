@@ -67,7 +67,7 @@ test("「코디 추천」 의 「내 옷으로만 추천」 은 내 옷이 없�
     "옷장 「내 옷」 칸에서만 골라요",
   );
   await expect(scopes.getByRole("button", { name: "전체 옷장 추천" })).toContainText(
-    "내 옷, 담은 옷, 기본 제공 옷에서 골라요",
+    "내 옷, 기본 제공 옷에서 골라요",
   );
   await expect(page.getByText(/찜한 스토어 옷|스토어 전체/)).toHaveCount(0);
 

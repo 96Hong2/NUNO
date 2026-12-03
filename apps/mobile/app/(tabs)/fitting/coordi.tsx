@@ -5,8 +5,7 @@ import {
   sameOutfit,
   samplePiece,
   sameRef,
-  suggestGarments,
-  suggestionPool,
+  suggestInScope,
   toggleGarment,
   type Outfit,
   type OutfitCategory,
@@ -123,10 +122,7 @@ export default function CoordiScreen() {
   const fullStage = bigStage ? Math.round(baseStage * BIG_STAGE_SCALE) : baseStage;
   const { start } = useStartGarment("mine");
   const [state, setState] = useState<CoordiState | null>(null);
-  const [garments, setGarments] = useState<{ mine: GarmentDetail[]; wanted: GarmentDetail[] }>({
-    mine: [],
-    wanted: [],
-  });
+  const [garments, setGarments] = useState<GarmentDetail[]>([]);
   const [category, setCategory] = useState<OutfitCategory>("outer");
   const [favoriteOnly, setFavoriteOnly] = useState(false);
   const [tab, setTab] = useState<StripTab>("recent");
@@ -156,21 +152,17 @@ export default function CoordiScreen() {
   useEffect(() => () => clearTimeout(hintTimer.current), []);
 
   const load = useCallback(() => {
-    void Promise.all([loadCoordi(), loadClosetImages("mine"), loadClosetImages("wanted")]).then(
-      ([next, mine, wanted]) => {
-        setState(next);
-        setGarments({ mine, wanted });
-      },
-    );
+    void Promise.all([loadCoordi(), loadClosetImages("mine")]).then(([next, list]) => {
+      setState(next);
+      setGarments(list);
+    });
   }, []);
 
   // 다른 화면(옷 상세 등)이 위에 떠 있는 동안에도 변경을 듣는다. 지운 옷 그림을 낡은 상태로 다시 그리지 않게 한다.
   useEffect(() => onCoordiChange(load), [load]);
   useFocusEffect(load);
 
-  // 「담은 옷」 은 옷 목록에 보이지 않고 「전체 옷장 추천」 과 무대 그림에만 쓴다.
-  const catalog = useMemo(() => buildCatalog(garments.mine, garments.wanted), [garments]);
-  const listCatalog = useMemo(() => catalog.filter((item) => !item.wanted), [catalog]);
+  const catalog = useMemo(() => buildCatalog(garments), [garments]);
   const catalogMap = useMemo(() => new Map(catalog.map((item) => [item.key, item])), [catalog]);
 
   const generate = useGenerateFlow(state?.twinKey ?? "", state?.outfit ?? null, catalogMap);
@@ -392,24 +384,22 @@ export default function CoordiScreen() {
   };
 
   // 「코디 추천」 시트에서 고른 범위에서 고른다. 고를 옷이 없으면 칸을 열지 않고 시트 위 맨 앞 층에 알린다.
+  // 범위에 옷이 아예 없으면 「옷 추가」 를 붙이고, 후보를 모두 입고 있으면 알림만 띄운다.
   const openSuggest = (scope: SuggestScope, seed: number) => {
-    const pool = suggestionPool(catalog, scope);
-    const picks = suggestGarments(
-      pool.map((item) => ({ ref: item.ref, category: item.category })),
-      outfit,
-      seed,
-    )
-      .map((pick) => catalogMap.get(refKey(pick.ref)))
-      .filter((item): item is CatalogItem => Boolean(item));
-    if (picks.length === 0) {
+    const result = suggestInScope(catalog, scope, outfit, seed);
+    if (result.kind !== "picks") {
       setSuggest(null);
-      notify(scope === "mine" ? "추천할 내 옷이 없어요" : "추천할 옷이 없어요", [
-        { label: "옷 추가", onPress: () => setSheet("add") },
-      ]);
+      if (result.kind === "noCandidates") {
+        notify(scope === "mine" ? "추천할 내 옷이 없어요" : "추천할 옷이 없어요", [
+          { label: "옷 추가", onPress: () => setSheet("add") },
+        ]);
+      } else {
+        notify(scope === "mine" ? "더 추천할 내 옷이 없어요" : "더 추천할 옷이 없어요");
+      }
       return;
     }
     setSheet(null);
-    setSuggest({ seed, scope, picks });
+    setSuggest({ seed, scope, picks: result.picks });
     // 옷 목록을 내린 채 열어도 칸이 화면 안에서 열리게 맨 위로 올린다.
     listRef.current?.scrollTo({ y: 0, animated: false });
   };
@@ -557,7 +547,7 @@ export default function CoordiScreen() {
           <CoordiGarmentSheet
             twinKey={twinKey}
             outfit={outfit}
-            catalog={listCatalog}
+            catalog={catalog}
             catalogMap={catalogMap}
             recents={state.recents}
             category={category}

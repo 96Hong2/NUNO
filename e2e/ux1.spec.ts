@@ -492,6 +492,30 @@ test.describe("내 옷을 넣은 저장소", () => {
     await expect(panelOf(page)).toHaveCount(0);
   });
 
+  test("내 옷을 모두 입고 「내 옷으로만 추천」 을 고르면 「옷 추가」 없이 「더 추천할 내 옷이 없어요」 만 뜨고, 「전체 옷장 추천」 은 칸을 연다", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.goto("/");
+    const knit = "스트라이프 니트";
+    await addGarment(page, "e2e/fixtures/garments/knit-stripe.jpg", knit, "상의");
+    await expect(page.getByRole("button", { name: `무대의 ${knit}` })).toBeVisible();
+
+    // 내 옷은 그 니트 한 벌이고 지금 입고 있다.
+    await suggestFrom(page, "내 옷으로만 추천");
+    const alert = toast(page);
+    await expect(alert).toContainText("더 추천할 내 옷이 없어요");
+    await expect(alert.getByRole("button", { name: "옷 추가" })).toHaveCount(0);
+    await expect(panelOf(page)).toHaveCount(0);
+    const scopes = page.getByRole("dialog", { name: "어떤 옷으로 추천할까요?" });
+    await expect(scopes).toBeVisible();
+    await page.screenshot({ path: "docs/plans/evidence/UX2/X11-all-worn-toast.png" });
+
+    await scopes.getByRole("button", { name: "전체 옷장 추천" }).click();
+    await expect(panelOf(page)).toContainText("전체 옷장에서 골랐어요");
+    await expect(panelOf(page).getByRole("button", { name: `${knit} 입혀 보기` })).toHaveCount(0);
+  });
+
   test("U27: 무대에 안 그려지는 내 옷 액세서리가 든 「내 코디」 를 고르면 맨 앞 알림이 「되돌리기」 와 함께 한 번 뜨고 무대 아래 줄은 없다", async ({
     page,
   }) => {
