@@ -203,10 +203,10 @@ async function openAndMake(page: Page) {
   await make(page);
 }
 
-/** 결과 화면이 열리고 「내 룩북에 저장」 이 뜰 때까지 기다린다. 저장한 룩 카드에도 「AI 생성」 글자가 있어 쓰지 않는다 */
+/** 결과 화면이 열리고 「룩북에 저장」 이 뜰 때까지 기다린다. 룩북 크게 보기에도 「AI로 만든 이미지」 글자가 있어 쓰지 않는다 */
 async function resultShown(page: Page) {
   await expect(page).toHaveURL(/\/generate\/[0-9a-f-]{36}$/, { timeout: 30_000 });
-  await expect(page.getByRole("button", { name: "내 룩북에 저장" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "룩북에 저장", exact: true })).toBeVisible({ timeout: 30_000 });
 }
 
 /** 결과 화면에서 저장하지 않고 나간다. 무대 단추가 「이대로 입히기」 로 돌아온다 */
@@ -266,7 +266,7 @@ test("D3~D6, D13, D19: 가입 뒤 첫 「이대로 입히기」 와 꾸민 값�
   expect(log.jobs[0]?.version).toBe(firstVersion);
   expect(versionOfRequest(userId, firstRequest)).toBe(String(firstVersion));
   await page.screenshot({ path: `${EVIDENCE}/D4-result-after-upload.png` });
-  await page.getByRole("button", { name: "내 룩북에 저장" }).click();
+  await page.getByRole("button", { name: "룩북에 저장", exact: true }).click();
   await expect(page.getByRole("button", { name: "룩북에 저장했어요" })).toBeVisible();
   const lookOf = `SELECT l.id FROM looks l JOIN generation_results r ON r.id = l.result_id
                   JOIN generation_jobs j ON j.id = r.job_id

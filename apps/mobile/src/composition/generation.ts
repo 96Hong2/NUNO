@@ -17,12 +17,13 @@ import {
   nextAfterRejection,
   outfitKeyOf,
   readGenerationRequestByJob,
+  resultFeedbackRoute,
   UNANSWERED_NOTICE,
   updateGenerationStatus,
   type GenerationManifest,
   type ManifestGarment,
   type PaymentKind,
-  type ResultFeedbackReason,
+  type ResultFeedbackChoice,
   type SubmitNext,
   type TwinReferenceCall,
   type TwinReferenceLatest,
@@ -382,27 +383,42 @@ export async function leaveJob(jobId: string): Promise<void> {
 
 /**
  * 결과 화면 「결과가 이상해요」 시트의 「보내기」.
+ * 「불쾌하거나 부적절해요」 는 의견 표 대신 기존 신고 주소에 사유 `other` 로 보낸다. 이미 신고한 결과도 보낸 것으로 본다.
  * 결과가 숨겨졌거나 지워졌으면 서버는 404 다. 다시 보내도 같으므로 not_found 로 따로 돌려준다.
  */
 export async function sendResultFeedback(
   resultId: string,
-  reason: ResultFeedbackReason,
+  choice: ResultFeedbackChoice,
 ): Promise<"sent" | "not_found" | "failed"> {
   const token = await sessionToken();
   if (!token) return "failed";
-  const result = await apiRequest(`/v1/results/${encodeURIComponent(resultId)}/feedback`, {
-    method: "POST",
-    token,
-    body: { reason },
-  });
+  const route = resultFeedbackRoute(choice);
+  const result =
+    route.kind === "report"
+      ? await apiRequest("/v1/reports", {
+          method: "POST",
+          token,
+          body: {
+            targetKind: "generation_result",
+            targetId: resultId,
+            reason: "other",
+            seenUrl: null,
+          },
+        })
+      : await apiRequest(`/v1/results/${encodeURIComponent(resultId)}/feedback`, {
+          method: "POST",
+          token,
+          body: { reason: route.reason },
+        });
   if (result.ok) return "sent";
   if (result.status === 401) await forgetSession();
   if (result.status === 404) return "not_found";
+  if (route.kind === "report" && result.error === "already_reported") return "sent";
   return "failed";
 }
 
 /**
- * 「내 룩북에 저장」: 입은 옷 이름, 분류, 칸을 함께 저장한다. 연타해도 룩은 하나다.
+ * 「룩북에 저장」: 입은 옷 이름, 분류, 칸을 함께 저장한다. 연타해도 룩은 하나다.
  * 저장한 룩 ID 를 돌려준다. 「룩북에서 보기」 가 「모든 룩」 크게 보기를 이 룩에서 연다. 못 했으면 null.
  */
 export async function keepJob(jobId: string): Promise<string | null> {

@@ -73,7 +73,7 @@ test.describe("빈 저장소의 온보딩", () => {
     await expect(
       page.getByRole("img", { name: "트윈이 고른 옷을 입은 사진" }).first(),
     ).toBeVisible();
-    await page.getByRole("button", { name: "내 룩북에 저장" }).click();
+    await page.getByRole("button", { name: "룩북에 저장", exact: true }).click();
     const sheet = page.getByRole("dialog", { name: "룩북 저장" });
     await expect(sheet.getByRole("heading", { name: "룩북 저장" })).toHaveCSS("font-size", "20px");
     await expect(sheet.getByRole("heading", { name: "룩북 저장" })).toHaveCSS("font-weight", "700");

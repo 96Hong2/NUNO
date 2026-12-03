@@ -44,10 +44,9 @@ export function shareConfirmBody(days: ShareExpiryDays): string {
   return `링크를 받은 사람은 누구나 볼 수 있고, 다시 보낼 수 있어요. 받은 사람이 캡처한 화면은 공유를 중지해도 지울 수 없어요. ${days}일 뒤 자동으로 만료돼요.`;
 }
 
-export const SAVE_TO_SHARE_NOTE = "내 룩북에 저장하면 링크를 만들 수 있어요";
 export const SHARE_SWITCH_OFF_NOTE = "지금은 공유 링크를 만들 수 없어요";
 
-/** 「공유 링크 만들기」 버튼 상태. note 는 버튼 아래 글이고 누를 수 있으면 null 이다 */
+/** 「공유하기」 버튼 상태. note 는 버튼 아래 글이고 누를 수 있으면 null 이다 */
 export interface ShareButtonState {
   enabled: boolean;
   note: string | null;
@@ -59,7 +58,7 @@ export interface ShareButtonState {
  */
 export function shareButtonState(saved: boolean, switchOn: boolean): ShareButtonState {
   if (!switchOn) return { enabled: false, note: SHARE_SWITCH_OFF_NOTE };
-  if (!saved) return { enabled: false, note: SAVE_TO_SHARE_NOTE };
+  if (!saved) return { enabled: false, note: null };
   return { enabled: true, note: null };
 }
 
@@ -168,7 +167,7 @@ export const SHARE_LINKS_NOTE =
   "공유를 중지하면 받은 사람도 더 볼 수 없어요. 이미 보낸 미리보기는 메신저에 남을 수 있어요.";
 export const SHARE_LINKS_EMPTY_TITLE = "아직 만든 공유 링크가 없어요";
 export const SHARE_LINKS_EMPTY_BODY =
-  "완성 룩 화면에서 「공유 링크 만들기」를 누르면 여기에 모여요";
+  "완성 룩 화면에서 「공유하기」를 누르면 여기에 모여요";
 
 /** 받는 화면의 만료 줄 */
 export const shareExpiryNotice = (expiresAt: string): string =>

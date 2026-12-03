@@ -160,7 +160,9 @@ test("U1, U2: 내 옷을 입혀 접수하면 그 옷 그림을 올려 올리기 
   await wearMyKnit(page);
   await signUpAndAgree(page);
   await makeSheet(page).getByRole("button", { name: "무료로 만들기" }).click();
-  await expect(page.getByText("✦ AI 생성")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("AI로 만든 이미지", { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
 
   expect(log.jobs).toHaveLength(1);
   const [first] = myItems(log.jobs[0] ?? []);
@@ -192,7 +194,9 @@ test("U1, U2: 내 옷을 입혀 접수하면 그 옷 그림을 올려 올리기 
     .click();
   await stageButton(page).click();
   await makeSheet(page).getByRole("button", { name: "무료로 만들기" }).click();
-  await expect(page.getByText("✦ AI 생성")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("AI로 만든 이미지", { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
 
   expect(log.jobs).toHaveLength(2);
   const [second] = myItems(log.jobs[1] ?? []);
@@ -211,7 +215,9 @@ test("U3: 기본 제공 옷만 입힌 코디는 올리기 없이 접수되고 �
   await wearSampleCoat(page);
   await signUpAndAgree(page);
   await makeSheet(page).getByRole("button", { name: "무료로 만들기" }).click();
-  await expect(page.getByText("✦ AI 생성")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("AI로 만든 이미지", { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
 
   expect(log.issued).toBe(0);
   expect(log.confirmed).toHaveLength(0);

@@ -17,7 +17,7 @@ import { OnboardingHead } from "../../src/ui/onboarding-head";
 const MAKING_MS = 900;
 
 // 온보딩 4/4 「완성 룩이에요」. 3단계에서 고른 아우터와 하의를 트윈이 입은 모습을 보인다.
-// 하린은 미리 만든 착장 사진, 다른 트윈은 옷 그림을 겹친다. 「내 룩북에 저장」 은 이 화면 위에 저장 시트를 연다.
+// 하린은 미리 만든 착장 사진, 다른 트윈은 옷 그림을 겹친다. 「룩북에 저장」 은 이 화면 위에 저장 시트를 연다.
 export default function OnboardingLookScreen() {
   const { outer, bottom } = useLocalSearchParams<{ outer?: string; bottom?: string }>();
   const { profile, refresh } = useProfile();
@@ -106,7 +106,7 @@ export default function OnboardingLookScreen() {
         onPress={() => !making && setSheet(true)}
         style={[styles.button, making && styles.buttonIdle]}
       >
-        <Text style={[styles.buttonLabel, making && styles.buttonLabelIdle]}>내 룩북에 저장</Text>
+        <Text style={[styles.buttonLabel, making && styles.buttonLabelIdle]}>룩북에 저장</Text>
       </Pressable>
       <LookSaveSheet
         visible={sheet}

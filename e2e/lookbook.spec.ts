@@ -38,10 +38,12 @@ async function wearOnly(page: Page, name: string) {
   await expect(page.getByRole("button", { name: `무대의 ${name}` })).toBeVisible();
 }
 
-/** 결과가 오면 「내 룩북에 저장」 하고 무대로 돌아온다. */
+/** 결과가 오면 「룩북에 저장」 하고 무대로 돌아온다. */
 async function saveResult(page: Page) {
-  await expect(page.getByText("✦ AI 생성")).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("button", { name: "내 룩북에 저장" }).click();
+  await expect(page.getByText("AI로 만든 이미지", { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.getByRole("button", { name: "룩북에 저장", exact: true }).click();
   await expect(page.getByRole("button", { name: "룩북에 저장했어요" })).toBeVisible();
   await page.getByRole("button", { name: "뒤로" }).click();
   await expect(stageButton(page)).toBeVisible();

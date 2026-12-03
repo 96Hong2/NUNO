@@ -9,6 +9,7 @@ import {
 } from "@nuno/lookbook";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AI_IMAGE_NOTE } from "@nuno/generation";
 import { SAMPLE_GARMENTS, type SampleGarmentKey } from "@nuno/outfit";
 import { categoryLabel } from "@nuno/wardrobe";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -28,7 +29,7 @@ import {
 import { wearLookItems } from "../../src/composition/outfit";
 import { useAppToast, type ToastAction } from "../../src/ui/app-toast";
 import { useClosetSlotGuard } from "../../src/ui/closet-slot-sheets";
-import { AiBadge, BookLookImage } from "../../src/ui/book-look-image";
+import { BookLookImage } from "../../src/ui/book-look-image";
 import { CHERRY } from "../../src/ui/garment-card";
 import { withRo } from "../../src/ui/korean-particle";
 import { NewLookbookSheet, PutLookSheet } from "../../src/ui/lookbook-sheets";
@@ -453,7 +454,6 @@ export default function LookbookBookScreen() {
               <View style={styles.pill}>
                 <Text style={styles.pillLabel}>{edge ?? `${index + 1} / ${pages.length}`}</Text>
               </View>
-              {server ? <AiBadge inline /> : null}
             </View>
             {server ? (
               <Pressable
@@ -498,6 +498,7 @@ export default function LookbookBookScreen() {
               <Text style={styles.wornPillLabel}>입은 옷 {wornCountOf(current)}</Text>
             </Pressable>
           </View>
+          {server ? <Text style={styles.aiNote}>{AI_IMAGE_NOTE}</Text> : null}
           <Text style={styles.title}>{current.title}</Text>
           {server ? (
             <View style={styles.actions}>
@@ -651,6 +652,8 @@ const styles = StyleSheet.create({
   barWear: { flex: 2, backgroundColor: "#151314" },
   barWearLabel: { fontSize: 16, fontWeight: "700", color: "#fff" },
   title: { paddingHorizontal: 8, fontSize: 18, fontWeight: "800", color: "#151314" },
+  // 사진 바로 아래 회색 작은 글자. 본문 사이 간격 12 를 줄여 사진에 붙인다
+  aiNote: { marginTop: -6, paddingHorizontal: 8, fontSize: 11, color: "#5F5C56" },
   actions: {
     flexDirection: "row",
     flexWrap: "wrap",

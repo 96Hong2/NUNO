@@ -34,7 +34,7 @@ const TOAST_OVER_FOOTER = { bottom: 136 };
 type Load = { kind: "loading" } | SharedLookLoad;
 
 // 앱 안 받는 화면: 로그인한 채 공유 링크 경로(/l/<토큰>)를 열면 뜬다.
-// 룩 그림(서버 사본, 왼쪽 위 「AI 생성」 이 그림에 들어 있다), 제목, 만료일, 입은 옷, 「NUNO 에서 나도 입어 보기」,
+// 룩 그림(서버 사본, 왼쪽 위 인공지능 생성 표시가 그림에 들어 있다), 제목, 만료일, 입은 옷, 「NUNO 에서 나도 입어 보기」,
 // 「이 콘텐츠 신고하기」 순서다. 신고한 뒤에는 「이 사용자 차단」 이 생긴다. 닫힌 링크는 「이 링크는 볼 수 없어요」 다.
 // 로그인하지 않았으면 링크가 열려 있어도 볼 수 없어, 로그인 안내와 마이로 가는 버튼을 보인다.
 export default function SharedLookScreen() {
@@ -170,7 +170,7 @@ export default function SharedLookScreen() {
             <View style={styles.photo}>
               <Image
                 role="img"
-                aria-label="AI 생성 완성 룩 사진"
+                aria-label="완성 룩 사진"
                 source={{ uri: load.look.imageUrl }}
                 resizeMode="cover"
                 style={styles.fill}

@@ -146,7 +146,7 @@ test("D2, D3: 「1일」 로 만든 링크는 연타해도 1개이고 「내 공
 
   await page.goto(`/lookbook/all?look=${lookId}`);
   await expect(page.getByTestId("lookbook-book")).toBeVisible();
-  await page.getByRole("button", { name: "공유 링크 만들기", exact: true }).click();
+  await page.getByRole("button", { name: "공유하기", exact: true }).click();
   await page.getByRole("button", { name: "알겠어요" }).click();
   const expiry = page.getByRole("radiogroup", { name: "링크 만료일" });
   await expiry.getByRole("radio", { name: "1일" }).click();
@@ -288,7 +288,7 @@ test("D9: 로그인한 Expo 웹에서 남의 공유 링크 경로를 열면 앱 
   await expect(worn.getByText(COAT.name)).toBeVisible();
   await expect(worn.getByText("아우터")).toBeVisible();
   // RN 웹 그림은 role img 틀 안에 같은 이름의 <img> 를 둔다. 받은 바이트는 <img> 로 본다.
-  const photo = page.getByAltText("AI 생성 완성 룩 사진");
+  const photo = page.getByAltText("완성 룩 사진");
   await expect(photo).toBeVisible();
   await expect
     .poll(() => photo.evaluate((img) => (img as unknown as { naturalWidth: number }).naturalWidth))
@@ -341,6 +341,62 @@ test("D9: 로그인한 Expo 웹에서 남의 공유 링크 경로를 열면 앱 
   const induced = /^Failed to load resource: the server responded with a status of (409|404) /;
   expect(errors.filter((message) => induced.test(message))).toHaveLength(2);
   expect(errors.filter((message) => !induced.test(message))).toEqual([]);
+});
+
+test("앱 안 받는 화면의 「신고하기」 시트: 사유 8개 중 「아동 안전이 걱정돼요」 가 먼저 골라져 있고, 「앱 밖에서 봤어요」 를 골라 「본 곳의 주소」 에 적어 보내면 reports.seen_url 에 그 주소가 남는다", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const errors = collectErrors(page);
+  const ownerToken = await otherAccount(page);
+  const ownerLook = await keepResult(
+    page,
+    ownerToken,
+    await makeResult(page, ownerToken, COAT),
+    COAT,
+  );
+  const link = await createLink(page, ownerToken, ownerLook);
+  const resultId = sql(`SELECT result_id FROM share_links WHERE token = '${link.token}'`);
+
+  await signInWithGold(page, 1);
+  await page.goto(`/l/${link.token}`);
+  await expect(page.getByRole("heading", { name: COAT.name, level: 1 })).toBeVisible();
+
+  await page.getByRole("button", { name: "이 콘텐츠 신고하기" }).click();
+  const sheet = page.getByRole("dialog", { name: "신고하기" });
+  await expect(sheet).toBeVisible();
+  await expect(
+    sheet.getByText(
+      "신고는 24시간 안에 사람이 확인해요. 신고한 사람이 누구인지는 상대에게 알리지 않아요",
+    ),
+  ).toBeVisible();
+  await expect(sheet.getByText("가장 먼저 확인해요")).toBeVisible();
+  await expect(sheet.getByRole("radio")).toHaveCount(8);
+  await expect(sheet.getByRole("radio", { name: "아동 안전이 걱정돼요" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(
+    sheet.getByRole("radio", { name: "내 사진이나 상품 사진이 허락 없이 쓰였어요" }),
+  ).toBeVisible();
+  await expect(sheet.getByRole("textbox", { name: "본 곳의 주소" })).toHaveCount(0);
+
+  await sheet.getByRole("radio", { name: "앱 밖에서 봤어요" }).click();
+  await sheet.getByRole("textbox", { name: "본 곳의 주소" }).fill("https://example.com/seen");
+  await sheet.getByRole("button", { name: "신고 보내기" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "신고를 보냈어요. 사람이 확인해요" }),
+  ).toBeVisible();
+  expect(
+    sql(
+      `SELECT count(*) || ' ' || min(reason) || ' ' || min(seen_url) FROM reports WHERE target_result_id = '${resultId}'`,
+    ),
+  ).toBe("1 seen_outside https://example.com/seen");
+  // 「앱 밖에서 봤어요」 는 바로 숨기는 사유가 아니라 링크는 열린 채다.
+  expect(sql(`SELECT revoked_at IS NULL FROM share_links WHERE token = '${link.token}'`)).toBe("t");
+  await expect(page.getByRole("heading", { name: COAT.name, level: 1 })).toBeVisible();
+  expect(errors).toEqual([]);
 });
 
 test("앱 안 받는 화면: 보는 사이 링크가 닫히면 신고는 닫힌 화면으로 바뀌고, 바로 숨기는 사유로 신고해 서버가 숨기면 그 자리에서 닫힌 화면이 된다", async ({

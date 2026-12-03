@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { API_URL, makeResult, signInWithGold } from "./server-looks";
 
 // 완성 룩 결과 화면의 「결과가 이상해요」 시트: 사유를 골라야 보낼 수 있고, 보내면 의견 줄이 하나 남으며 결과는 숨기지 않는다.
+// 「불쾌하거나 부적절해요」 는 의견 표 대신 신고 표에 남는다.
 // 시트를 연 사이 결과가 지워지면 재시도 문구를 반복하지 않고 찾지 못한 화면으로 바뀐다.
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -36,7 +37,7 @@ const toast = (page: Page) => page.getByRole("alert");
 const resultPhoto = (page: Page) => page.getByRole("img", { name: "완성 룩 사진" }).first();
 const feedbackSheet = (page: Page) => page.getByRole("dialog", { name: "어떤 점이 이상한가요?" });
 
-test("D1: 완성 룩 결과의 「결과가 이상해요」 로 시트를 열면 사유를 고르기 전에는 「보내기」 가 눌리지 않고, 보내면 시트가 닫히며 「의견을 보냈어요」 가 뜨고 의견 줄이 하나 남는다", async ({
+test("D1: 완성 룩 결과의 「결과가 이상해요」 는 사진 아래 「AI로 만든 이미지」 보다 아래 왼쪽에 있고, 시트를 열면 사유를 고르기 전에는 「보내기」 가 눌리지 않으며, 보내면 시트가 닫히고 「의견을 보냈어요」 가 뜨고 의견 줄이 하나 남는다", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -44,20 +45,33 @@ test("D1: 완성 룩 결과의 「결과가 이상해요」 로 시트를 열면
   const jobId = await makeResult(page, token, COAT);
   await page.goto(`/generate/${jobId}`);
   await expect(resultPhoto(page)).toBeVisible();
-  await expect(page.getByText("안전 확인 완료")).toBeVisible();
+  await expect(page.getByText("안전 확인 완료")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "신고", exact: true })).toHaveCount(0);
 
-  // 버튼은 「안전 확인 완료」 배지 아래에 있다.
+  // 「AI로 만든 이미지」 는 사진 바로 아래, 「결과가 이상해요」 는 그 아래 왼쪽에 있다.
+  // 입은 옷 목록과의 순서는 기기에서 만든 작업이라 목록이 있는 make-look-v27 이 본다.
+  const photoBox = await resultPhoto(page).boundingBox();
+  const noteBox = await page.getByText("AI로 만든 이미지", { exact: true }).boundingBox();
+  expect(photoBox && noteBox && noteBox.y >= photoBox.y + photoBox.height - 1).toBe(true);
+  expect(photoBox && noteBox && noteBox.y - (photoBox.y + photoBox.height) < 16).toBe(true);
   const button = page.getByRole("button", { name: "결과가 이상해요" });
-  const pillBox = await page.getByText("안전 확인 완료").boundingBox();
+  await button.scrollIntoViewIfNeeded();
   const buttonBox = await button.boundingBox();
-  expect(pillBox && buttonBox && buttonBox.y >= pillBox.y + pillBox.height).toBe(true);
+  const noteAfter = await page.getByText("AI로 만든 이미지", { exact: true }).boundingBox();
+  expect(noteAfter && buttonBox && buttonBox.y >= noteAfter.y + noteAfter.height - 1).toBe(true);
+  expect(photoBox && buttonBox && Math.abs(buttonBox.x - photoBox.x) < 2).toBe(true);
   await page.screenshot({ path: `${EVIDENCE}/d1-result-button.png` });
 
   await button.click();
   const sheet = feedbackSheet(page);
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole("radio")).toHaveCount(3);
-  for (const label of ["옷이 다르게 입혀졌어요", "몸이나 얼굴이 이상해요", "그 밖의 문제"]) {
+  await expect(sheet.getByRole("radio")).toHaveCount(4);
+  for (const label of [
+    "옷이 다르게 입혀졌어요",
+    "몸이나 얼굴이 이상해요",
+    "불쾌하거나 부적절해요",
+    "그 밖의 문제",
+  ]) {
     await expect(sheet.getByRole("radio", { name: label })).toHaveAttribute(
       "aria-checked",
       "false",
@@ -89,7 +103,43 @@ test("D1: 완성 룩 결과의 「결과가 이상해요」 로 시트를 열면
       `SELECT count(*) || ' ' || min(reason) FROM result_feedback WHERE result_id = '${resultId}'`,
     ),
   ).toBe("1 body_face");
+  expect(sql(`SELECT count(*) FROM reports WHERE target_result_id = '${resultId}'`)).toBe("0");
   // 의견은 결과를 숨기지 않는다.
+  await expect(resultPhoto(page)).toBeVisible();
+});
+
+test("「불쾌하거나 부적절해요」 를 골라 보내면 의견 표 대신 신고 표에 사유 other 로 1건 남고, 다시 보내도 1건이며 결과는 그대로 보인다", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const token = await signInWithGold(page, 4);
+  const jobId = await makeResult(page, token, COAT);
+  await page.goto(`/generate/${jobId}`);
+  await expect(resultPhoto(page)).toBeVisible();
+  const view = await page.request.get(`${API_URL}/v1/generation-jobs/${jobId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const { resultId } = (await view.json()) as { resultId: string };
+
+  for (const round of [1, 2]) {
+    await page.getByRole("button", { name: "결과가 이상해요" }).click();
+    const sheet = feedbackSheet(page);
+    await sheet.getByRole("radio", { name: "불쾌하거나 부적절해요" }).click();
+    await sheet.getByRole("button", { name: "보내기" }).click();
+    await expect(toast(page)).toHaveText("의견을 보냈어요");
+    await expect(sheet).toHaveCount(0);
+    if (round === 1) await page.screenshot({ path: `${EVIDENCE}/inappropriate-sent.png` });
+  }
+
+  expect(
+    sql(
+      `SELECT count(*) || ' ' || min(reason) FROM reports WHERE target_result_id = '${resultId}'`,
+    ),
+  ).toBe("1 other");
+  expect(sql(`SELECT count(*) FROM result_feedback WHERE result_id = '${resultId}'`)).toBe("0");
+  expect(sql(`SELECT hidden_at IS NULL FROM generation_results WHERE id = '${resultId}'`)).toBe(
+    "t",
+  );
   await expect(resultPhoto(page)).toBeVisible();
 });
 

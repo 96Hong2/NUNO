@@ -59,7 +59,7 @@ async function openSaveSheet(page: Page) {
   await page.getByRole("button", { name: "이대로 입히기" }).click();
   await expect(page.getByRole("heading", { name: "완성 룩이에요" })).toBeVisible();
   await expect(page.getByRole("img", { name: "트윈이 고른 옷을 입은 사진" }).first()).toBeVisible();
-  await page.getByRole("button", { name: "내 룩북에 저장" }).click();
+  await page.getByRole("button", { name: "룩북에 저장", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "룩북 저장" });
   await expect(sheet).toBeVisible();
   return sheet;
@@ -179,7 +179,7 @@ test.describe("빈 저장소", () => {
     await page.screenshot({ path: `${EVIDENCE}/04-outfit-toast.png` });
   });
 
-  test("U6, U7, U8, U26, U10, U11, U13: 룩북 저장 시트, 처음 둘러보기 석 장, 기기 룩에 「AI 생성」 없음", async ({
+  test("U6, U7, U8, U26, U10, U11, U13: 룩북 저장 시트, 처음 둘러보기 석 장, 기기 룩에 「AI로 만든 이미지」 없음", async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -198,7 +198,7 @@ test.describe("빈 저장소", () => {
     await expect(sheet.getByText("모든 룩", { exact: true })).toBeVisible();
     await expect(sheet.getByRole("button", { name: "모든 룩" })).toHaveCount(0);
     expect((await box(sheet.getByText("저장할 룩북"))).y).toBeLessThan(
-      (await box(sheet.getByRole("button", { name: "내 룩북에 저장" }))).y,
+      (await box(sheet.getByRole("button", { name: "룩북에 저장", exact: true }))).y,
     );
     await page.screenshot({ path: `${EVIDENCE}/05-save-sheet.png` });
 
@@ -220,7 +220,7 @@ test.describe("빈 저장소", () => {
     await page.screenshot({ path: `${EVIDENCE}/06-save-sheet-30.png` });
     await titleInput.fill("주말 코디");
     await expect(sheet.getByRole("img", { name: "주말 코디 사진" })).toBeVisible();
-    await sheet.getByRole("button", { name: "내 룩북에 저장" }).click();
+    await sheet.getByRole("button", { name: "룩북에 저장", exact: true }).click();
 
     // U10, U11: 처음 둘러보기 석 장
     const tour = page.getByRole("dialog", { name: "처음 둘러보기" });
@@ -253,8 +253,8 @@ test.describe("빈 저장소", () => {
         })()`),
       )
       .toBeGreaterThan(0);
-    // U13: 처음 둘러보기 작은 사진에 「AI 생성」 이 없다
-    await expect(tour.getByText("✦ AI 생성")).toHaveCount(0);
+    // U13: 처음 둘러보기 작은 사진에 AI 표시 글자가 없다
+    await expect(tour.getByText("AI로 만든 이미지")).toHaveCount(0);
     // 본문은 「마음에 드는 코디는」, 「「이대로 입히기」로」, 「AI 완성 룩을 만들 수 있어요」 세 줄이다.
     // 390 과 375 폭 모두에서 줄마다 한 줄 안에 들어가고 「AI 완성 룩」 중간에서 줄이 바뀌지 않는다.
     // 카드 폭은 JS 가 창 폭에서 계산하므로, 카드가 새 폭(창 폭 - 32)으로 다시 그려진 뒤에 잰다.
@@ -287,14 +287,14 @@ test.describe("빈 저장소", () => {
     await page.keyboard.press("Escape");
     await page.reload();
 
-    // U7, U13: 홈 카드 제목은 「주말 코디」 이고 「AI 생성」 이 없다
+    // U7, U13: 홈 카드 제목은 「주말 코디」 이고 AI 표시 글자가 없다
     const card = page.getByRole("button", { name: "주말 코디 룩 보기" });
     await expect(card).toBeVisible();
-    await expect(card.getByText("✦ AI 생성")).toHaveCount(0);
+    await expect(card.getByText("AI로 만든 이미지")).toHaveCount(0);
     await page.screenshot({ path: `${EVIDENCE}/10-home-card.png` });
     await card.click();
     await expect(page.getByRole("img", { name: "주말 코디" }).first()).toBeVisible();
-    await expect(page.getByText("✦ AI 생성")).toHaveCount(0);
+    await expect(page.getByText("AI로 만든 이미지")).toHaveCount(0);
     await page.screenshot({ path: `${EVIDENCE}/11-look-view.png` });
     await page.goBack();
 
@@ -315,7 +315,7 @@ test.describe("빈 저장소", () => {
     const sheet = await openSaveSheet(page);
     await sheet.getByRole("textbox", { name: "제목" }).fill("");
     await expect(sheet.getByRole("img", { name: "첫 코디 사진" })).toBeVisible();
-    await sheet.getByRole("button", { name: "내 룩북에 저장" }).click();
+    await sheet.getByRole("button", { name: "룩북에 저장", exact: true }).click();
     await page
       .getByRole("dialog", { name: "처음 둘러보기" })
       .getByRole("button", { name: "건너뛰기" })

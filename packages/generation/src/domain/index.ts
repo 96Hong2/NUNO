@@ -73,11 +73,13 @@ export {
 } from "./gold-charge";
 export type { ChargeCheck, GoldPack, ReconcileReply } from "./gold-charge";
 export {
+  AI_IMAGE_NOTE,
   RESULT_FEEDBACK_BUTTON,
   RESULT_FEEDBACK_FAILED,
   RESULT_FEEDBACK_REASONS,
   RESULT_FEEDBACK_SEND,
   RESULT_FEEDBACK_SENT,
   RESULT_FEEDBACK_TITLE,
+  resultFeedbackRoute,
 } from "./result-feedback";
-export type { ResultFeedbackReason } from "./result-feedback";
+export type { ResultFeedbackChoice, ResultFeedbackReason } from "./result-feedback";
