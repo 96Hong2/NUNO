@@ -164,7 +164,7 @@ interface CreatedBody {
   linkId: string;
   url: string;
   createdAt: string;
-  expiresAt: string;
+  expiresAt: string | null;
   reused?: boolean;
   error?: string;
 }
@@ -206,7 +206,6 @@ describe("공유 링크 만들기 주소", () => {
 
     const response = await appAt(at, { labeler })("/v1/share-links", owner.token, {
       lookId,
-      expiresInDays: 7,
       clientRequestId: randomUUID(),
       image: Buffer.from(foreignPhoto).toString("base64"),
       imageBase64: Buffer.from(foreignPhoto).toString("base64"),
@@ -242,7 +241,7 @@ describe("공유 링크 만들기 주소", () => {
     const response = await appAt(at, { labeler: createJpegAiLabeler() })(
       "/v1/share-links",
       owner.token,
-      { lookId, expiresInDays: 1, clientRequestId: randomUUID() },
+      { lookId, clientRequestId: randomUUID() },
     );
     expect(response.status).toBe(201);
     const [link] = await linkRows(owner.userId);
@@ -261,7 +260,6 @@ describe("공유 링크 만들기 주소", () => {
     try {
       const response = await appAt(at, { labeler })("/v1/share-links", owner.token, {
         lookId,
-        expiresInDays: 7,
         clientRequestId: randomUUID(),
       });
       expect(response.status).toBe(503);
@@ -281,7 +279,7 @@ describe("공유 링크 만들기 주소", () => {
     const { lookId } = await savedLook(at, owner);
     const labeler = createFakeAiLabeler();
     const call = appAt(at, { labeler });
-    const request = { lookId, expiresInDays: 1, clientRequestId: randomUUID() };
+    const request = { lookId, clientRequestId: randomUUID() };
     const first = await call("/v1/share-links", owner.token, request);
     const second = await call("/v1/share-links", owner.token, request);
     expect(first.status).toBe(201);
@@ -293,6 +291,58 @@ describe("공유 링크 만들기 주소", () => {
     expect(await linkRows(owner.userId)).toHaveLength(1);
   });
 
+  it("새 링크는 만료 시각이 없고, 옛 앱이 「링크 만료일」 을 보내도 읽지 않는다", async () => {
+    const at = new Date("2031-05-05T02:00:00Z");
+    const call = appAt(at);
+    // 같은 룩은 열린 링크를 다시 주므로 계정마다 룩을 하나씩 만든다. 시험 계정 골드로는 룩을 둘까지 만든다.
+    const owners: string[] = [];
+    for (const extra of [{}, { expiresInDays: 7 }, { expiresInDays: 3 }]) {
+      const owner = await login(at);
+      owners.push(owner.userId);
+      const { lookId } = await savedLook(at, owner);
+      const body = { lookId, clientRequestId: randomUUID(), ...extra };
+      const response = await call("/v1/share-links", owner.token, body);
+      expect(response.status).toBe(201);
+      expect(((await response.json()) as CreatedBody).expiresAt).toBeNull();
+    }
+    const rows = await admin.query<{ expires_at: Date | null }>(
+      "SELECT expires_at FROM share_links WHERE user_id = ANY($1::uuid[])",
+      [owners],
+    );
+    expect(rows.map((row) => row.expires_at)).toEqual([null, null, null]);
+  });
+
+  it("같은 룩을 요청 ID 를 바꿔 다시 공유하면 200 으로 같은 주소를 주고, 공유를 중지한 뒤에는 201 로 새 주소를 준다", async () => {
+    const at = new Date("2031-05-05T03:00:00Z");
+    const owner = await login(at);
+    const { lookId } = await savedLook(at, owner);
+    const call = appAt(at);
+    const share = () =>
+      call("/v1/share-links", owner.token, { lookId, clientRequestId: randomUUID() });
+    const first = await share();
+    expect(first.status).toBe(201);
+    const a = (await first.json()) as CreatedBody;
+    const second = await share();
+    expect(second.status).toBe(200);
+    expect(await second.json()).toMatchObject({ linkId: a.linkId, url: a.url, reused: true });
+    const count = async () =>
+      (
+        await admin.query<{ n: number }>(
+          "SELECT count(*)::int AS n FROM share_links WHERE look_id = $1",
+          [lookId],
+        )
+      )[0]?.n;
+    expect(await count()).toBe(1);
+
+    expect((await call(`/v1/share-links/${a.linkId}/revoke`, owner.token, {})).status).toBe(200);
+    const third = await share();
+    expect(third.status).toBe(201);
+    const c = (await third.json()) as CreatedBody;
+    expect(c.linkId).not.toBe(a.linkId);
+    expect(c.url).not.toBe(a.url);
+    expect(await count()).toBe(2);
+  });
+
   it("원본이 JPEG 가 아니면 422 unsupported_image 이고 링크 행을 지운다", async () => {
     const at = new Date("2031-05-06T01:00:00Z");
     const owner = await login(at);
@@ -300,7 +350,7 @@ describe("공유 링크 만들기 주소", () => {
     const response = await appAt(at, { labeler: createJpegAiLabeler() })(
       "/v1/share-links",
       owner.token,
-      { lookId, expiresInDays: 7, clientRequestId: randomUUID() },
+      { lookId, clientRequestId: randomUUID() },
     );
     expect(response.status).toBe(422);
     expect(await response.json()).toEqual({ error: "unsupported_image" });
@@ -320,28 +370,24 @@ describe("공유 링크 만들기 주소", () => {
     };
     const response = await appAt(at, { results: failingPut })("/v1/share-links", owner.token, {
       lookId,
-      expiresInDays: 7,
       clientRequestId: randomUUID(),
     });
     expect(response.status).toBe(500);
     expect(await linkRows(owner.userId)).toEqual([]);
   });
 
-  it("남의 룩, 꼴이 틀린 룩 ID 는 404, 본문 칸이 틀리면 400, 로그인이 없으면 401 이다", async () => {
+  it("남의 룩, 꼴이 틀린 룩 ID 는 404, 요청 ID 가 없거나 틀리면 400, 로그인이 없으면 401 이다", async () => {
     const at = new Date("2031-05-08T01:00:00Z");
     const owner = await login(at);
     const other = await login(at);
     const { lookId } = await savedLook(at, other);
     const call = appAt(at);
     const create = (token: string | null, body: unknown) => call("/v1/share-links", token, body);
-    const ok = { expiresInDays: 7, clientRequestId: randomUUID() };
+    const ok = { clientRequestId: randomUUID() };
     expect((await create(owner.token, { ...ok, lookId })).status).toBe(404);
     expect((await create(owner.token, { ...ok, lookId: "x" })).status).toBe(404);
-    const badExpiry = await create(other.token, { ...ok, lookId, expiresInDays: 3 });
-    expect(badExpiry.status).toBe(400);
-    expect(await badExpiry.json()).toEqual({ error: "invalid_expiry" });
-    expect((await create(other.token, { lookId, expiresInDays: 7 })).status).toBe(400);
-    expect((await create(other.token, { ...ok, lookId, expiresInDays: "7" })).status).toBe(400);
+    expect((await create(other.token, { lookId })).status).toBe(400);
+    expect((await create(other.token, { lookId, clientRequestId: 7 })).status).toBe(400);
     expect((await create(null, { ...ok, lookId })).status).toBe(401);
     expect(await linkRows(other.userId)).toEqual([]);
   });
@@ -353,15 +399,14 @@ describe("내 공유 링크와 공유 중지 주소", () => {
     const owner = await login(at);
     const other = await login(at);
     const { lookId } = await savedLook(at, owner);
+    const { lookId: secondLookId } = await savedLook(at, owner);
     const first = await appAt(at)("/v1/share-links", owner.token, {
       lookId,
-      expiresInDays: 1,
       clientRequestId: randomUUID(),
     });
     const laterAt = new Date("2031-06-02T02:00:00Z");
     const second = await appAt(laterAt)("/v1/share-links", owner.token, {
-      lookId,
-      expiresInDays: 30,
+      lookId: secondLookId,
       clientRequestId: randomUUID(),
     });
     const a = (await first.json()) as CreatedBody;
@@ -375,7 +420,7 @@ describe("내 공유 링크와 공유 중지 주소", () => {
         url: string;
         lookId: string;
         createdAt: string;
-        expiresAt: string;
+        expiresAt: string | null;
         revokedAt: string | null;
         openCount: number;
         imageUrl: string | null;
@@ -386,11 +431,11 @@ describe("내 공유 링크와 공유 중지 주소", () => {
       url: a.url,
       lookId,
       createdAt: "2031-06-02T01:00:00.000Z",
-      expiresAt: "2031-06-03T01:00:00.000Z",
+      expiresAt: null,
       revokedAt: null,
       openCount: 0,
     });
-    expect(links[0]?.expiresAt).toBe("2031-07-02T02:00:00.000Z");
+    expect(links[0]?.expiresAt).toBeNull();
     expect(links[1]?.imageUrl).toMatch(new RegExp(`^${PUBLIC_URL}/v1/files/u/${owner.userId}/`));
 
     const revokeAt = new Date("2031-06-02T03:00:00Z");
@@ -424,7 +469,6 @@ describe("룩을 지울 때 공유 사본", () => {
     const { lookId } = await savedLook(at, owner);
     const created = await appAt(at)("/v1/share-links", owner.token, {
       lookId,
-      expiresInDays: 7,
       clientRequestId: randomUUID(),
     });
     expect(created.status).toBe(201);

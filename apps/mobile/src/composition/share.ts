@@ -1,86 +1,46 @@
 import {
-  hasSeenShareNotice,
-  markShareNoticeSeen,
   openShareLinkCount,
   shareCardDates,
   shareCardState,
   shareRejectionOutcome,
+  shareWornLines,
   type ShareCardState,
   type ShareCreateOutcome,
-  type ShareExpiryDays,
 } from "@nuno/share";
 import { apiRequest } from "../adapters/api-client";
 import { copyText } from "../adapters/clipboard";
+import { openShareSheet } from "../adapters/share-sheet";
 import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
 import { canCreateShareLinks, forgetSession, sessionToken } from "./account";
-import { getDeviceDb } from "./device-db";
 import { loadBook } from "./lookbook";
 
-// 공유 링크 만들기: 공유 전 안내를 봤는지(기기 표), 링크 만들기 요청과 복사, 화면에 보일 룩.
+// 공유하기: 저장한 룩의 링크를 만들어 시스템 공유 시트(웹은 복사)로 넘긴다. 「내 공유 링크」 와 받는 화면.
 
 export { canCreateShareLinks };
 
-/** 공유 전 안내를 이 기기에서 본 적이 있는지. 읽지 못하면 본 적 없는 것으로 보고 안내를 연다 */
-export async function shareNoticeSeen(): Promise<boolean> {
-  try {
-    const { db } = await getDeviceDb();
-    return await hasSeenShareNotice(db);
-  } catch {
-    return false;
-  }
-}
-
-/** 공유 전 안내 화면을 연 순간 적는다 */
-export async function markShareNoticeOpened(): Promise<void> {
-  const { db } = await getDeviceDb();
-  await markShareNoticeSeen(db, systemClock.now().toISOString());
-}
-
-/** 「링크를 만들까요?」 시트를 열 때 하나 만든다. 시트가 닫힐 때까지 같은 값을 보내 연타해도 링크는 1개다 */
-export function newShareRequestId(): string {
-  return uuidGenerator.next();
-}
-
-/** 「공유 링크 만들기」 화면의 룩 카드 */
-export interface ShareLook {
-  title: string;
-  imageUrl: string;
-  wornNames: string[];
-}
-
-/** 저장한 룩 하나. 가입 전이거나 그 룩이 없으면 null 이다 */
-export async function loadShareLook(lookId: string): Promise<ShareLook | null> {
-  const book = await loadBook("all");
-  const found = book?.looks.find((look) => look.kind === "server" && look.key === lookId);
-  if (!found || found.kind !== "server") return null;
-  return {
-    title: found.title,
-    imageUrl: found.look.imageUrl,
-    wornNames: found.look.wornItems
-      .map((item) => item.name)
-      .filter((name): name is string => typeof name === "string" && name.length > 0),
-  };
-}
-
-/** 「만들고 복사하기」: 링크를 만들고 주소를 클립보드에 쓴다. 401 이면 기기 세션을 지우고 signed_out 이다 */
-export async function createAndCopyShareLink(
-  lookId: string,
-  days: ShareExpiryDays,
-  requestId: string,
-): Promise<ShareCreateOutcome> {
+/**
+ * 「공유하기」: 링크를 만들고 앱은 시스템 공유 시트를, 웹은 링크 복사를 연다. 링크에는 만료가 없다.
+ * 누를 때마다 요청 ID 를 새로 만든다. 401 이면 기기 세션을 지우고 signed_out 이다.
+ */
+export async function shareSavedLook(lookId: string): Promise<ShareCreateOutcome> {
   const token = await sessionToken();
   if (!token) return "signed_out";
   const result = await apiRequest<{ url: string }>("/v1/share-links", {
     method: "POST",
     token,
-    body: { lookId, expiresInDays: days, clientRequestId: requestId },
+    body: { lookId, clientRequestId: uuidGenerator.next() },
   });
   if (!result.ok) {
     if (result.status === 401) await forgetSession();
     return shareRejectionOutcome(result.status, result.error);
   }
-  return (await copyText(result.data.url)) ? "copied" : "copy_failed";
+  try {
+    return await openShareSheet(result.data.url);
+  } catch {
+    // 링크는 만들었다. 시트를 열지 못했으면 「내 공유 링크」 에서 복사하게 한다.
+    return "copy_failed";
+  }
 }
 
 /** 「내 공유 링크」 카드 하나. 제목은 그 룩의 룩북 제목이다 */
@@ -90,9 +50,12 @@ export interface MyShareLink {
   title: string;
   imageUrl: string | null;
   createdAt: string;
-  expiresAt: string;
+  /** 만료가 있던 옛 링크만 값이 있다 */
+  expiresAt: string | null;
   revokedAt: string | null;
   openCount: number;
+  /** 입은 옷 이름. 한 줄에 하나씩 보이고 넷을 넘으면 「…」 로 줄인다 */
+  wornLines: string[];
   /** 불러온 시각 기준의 카드 상태와 날짜 줄 */
   state: ShareCardState;
   dates: string;
@@ -103,7 +66,7 @@ interface ListedShareLink {
   url: string;
   lookId: string;
   createdAt: string;
-  expiresAt: string;
+  expiresAt: string | null;
   revokedAt: string | null;
   openCount: number;
   imageUrl: string | null;
@@ -118,16 +81,21 @@ export async function loadMyShareLinks(): Promise<MyShareLink[] | null> {
     if (result.status === 401) await forgetSession();
     return null;
   }
-  // 목록 응답에는 룩 제목이 없다. 룩북 「모든 룩」 에서 같은 룩 ID 의 제목을 찾는다.
+  // 목록 응답에는 룩 제목과 입은 옷이 없다. 룩북 「모든 룩」 에서 같은 룩 ID 의 룩을 찾는다.
   const book = await loadBook("all").catch(() => null);
-  const titles = new Map<string, string>();
+  const looks = new Map<string, { title: string; worn: string[] }>();
   for (const look of book?.looks ?? []) {
-    if (look.kind === "server") titles.set(look.key, look.title);
+    if (look.kind !== "server") continue;
+    const worn = look.look.wornItems
+      .map((item) => item.name)
+      .filter((name): name is string => typeof name === "string" && name.length > 0);
+    looks.set(look.key, { title: look.title, worn });
   }
   const now = systemClock.now();
   return result.data.links.map(({ lookId, ...link }) => ({
     ...link,
-    title: titles.get(lookId) ?? "",
+    title: looks.get(lookId)?.title ?? "",
+    wornLines: shareWornLines(looks.get(lookId)?.worn ?? []),
     state: shareCardState(link, now),
     dates: shareCardDates(link, now),
   }));
@@ -162,7 +130,6 @@ export const copyShareLink = (url: string): Promise<boolean> => copyText(url);
 /** 앱 안 받는 화면의 룩. 입은 옷은 이름과 분류 코드만 온다 */
 export interface SharedLook {
   title: string;
-  expiresAt: string;
   imageUrl: string;
   wornItems: { name: string; category: string | null }[];
 }

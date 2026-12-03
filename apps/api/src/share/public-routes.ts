@@ -42,7 +42,6 @@ const PAGE_HEADERS = {
 interface ViewRow {
   worn_items: unknown;
   created_at: Date;
-  expires_at: Date;
   copy_r2_key: string;
 }
 
@@ -59,7 +58,7 @@ function wornItems(raw: unknown): WornItem[] {
 
 /**
  * 로그인 없이 여는 받는 화면(`/l/:token`), 「AI 생성」 사본 그림, 웹 신고 양식과 앱 안 받는 화면 JSON.
- * 열 때마다 `nuno_view_share_link` 가 다섯 닫힘(중지, 신고, 정지, 삭제 신청, 만료)을 본다.
+ * 열 때마다 `nuno_view_share_link` 가 닫힘(중지, 신고, 정지, 삭제 신청, 옛 링크의 만료)을 본다.
  * 응답에는 주인, 룩, 결과의 ID 와 누끼 키를 싣지 않는다. 조회 수는 사람이 연 HTML 에서만 오른다.
  */
 export function publicShareRoutes(deps: PublicShareDeps): Hono<AuthEnv> {
@@ -89,7 +88,6 @@ export function publicShareRoutes(deps: PublicShareDeps): Hono<AuthEnv> {
     const items = wornItems(row.worn_items);
     const html = sharePage({
       title: lookTitle(items),
-      expiresAt: row.expires_at,
       items,
       pageUrl: pageUrl(token),
       imageUrl: `${pageUrl(token)}/image.jpg`,
@@ -163,7 +161,6 @@ export function publicShareRoutes(deps: PublicShareDeps): Hono<AuthEnv> {
     return c.json(
       {
         title: lookTitle(items),
-        expiresAt: row.expires_at.toISOString(),
         imageUrl: `${pageUrl(token)}/image.jpg`,
         wornItems: items,
       },

@@ -54,7 +54,7 @@ function collectErrors(page: Page): string[] {
   return errors;
 }
 
-test("D18 웹 몫: 빈 기기에서 생년월일, 트윈 고르기, 옷 추가, 코디, 가입, 「이대로 입히기」 가짜 성공, 룩북 저장, 「공유 링크 만들기」, 다른 브라우저로 받는 화면, 「공유 중지」 까지 한 번에 이어진다", async ({
+test("D18 웹 몫: 빈 기기에서 생년월일, 트윈 고르기, 옷 추가, 코디, 가입, 「이대로 입히기」 가짜 성공, 룩북 저장, 「공유하기」, 다른 브라우저로 받는 화면, 「공유 중지」 까지 한 번에 이어진다", async ({
   page,
   context,
   browser,
@@ -148,28 +148,15 @@ test("D18 웹 몫: 빈 기기에서 생년월일, 트윈 고르기, 옷 추가, 
   await shot(page, "saved");
   expect(sql(`SELECT count(*) FROM looks WHERE user_id = '${userId}'`)).not.toBe("0");
 
-  // 8. 「공유 링크 만들기」: 처음이라 안내를 먼저 보고, 7일 링크를 만들어 복사한다
+  // 8. 「공유하기」: 안내와 만들기 화면 없이 만료 없는 링크를 만들어 복사한다
   await page.getByRole("button", { name: "공유하기", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: /링크를 만들기 전에\s*꼭 알아 두세요/ }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "알겠어요" }).click();
-  await expect(page.getByRole("heading", { name: "공유 링크 만들기", level: 1 })).toBeVisible();
-  const expiry = page.getByRole("radiogroup", { name: "링크 만료일" });
-  await expect(expiry.getByRole("radio", { name: "7일" })).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("button", { name: "링크 만들기", exact: true }).click();
-  await page
-    .getByRole("dialog", { name: "링크를 만들까요?" })
-    .getByRole("button", { name: "만들고 복사하기" })
-    .click();
-  await expect(
-    page.getByRole("alert").filter({ hasText: "링크를 복사했어요. 7일 뒤 만료돼요" }),
-  ).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "링크를 복사했어요" })).toBeVisible();
   await shot(page, "link-copied");
   const url = await page.evaluate<string>("navigator.clipboard.readText()");
   expect(url).toMatch(new RegExp(`^${API_URL}/l/[A-Za-z0-9_-]+$`));
   const token = url.split("/l/")[1] ?? "";
   expect(sql(`SELECT count(*) FROM share_links WHERE user_id = '${userId}'`)).toBe("1");
+  expect(sql(`SELECT expires_at IS NULL FROM share_links WHERE token = '${token}'`)).toBe("t");
 
   // 9. 다른 브라우저(로그인 없음)로 받는 화면을 연다
   const other = await browser.newContext({
@@ -180,9 +167,9 @@ test("D18 웹 몫: 빈 기기에서 생년월일, 트윈 고르기, 옷 추가, 
     const guest = await other.newPage();
     const opened = await guest.goto(url);
     expect(opened?.status()).toBe(200);
-    await expect(guest.getByText(/링크가 만료돼요/)).toBeVisible();
+    await expect(guest.getByText(/만료/)).toHaveCount(0);
     await expect(guest.getByText(KNIT)).toBeVisible();
-    await expect(guest.getByRole("link", { name: "이 콘텐츠 신고하기" })).toBeVisible();
+    await expect(guest.getByRole("link", { name: "신고", exact: true })).toBeVisible();
     const image = guest.locator(`img[src$="/l/${token}/image.jpg"]`);
     await expect(image).toBeVisible();
     expect(

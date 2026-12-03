@@ -1,5 +1,6 @@
 // 로그인 없이 여는 공유 링크 받는 화면과 웹 신고 양식의 HTML.
-// 화면 구성은 와이어프레임 v31 받는 화면 순서다: 룩 그림(왼쪽 위 「AI 생성」), 제목, 만료일, 입은 옷, 버튼 둘.
+// 화면 구성: 룩 그림(사본 그림 안 왼쪽 위에 구운 표시), 제목, 입은 옷, 「NUNO 에서 나도 입어 보기」,
+// 맨 아래 작은 글자 「AI로 만든 이미지」 와 「신고」 링크. 그림 밖에 따로 얹는 딱지와 만료일은 없다.
 // 차단 버튼과 주인 프로필로 가는 링크는 두지 않는다. 받는 화면은 주인을 알 수 있는 값을 싣지 않는다.
 
 /**
@@ -71,14 +72,6 @@ export function lookTitle(items: readonly WornItem[]): string {
   return items.length > 2 ? `${pair} 외 ${items.length - 2}벌` : pair;
 }
 
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
-
-/** 「M월 D일에 링크가 만료돼요」. 날짜는 한국 시각으로 센다(한국은 일광 절약 시간이 없다). */
-export function expiryText(expiresAt: Date): string {
-  const kst = new Date(expiresAt.getTime() + KST_OFFSET_MS);
-  return `${kst.getUTCMonth() + 1}월 ${kst.getUTCDate()}일에 링크가 만료돼요`;
-}
-
 /**
  * 웹 신고 사유. 코드는 판 12 `reports.reason` CHECK 와, 순서와 사유 글자는 앱 「신고하기」 시트와 같다.
  * 앱의 보조 글 「가장 먼저 확인해요」 는 두지 않는다. 웹 신고는 사유와 관계없이 바로 숨기지 않고 접수 순으로 확인해서다.
@@ -111,9 +104,9 @@ main{max-width:480px;margin:0 auto;padding:16px 16px 32px}
 .brand{font-size:13px;font-weight:700;color:var(--sub);margin:0 0 12px}
 .look{position:relative;border-radius:20px;overflow:hidden;background:var(--soft);margin:0 0 12px}
 .look img{display:block;width:100%;height:auto}
-.badge{position:absolute;left:12px;top:12px;height:24px;padding:0 10px;border-radius:12px;background:rgba(21,19,20,.72);color:#FFFFFF;font-size:12px;font-weight:700;line-height:24px}
-h1{font-size:18px;font-weight:800;margin:0}
-.expiry{font-size:13px;color:var(--sub);margin:4px 0 12px}
+h1{font-size:18px;font-weight:800;margin:0 0 12px}
+.foot{display:flex;justify-content:space-between;gap:12px;margin:16px 0 0;font-size:12px;color:var(--sub)}
+.foot a{color:var(--sub)}
 .card{border:1px solid var(--line);border-radius:16px;padding:4px 16px;margin:0 0 16px}
 .row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
 .row:last-child{border-bottom:0}
@@ -156,7 +149,6 @@ ${body}
 
 export interface SharePageView {
   title: string;
-  expiresAt: Date;
   items: readonly WornItem[];
   /** 받는 화면 주소. OG 의 og:url 이다 */
   pageUrl: string;
@@ -170,7 +162,6 @@ export interface SharePageView {
 
 /** 받는 화면. 입은 옷은 이름과 분류만 싣는다. */
 export function sharePage(view: SharePageView): string {
-  const expiry = expiryText(view.expiresAt);
   const rows = view.items
     .map(
       (item) =>
@@ -180,7 +171,7 @@ export function sharePage(view: SharePageView): string {
   const head = `<meta property="og:type" content="website">
 <meta property="og:site_name" content="NUNO">
 <meta property="og:title" content="${esc(view.title)}">
-<meta property="og:description" content="${esc(`AI 로 만든 완성 룩이에요. ${expiry}`)}">
+<meta property="og:description" content="AI 로 만든 완성 룩이에요.">
 <meta property="og:url" content="${esc(view.pageUrl)}">
 <meta property="og:image" content="${esc(view.imageUrl)}">
 <meta property="og:image:type" content="image/jpeg">
@@ -188,12 +179,11 @@ export function sharePage(view: SharePageView): string {
 <meta name="twitter:card" content="summary_large_image">
 `;
   const body = `<p class="brand">NUNO</p>
-<div class="look"><img src="${esc(view.imageUrl)}" alt="${esc(`AI 생성 완성 룩: ${view.title}`)}"><span class="badge">AI 생성</span></div>
+<div class="look"><img src="${esc(view.imageUrl)}" alt="${esc(`AI 생성 완성 룩: ${view.title}`)}"></div>
 <h1>${esc(view.title)}</h1>
-<p class="expiry">${esc(expiry)}</p>
 ${rows ? `<div class="card" aria-label="입은 옷">\n${rows}\n</div>` : ""}
 <a class="btn pri" href="${esc(view.introUrl)}">NUNO 에서 나도 입어 보기</a>
-<a class="btn ghost" href="${esc(view.reportUrl)}">이 콘텐츠 신고하기</a>`;
+<footer class="foot"><span>AI로 만든 이미지</span><a href="${esc(view.reportUrl)}">신고</a></footer>`;
   return document(view.title, body, head);
 }
 
@@ -207,7 +197,7 @@ export function deadPage(introUrl: string): string {
     `<div class="dead">
 <div class="icon" aria-hidden="true">&#128279;</div>
 <h1>이 링크는 볼 수 없어요</h1>
-<p>기간이 지났거나 만든 사람이 공유를 중지했어요.</p>
+<p>공유가 중지됐거나 더는 볼 수 없는 링크예요.</p>
 </div>
 <a class="btn ghost" href="${esc(introUrl)}">NUNO 둘러보기</a>`,
   );

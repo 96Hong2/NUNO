@@ -1,48 +1,7 @@
-// 「공유 링크 만들기」 화면, 공유 전 안내, 「링크를 만들까요?」 시트의 규칙과 문구.
-// 만료일 칸 셋은 서버 `nuno_create_share_link` 가 받는 값(1, 7, 30)과 같다.
+// 「공유하기」 버튼, 공유 결과 알림, 「내 공유 링크」 카드, 받는 화면의 규칙과 문구.
+// 공유 링크는 만료가 없다. 「공유 중지」 와 계정 삭제 신청으로만 닫힌다. 만료 시각은 만료가 있던 옛 링크에만 있다.
 
 import { toKstDateString } from "@nuno/clock";
-
-export type ShareExpiryDays = 1 | 7 | 30;
-
-/** 「링크 만료일」 칸 순서 */
-export const SHARE_EXPIRY_DAYS: readonly ShareExpiryDays[] = [1, 7, 30];
-
-/** 화면을 열 때 골라져 있는 만료일 */
-export const DEFAULT_SHARE_EXPIRY_DAYS: ShareExpiryDays = 7;
-
-export const expiryLabel = (days: ShareExpiryDays): string => `${days}일`;
-
-/** 「링크 만료일」 아래 안내 글 */
-export const SHARE_LINK_NOTE =
-  "이 링크로는 이 룩 1장만 볼 수 있어요. 한 번 보낸 미리보기는 메신저에 남아 삭제할 수 없어요. 링크를 받은 사람은 누구나 보고 다시 보낼 수 있어요.";
-
-export interface ShareNoticeItem {
-  title: string;
-  body: string;
-}
-
-/** 「링크를 만들기 전에 꼭 알아 두세요」 항목 넷 */
-export const SHARE_NOTICE_ITEMS: readonly ShareNoticeItem[] = [
-  {
-    title: "링크를 받은 사람은 누구나 볼 수 있어요",
-    body: "다시 보내거나 캡처하는 것은 막을 수 없어요.",
-  },
-  {
-    title: "이름표나 집 주소가 보이지 않게",
-    body: "옷 사진에 이름표나 명찰이 있으면 저장 전에 가려 드려요.",
-  },
-  {
-    title: "링크는 7일 뒤 자동으로 만료돼요",
-    body: "마이 > 설정 > 내 공유 링크에서 언제든 공유를 중지할 수 있어요.",
-  },
-  { title: "불편한 연락을 받으면 신고해 주세요", body: "신고하면 사람이 확인해요." },
-];
-
-/** 「링크를 만들까요?」 본문. 끝 문장의 일 수만 고른 만료일로 바꾼다 */
-export function shareConfirmBody(days: ShareExpiryDays): string {
-  return `링크를 받은 사람은 누구나 볼 수 있고, 다시 보낼 수 있어요. 받은 사람이 캡처한 화면은 공유를 중지해도 지울 수 없어요. ${days}일 뒤 자동으로 만료돼요.`;
-}
 
 export const SHARE_SWITCH_OFF_NOTE = "지금은 공유 링크를 만들 수 없어요";
 
@@ -52,28 +11,18 @@ export interface ShareButtonState {
   note: string | null;
 }
 
-/**
- * 진입점 버튼 상태. 스위치가 꺼졌으면 저장해도 만들 수 없으므로 스위치 글을 먼저 보인다.
- * 링크는 저장한 룩에서만 만든다.
- */
-export function shareButtonState(saved: boolean, switchOn: boolean): ShareButtonState {
-  if (!switchOn) return { enabled: false, note: SHARE_SWITCH_OFF_NOTE };
-  if (!saved) return { enabled: false, note: null };
-  return { enabled: true, note: null };
+/** 버튼 상태. 저장하지 않은 룩은 누를 때 먼저 저장하므로 스위치만 본다 */
+export function shareButtonState(switchOn: boolean): ShareButtonState {
+  return switchOn ? { enabled: true, note: null } : { enabled: false, note: SHARE_SWITCH_OFF_NOTE };
 }
 
 /**
- * 「만들고 복사하기」 결과.
- * copied 와 copy_failed 는 링크를 만든 것이다. failed 만 다시 보내면 결과가 바뀔 수 있다.
- * rejected 는 다시 보내도 같은 거절이고, signed_out 은 서버가 세션을 받지 않은 것이다.
+ * 「공유하기」 결과.
+ * shared 는 시스템 공유 시트를 연 것이고, copied 와 copy_failed 는 웹에서 링크를 만든 것이다.
+ * rejected 는 다시 눌러도 같은 거절이고, signed_out 은 서버가 세션을 받지 않은 것이다.
  */
 export type ShareCreateOutcome =
-  | "copied"
-  | "copy_failed"
-  | "switch_off"
-  | "failed"
-  | "rejected"
-  | "signed_out";
+  "shared" | "copied" | "copy_failed" | "switch_off" | "failed" | "rejected" | "signed_out";
 
 /**
  * 만들기 요청이 거절됐을 때의 결과. status 0 은 서버에 닿지 못한 것이다.
@@ -90,32 +39,23 @@ export function shareRejectionOutcome(status: number, error: string): ShareCreat
 export const SHARE_REJECTED_NOTE = "이 룩은 공유 링크를 만들 수 없어요";
 export const SHARE_SIGNED_OUT_NOTE = "로그아웃됐어요. 다시 로그인한 뒤 공유 링크를 만들어 주세요";
 
-export interface ShareCreateResult {
-  message: string;
-  /** 시트를 닫는다. 닫지 않으면 같은 요청 ID 로 다시 보낸다 */
-  closeSheet: boolean;
-}
-
-export function shareCreateResult(
-  outcome: ShareCreateOutcome,
-  days: ShareExpiryDays,
-): ShareCreateResult {
+/** 「공유하기」 뒤 알림. 시스템 공유 시트를 열었으면 알림이 없다 */
+export function shareOutcomeMessage(outcome: ShareCreateOutcome): string | null {
   switch (outcome) {
+    case "shared":
+      return null;
     case "copied":
-      return { message: `링크를 복사했어요. ${days}일 뒤 만료돼요`, closeSheet: true };
+      return "링크를 복사했어요";
     case "copy_failed":
-      return {
-        message: "링크를 만들었어요. 「내 공유 링크」 에서 복사해 주세요",
-        closeSheet: true,
-      };
+      return "링크를 만들었어요. 「내 공유 링크」 에서 복사해 주세요";
     case "switch_off":
-      return { message: SHARE_SWITCH_OFF_NOTE, closeSheet: true };
+      return SHARE_SWITCH_OFF_NOTE;
     case "failed":
-      return { message: "링크를 만들지 못했어요. 잠시 후 다시 시도해 주세요", closeSheet: false };
+      return "링크를 만들지 못했어요. 잠시 후 다시 시도해 주세요";
     case "rejected":
-      return { message: SHARE_REJECTED_NOTE, closeSheet: true };
+      return SHARE_REJECTED_NOTE;
     case "signed_out":
-      return { message: SHARE_SIGNED_OUT_NOTE, closeSheet: true };
+      return SHARE_SIGNED_OUT_NOTE;
   }
 }
 
@@ -124,14 +64,17 @@ export type ShareCardState = "open" | "revoked" | "expired";
 
 export interface ShareLinkDates {
   createdAt: string;
-  expiresAt: string;
+  /** 만료가 있던 옛 링크만 값이 있다 */
+  expiresAt: string | null;
   revokedAt: string | null;
 }
 
 /** 중지가 만료보다 먼저 본다. 만료 시각과 같은 순간부터 만료다(서버 `expires_at > now` 와 같다) */
 export function shareCardState(link: ShareLinkDates, now: Date): ShareCardState {
   if (link.revokedAt !== null) return "revoked";
-  if (new Date(link.expiresAt).getTime() <= now.getTime()) return "expired";
+  if (link.expiresAt !== null && new Date(link.expiresAt).getTime() <= now.getTime()) {
+    return "expired";
+  }
   return "open";
 }
 
@@ -141,15 +84,22 @@ export function shareDateLabel(iso: string): string {
   return `${Number(month)}월 ${Number(day)}일`;
 }
 
-/** 카드 날짜 줄. 열린 링크는 만료 예정일, 중지한 링크는 중지한 날, 만료된 링크는 만료일을 쓴다 */
+/** 카드 날짜 줄. 만든 날을 쓰고, 중지한 링크는 중지한 날을 붙인다. 만료일은 쓰지 않는다 */
 export function shareCardDates(link: ShareLinkDates, now: Date): string {
   const made = `${shareDateLabel(link.createdAt)} 생성`;
-  const state = shareCardState(link, now);
-  if (state === "revoked" && link.revokedAt !== null) {
+  if (shareCardState(link, now) === "revoked" && link.revokedAt !== null) {
     return `${made}, ${shareDateLabel(link.revokedAt)} 공유 중지`;
   }
-  if (state === "expired") return `${made}, ${shareDateLabel(link.expiresAt)} 만료`;
-  return `${made}, ${shareDateLabel(link.expiresAt)} 만료 예정`;
+  return made;
+}
+
+/** 카드에 보이는 입은 옷 줄 수 상한. 넘으면 마지막 줄을 「…」 로 둔다 */
+export const SHARE_WORN_LINES_MAX = 4;
+
+/** 「내 공유 링크」 카드의 입은 옷. 한 줄에 하나씩, 넷을 넘으면 넷 다음 줄을 「…」 로 줄인다 */
+export function shareWornLines(names: readonly string[]): string[] {
+  if (names.length <= SHARE_WORN_LINES_MAX) return [...names];
+  return [...names.slice(0, SHARE_WORN_LINES_MAX), "…"];
 }
 
 /** 카드의 조회 수 줄. 사람이 받는 화면 HTML 을 연 횟수다(서버 `open_count`) */
@@ -166,16 +116,11 @@ export const shareLinksRowSub = (openCount: number): string => `링크 ${openCou
 export const SHARE_LINKS_NOTE =
   "공유를 중지하면 받은 사람도 더 볼 수 없어요. 이미 보낸 미리보기는 메신저에 남을 수 있어요.";
 export const SHARE_LINKS_EMPTY_TITLE = "아직 만든 공유 링크가 없어요";
-export const SHARE_LINKS_EMPTY_BODY =
-  "완성 룩 화면에서 「공유하기」를 누르면 여기에 모여요";
-
-/** 받는 화면의 만료 줄 */
-export const shareExpiryNotice = (expiresAt: string): string =>
-  `${shareDateLabel(expiresAt)}에 링크가 만료돼요`;
+export const SHARE_LINKS_EMPTY_BODY = "완성 룩 화면에서 「공유하기」를 누르면 여기에 모여요";
 
 /** 닫힌 링크를 열었을 때. 닫힌 까닭은 알리지 않는다 */
 export const SHARE_DEAD_TITLE = "이 링크는 볼 수 없어요";
-export const SHARE_DEAD_BODY = "기간이 지났거나 만든 사람이 공유를 중지했어요.";
+export const SHARE_DEAD_BODY = "공유가 중지됐거나 더는 볼 수 없는 링크예요.";
 
 /** 로그인하지 않은 기기에서 앱 안 받는 화면을 열었을 때. 링크가 닫혔는지는 알 수 없어 닫힘 문구를 쓰지 않는다 */
 export const SHARE_SIGNED_OUT_TITLE = "로그인하면 공유된 룩을 볼 수 있어요";

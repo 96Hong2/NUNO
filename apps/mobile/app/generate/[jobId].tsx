@@ -79,7 +79,7 @@ export default function GenerateJobScreen() {
   const [twinKey, setTwinKey] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<ReadonlyMap<string, CatalogItem>>(new Map());
   const [saveState, setSaveState] = useState<SaveState>("idle");
-  /** 저장한 룩 ID. 「공유하기」 는 저장한 뒤에만 누를 수 있다 */
+  /** 저장한 룩 ID. 없을 때 「공유하기」 를 누르면 먼저 저장한다 */
   const [savedLookId, setSavedLookId] = useState<string | null>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -159,15 +159,16 @@ export default function GenerateJobScreen() {
     toStage(stage.twinKey === twinKey && sameOutfit(stage.outfit, pieces));
   };
 
-  const save = async (thenLeave: boolean) => {
-    if (busy) return;
+  // 저장한 룩 ID 를 돌려준다. 「공유하기」 도 저장하지 않은 룩을 이것으로 먼저 저장한다.
+  const save = async (thenLeave: boolean): Promise<string | null> => {
+    if (busy) return null;
     setBusy(true);
     const lookId = await keepJob(jobId);
     setBusy(false);
     if (!lookId) {
       setSaveState("failed");
       toast.show("룩북에 저장하지 못했어요", undefined, { bottom: TOAST_OVER_PHOTO });
-      return;
+      return null;
     }
     setSaveState("saved");
     setSavedLookId(lookId);
@@ -184,6 +185,7 @@ export default function GenerateJobScreen() {
       { bottom: TOAST_OVER_PHOTO },
     );
     if (thenLeave) pendingLeave.current?.();
+    return lookId;
   };
 
   const leave = async () => {
@@ -382,7 +384,12 @@ export default function GenerateJobScreen() {
             </Text>
           )}
         </Pressable>
-        <ShareLinkButton lookId={savedLookId} />
+        <ShareLinkButton
+          lookId={savedLookId}
+          save={() => save(false)}
+          busy={busy}
+          toastBottom={TOAST_OVER_PHOTO}
+        />
       </View>
       <LeaveResultSheet
         visible={leaveOpen}

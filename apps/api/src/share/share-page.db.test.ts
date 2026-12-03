@@ -165,13 +165,13 @@ async function sharedLook(at: Date, owner: User, wornItems: unknown[] = DEFAULT_
   const { lookId } = (await kept.json()) as { lookId: string };
   const created = await call("/v1/share-links", {
     token: owner.token,
-    body: { lookId, expiresInDays: 7, clientRequestId: randomUUID() },
+    body: { lookId, clientRequestId: randomUUID() },
   });
   expect(created.status).toBe(201);
   const { url, linkId, expiresAt } = (await created.json()) as {
     url: string;
     linkId: string;
-    expiresAt: string;
+    expiresAt: string | null;
   };
   const [row] = await admin.query<{ result_id: string; r2_key: string; copy_r2_key: string }>(
     `SELECT s.result_id, g.r2_key, s.copy_r2_key FROM share_links s
@@ -187,7 +187,7 @@ async function sharedLook(at: Date, owner: User, wornItems: unknown[] = DEFAULT_
     resultId: row.result_id,
     resultKey: row.r2_key,
     copyKey: row.copy_r2_key,
-    expiresAt: new Date(expiresAt),
+    expiresAt,
   };
 }
 
@@ -217,7 +217,7 @@ const OPEN = { html: 200, image: 200, json: 200 };
 const CLOSED = { html: 404, image: 404, json: 404 };
 
 describe("받는 화면 HTML 과 사본 그림", () => {
-  it("D5: 로그인 없이 열면 「AI 생성」, 제목, 만료일, 입은 옷 이름과 분류, 버튼 둘이 있고 차단과 프로필 링크는 없다", async () => {
+  it("D5: 로그인 없이 열면 제목, 입은 옷 이름과 분류, 「NUNO 에서 나도 입어 보기」, 맨 아래 「AI로 만든 이미지」 와 「신고」 가 있고, 그림 밖 딱지, 만료일, 차단, 프로필 링크는 없다", async () => {
     const at = new Date("2031-08-02T01:00:00Z");
     const owner = await login(at);
     const link = await sharedLook(at, owner);
@@ -227,11 +227,10 @@ describe("받는 화면 HTML 과 사본 그림", () => {
     expect(response.headers.get("Cache-Control")).toBe("no-store, private");
     const html = await response.text();
 
-    expect(html).toContain('<span class="badge">AI 생성</span>');
+    expect(html).not.toContain('class="badge"');
     expect(html).toContain("<h1>그레이 더블 울 하프코트와 블랙 프레피 플리츠 초미니</h1>");
-    // 만료일 2031-08-09T01:00Z 는 한국 날짜로 8월 9일이다.
-    expect(link.expiresAt.toISOString()).toBe("2031-08-09T01:00:00.000Z");
-    expect(html).toContain("8월 9일에 링크가 만료돼요");
+    expect(link.expiresAt).toBeNull();
+    expect(html).not.toContain("만료");
     expect(html).toContain(
       '<span class="k">그레이 더블 울 하프코트</span><span class="v">아우터</span>',
     );
@@ -239,10 +238,12 @@ describe("받는 화면 HTML 과 사본 그림", () => {
       '<span class="k">블랙 프레피 플리츠 초미니</span><span class="v">하의</span>',
     );
     expect(html).toContain('href="https://intro.test/nuno">NUNO 에서 나도 입어 보기</a>');
-    expect(html).toContain(`href="${PUBLIC_URL}/l/${link.token}/report">이 콘텐츠 신고하기</a>`);
+    expect(html).toContain(
+      `<footer class="foot"><span>AI로 만든 이미지</span><a href="${PUBLIC_URL}/l/${link.token}/report">신고</a></footer>`,
+    );
     expect(html).not.toContain("차단");
     expect(html).not.toMatch(/profile|프로필/i);
-    // 링크는 버튼 둘뿐이다.
+    // 링크는 버튼 하나와 맨 아래 「신고」 뿐이다.
     expect(html.match(/<a /g)).toHaveLength(2);
 
     // OG 머리글은 사본 그림 주소를 가리킨다.
@@ -310,7 +311,6 @@ describe("받는 화면 HTML 과 사본 그림", () => {
     const json = await jsonResponse.text();
     expect(JSON.parse(json)).toEqual({
       title: "검정 니트와 청바지",
-      expiresAt: link.expiresAt.toISOString(),
       imageUrl: `${PUBLIC_URL}/l/${link.token}/image.jpg`,
       wornItems: [
         { name: "검정 니트", category: "top" },
@@ -402,7 +402,7 @@ describe("다섯 닫힘에서 받는 화면과 그림 주소", () => {
     expect(after).toMatchObject(CLOSED);
     expect(after.cache).toEqual(["no-store, private", "no-store, private", "no-store, private"]);
     expect(after.deadText).toContain("이 링크는 볼 수 없어요");
-    expect(after.deadText).toContain("기간이 지났거나 만든 사람이 공유를 중지했어요.");
+    expect(after.deadText).toContain("공유가 중지됐거나 더는 볼 수 없는 링크예요.");
   });
 
   it("D7: 앱 받는 화면에서 바로 숨기는 사유(sexual)로 신고하면 세 주소가 바로 닫힌다", async () => {
@@ -455,12 +455,26 @@ describe("다섯 닫힘에서 받는 화면과 그림 주소", () => {
     expect(await threeStatuses(later, link.token, viewer)).toMatchObject(CLOSED);
   });
 
-  it("D7, D20: 만료 1초 전에는 열리고, 만료 시각과 그 1초 뒤에는 세 주소가 닫힌다", async () => {
+  it("만료 없는 링크는 만든 지 31일 뒤에도 세 주소가 열린다", async () => {
+    const at = new Date("2031-10-06T01:00:00Z");
+    const owner = await login(at);
+    const viewer = await login(at);
+    const link = await sharedLook(at, owner);
+    const later = new Date(at.getTime() + 31 * 24 * 60 * 60 * 1000);
+    expect(await threeStatuses(later, link.token, viewer)).toMatchObject(OPEN);
+  });
+
+  it("D7, D20: 만료가 있던 옛 링크는 만료 1초 전에는 열리고, 만료 시각과 그 1초 뒤에는 세 주소가 닫힌다", async () => {
     const at = new Date("2031-10-07T01:00:00Z");
     const owner = await login(at);
     const viewer = await login(at);
     const link = await sharedLook(at, owner);
-    const expires = link.expiresAt.getTime();
+    // 판 24 전에 만든 7일 링크를 흉내 내 만료 시각을 적는다.
+    const expires = at.getTime() + 7 * 24 * 60 * 60 * 1000;
+    await admin.query("UPDATE share_links SET expires_at = $1 WHERE id = $2", [
+      new Date(expires),
+      link.linkId,
+    ]);
     expect(await threeStatuses(new Date(expires - 1000), link.token, viewer)).toMatchObject(OPEN);
     const atExpiry = await threeStatuses(new Date(expires), link.token, viewer);
     expect(atExpiry).toMatchObject(CLOSED);
@@ -594,7 +608,7 @@ describe("앱 받는 화면의 토큰 신고와 차단", () => {
     const call = appAt(at);
     const another = await call("/v1/share-links", {
       token: owner.token,
-      body: { lookId: link.lookId, expiresInDays: 30, clientRequestId: randomUUID() },
+      body: { lookId: link.lookId, clientRequestId: randomUUID() },
     });
     const anotherToken = ((await another.json()) as { url: string }).url.split("/l/")[1] ?? "";
 
@@ -678,17 +692,19 @@ describe("앱 받는 화면의 토큰 신고와 차단", () => {
 });
 
 describe("닫힌 링크 사본 지우기", () => {
-  it("공유 중지, 만료, 주인 정지 링크의 사본은 예약 단계가 지우고 시각을 적으며, 열린 링크의 사본은 그대로다", async () => {
+  it("공유 중지, 옛 링크 만료, 주인 정지 링크의 사본은 예약 단계가 지우고 시각을 적으며, 만료 없는 열린 링크의 사본은 그대로다", async () => {
     const at = new Date("2031-12-02T01:00:00Z");
     const owner = await login(at);
     const suspended = await login(at);
     const open = await sharedLook(at, owner);
     const revoked = await sharedLook(at, owner);
-    const expiring = await appAt(at)("/v1/share-links", {
-      token: owner.token,
-      body: { lookId: open.lookId, expiresInDays: 1, clientRequestId: randomUUID() },
-    });
-    const expiringId = ((await expiring.json()) as { linkId: string }).linkId;
+    // 같은 룩은 열린 링크를 다시 주므로 만료를 흉내 낼 링크는 다른 계정의 룩에 만든다.
+    const expiringId = (await sharedLook(at, await login(at))).linkId;
+    // 판 24 전에 만든 1일 링크를 흉내 내 만료 시각을 적는다.
+    await admin.query("UPDATE share_links SET expires_at = $1 WHERE id = $2", [
+      new Date(at.getTime() + 24 * 60 * 60 * 1000),
+      expiringId,
+    ]);
     const suspendedLink = await sharedLook(at, suspended);
     await appAt(at)(`/v1/share-links/${revoked.linkId}/revoke`, { token: owner.token, body: {} });
     await admin.query("UPDATE users SET status = 'suspended' WHERE id = $1", [suspended.userId]);

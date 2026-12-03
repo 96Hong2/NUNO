@@ -61,34 +61,19 @@ async function sharedLook(page: Page, token: string) {
       })),
     },
   );
-  const link = await call<{ linkId: string; url: string; expiresAt: string }>(
+  const link = await call<{ linkId: string; url: string; expiresAt: string | null }>(
     page,
     token,
     "/v1/share-links",
-    {
-      lookId,
-      expiresInDays: 7,
-      clientRequestId: crypto.randomUUID(),
-    },
+    { lookId, clientRequestId: crypto.randomUUID() },
   );
   return { ...link, lookId, token: link.url.split("/l/")[1] ?? "" };
-}
-
-/** 한국 날짜 「M월 D일」. 화면 글자와 따로 Intl 로 센다 */
-function kstMonthDay(iso: string): string {
-  const parts = new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "Asia/Seoul",
-    month: "numeric",
-    day: "numeric",
-  }).formatToParts(new Date(iso));
-  const value = (type: string) => parts.find((part) => part.type === type)?.value;
-  return `${value("month")}월 ${value("day")}일`;
 }
 
 const openCount = (linkId: string) =>
   Number(sql(`SELECT open_count FROM share_links WHERE id = '${linkId}'`));
 
-test("D5, D3: 로그인 없는 브라우저로 링크를 열면 룩 그림 왼쪽 위 「AI 생성」, 만료일, 입은 옷이 보이고 차단 버튼과 프로필 링크가 없으며 조회 수가 1 오른다", async ({
+test("D5, D3: 로그인 없는 브라우저로 링크를 열면 입은 옷과 맨 아래 작은 글자 「AI로 만든 이미지」, 「신고」 가 보이고, 그림 밖 딱지, 만료일, 차단 버튼, 프로필 링크가 없으며 조회 수가 1 오른다", async ({
   page,
   browser,
 }) => {
@@ -111,16 +96,30 @@ test("D5, D3: 로그인 없는 브라우저로 링크를 열면 룩 그림 왼�
     await expect(
       guest.getByRole("heading", { name: `${COAT.name}와 ${SKIRT.name}` }),
     ).toBeVisible();
-    await expect(guest.getByText(`${kstMonthDay(link.expiresAt)}에 링크가 만료돼요`)).toBeVisible();
+    expect(link.expiresAt).toBeNull();
+    await expect(guest.getByText(/만료/)).toHaveCount(0);
     const worn = guest.getByLabel("입은 옷");
     await expect(worn.getByText(COAT.name)).toBeVisible();
     await expect(worn.getByText("아우터")).toBeVisible();
     await expect(worn.getByText(SKIRT.name)).toBeVisible();
     await expect(worn.getByText("하의")).toBeVisible();
     await expect(guest.getByRole("link", { name: "NUNO 에서 나도 입어 보기" })).toBeVisible();
-    await expect(guest.getByRole("link", { name: "이 콘텐츠 신고하기" })).toBeVisible();
+    // 맨 아래 작은 글자 「AI로 만든 이미지」 와 「신고」 링크. 「NUNO 에서 나도 입어 보기」 보다 아래다.
+    const note = guest.getByText("AI로 만든 이미지", { exact: true });
+    const report = guest.getByRole("link", { name: "신고", exact: true });
+    await expect(note).toBeVisible();
+    await expect(report).toBeVisible();
+    const introBox = await guest.getByRole("link", { name: "NUNO 에서 나도 입어 보기" }).boundingBox();
+    const reportBox = await report.boundingBox();
+    expect(introBox && reportBox && reportBox.y > introBox.y + introBox.height).toBe(true);
+    expect(
+      await note.evaluate(
+        (el) => (globalThis as unknown as { getComputedStyle(e: unknown): { fontSize: string } })
+          .getComputedStyle(el).fontSize,
+      ),
+    ).toBe("12px");
 
-    // 차단 버튼과 프로필로 가는 링크가 없다. 링크는 버튼 둘뿐이다.
+    // 차단 버튼과 프로필로 가는 링크가 없다. 링크는 버튼 하나와 「신고」 뿐이다.
     await expect(guest.getByText("차단")).toHaveCount(0);
     await expect(guest.getByRole("button")).toHaveCount(0);
     await expect(guest.getByRole("link")).toHaveCount(2);
@@ -130,7 +129,7 @@ test("D5, D3: 로그인 없는 브라우저로 링크를 열면 룩 그림 왼�
     }
     expect(hrefs.some((href) => /profile|\/u\//i.test(href))).toBe(false);
 
-    // 「AI 생성」 표시는 룩 그림 왼쪽 위에 있다.
+    // 그림 밖에 따로 얹은 딱지는 없다. 표시는 사본 그림 바이트 안에만 있다.
     const photo = guest.getByRole("img", { name: /^AI 생성 완성 룩/ });
     await expect(photo).toBeVisible();
     await expect
@@ -138,12 +137,9 @@ test("D5, D3: 로그인 없는 브라우저로 링크를 열면 룩 그림 왼�
         photo.evaluate((img) => (img as unknown as { naturalWidth: number }).naturalWidth),
       )
       .toBeGreaterThan(0);
-    const photoBox = await photo.boundingBox();
-    const badgeBox = await guest.getByText("AI 생성", { exact: true }).boundingBox();
-    if (!photoBox || !badgeBox) throw new Error("그림이나 표시 자리가 없다");
-    expect(badgeBox.x - photoBox.x).toBeLessThan(photoBox.width / 4);
-    expect(badgeBox.y - photoBox.y).toBeLessThan(photoBox.height / 8);
+    await expect(guest.getByText("AI 생성", { exact: true })).toHaveCount(0);
     await guest.screenshot({ path: `${EVIDENCE}/c-share-web-page.png`, fullPage: true });
+    await guest.screenshot({ path: "docs/plans/evidence/UX2/x8-share-web-page.png", fullPage: true });
 
     // 그림 주소의 바이트에도 「AI 생성」 이 얹혀 있다. 원본(앱이 받는 서명 주소)과 왼쪽 위 화소가 다르고 가운데는 거의 같다.
     const { links } = await call<{
@@ -253,8 +249,8 @@ test("D5, D3: 로그인 없는 브라우저로 링크를 열면 룩 그림 왼�
     );
     expect(relisted.links.find((row) => row.linkId === link.linkId)?.openCount).toBe(1);
 
-    // 「이 콘텐츠 신고하기」 로 웹 신고 양식을 열어 「기타」 로 보낸다. 신고자는 비고 출처는 web 이다.
-    await guest.getByRole("link", { name: "이 콘텐츠 신고하기" }).click();
+    // 맨 아래 「신고」 로 웹 신고 양식을 열어 「기타」 로 보낸다. 신고자는 비고 출처는 web 이다.
+    await guest.getByRole("link", { name: "신고", exact: true }).click();
     await expect(guest.getByRole("heading", { name: "신고하기" })).toBeVisible();
     await guest.getByRole("radio", { name: "기타" }).check();
     await guest.getByRole("button", { name: "신고 보내기" }).click();
@@ -308,7 +304,7 @@ test("D7, D20: 공유 중지한 링크와 만료일이 지난 링크는 받는 �
       expect(response?.status()).toBe(404);
       expect(response?.headers()["cache-control"]).toBe("no-store, private");
       await expect(guest.getByRole("heading", { name: "이 링크는 볼 수 없어요" })).toBeVisible();
-      await expect(guest.getByText("기간이 지났거나 만든 사람이 공유를 중지했어요.")).toBeVisible();
+      await expect(guest.getByText("공유가 중지됐거나 더는 볼 수 없는 링크예요.")).toBeVisible();
       const image = await anon.request.get(`${link.url}/image.jpg`);
       expect(image.status()).toBe(404);
       expect(image.headers()["cache-control"]).toBe("no-store, private");

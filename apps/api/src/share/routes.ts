@@ -27,12 +27,11 @@ const CLIENT_REQUEST_ID_MAX = 128;
 const PENDING_WAIT_MS = 3000;
 const PENDING_POLL_MS = 100;
 
-const REJECTIONS: Record<string, 400 | 403 | 404 | 503> = {
+const REJECTIONS: Record<string, 403 | 404 | 503> = {
   account_inactive: 403,
   switch_off: 503,
   not_found: 404,
   report_blocked: 403,
-  invalid_expiry: 400,
 };
 
 interface CreatedRow {
@@ -51,7 +50,7 @@ interface ListRow {
   token: string;
   look_id: string;
   created_at: Date;
-  expires_at: Date;
+  expires_at: Date | null;
   revoked_at: Date | null;
   open_count: number;
   result_key: string | null;
@@ -61,7 +60,8 @@ const notFound = (c: Context) => c.json({ error: "not_found" }, 404);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * 「공유 링크 만들기」, 「내 공유 링크」, 「공유 중지」. 사용자 ID 는 세션에서만 얻는다.
+ * 「공유하기」 의 링크 만들기, 「내 공유 링크」, 「공유 중지」. 사용자 ID 는 세션에서만 얻는다.
+ * 새 링크는 만료가 없다(판 24). 본문의 `expiresInDays` 는 옛 앱이 보내도 읽지 않는다.
  * 만들기는 저장한 룩 ID 만 받는다. 본문의 다른 칸(그림 바이트, 그림 주소, 다른 결과 ID)은 읽지 않고,
  * 사본은 서버에 저장된 그 룩의 원본에 「AI 생성」 을 얹어 만든다.
  */
@@ -89,9 +89,8 @@ export function shareRoutes(deps: ShareDeps): Hono<AuthEnv> {
   routes.post("/v1/share-links", auth, async (c) => {
     const body = await readJsonObject(c);
     const lookId = body?.lookId;
-    const days = body?.expiresInDays;
     const clientRequestId = text(body?.clientRequestId, CLIENT_REQUEST_ID_MAX);
-    if (typeof days !== "number" || !Number.isInteger(days) || clientRequestId === null) {
+    if (clientRequestId === null) {
       return badRequest(c, "invalid_body");
     }
     // 꼴이 틀린 룩 ID 는 없는 룩과 같은 404 다.
@@ -107,7 +106,7 @@ export function shareRoutes(deps: ShareDeps): Hono<AuthEnv> {
         linkId,
         newToken(),
         clientRequestId,
-        days,
+        null,
         `u/${userId}/share/${linkId}.jpg`,
         now(),
       ],
@@ -116,7 +115,7 @@ export function shareRoutes(deps: ShareDeps): Hono<AuthEnv> {
     if (row.error_code) {
       return c.json({ error: row.error_code }, REJECTIONS[row.error_code] ?? 409);
     }
-    if (!row.link_id || !row.token || !row.created_at || !row.expires_at || !row.copy_r2_key) {
+    if (!row.link_id || !row.token || !row.created_at || !row.copy_r2_key) {
       throw new Error("nuno_create_share_link 가 링크 칸을 비워 주었다");
     }
 
@@ -148,7 +147,7 @@ export function shareRoutes(deps: ShareDeps): Hono<AuthEnv> {
         linkId: row.link_id,
         url: linkUrl(row.token),
         createdAt: row.created_at.toISOString(),
-        expiresAt: row.expires_at.toISOString(),
+        expiresAt: row.expires_at?.toISOString() ?? null,
         ...(row.reused ? { reused: true } : {}),
       },
       row.reused ? 200 : 201,
@@ -167,7 +166,7 @@ export function shareRoutes(deps: ShareDeps): Hono<AuthEnv> {
           url: linkUrl(row.token),
           lookId: row.look_id,
           createdAt: row.created_at.toISOString(),
-          expiresAt: row.expires_at.toISOString(),
+          expiresAt: row.expires_at?.toISOString() ?? null,
           revokedAt: row.revoked_at?.toISOString() ?? null,
           openCount: row.open_count,
           imageUrl: row.result_key ? (await store.signedUrl(row.result_key, at)).url : null,
