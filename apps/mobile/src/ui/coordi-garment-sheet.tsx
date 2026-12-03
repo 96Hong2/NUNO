@@ -57,6 +57,8 @@ interface GarmentSheetProps {
   suggestion?: ReactNode;
   /** 옷 목록 ScrollView. 추천 칸을 열 때 맨 위로 올린다 */
   listRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
+  /** 손가락으로 옷 목록을 끌기 시작한 순간. 코디 무대가 이때 무대를 줄인다 */
+  onListDrag?: () => void;
 }
 
 /** 입은 옷이 있는 종류 칩의 글자 뒤 체크(12px) */
@@ -172,7 +174,11 @@ export function CoordiGarmentSheet(props: GarmentSheetProps) {
         </View>
       </View>
 
-      <ScrollView ref={props.listRef} contentContainerStyle={styles.body}>
+      <ScrollView
+        ref={props.listRef}
+        onScrollBeginDrag={props.onListDrag}
+        contentContainerStyle={styles.body}
+      >
         {props.showStrip ? (
           <View style={styles.stripBlock}>
             <View style={styles.tabs}>

@@ -5,14 +5,13 @@ import {
   sameOutfit,
   samplePiece,
   sameRef,
-  suggestGarments,
-  suggestionPool,
+  suggestInScope,
   toggleGarment,
   type Outfit,
   type OutfitCategory,
   type OutfitPiece,
   type SavedOutfit,
-  type SuggestSource,
+  type SuggestScope,
 } from "@nuno/outfit";
 import { presetTwin, type PresetTwinKey } from "@nuno/twin";
 import { categoryLabel } from "@nuno/wardrobe";
@@ -21,6 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } 
 import {
   Image,
   PanResponder,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -62,6 +62,7 @@ import { MyOutfitsSheet, SavedFullSheet, SavedMenuSheet } from "../../../src/ui/
 import { MyTwinSheet } from "../../../src/ui/my-twin-sheet";
 import { drawnOnStage } from "../../../src/ui/stage-config";
 import { SuggestPanel } from "../../../src/ui/suggest-panel";
+import { SuggestScopeSheet } from "../../../src/ui/suggest-scope-sheet";
 import { TWIN_ASSETS } from "../../../src/ui/twin-assets";
 import { useGenerateFlow } from "../../../src/ui/use-generate-flow";
 import { useStartGarment } from "../../../src/ui/use-start-garment";
@@ -76,9 +77,25 @@ const SHEET_OVERLAP = { normal: 20, expanded: 12 } as const;
 const TOAST_ABOVE_STAGE_BOTTOM = 84;
 const HINT_MS = 3000;
 
-/** 무대 높이. 와이어프레임 v27 처럼 화면 높이에서 아래 옷 칸 몫을 빼고 236~308 안에 둔다. */
+/** 무대 기본 높이. 와이어프레임 v27 처럼 화면 높이에서 아래 옷 칸 몫을 빼고 236~308 안에 둔다. */
 function stageHeight(screenHeight: number): number {
   return Math.min(308, Math.max(236, screenHeight - 536));
+}
+/** 처음 연 무대와 무대를 누른 뒤의 무대는 기본 높이보다 이만큼 크다(아래로 늘어난다). */
+const BIG_STAGE_SCALE = 1.15;
+
+/**
+ * 누름이 끝난 뒤 부르는 속성. 누르는 동안 무대 높이가 바뀌면 웹은 click 이 다른 칸에 떨어져 단추가 눌리지 않는다.
+ * 그래서 웹은 pointerup, 기기는 touchend 에서 받고 높이는 click 과 onPress 가 끝난 다음 바꾼다.
+ */
+function afterRelease(run: () => void) {
+  const later = () => setTimeout(run, 0);
+  return Platform.OS === "web" ? { onPointerUp: later } : { onTouchEnd: later };
+}
+
+/** 웹에서 휠로 옷 목록을 내리기 시작한 순간. RN 타입에는 없어 웹에서만 얹는다 */
+function onWebWheel(run: () => void) {
+  return Platform.OS === "web" ? { onWheel: run } : {};
 }
 
 // 「옷을 누르면 빠져요」 는 앱을 켠 뒤 처음 옷을 입힌 직후 한 번만 보인다. 기기에 적지 않는다.
@@ -99,7 +116,10 @@ export default function CoordiScreen() {
   const router = useRouter();
   const toast = useAppToast();
   const { height: screenHeight } = useWindowDimensions();
-  const fullStage = stageHeight(screenHeight);
+  const baseStage = stageHeight(screenHeight);
+  // 옷 목록을 누르거나 내리면 기본 높이로 줄고, 무대 어디를 눌러도 다시 커진다.
+  const [bigStage, setBigStage] = useState(true);
+  const fullStage = bigStage ? Math.round(baseStage * BIG_STAGE_SCALE) : baseStage;
   const { start } = useStartGarment("mine");
   const [state, setState] = useState<CoordiState | null>(null);
   const [garments, setGarments] = useState<GarmentDetail[]>([]);
@@ -109,14 +129,14 @@ export default function CoordiScreen() {
   const [expanded, setExpanded] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [sheet, setSheet] = useState<"my" | "full" | "twin" | "add" | null>(null);
+  const [sheet, setSheet] = useState<"my" | "full" | "twin" | "add" | "suggest" | null>(null);
   const [menu, setMenu] = useState<SavedOutfit | null>(null);
   // 「코디 메뉴」 의 「이대로 입히기」: 그 코디를 무대에 올려 다시 읽은 뒤 무대 단추를 누른 것처럼 흐름을 연다.
   const [pendingMake, setPendingMake] = useState(false);
   // 추천 칸은 연 순간(「다시 추천」 포함)의 목록을 고정한다. 입히고 벗겨도 목록이 바뀌지 않는다.
   const [suggest, setSuggest] = useState<{
     seed: number;
-    source: SuggestSource;
+    scope: SuggestScope;
     picks: CatalogItem[];
   } | null>(null);
   const listRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -343,9 +363,7 @@ export default function CoordiScreen() {
       outfit: next,
     };
     void changeOutfit(next).then(
-      withRestore(
-        fresh.length > 0 ? hiddenMessage(fresh, catalogMap) : `${title} 코디로 바꿨어요`,
-      ),
+      withRestore(fresh.length > 0 ? hiddenMessage(fresh, catalogMap) : `${title} 코디로 바꿨어요`),
     );
   };
 
@@ -365,25 +383,23 @@ export default function CoordiScreen() {
     void switchTwin(key).then(load);
   };
 
-  // 내 옷이 있으면 내 옷에서, 없으면 기본 제공 옷에서 고른다. 고를 옷이 없으면 칸을 열지 않고 알린다.
-  const openSuggest = (seed: number) => {
-    const { source, pool } = suggestionPool(
-      catalog.filter((item) => !item.sample),
-      catalog.filter((item) => item.sample),
-    );
-    const picks = suggestGarments(
-      pool.map((item) => ({ ref: item.ref, category: item.category })),
-      outfit,
-      seed,
-    )
-      .map((pick) => catalogMap.get(refKey(pick.ref)))
-      .filter((item): item is CatalogItem => Boolean(item));
-    if (picks.length === 0) {
+  // 「코디 추천」 시트에서 고른 범위에서 고른다. 고를 옷이 없으면 칸을 열지 않고 시트 위 맨 앞 층에 알린다.
+  // 범위에 옷이 아예 없으면 「옷 추가」 를 붙이고, 후보를 모두 입고 있으면 알림만 띄운다.
+  const openSuggest = (scope: SuggestScope, seed: number) => {
+    const result = suggestInScope(catalog, scope, outfit, seed);
+    if (result.kind !== "picks") {
       setSuggest(null);
-      notify("추천할 옷이 없어요", [{ label: "옷 추가", onPress: () => setSheet("add") }]);
+      if (result.kind === "noCandidates") {
+        notify(scope === "mine" ? "추천할 내 옷이 없어요" : "추천할 옷이 없어요", [
+          { label: "옷 추가", onPress: () => setSheet("add") },
+        ]);
+      } else {
+        notify(scope === "mine" ? "더 추천할 내 옷이 없어요" : "더 추천할 옷이 없어요");
+      }
       return;
     }
-    setSuggest({ seed, source, picks });
+    setSheet(null);
+    setSuggest({ seed, scope, picks: result.picks });
     // 옷 목록을 내린 채 열어도 칸이 화면 안에서 열리게 맨 위로 올린다.
     listRef.current?.scrollTo({ y: 0, animated: false });
   };
@@ -412,13 +428,14 @@ export default function CoordiScreen() {
         onLayout={measureStage}
         style={[styles.stageWrap, { height: expanded ? MINI_STAGE : fullStage }]}
         {...stagePan.panHandlers}
+        {...afterRelease(() => setBigStage(true))}
       >
-        {/* 옷 칸을 올려도 트윈은 같은 크기로 두고 작은 무대 줄이 얼굴과 어깨만 보인다. */}
+        {/* 옷 칸을 올리면 트윈은 기본 높이 무대 크기로 두고 작은 무대 줄이 얼굴과 어깨만 보인다. */}
         <View
           style={[
             styles.stageInner,
             {
-              height: fullStage,
+              height: expanded ? baseStage : fullStage,
               transform: [{ translateX: pan.x }, { translateY: pan.y }, { scale: zoom }],
             },
           ]}
@@ -494,14 +511,14 @@ export default function CoordiScreen() {
             <Pressable
               role="button"
               hitSlop={{ top: 4, bottom: 4 }}
-              onPress={() => openSuggest(0)}
+              onPress={() => setSheet("suggest")}
               style={[styles.pill, styles.leftBottom]}
             >
               <View aria-hidden style={styles.bulb}>
                 <View style={styles.bulbGlass} />
                 <View style={styles.bulbBase} />
               </View>
-              <Text style={styles.pillLabelStrong}>내 옷으로 추천</Text>
+              <Text style={styles.pillLabelStrong}>코디 추천</Text>
             </Pressable>
             {generate.button}
           </>
@@ -522,44 +539,59 @@ export default function CoordiScreen() {
         >
           <View style={styles.handle} />
         </View>
-        <CoordiGarmentSheet
-          twinKey={twinKey}
-          outfit={outfit}
-          catalog={catalog}
-          catalogMap={catalogMap}
-          recents={state.recents}
-          category={category}
-          onCategory={setCategory}
-          favoriteOnly={favoriteOnly}
-          onFavoriteOnly={setFavoriteOnly}
-          canUndo={state.canUndo}
-          canRedo={state.canRedo}
-          onStep={step}
-          showStrip={!expanded && !suggestOpen}
-          tab={tab}
-          onTab={setTab}
-          onWear={wear}
-          onDetail={(item) => item.ref.kind === "garment" && router.push(`/garment/${item.ref.id}`)}
-          onAdd={() => setSheet("add")}
-          onPickOutfit={pickOutfit}
-          listRef={listRef}
-          suggestion={
-            suggest !== null && suggestOpen ? (
-              <SuggestPanel
-                picks={livePicks}
-                source={suggest.source}
-                isWorn={(item) => isWorn(outfit, item.ref)}
-                onWear={wear}
-                onDetail={(item) =>
-                  item.ref.kind === "garment" && router.push(`/garment/${item.ref.id}`)
-                }
-                onRetry={() => openSuggest(suggest.seed + 1)}
-                onClose={() => setSuggest(null)}
-              />
-            ) : null
-          }
-        />
+        <View
+          style={styles.flex}
+          {...afterRelease(() => setBigStage(false))}
+          {...onWebWheel(() => setBigStage(false))}
+        >
+          <CoordiGarmentSheet
+            twinKey={twinKey}
+            outfit={outfit}
+            catalog={catalog}
+            catalogMap={catalogMap}
+            recents={state.recents}
+            category={category}
+            onCategory={setCategory}
+            favoriteOnly={favoriteOnly}
+            onFavoriteOnly={setFavoriteOnly}
+            canUndo={state.canUndo}
+            canRedo={state.canRedo}
+            onStep={step}
+            showStrip={!expanded && !suggestOpen}
+            tab={tab}
+            onTab={setTab}
+            onWear={wear}
+            onDetail={(item) =>
+              item.ref.kind === "garment" && router.push(`/garment/${item.ref.id}`)
+            }
+            onAdd={() => setSheet("add")}
+            onPickOutfit={pickOutfit}
+            listRef={listRef}
+            onListDrag={() => setBigStage(false)}
+            suggestion={
+              suggest !== null && suggestOpen ? (
+                <SuggestPanel
+                  picks={livePicks}
+                  scope={suggest.scope}
+                  isWorn={(item) => isWorn(outfit, item.ref)}
+                  onWear={wear}
+                  onDetail={(item) =>
+                    item.ref.kind === "garment" && router.push(`/garment/${item.ref.id}`)
+                  }
+                  onRetry={() => openSuggest(suggest.scope, suggest.seed + 1)}
+                  onClose={() => setSuggest(null)}
+                />
+              ) : null
+            }
+          />
+        </View>
       </View>
+
+      <SuggestScopeSheet
+        visible={sheet === "suggest"}
+        onPick={(scope) => openSuggest(scope, 0)}
+        onClose={() => setSheet(null)}
+      />
 
       <MyOutfitsSheet
         visible={sheet === "my"}
@@ -670,6 +702,7 @@ const PILL_BG = "rgba(255,255,255,0.92)";
 // 자리와 크기는 와이어프레임 v27 코디 무대(390x844 기준 무대 308)를 따른다.
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
+  flex: { flex: 1 },
   hiddenHeading: { position: "absolute", width: 1, height: 1, opacity: 0, overflow: "hidden" },
   stageWrap: { overflow: "hidden" },
   stageInner: { width: "100%" },

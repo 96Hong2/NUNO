@@ -38,6 +38,8 @@ export interface CatalogItem {
   spot?: BodySpot;
   favorite: boolean;
   sample: boolean;
+  /** 옷장 「내 옷」 칸의 옷. 「내 옷으로만 추천」 이 이 옷에서만 고른다 */
+  owned: boolean;
 }
 
 const SAMPLE_ITEMS: CatalogItem[] = (Object.keys(SAMPLE_GARMENTS) as SampleGarmentKey[]).map(
@@ -59,11 +61,12 @@ const SAMPLE_ITEMS: CatalogItem[] = (Object.keys(SAMPLE_GARMENTS) as SampleGarme
       spot: garment.stage,
       favorite: false,
       sample: true,
+      owned: false,
     };
   },
 );
 
-/** 옷장 옷(넣은 차례) 뒤에 견본 옷을 둔다. */
+/** 「내 옷」(넣은 차례) 뒤에 견본 옷을 둔다. 「담은 옷」 은 무대에 입히지 않으므로 싣지 않는다. */
 export function buildCatalog(garments: readonly GarmentDetail[]): CatalogItem[] {
   const mine = garments.map((garment): CatalogItem => {
     const ref: GarmentRef = { kind: "garment", id: garment.id };
@@ -79,6 +82,7 @@ export function buildCatalog(garments: readonly GarmentDetail[]): CatalogItem[] 
       placement: garment.placement ?? DEFAULT_PLACEMENT,
       favorite: garment.isFavorite,
       sample: false,
+      owned: true,
     };
   });
   return [...mine, ...SAMPLE_ITEMS];
