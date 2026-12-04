@@ -50,6 +50,8 @@ export {
 } from "./twin-style";
 export type { MakeupRect, PhotoPoint } from "./twin-makeup";
 export { facePhotoPoint, makeupClipPolygon, moveMakeupRect } from "./twin-makeup";
+export type { FaceCrop, FaceCropZoom } from "./twin-face-crop";
+export { twinFaceCrop } from "./twin-face-crop";
 export { heightScale, parseHeightCm, stageHeightScale } from "./twin-height";
 export type { LandmarkPoints, MeshGrid, TwinLandmarks, TwinMesh, TwinPoint } from "./twin-warp";
 export { warpMesh, warpPose } from "./twin-warp";

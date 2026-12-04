@@ -18,7 +18,6 @@ import { categoryLabel } from "@nuno/wardrobe";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
-  Image,
   PanResponder,
   Platform,
   Pressable,
@@ -64,9 +63,9 @@ import { MyTwinSheet } from "../../../src/ui/my-twin-sheet";
 import { drawnOnStage, STAGE_PINK } from "../../../src/ui/stage-config";
 import { SuggestPanel } from "../../../src/ui/suggest-panel";
 import { SuggestScopeSheet } from "../../../src/ui/suggest-scope-sheet";
-import { twinAssetsFor } from "../../../src/ui/twin-assets";
 import { useGenerateFlow } from "../../../src/ui/use-generate-flow";
 import { useStartGarment } from "../../../src/ui/use-start-garment";
+import { TwinFace } from "../../../src/ui/twin-face";
 
 const ZOOM = { min: 1, max: 3 } as const;
 const INK = "#171517";
@@ -542,10 +541,7 @@ export default function CoordiScreen() {
       style={styles.face}
     >
       <View style={styles.faceClip}>
-        <Image
-          source={twinAssetsFor(twinKey, state.twinParams.hair).base}
-          style={styles.faceImage}
-        />
+        <TwinFace twinKey={twinKey} hair={state.twinParams.hair} size={44} />
       </View>
       <View style={styles.faceBadge}>
         <Text style={styles.faceBadgeLabel}>⇄</Text>
@@ -877,8 +873,6 @@ const styles = StyleSheet.create({
     borderColor: "#fff",
     backgroundColor: "#F1EFED",
   },
-  // 기본 사진(900x1205)에서 얼굴(가로 0.49, 세로 0.12)이 동그라미 가운데에 오게 키워 옮긴다.
-  faceImage: { position: "absolute", width: 220, height: 295, left: -86, top: -13 },
   faceBadge: {
     position: "absolute",
     right: -4,

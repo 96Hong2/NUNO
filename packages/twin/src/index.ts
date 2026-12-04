@@ -2,6 +2,8 @@
 export type {
   BodyPreset,
   BodyShape,
+  FaceCrop,
+  FaceCropZoom,
   LandmarkPoints,
   MakeupRect,
   PhotoPoint,
@@ -61,6 +63,7 @@ export {
   TWIN_MAKEUPS,
   TWIN_PARAM_RANGES,
   twinEditPart,
+  twinFaceCrop,
   twinHairOf,
   twinParamValue,
   twinPhotoSource,

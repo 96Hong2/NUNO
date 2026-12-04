@@ -18,20 +18,27 @@ import {
   type TwinParams,
   type TwinPickItem,
 } from "@nuno/twin";
-import { useFocusEffect, useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
-import { useCallback, useMemo, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Stack,
+  useFocusEffect,
+  useLocalSearchParams,
+  usePreventRemove,
+  useRouter,
+} from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadCurrentTwin, loadTwinParams, saveTwinLook } from "../../src/composition/twin";
 import { useAppToast, useToastFloor } from "../../src/ui/app-toast";
 import { CompareIcon, UndoIcon } from "../../src/ui/line-icon";
 import { OverlayHeader } from "../../src/ui/overlay-screen";
 import { OverlaySheet } from "../../src/ui/overlay-sheet";
-import { hasTwinHair, twinAssetsFor } from "../../src/ui/twin-assets";
+import { hasTwinHair } from "../../src/ui/twin-assets";
+import { holdTwinEditDraft, releaseTwinEditDraft } from "../../src/ui/twin-edit-draft";
 import { TwinFigure } from "../../src/ui/twin-figure";
-import { useTwinHairs } from "../../src/ui/use-twin-hairs";
 import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
 import { ValueSlider } from "../../src/ui/value-slider";
+import { TwinFace } from "../../src/ui/twin-face";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -46,6 +53,9 @@ type EditTab = Exclude<TwinEditPartKey, "body">;
 const EDIT_ITEMS = TWIN_EDIT_PARTS.filter((part) => part.key !== "body").flatMap(
   (part) => part.items,
 );
+
+/** 「처음과 비교」 가 처음 값으로 그리는 항목. 체형 편집의 비교와 같이 모든 부위가 처음 값이다 */
+const ALL_ITEMS = TWIN_EDIT_PARTS.flatMap((part) => part.items);
 
 /** 알림 띠를 아래 막대와 탭 줄 위로 띄운다 */
 const TOAST_BOTTOM = 196;
@@ -65,7 +75,6 @@ interface Loaded {
  * 「기본 모습」 은 지금 트윈만 고를 수 있고, 다른 기본 모습을 누르면 바꿀 수 없다고 알린다.
  */
 export default function TwinEditScreen() {
-  const twinHairs = useTwinHairs();
   const router = useRouter();
   const toast = useAppToast();
   const insets = useSafeAreaInsets();
@@ -116,6 +125,13 @@ export default function TwinEditScreen() {
       };
     }, [twinParam]),
   );
+
+  // 체형 편집이 꾸미던 모습으로 시작하도록 저장하지 않은 값을 화면 사이에 붙들어 둔다.
+  const twinKey = loaded?.twinKey;
+  useEffect(() => {
+    if (twinKey) holdTwinEditDraft(twinKey, draft);
+  }, [twinKey, draft]);
+  useEffect(() => (twinKey ? () => releaseTwinEditDraft(twinKey) : undefined), [twinKey]);
 
   const dirty = loaded !== null && !sameTwinParams(loaded.saved, draft);
   const allowLeave = usePreventRemove(dirty && !leaving, ({ repeat }) => {
@@ -189,7 +205,7 @@ export default function TwinEditScreen() {
   const siblings = twin ? PRESET_TWINS.filter((item) => item.kind === twin.kind) : [];
   // 그림에 넘기는 값은 같은 객체를 유지한다(렌더마다 새 값이면 그림이 다시 그려진다).
   const shown = useMemo(
-    () => (comparing ? resetTwinItems(draft, EDIT_ITEMS) : draft),
+    () => (comparing ? resetTwinItems(draft, ALL_ITEMS) : draft),
     [comparing, draft],
   );
   // 「처음과 비교」 를 누르는 동안에도 꾸미는 중인 헤어와 메이크업 그림을 붙들어 둔다.
@@ -202,6 +218,9 @@ export default function TwinEditScreen() {
 
   return (
     <View style={styles.screen}>
+      {/* 화면 아무 데서나 오른쪽으로 쓸면 뒤로 가는 iOS 26 쓸기를 끈다. 막대를 밀다가 화면이 넘어가지 않게,
+          뒤로 가기는 「‹」 와 왼쪽 가장자리 쓸기로만 한다. */}
+      <Stack.Screen options={{ fullScreenGestureEnabled: false }} />
       <OverlayHeader
         title={twin ? `${twin.name} 꾸미기` : "트윈 꾸미기"}
         onBack={back}
@@ -245,7 +264,7 @@ export default function TwinEditScreen() {
             <Text style={styles.compareBadgeText}>처음 모습</Text>
           </View>
         ) : null}
-        {/* 누르고 있는 동안만 얼굴 항목을 처음 값으로 그린다. 손을 떼면 꾸민 모습으로 돌아간다 */}
+        {/* 누르고 있는 동안만 모든 항목을 처음 값으로 그린다. 손을 떼면 꾸민 모습으로 돌아간다 */}
         <Pressable
           role="button"
           aria-pressed={comparing}
@@ -290,10 +309,7 @@ export default function TwinEditScreen() {
                         style={styles.preset}
                       >
                         <View style={[styles.face, on ? styles.faceOn : styles.faceLocked]}>
-                          <Image
-                            source={twinAssetsFor(item.key, twinHairs[item.key]).base}
-                            style={styles.faceImage}
-                          />
+                          <TwinFace twinKey={item.key} size={FACE - 4} />
                         </View>
                         <Text style={styles.presetName}>{item.name}</Text>
                       </Pressable>
@@ -550,13 +566,6 @@ const styles = StyleSheet.create({
   },
   faceOn: { borderColor: ACCENT },
   faceLocked: { borderColor: "transparent", opacity: 0.4 },
-  // 기본 사진의 얼굴이 원 가운데 오도록 크게 키워 위쪽을 보인다(「트윈 바꾸기」 시트와 같은 비율).
-  faceImage: {
-    width: FACE * 3.2,
-    height: FACE * 4.3,
-    marginLeft: -FACE * 1.1,
-    marginTop: -FACE * 0.25,
-  },
   presetName: { maxWidth: THUMB + 20, fontSize: 12, fontWeight: "600", color: INK },
   presetNameOff: { color: SUB },
   thumbRing: {

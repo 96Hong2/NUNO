@@ -12,6 +12,7 @@ import {
   sameTwinParams,
   STRETCH_STEP,
   twinEditPart,
+  TWIN_EDIT_PARTS,
   TWIN_PARAM_RANGES,
   type BodyPreset,
   type PresetTwinKey,
@@ -19,7 +20,7 @@ import {
   type TwinParams,
   type TwinParamsNumberKey,
 } from "@nuno/twin";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
@@ -39,6 +40,7 @@ import { useAppToast } from "../../src/ui/app-toast";
 import { CompareIcon, UndoIcon } from "../../src/ui/line-icon";
 import { OverlayHeader } from "../../src/ui/overlay-screen";
 import { twinAssetsFor } from "../../src/ui/twin-assets";
+import { twinEditDraftFor } from "../../src/ui/twin-edit-draft";
 import { TwinFigure } from "../../src/ui/twin-figure";
 import { twinFrame } from "../../src/ui/twin-figure-frame";
 import { ValueSlider } from "../../src/ui/value-slider";
@@ -57,8 +59,9 @@ const BODY_ITEMS = twinEditPart("body").items;
 const HEIGHT_RANGE = TWIN_PARAM_RANGES.heightCm;
 const HEIGHT_GUIDE = `키는 ${HEIGHT_RANGE.min}~${HEIGHT_RANGE.max}cm 사이 숫자로 넣어 주세요`;
 
-/** 「처음과 비교」 의 처음 체형. 얼굴 막대는 지금 값 그대로 두고 체형 항목만 처음 값이다 */
-const originalBody = (params: TwinParams): TwinParams => resetTwinItems(params, BODY_ITEMS);
+/** 「처음과 비교」 의 처음 모습. 「트윈 꾸미기」 의 비교와 같이 체형을 포함한 모든 항목이 처음 값이다 */
+const ALL_ITEMS = TWIN_EDIT_PARTS.flatMap((part) => part.items);
+const originalLook = (params: TwinParams): TwinParams => resetTwinItems(params, ALL_ITEMS);
 
 interface Loaded {
   twinKey: PresetTwinKey;
@@ -106,7 +109,9 @@ export default function TwinBodyScreen() {
       const saved = await loadTwinParams(twinKey);
       if (!live) return;
       setLoaded({ twinKey, saved });
-      setDraft(saved);
+      // 「트윈 꾸미기」 에서 왔으면 저장하지 않은 꾸미던 모습에 저장한 체형을 얹어 시작한다.
+      const editing = twinEditDraftFor(twinKey);
+      setDraft(editing ? { ...editing, ...pickTwinItems(saved, BODY_ITEMS) } : saved);
     })();
     return () => {
       live = false;
@@ -114,7 +119,10 @@ export default function TwinBodyScreen() {
   }, [twinParam]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/fitting/twin"));
-  const dirty = loaded !== null && !sameTwinParams(loaded.saved, draft);
+  // 이 화면은 체형 칸만 저장하므로 체형 칸이 바뀌었는지만 본다. 꾸미던 얼굴 값은 꾸미기 화면 몫이다.
+  const dirty =
+    loaded !== null &&
+    !sameTwinParams(loaded.saved, { ...loaded.saved, ...pickTwinItems(draft, BODY_ITEMS) });
 
   // 바꾸기 전 값을 「되돌리기」 목록에 쌓는다. 막대와 손잡이는 한 번 밀 때 값이 처음 바뀌기 직전에 한 번만 쌓는다.
   const draftRef = useRef(draft);
@@ -209,12 +217,14 @@ export default function TwinBodyScreen() {
   }, [landmarks, pose, stage.width, stage.height, draft]);
 
   // 그림에 넘기는 값은 같은 객체를 유지한다. 매번 새로 만들면 그림이 다시 그려지며 onPose 가 이어 불린다.
-  const shown = useMemo(() => (comparing ? originalBody(draft) : draft), [comparing, draft]);
+  const shown = useMemo(() => (comparing ? originalLook(draft) : draft), [comparing, draft]);
 
   const stageHeight = Math.min(360, Math.max(260, screenHeight * 0.42));
 
   return (
     <View style={styles.screen}>
+      {/* 막대와 늘리기 손잡이를 밀다가 화면이 넘어가지 않게 화면 전체 쓸기를 끄고 왼쪽 가장자리 쓸기만 둔다 */}
+      <Stack.Screen options={{ fullScreenGestureEnabled: false }} />
       <OverlayHeader
         title={twin ? `${twin.name} 체형` : "체형"}
         onBack={back}
@@ -272,7 +282,7 @@ export default function TwinBodyScreen() {
             onChange={change}
           />
         ) : null}
-        {/* 누르고 있는 동안만 처음 체형을 그린다. 손을 떼면 꾸민 모습으로 돌아간다 */}
+        {/* 누르고 있는 동안만 처음 모습을 그린다. 손을 떼면 꾸민 모습으로 돌아간다 */}
         <Pressable
           role="button"
           aria-pressed={comparing}

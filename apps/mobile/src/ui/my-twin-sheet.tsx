@@ -1,10 +1,9 @@
 import { PRESET_TWINS, presetTwin, type PresetTwinKey } from "@nuno/twin";
-import { Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useToastOverSheet } from "./app-toast";
 import { withRo } from "./korean-particle";
 import { CloseIcon } from "./line-icon";
-import { twinAssetsFor } from "./twin-assets";
-import { useTwinHairs } from "./use-twin-hairs";
+import { TwinFace } from "./twin-face";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -34,7 +33,6 @@ export function MyTwinSheet({
   onEdit,
   onClose,
 }: MyTwinSheetProps) {
-  const twinHairs = useTwinHairs();
   useToastOverSheet(visible);
   const currentName = presetTwin(current).name;
   return (
@@ -68,10 +66,7 @@ export function MyTwinSheet({
               >
                 <View style={[styles.ring, on && styles.ringOn]}>
                   <View style={styles.face}>
-                    <Image
-                      source={twinAssetsFor(twin.key, twinHairs[twin.key]).base}
-                      style={styles.faceImage}
-                    />
+                    <TwinFace twinKey={twin.key} size={FACE} />
                   </View>
                   {rep ? (
                     <View style={styles.star}>
@@ -178,13 +173,6 @@ const styles = StyleSheet.create({
     borderRadius: FACE / 2,
     overflow: "hidden",
     backgroundColor: "#F2F1EF",
-  },
-  // 기본 사진의 얼굴이 원 가운데 오도록 크게 키워 위쪽을 보인다(「트윈 바꾸기」 시트와 같은 비율).
-  faceImage: {
-    width: FACE * 3.2,
-    height: FACE * 4.3,
-    marginLeft: -FACE * 1.1,
-    marginTop: -FACE * 0.25,
   },
   star: {
     position: "absolute",
