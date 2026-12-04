@@ -2,8 +2,11 @@ import { useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import { LOOK_PHOTOS } from "./sample-assets";
 
-/** 간편 가입 화면 위쪽에 겹쳐 놓는 트윈 룩 사진. 트윈 그림을 바꾸면 이 키만 고친다. 가운데가 맨 앞이다. */
-export const SIGNUP_HERO_LOOKS = ["moa-co", "harin-n5", "noel-co"] as const;
+/**
+ * 간편 가입 화면 위쪽에 겹쳐 놓는 트윈 룩 사진. 왼쪽, 가운데(맨 앞), 오른쪽 순서다.
+ * 가운데는 실사 트윈, 양옆은 인형 트윈이고 모자 없이 머리가 잘 보이는 룩을 고른다. 트윈 그림을 바꾸면 이 키만 고친다.
+ */
+export const SIGNUP_HERO_LOOKS = ["noel-co", "yuna-p06", "moa-co"] as const;
 
 const RATIO = 900 / 1205;
 
