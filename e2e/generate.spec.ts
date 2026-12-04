@@ -270,7 +270,8 @@ test("D11: 무료 장을 다 쓴 뒤 골드로 만든 작업이 거절되면 4�
   await makeFreeAndSave(page);
   await stageButton(page).click();
   await makeFreeAndSave(page);
-  await expect(stageButton(page)).toContainText("1장 4골드");
+  await expect(stageButton(page)).toContainText("4골드");
+  await expect(stageButton(page)).not.toContainText("1장");
 
   await dev(page, "provider", { mode: "refuse" });
   await stageButton(page).click();
@@ -318,6 +319,7 @@ test("무료 하루 한도에 닿으면 무료 장이 남아도 무대 단추가
   await expect(makeSheet(page).getByText("내 골드", { exact: true })).toBeVisible();
   await expect(makeSheet(page).getByText("20골드", { exact: true })).toBeVisible();
   await expect(stageButton(page)).toContainText("4골드");
+  await expect(stageButton(page)).not.toContainText("1장");
   await expect(stageButton(page)).not.toContainText("무료");
   await expect(makeSheet(page)).toContainText("오늘은 무료로 더 만들 수 없어요");
   await makeSheet(page).getByRole("button", { name: "4골드 사용" }).click();

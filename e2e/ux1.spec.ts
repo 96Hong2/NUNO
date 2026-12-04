@@ -357,7 +357,16 @@ for (const size of [
     await expect(panel).toBeVisible();
     const area = await box(panel);
     expect(area.y).toBeGreaterThanOrEqual(0);
-    expect(area.y + area.height).toBeLessThanOrEqual(size.height);
+    // 추천 칸은 옷 고르기 시트(본문 절반) 맨 위에 열린다(plan_UX3 Y5). 작은 화면에서는 칸 아래가 시트 안에서 넘어가 밀어 올려 본다.
+    // 칸 머리(제목과 「다시 추천」)가 화면 안에 열렸는지 본다.
+    for (const part of [
+      panel.getByText("지금 코디에 어울리는 옷", { exact: true }),
+      panel.getByRole("button", { name: "다시 추천" }),
+    ]) {
+      const rect = await box(part);
+      expect(rect.y).toBeGreaterThanOrEqual(0);
+      expect(rect.y + rect.height).toBeLessThanOrEqual(size.height);
+    }
     await page.screenshot({ path: `${EVIDENCE}/12-suggest-${size.width}x${size.height}.png` });
     if (size.width !== 390) return;
 
