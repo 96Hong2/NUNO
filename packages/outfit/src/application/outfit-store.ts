@@ -1,5 +1,5 @@
 import type { Migration, SqlExecutor } from "@nuno/device-db";
-import { sameOutfit } from "../domain";
+import { isNoAdjust, sameOutfit } from "../domain";
 import type { Outfit, OutfitCategory, OutfitPiece, OutfitSlot, RecentOutfit } from "../domain";
 
 /**
@@ -38,12 +38,38 @@ export const createOutfitTables: Omit<Migration, "version"> = {
   },
 };
 
+/**
+ * 「옷 조정」 값을 옷 줄마다 남기는 칸을 더하는 옮기기 단계.
+ * 모두 빈 값이면 처음 모습이다. offset_x, offset_y 는 트윈 그림 폭과 높이에 대한 비율,
+ * scale 은 배율, rotation 은 시계 방향 각도(도), flipped 는 좌우 반전(0, 1),
+ * layer_order 는 겹침 순서(0 이 맨 아래)다. layer_order 가 빈 옷은 기본 겹침 순서로 끼운다.
+ */
+export const addOutfitItemAdjust: Omit<Migration, "version"> = {
+  name: "add-outfit-item-adjust",
+  async up(tx) {
+    await tx.exec("ALTER TABLE outfit_items ADD COLUMN offset_x REAL");
+    await tx.exec("ALTER TABLE outfit_items ADD COLUMN offset_y REAL");
+    await tx.exec("ALTER TABLE outfit_items ADD COLUMN scale REAL");
+    await tx.exec("ALTER TABLE outfit_items ADD COLUMN rotation REAL");
+    await tx.exec(
+      "ALTER TABLE outfit_items ADD COLUMN flipped INTEGER CHECK (flipped IS NULL OR flipped IN (0, 1))",
+    );
+    await tx.exec("ALTER TABLE outfit_items ADD COLUMN layer_order INTEGER");
+  },
+};
+
 interface ItemRow {
   outfit_id: string;
   garment_id: string | null;
   sample_key: string | null;
   category: string;
   slot: string;
+  offset_x: number | null;
+  offset_y: number | null;
+  scale: number | null;
+  rotation: number | null;
+  flipped: number | null;
+  layer_order: number | null;
 }
 
 interface OutfitRow {
@@ -62,13 +88,28 @@ export interface SavedOutfit {
 }
 
 function toPiece(row: ItemRow): OutfitPiece {
-  return {
+  const piece: OutfitPiece = {
     ref:
       row.garment_id !== null
         ? { kind: "garment", id: row.garment_id }
         : { kind: "sample", key: row.sample_key ?? "" },
     category: row.category as OutfitCategory,
     slot: row.slot as OutfitSlot,
+  };
+  const adjust =
+    row.offset_x === null
+      ? undefined
+      : {
+          offsetX: row.offset_x,
+          offsetY: row.offset_y ?? 0,
+          scale: row.scale ?? 1,
+          rotation: row.rotation ?? 0,
+          flipped: row.flipped === 1,
+        };
+  return {
+    ...piece,
+    ...(adjust && !isNoAdjust(adjust) ? { adjust } : {}),
+    ...(row.layer_order === null ? {} : { layer: row.layer_order }),
   };
 }
 
@@ -79,7 +120,7 @@ async function itemsOf(
   const map = new Map<string, OutfitPiece[]>();
   if (ids.length === 0) return map;
   const rows = await db.all<ItemRow>(
-    `SELECT outfit_id, garment_id, sample_key, category, slot FROM outfit_items WHERE outfit_id IN (${ids.map(() => "?").join(", ")}) ORDER BY outfit_id, position`,
+    `SELECT outfit_id, garment_id, sample_key, category, slot, offset_x, offset_y, scale, rotation, flipped, layer_order FROM outfit_items WHERE outfit_id IN (${ids.map(() => "?").join(", ")}) ORDER BY outfit_id, position`,
     ids,
   );
   for (const row of rows) map.set(row.outfit_id, [...(map.get(row.outfit_id) ?? []), toPiece(row)]);
@@ -89,8 +130,10 @@ async function itemsOf(
 async function writeItems(db: SqlExecutor, outfitId: string, outfit: Outfit): Promise<void> {
   await db.run("DELETE FROM outfit_items WHERE outfit_id = ?", [outfitId]);
   for (const [index, piece] of outfit.entries()) {
+    // 처음 모습이면 조정 칸을 모두 비운다.
+    const adjust = isNoAdjust(piece.adjust) ? null : (piece.adjust ?? null);
     await db.run(
-      "INSERT INTO outfit_items (outfit_id, position, garment_id, sample_key, category, slot) VALUES (?, ?, ?, ?, ?, ?)",
+      "INSERT INTO outfit_items (outfit_id, position, garment_id, sample_key, category, slot, offset_x, offset_y, scale, rotation, flipped, layer_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       [
         outfitId,
         index,
@@ -98,6 +141,12 @@ async function writeItems(db: SqlExecutor, outfitId: string, outfit: Outfit): Pr
         piece.ref.kind === "sample" ? piece.ref.key : null,
         piece.category,
         piece.slot,
+        adjust ? adjust.offsetX : null,
+        adjust ? adjust.offsetY : null,
+        adjust ? adjust.scale : null,
+        adjust ? adjust.rotation : null,
+        adjust ? (adjust.flipped ? 1 : 0) : null,
+        piece.layer ?? null,
       ],
     );
   }

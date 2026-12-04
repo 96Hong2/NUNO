@@ -3,7 +3,7 @@ import { addProfileDetails, createProfileTable } from "@nuno/profile";
 import { createTwinChoiceTable, createTwinParamsTable } from "@nuno/twin";
 import { createLookTables } from "@nuno/lookbook";
 import { addGarmentSampleKey, createGarmentDraftTable, createGarmentTables } from "@nuno/wardrobe";
-import { createOutfitTables } from "@nuno/outfit";
+import { addOutfitItemAdjust, createOutfitTables } from "@nuno/outfit";
 import { createDeviceEventTable } from "@nuno/usage";
 import { createShareNoticeTable } from "@nuno/share";
 import {
@@ -28,6 +28,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 12, ...createTwinParamsTable },
   { version: 13, ...createShareNoticeTable },
   { version: 14, ...createGarmentDraftTable },
+  { version: 15, ...addOutfitItemAdjust },
 ];
 
 export const VERSION_TABLE = "schema_migrations";

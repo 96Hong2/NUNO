@@ -1,5 +1,6 @@
 // outfit 유스케이스와 저장소 함수.
 export {
+  addOutfitItemAdjust,
   createOutfitTables,
   deleteSavedOutfit,
   listRecentOutfits,

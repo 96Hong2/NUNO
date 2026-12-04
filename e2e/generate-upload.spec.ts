@@ -295,3 +295,28 @@ test("U6: 옷 그림 올리기가 서버에 닿지 못하면 접수 없이 「�
   expect(log.jobs).toHaveLength(0);
   expect(jobsOf(await userIdOf(page))).toBe("0");
 });
+
+test("옷 조정한 코디로 접수해도 「이대로 입히기」 요청 옷 줄에는 조정 값이 없다(plan_UX3 Y11)", async ({
+  page,
+}) => {
+  const log = watchUploads(page);
+  await wearSampleCoat(page);
+  // 「옷 조정」 에서 크기와 겹침 순서를 바꾸고 「완료」
+  await page.getByRole("button", { name: "조정하기", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "옷 조정" })).toBeVisible();
+  await page.getByRole("slider", { name: "크기" }).focus();
+  for (let i = 0; i < 20; i += 1) await page.keyboard.press("ArrowRight");
+  await page.getByRole("button", { name: "좌우 반전" }).click();
+  await page.getByRole("button", { name: "완료", exact: true }).click();
+  await expect(page).toHaveURL(/\/fitting\/coordi/);
+
+  await signUpAndAgree(page);
+  await makeSheet(page).getByRole("button", { name: "무료로 만들기" }).click();
+  await expect.poll(() => log.jobs.length).toBe(1);
+  // 옷 줄은 옷 ID, 이름, 분류, 옷장 칸, 그림 해시(와 올리기 ID)만 싣는다.
+  const allowed = ["category", "closet", "id", "imageHash", "name", "uploadId"];
+  for (const item of log.jobs[0] ?? []) {
+    expect(Object.keys(item).every((key) => allowed.includes(key))).toBe(true);
+  }
+  expect(JSON.stringify(log.jobs[0])).not.toMatch(/offset|scale|rotation|flipped|layer/);
+});

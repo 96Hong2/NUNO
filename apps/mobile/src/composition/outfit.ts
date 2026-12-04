@@ -14,7 +14,7 @@ import {
   remember,
   renameSavedOutfit,
   replaceRecentOutfits,
-  sameOutfit,
+  sameArrangement,
   samplePiece,
   saveOutfitToSlot,
   savedOutfitTitle,
@@ -187,7 +187,8 @@ export function changeOutfit(
     const state = await loadCoordi(options.on);
     if (options.twinKey && options.twinKey !== state.twinKey) return null;
     const next = typeof update === "function" ? update(state.outfit) : update;
-    if (sameOutfit(state.outfit, next)) return null;
+    // 같은 옷이라도 「옷 조정」 값이나 겹침 순서가 다르면 바꾼다.
+    if (sameArrangement(state.outfit, next)) return null;
     if (options.remember !== false) {
       histories.set(
         state.twinKey,
