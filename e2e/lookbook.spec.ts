@@ -243,6 +243,8 @@ test("D13~D15: 별과 「즐겨찾기만」, 새 룩북에 복사해서 추가, 
   await expect(toast(page)).toContainText("「겨울 여행」 룩북으로 옮겼어요");
   await expect(page.getByRole("button", { name: "전체 0" })).toBeVisible();
   await expect(page.getByText("아직 룩이 없어요")).toBeVisible();
+  // 빈 룩북은 「아직 룩이 없어요」 한 줄만 두고 설명 문장을 두지 않는다.
+  await expect(page.getByText(/여기에 모여요/)).toHaveCount(0);
   await toast(page).getByRole("button", { name: "되돌리기" }).click();
   await expect(toast(page)).toContainText("「주말 데이트」로 되돌렸어요");
   await expect(page.getByRole("button", { name: "전체 1" })).toBeVisible();

@@ -418,7 +418,6 @@ export default function LookbookBookScreen() {
         favoritesOnly ? (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>즐겨찾기한 룩이 없어요</Text>
-            <Text style={styles.muted}>룩 사진 오른쪽 위 별을 누르면 여기에 모여요</Text>
             <Pressable
               role="button"
               onPress={() => {
@@ -433,9 +432,6 @@ export default function LookbookBookScreen() {
         ) : (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>아직 룩이 없어요</Text>
-            <Text style={styles.muted}>
-              「모든 룩」에서 룩을 크게 본 뒤 「룩북에 추가」를 누르면 여기에 모여요
-            </Text>
           </View>
         )
       ) : (

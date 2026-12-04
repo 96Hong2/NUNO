@@ -1,7 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { canGenerateLooks } from "../../../src/composition/account";
 import { createLookbook, loadShelf, type ShelfView } from "../../../src/composition/lookbook";
 import { useAppToast } from "../../../src/ui/app-toast";
 import { BookCover, NewBookCard } from "../../../src/ui/book-cover";
@@ -25,12 +24,8 @@ export default function LookbookScreen() {
   const overSheet = { bottom: useWindowDimensions().height - TOAST_FROM_TOP };
   const [shelf, setShelf] = useState<ShelfView | null>(null);
   const [creating, setCreating] = useState(false);
-  const [generateOn, setGenerateOn] = useState(false);
   // new=1 을 한 번만 처리한다. 라우트 값을 지우는 사이 효과가 다시 돌아도 시트를 두 번 열지 않는다.
   const handledNew = useRef(false);
-  useEffect(() => {
-    void canGenerateLooks().then(setGenerateOn, () => setGenerateOn(false));
-  }, []);
 
   const reload = useCallback(() => loadShelf().then(setShelf), []);
   useFocusEffect(
@@ -97,11 +92,6 @@ export default function LookbookScreen() {
         {shelf === null ? null : empty ? (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>아직 저장한 룩이 없어요</Text>
-            <Text style={styles.emptyBody}>
-              {generateOn
-                ? "코디를 입혀 보고 「이대로 입히기」 로 만든 룩을 룩북에 저장하면 여기에 보여요"
-                : "코디는 피팅룸 「코디」 의 「내 코디」 에 저장해요"}
-            </Text>
             <Pressable
               role="button"
               onPress={() => router.navigate("/fitting/coordi")}
@@ -161,7 +151,6 @@ const styles = StyleSheet.create({
   searchButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   empty: { alignItems: "center", gap: 8, paddingVertical: 60, paddingHorizontal: 16 },
   emptyTitle: { fontSize: 17, fontWeight: "700", color: INK },
-  emptyBody: { fontSize: 14, color: "#5F5C56", textAlign: "center" },
   emptyButton: {
     marginTop: 8,
     paddingHorizontal: 18,

@@ -147,6 +147,7 @@ test("로그아웃한 뒤 다른 계정으로 로그인하면 앞 계정의 완�
   await openFitting(page, "룩북");
   // 룩이 하나도 없으면 책장 대신 빈 안내가 보인다. 앞 계정의 「모든 룩」 책이 없다.
   await expect(page.getByText("아직 저장한 룩이 없어요", { exact: true })).toBeVisible();
+  await expect(page.getByText(/여기에 보여요|에 저장해요/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^모든 룩 룩북 보기/ })).toHaveCount(0);
 
   // 옷장 「담은 옷」 의 코트와 「내 코디」 는 그대로다.
