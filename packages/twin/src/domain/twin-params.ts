@@ -52,7 +52,12 @@ export interface TwinParams {
   heightCm: number;
 }
 
-export type TwinParamsNumberKey = Exclude<keyof TwinParams, "bodyPreset">;
+/** 값이 숫자인 키. 선택 키(`?: number`)도 들어간다 */
+export type NumberKeyOf<P> = {
+  [K in keyof P]-?: NonNullable<P[K]> extends number ? K : never;
+}[keyof P];
+
+export type TwinParamsNumberKey = NumberKeyOf<TwinParams>;
 
 export interface ParamRange {
   min: number;
@@ -216,6 +221,15 @@ export const DEFAULT_TWIN_PARAMS: Readonly<TwinParams> = {
 /** 한 항목의 값. 선택 키가 빠진 옛 판은 처음 값으로 읽는다. */
 function valueOf(params: TwinParams, key: keyof TwinParams): number | BodyPreset {
   return params[key] ?? DEFAULT_TWIN_PARAMS[key] ?? 0;
+}
+
+/**
+ * 숫자 항목 하나의 값. 화면은 막대 값을 이 함수로 읽는다.
+ * 선택 키가 빠진 판도 처음 값(없으면 0)으로 읽어, 선택 키를 더해도 화면 코드를 고치지 않는다.
+ */
+export function twinParamValue<P extends TwinParams>(params: P, key: NumberKeyOf<P>): number {
+  const value = params[key] as number | undefined;
+  return value ?? (DEFAULT_TWIN_PARAMS as Partial<Record<keyof P, number>>)[key] ?? 0;
 }
 
 export function isBodyPreset(value: unknown): value is BodyPreset {

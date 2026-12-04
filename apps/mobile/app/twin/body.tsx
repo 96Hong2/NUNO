@@ -256,9 +256,10 @@ export default function TwinBodyScreen() {
           </View>
         ) : null}
         <View style={styles.heightPill} pointerEvents="none">
-          <Text style={styles.pillText}>키 {draft.heightCm}cm</Text>
+          <Text style={styles.pillText}>키 {shown.heightCm}cm</Text>
         </View>
-        {handles && bodyBox ? (
+        {/* 비교 중에는 처음 모습 위에 지금 몸의 손잡이 틀이 어긋나 보이지 않게 숨긴다 */}
+        {handles && bodyBox && !comparing ? (
           <StretchHandles
             box={bodyBox}
             stretchX={draft.stretchX}

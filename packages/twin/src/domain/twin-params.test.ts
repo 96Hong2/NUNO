@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   BODY_PRESET_NAMES,
   BODY_PRESETS,
@@ -12,6 +12,8 @@ import {
   TWIN_EDIT_PARTS,
   TWIN_PARAM_RANGES,
   twinEditPart,
+  twinParamValue,
+  type TwinParams,
   type TwinParamsNumberKey,
 } from "./twin-params";
 
@@ -152,5 +154,22 @@ describe("꾸미기 부위와 조절 항목 목록", () => {
     expect(sameTwinParams(reset, params)).toBe(false);
     expect(sameTwinParams({ ...reset, faceWidth: 4 }, params)).toBe(true);
     expect(pickTwinItems(params, twinEditPart("eyes").items)).toEqual({ eyeSize: 2 });
+  });
+});
+
+describe("숫자 항목 값 읽기", () => {
+  it("저장한 값을 읽고, 빠진 선택 키는 0 으로 읽는다", () => {
+    const params = { ...DEFAULT_TWIN_PARAMS, faceWidth: 3 };
+    expect(twinParamValue(params, "faceWidth")).toBe(3);
+    expect(twinParamValue(params, "heightCm")).toBe(162);
+    // 새 항목을 더한 뒤를 흉내 낸다. 선택 키를 더한 꼴로도 타입 검사가 통과하고 숫자를 돌려준다.
+    type WithEyeTail = TwinParams & { eyeTail?: number };
+    const old: WithEyeTail = { ...DEFAULT_TWIN_PARAMS };
+    const value: number = twinParamValue(old, "eyeTail");
+    expect(value).toBe(0);
+    expect(twinParamValue({ ...old, eyeTail: 2 }, "eyeTail")).toBe(2);
+    expectTypeOf(twinParamValue<WithEyeTail>).parameter(1).toEqualTypeOf<
+      "faceWidth" | "eyeSize" | "shoulderWidth" | "stretchX" | "stretchY" | "heightCm" | "eyeTail"
+    >();
   });
 });

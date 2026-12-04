@@ -14,6 +14,7 @@ export type {
   TwinEditItem,
   TwinEditPart,
   TwinEditPartKey,
+  NumberKeyOf,
   TwinParamsNumberKey,
   TwinPoint,
 } from "./domain";
@@ -43,6 +44,7 @@ export {
   TWIN_EDIT_PARTS,
   TWIN_PARAM_RANGES,
   twinEditPart,
+  twinParamValue,
   twinPhotoSource,
   warpMesh,
   warpPose,

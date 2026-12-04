@@ -118,8 +118,9 @@ test("D9: 「코디」 칸 트윈 얼굴이 「내 트윈」 시트를 열고, �
   await imagesLoaded(page);
   await page.screenshot({ path: `${EVIDENCE}/D9_유나로_바꾼뒤_시트.png` });
 
+  // 「트윈 꾸미기」 줄은 무대 트윈을 라우트 값으로 넘겨 연다(plan_UX3 리뷰 반영).
   await editRow.click();
-  await expect(page).toHaveURL("/twin/edit");
+  await expect(page).toHaveURL("/twin/edit?twin=yuna");
   await expect(editHeading(page, "유나")).toBeVisible();
 });
 

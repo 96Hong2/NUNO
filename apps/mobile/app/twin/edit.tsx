@@ -8,6 +8,7 @@ import {
   sameTwinParams,
   TWIN_EDIT_PARTS,
   twinEditPart,
+  twinParamValue,
   type PresetTwinKey,
   type TwinEditPartKey,
   type TwinParams,
@@ -293,7 +294,7 @@ export default function TwinEditScreen() {
               ) : null}
               <ValueSlider
                 label={active.label}
-                value={draft[active.key] ?? DEFAULT_TWIN_PARAMS[active.key]}
+                value={twinParamValue(draft, active.key)}
                 min={active.range.min}
                 max={active.range.max}
                 lowLabel={active.lowLabel}

@@ -46,7 +46,10 @@ import { onClosetChange } from "./wardrobe";
 // 되돌리기 기록은 앱을 켠 동안만 트윈마다 기억한다. 탭을 옮겨 와도 남는다.
 
 export interface CoordiState {
+  /** 무대 트윈. 기본은 대표 트윈이고, 룩에서 다른 트윈을 골라 열면 그 트윈이다 */
   twinKey: string;
+  /** 대표 트윈. 하단 탭 얼굴과 「내 트윈」 시트의 ★ 가 이 트윈이다 */
+  representative: PresetTwinKey;
   outfit: Outfit;
   canUndo: boolean;
   canRedo: boolean;
@@ -100,7 +103,8 @@ onClosetChange(changed);
 
 /**
  * 코디 무대가 대표 트윈 대신 그리는 트윈. 룩에서 「<이름>에게 입히기」 로 연 무대가 라우트 값으로 정하고,
- * 무대를 떠나면 비운다. 기기에 저장하지 않는다. 대표 트윈이 바뀌면 비운다.
+ * 다른 탭이나 칸으로 옮기면 비운다(무대 위로 덮는 화면을 열 때는 둔다). 기기에 저장하지 않는다.
+ * 대표 트윈이 바뀌면 비운다.
  */
 let stageTwin: PresetTwinKey | null = null;
 onTwinChange(() => {
@@ -113,7 +117,8 @@ export function showTwinOnStage(key: PresetTwinKey | null): void {
 
 /** 코디 무대 상태. on 을 주면 그 트윈의 것, 없으면 무대 트윈(기본은 대표 트윈)의 것을 읽는다 */
 export async function loadCoordi(on?: PresetTwinKey): Promise<CoordiState> {
-  const twinKey = on ?? stageTwin ?? (await loadCurrentTwin());
+  const representative = await loadCurrentTwin();
+  const twinKey = on ?? stageTwin ?? representative;
   const { db } = await getDeviceDb();
   const [stored, recents, saved, twinParams] = await Promise.all([
     readCurrentOutfit(db, twinKey),
@@ -124,6 +129,7 @@ export async function loadCoordi(on?: PresetTwinKey): Promise<CoordiState> {
   const history = histories.get(twinKey) ?? EMPTY_HISTORY;
   return {
     twinKey,
+    representative,
     outfit: stored ?? defaultOutfit(twinKey),
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,
@@ -208,11 +214,11 @@ export function stepOutfit(direction: "undo" | "redo"): Promise<boolean> {
   });
 }
 
-/** 홈 「오늘 코디」 와 내 코디 「오늘 뭐 입지」: 그 트윈의 오늘 룩을 입힌다. */
+/** 홈 「오늘 코디」 와 내 코디 「오늘 뭐 입지」: 무대 트윈의 오늘 룩을 그 트윈에 입힌다. */
 export async function wearTodayLook(): Promise<void> {
-  const twinKey = await loadCurrentTwin();
+  const { twinKey } = await loadCoordi();
   const look = twinTodayLook(twinKey);
-  if (look) await changeOutfit(look.items.map(samplePiece), { remember: false });
+  if (look) await changeOutfit(look.items.map(samplePiece), { remember: false, twinKey });
 }
 
 export function todayLookOf(twinKey: string) {

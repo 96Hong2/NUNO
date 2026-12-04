@@ -12,7 +12,10 @@ const LINE = "#E7E6E3";
 
 interface MyTwinSheetProps {
   visible: boolean;
+  /** 무대 트윈. 「코디 중」 이다 */
   current: PresetTwinKey;
+  /** 대표 트윈. ★ 를 붙인다 */
+  representative: PresetTwinKey;
   onPick: (key: PresetTwinKey) => void;
   onEdit: () => void;
   onClose: () => void;
@@ -20,9 +23,16 @@ interface MyTwinSheetProps {
 
 /**
  * 「코디」 칸 트윈 얼굴이 여는 「내 트윈」 시트. 프리셋 여섯 얼굴과 「트윈 꾸미기」 줄이 있다.
- * 고른 트윈이 곧 대표 트윈이라 지금 트윈 얼굴에 ★ 배지를 붙인다.
+ * 대표 트윈 얼굴에 ★ 배지를 붙이고, 무대 트윈은 「코디 중」 이다. 룩에서 다른 트윈 무대를 열면 둘이 다르다.
  */
-export function MyTwinSheet({ visible, current, onPick, onEdit, onClose }: MyTwinSheetProps) {
+export function MyTwinSheet({
+  visible,
+  current,
+  representative,
+  onPick,
+  onEdit,
+  onClose,
+}: MyTwinSheetProps) {
   useToastOverSheet(visible);
   const currentName = presetTwin(current).name;
   return (
@@ -43,6 +53,7 @@ export function MyTwinSheet({ visible, current, onPick, onEdit, onClose }: MyTwi
         <View role="group" aria-label="트윈 목록" style={styles.grid}>
           {PRESET_TWINS.map((twin) => {
             const on = twin.key === current;
+            const rep = twin.key === representative;
             return (
               <Pressable
                 key={twin.key}
@@ -57,7 +68,7 @@ export function MyTwinSheet({ visible, current, onPick, onEdit, onClose }: MyTwi
                   <View style={styles.face}>
                     <Image source={TWIN_ASSETS[twin.key].base} style={styles.faceImage} />
                   </View>
-                  {on ? (
+                  {rep ? (
                     <View style={styles.star}>
                       <Text style={styles.starGlyph}>★</Text>
                     </View>
