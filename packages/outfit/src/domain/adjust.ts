@@ -5,20 +5,8 @@ import {
   type GarmentRef,
   type Outfit,
   type OutfitPiece,
+  type PieceAdjust,
 } from "./outfit";
-
-/**
- * 「옷 조정」 으로 옮긴 옷 한 벌의 모습. 없으면 처음 모습(무대가 정한 자리, 크기, 각도)이다.
- * offsetX, offsetY 는 트윈 그림 폭과 높이에 대한 비율로 옮긴 거리다(오른쪽, 아래가 +).
- * scale 은 처음 크기에 곱하는 배율, rotation 은 시계 방향 각도(도), flipped 는 좌우 반전이다.
- */
-export interface PieceAdjust {
-  offsetX: number;
-  offsetY: number;
-  scale: number;
-  rotation: number;
-  flipped: boolean;
-}
 
 /** 「크기」 막대 범위(배율) */
 export const ADJUST_SCALE = { min: 0.5, max: 2 } as const;
@@ -52,7 +40,10 @@ export function isNoAdjust(adjust: PieceAdjust | undefined): boolean {
 
 /** 막대와 끌기 값을 범위 안으로 자른다. 각도는 -180~180 으로 접는다 */
 export function normalizeAdjust(adjust: PieceAdjust): PieceAdjust {
-  const turned = ((((adjust.rotation + 180) % 360) + 360) % 360) - 180;
+  // 막대 양 끝(-180, 180)은 그대로 두고 그 밖의 각도만 한 바퀴씩 접는다.
+  let turned = adjust.rotation % 360;
+  if (turned > 180) turned -= 360;
+  if (turned < -180) turned += 360;
   return {
     offsetX: clamp(adjust.offsetX, ADJUST_OFFSET),
     offsetY: clamp(adjust.offsetY, ADJUST_OFFSET),
@@ -75,12 +66,44 @@ export function adjustPiece(outfit: Outfit, ref: GarmentRef, adjust: PieceAdjust
 
 export type LayerMove = "front" | "forward" | "backward" | "back";
 
+/** 무대에 그리는 옷인지. 무대가 그리지 않는 옷은 겹침 순서를 셀 때 뺀다 */
+export type DrawnOnStage = (piece: OutfitPiece) => boolean;
+const everyPiece: DrawnOnStage = () => true;
+
+const withoutLayers = (outfit: Outfit): Outfit =>
+  outfit.map((piece) => {
+    if (piece.layer === undefined) return piece;
+    const rest: OutfitPiece = { ...piece };
+    delete rest.layer;
+    return rest;
+  });
+
 /**
- * 「맨 앞으로」, 「앞으로」, 「뒤로」, 「맨 뒤로」. 지금 겹침 순서에서 고른 옷을 옮기고,
- * 모든 옷에 새 순서(0 이 맨 아래)를 적는다. 더 갈 수 없으면 코디를 그대로 돌려준다.
+ * 그리는 옷의 겹침 순서가 기본 겹침 순서와 같으면 모든 옷의 순서 값을 지운다.
+ * 순서를 되돌렸거나 「초기화」 한 코디가 다시 추천 코디 착장 사진으로 보이게 한다.
  */
-export function moveLayer(outfit: Outfit, ref: GarmentRef, move: LayerMove): Outfit {
-  const order = layered(outfit);
+export function normalizeLayers(outfit: Outfit, drawn: DrawnOnStage = everyPiece): Outfit {
+  if (!outfit.some((piece) => piece.layer !== undefined)) return outfit;
+  const plain = withoutLayers(outfit);
+  const now = layered(outfit).filter(drawn);
+  const base = layered(plain).filter(drawn);
+  const same =
+    now.length === base.length && now.every((piece, i) => sameRef(piece.ref, base[i]!.ref));
+  return same ? plain : outfit;
+}
+
+/**
+ * 「맨 앞으로」, 「앞으로」, 「뒤로」, 「맨 뒤로」. 무대에 그리는 옷의 겹침 순서에서 고른 옷을 옮기고,
+ * 그리는 옷마다 새 순서(0 이 맨 아래)를 적는다. 그리지 않는 옷은 순서 값을 갖지 않는다.
+ * 더 갈 수 없으면 코디를 그대로 돌려준다. 결과가 기본 순서와 같으면 순서 값을 모두 지운다.
+ */
+export function moveLayer(
+  outfit: Outfit,
+  ref: GarmentRef,
+  move: LayerMove,
+  drawn: DrawnOnStage = everyPiece,
+): Outfit {
+  const order = layered(outfit).filter(drawn);
   const from = order.findIndex((piece) => sameRef(piece.ref, ref));
   if (from < 0) return outfit;
   const last = order.length - 1;
@@ -90,25 +113,41 @@ export function moveLayer(outfit: Outfit, ref: GarmentRef, move: LayerMove): Out
   const [moved] = order.splice(from, 1);
   order.splice(to, 0, moved as OutfitPiece);
   const rank = new Map(order.map((piece, index) => [piece, index]));
-  return outfit.map((piece) => ({ ...piece, layer: rank.get(piece) ?? 0 }));
+  const next = outfit.map((piece) => {
+    const layer = rank.get(piece);
+    if (layer !== undefined) return { ...piece, layer };
+    const rest: OutfitPiece = { ...piece };
+    delete rest.layer;
+    return rest;
+  });
+  return normalizeLayers(next, drawn);
 }
 
-/** 고른 옷이 맨 앞(위)인지, 맨 뒤(아래)인지. 버튼을 흐리게 할 때 쓴다 */
-export function layerEnds(outfit: Outfit, ref: GarmentRef): { front: boolean; back: boolean } {
-  const order = layered(outfit);
+/** 고른 옷이 무대에 그리는 옷 가운데 맨 앞(위)인지, 맨 뒤(아래)인지. 버튼을 흐리게 할 때 쓴다 */
+export function layerEnds(
+  outfit: Outfit,
+  ref: GarmentRef,
+  drawn: DrawnOnStage = everyPiece,
+): { front: boolean; back: boolean } {
+  const order = layered(outfit).filter(drawn);
   const index = order.findIndex((piece) => sameRef(piece.ref, ref));
   return { front: index === order.length - 1, back: index === 0 };
 }
 
 /** 「초기화」: 고른 옷을 처음 자리, 크기, 각도와 기본 겹침 자리로 되돌린다 */
-export function resetPiece(outfit: Outfit, ref: GarmentRef): Outfit {
-  return outfit.map((piece) => {
+export function resetPiece(
+  outfit: Outfit,
+  ref: GarmentRef,
+  drawn: DrawnOnStage = everyPiece,
+): Outfit {
+  const next = outfit.map((piece) => {
     if (!sameRef(piece.ref, ref)) return piece;
     const rest: OutfitPiece = { ...piece };
     delete rest.adjust;
     delete rest.layer;
     return rest;
   });
+  return normalizeLayers(next, drawn);
 }
 
 /** 조정 값이나 겹침 순서가 하나라도 있는지. 있으면 착장 사진 대신 옷 그림을 겹친다 */

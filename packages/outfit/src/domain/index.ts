@@ -9,10 +9,11 @@ export {
   layerEnds,
   moveLayer,
   NO_ADJUST,
+  normalizeLayers,
   resetPiece,
   sameArrangement,
+  type DrawnOnStage,
   type LayerMove,
-  type PieceAdjust,
 } from "./adjust";
 export { EMPTY_HISTORY, MAX_HISTORY, redo, remember, undo, type OutfitHistory } from "./history";
 export { outfitTitle } from "./naming";
@@ -31,6 +32,7 @@ export {
   type OutfitCategory,
   type OutfitPiece,
   type OutfitSlot,
+  type PieceAdjust,
 } from "./outfit";
 export { MAX_RECENT, recordRecent, type RecentOutfit } from "./recent";
 export { searchOutfits } from "./outfit-search";
