@@ -315,4 +315,62 @@ test.describe("터치 화면", () => {
     await expect(all).toHaveCount(0);
     await expect(figure).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
   });
+
+  // 기획자 아이폰 증상 「어떨 때는 코디 후에 이대로 입히기가 클릭이 안 돼」(plan_UX5 V7).
+  // 아이폰에서는 확대한 무대가 한 손가락 끌기를 받으려고, 단추를 누르다 손가락이 몇 점 밀리면 누름을 가져갔다.
+  // 웹의 응답자 처리는 이 가로챔이 일어나지 않아 고치기 전에도 통과한다. 고친 뒤에도 웹에서 같은 동작인지 지킨다.
+  test("옷 고르기 상태에서 무대를 확대한 뒤 「이대로 입히기」 를 누르다 손가락이 조금 밀려도 단추가 눌린다", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    await openCoordi(page);
+    await handle(page).click();
+    const all = page.getByRole("button", { name: "전체", exact: true });
+    await expect(all).toBeVisible();
+    const stageBox = await box(stage(page));
+    const mid = { x: stageBox.x + stageBox.width / 2, y: stageBox.y + 120 };
+    const cdp = await page.context().newCDPSession(page);
+    const pair = (spread: number) => [
+      { x: mid.x - spread, y: mid.y, id: 0 },
+      { x: mid.x + spread, y: mid.y, id: 1 },
+    ];
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pair(20) });
+    for (let step = 1; step <= 5; step += 1) {
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: pair(20 + step * 10),
+      });
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    const figure = page.getByTestId("coordi-stage-box").locator("xpath=..");
+    await expect(figure).not.toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+    const zoomed = await box(page.getByTestId("coordi-stage-box"));
+
+    // 단추 가운데를 누르고 6 점 밀었다가 뗀다(손가락 누름의 흔한 흔들림).
+    const button = await box(make(page));
+    const at = { x: button.x + button.width / 2, y: button.y + button.height / 2 };
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: at.x, y: at.y, id: 0 }],
+    });
+    for (let step = 1; step <= 3; step += 1) {
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: at.x + step * 2, y: at.y + step * 2, id: 0 }],
+      });
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(
+      page.getByRole("dialog", { name: "완성 룩을 만들려면 가입이 필요해요" }),
+    ).toBeVisible();
+    // 누른 손가락이 무대를 옮기지 않았다.
+    const still = await box(page.getByTestId("coordi-stage-box"));
+    expect(Math.round(still.x)).toBe(Math.round(zoomed.x));
+    expect(Math.round(still.y)).toBe(Math.round(zoomed.y));
+    await page.screenshot({ path: "docs/plans/evidence/UX5/C/V7-web-zoomed-press-opens-join.png" });
+    expect(errors).toEqual([]);
+  });
 });

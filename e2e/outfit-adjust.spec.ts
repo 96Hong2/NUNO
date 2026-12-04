@@ -9,12 +9,14 @@ const EVIDENCE = "docs/plans/evidence/UX3/B2";
 // 시험 기기의 대표 트윈 하린의 처음 코디(추천 코디 첫 장)에 든 아우터
 const COAT = "차콜 더플 숏코트";
 
+type Rect = { x: number; y: number; width: number; height: number };
+
 const box = async (locator: Locator) => {
   const rect = await locator.boundingBox();
   if (!rect) throw new Error("요소가 화면에 그려지지 않았어요");
   return rect;
 };
-const center = (rect: { x: number; y: number; width: number; height: number }) => ({
+const center = (rect: Rect) => ({
   x: rect.x + rect.width / 2,
   y: rect.y + rect.height / 2,
 });
@@ -292,4 +294,86 @@ test("Y11: 「완료」 는 조정을 저장해 새로 열어도, 「내 코디�
   const cancelled = await box(coatOnStage);
   expect(Math.round(cancelled.width)).toBe(Math.round(saved.width));
   expect(await firstPiece()).toBe(`무대의 ${COAT}`);
+});
+
+// plan_UX5 V6: 무대의 옷을 누르면 그 옷이 골라지고 점선 상자가 옮겨 간다. 겹친 자리는 위에 그린 옷이 먼저다.
+test("V6: 무대의 옷을 짧게 누르면 그 옷이 골라지고 점선 상자가 옮겨 가며, 겹친 자리는 위에 그린 옷을 고른다", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await openAdjust(page);
+  expect(await selectedName(page)).toBe(COAT);
+  // 무대 옷은 아래에 그린 옷부터 차례로 놓인다. 이름과 자리를 모은다.
+  const pieces = await Promise.all(
+    (await stagePieces(page).all()).map(async (piece) => ({
+      name: ((await piece.getAttribute("aria-label")) ?? "").replace(/^무대의 /, ""),
+      rect: await box(piece),
+    })),
+  );
+  const inside = (rect: Rect, point: { x: number; y: number }) =>
+    point.x > rect.x + 2 &&
+    point.x < rect.x + rect.width - 2 &&
+    point.y > rect.y + 2 &&
+    point.y < rect.y + rect.height - 2;
+  // 누른 자리를 덮는 옷 가운데 가장 위에 그린 옷
+  const topAt = (point: { x: number; y: number }) =>
+    [...pieces].reverse().find((piece) => inside(piece.rect, point));
+
+  // 아우터가 아닌 옷 가운데, 가운데 자리를 다른 옷이 덮지 않는 옷을 누른다.
+  const lone = pieces.find(
+    (piece) => piece.name !== COAT && topAt(center(piece.rect))?.name === piece.name,
+  );
+  if (!lone) throw new Error("다른 옷에 가리지 않은 옷이 무대에 없어요");
+  const coatBefore = await box(page.getByRole("img", { name: `무대의 ${COAT}` }));
+  await page.touchscreen.tap(center(lone.rect).x, center(lone.rect).y);
+  await expect(page.getByRole("radio", { checked: true })).toHaveAttribute("aria-label", lone.name);
+  const frame = center(await box(selection(page)));
+  expect(frame.x).toBeCloseTo(center(lone.rect).x, -1);
+  expect(frame.y).toBeCloseTo(center(lone.rect).y, -1);
+  // 누르기만 해서는 옷이 옮겨지지 않는다.
+  const loneAfter = await box(page.getByRole("img", { name: `무대의 ${lone.name}` }));
+  expect(Math.round(loneAfter.x)).toBe(Math.round(lone.rect.x));
+  expect(Math.round(loneAfter.y)).toBe(Math.round(lone.rect.y));
+  const coatAfter = await box(page.getByRole("img", { name: `무대의 ${COAT}` }));
+  expect(Math.round(coatAfter.x)).toBe(Math.round(coatBefore.x));
+  await page.screenshot({ path: "docs/plans/evidence/UX5/C/V6-web-tap-selects-piece.png" });
+
+  // 두 옷이 겹친 자리를 누르면 위에 그린 옷이 골라진다.
+  let overlap: { point: { x: number; y: number }; top: string } | null = null;
+  for (const lower of pieces) {
+    for (const upper of pieces.slice(pieces.indexOf(lower) + 1)) {
+      const left = Math.max(lower.rect.x, upper.rect.x);
+      const right = Math.min(lower.rect.x + lower.rect.width, upper.rect.x + upper.rect.width);
+      const top = Math.max(lower.rect.y, upper.rect.y);
+      const bottom = Math.min(lower.rect.y + lower.rect.height, upper.rect.y + upper.rect.height);
+      if (right - left < 12 || bottom - top < 12) continue;
+      const point = { x: (left + right) / 2, y: (top + bottom) / 2 };
+      const shown = topAt(point);
+      if (shown && shown.name !== (await selectedName(page))) overlap = { point, top: shown.name };
+    }
+  }
+  if (!overlap) throw new Error("겹친 옷이 무대에 없어요");
+  await page.touchscreen.tap(overlap.point.x, overlap.point.y);
+  await expect(page.getByRole("radio", { checked: true })).toHaveAttribute(
+    "aria-label",
+    overlap.top,
+  );
+  await page.screenshot({ path: "docs/plans/evidence/UX5/C/V6-web-tap-overlap-selects-top.png" });
+
+  // 끌기는 그대로 고른 옷을 옮긴다(고른 옷은 바뀌지 않는다).
+  const picked = await selectedName(page);
+  const before = center(await box(selection(page)));
+  const stageBox = await box(page.getByTestId("adjust-stage"));
+  const from = { x: stageBox.x + 60, y: stageBox.y + stageBox.height - 60 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y - 30, { steps: 6 });
+  await page.mouse.up();
+  expect(await selectedName(page)).toBe(picked);
+  const after = center(await box(selection(page)));
+  expect(after.x - before.x).toBeCloseTo(40, -1);
+  expect(errors).toEqual([]);
 });

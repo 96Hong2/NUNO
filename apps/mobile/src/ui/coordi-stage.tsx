@@ -31,6 +31,15 @@ export interface StageSelection {
   centerY: number;
 }
 
+/** 「옷 조정」 무대 위 옷 한 벌의 자리. 무대 상자 안 픽셀 값이고, rotation 은 가운데를 축으로 돈 각도(도)다 */
+export interface StagePieceFrame {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  rotation: number;
+}
+
 /** 손잡이 원 지름과 회전 손잡이까지의 거리 */
 const HANDLE = 20;
 const ROTATE_GAP = 28;
@@ -83,6 +92,8 @@ interface CoordiStageProps {
   onSelection?: (selection: StageSelection) => void;
   /** 모서리 손잡이와 회전 손잡이의 끌기 */
   handles?: { corner: GestureResponderHandlers; rotate: GestureResponderHandlers };
+  /** 무대에 그린 옷마다 자리가 바뀔 때 부른다(refKey). 옷이 무대에서 빠지면 null 로 부른다 */
+  onPieceFrame?: (key: string, frame: StagePieceFrame | null) => void;
 }
 
 /**
@@ -100,6 +111,7 @@ export function CoordiStage({
   selected,
   onSelection,
   handles,
+  onPieceFrame,
 }: CoordiStageProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [warped, setWarped] = useState<number[][] | null>(null);
@@ -176,6 +188,7 @@ export function CoordiStage({
                 selected={selected === item.key}
                 onSelection={onSelection}
                 handles={handles}
+                onFrame={onPieceFrame}
               />
             );
           })}
@@ -202,6 +215,7 @@ function StagePiece({
   selected,
   onSelection,
   handles,
+  onFrame,
 }: {
   piece: OutfitPiece;
   item: CatalogItem;
@@ -212,6 +226,7 @@ function StagePiece({
   selected: boolean;
   onSelection?: (selection: StageSelection) => void;
   handles?: { corner: GestureResponderHandlers; rotate: GestureResponderHandlers };
+  onFrame?: (key: string, frame: StagePieceFrame | null) => void;
 }) {
   const uri = typeof item.image === "object" && "uri" in item.image ? item.image.uri : undefined;
   const aspect = useImageAspect(uri, item.aspect);
@@ -230,6 +245,19 @@ function StagePiece({
     if (!selected || aspect === undefined) return;
     onSelection?.({ photoWidth: photo.width, photoHeight: photo.height, centerX, centerY });
   }, [selected, aspect, centerX, centerY, photo.width, photo.height, onSelection]);
+  // 무대를 눌러 옷을 고를 수 있게, 그림 비율을 안 뒤의 자리를 알린다.
+  const { left, top, width: frameWidth, height: frameHeight } = frame;
+  useEffect(() => {
+    if (!onFrame || aspect === undefined) return;
+    onFrame(item.key, {
+      left,
+      top,
+      width: frameWidth,
+      height: frameHeight,
+      rotation: adjust.rotation,
+    });
+  }, [onFrame, item.key, aspect, left, top, frameWidth, frameHeight, adjust.rotation]);
+  useEffect(() => (onFrame ? () => onFrame(item.key, null) : undefined), [onFrame, item.key]);
 
   const corners = [
     { key: "tl", style: { left: -HANDLE / 2, top: -HANDLE / 2 } },

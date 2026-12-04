@@ -259,7 +259,7 @@ export function useGenerateFlow(
 
   const openJob = (jobId: string) => router.push(`/generate/${jobId}`);
   const button = visible ? (
-    <StageGenerateButton state={stage} onMake={press} onOpen={openJob} />
+    <StageGenerateButton state={stage} busy={busy} onMake={press} onOpen={openJob} />
   ) : null;
 
   const sheets = (
@@ -301,10 +301,13 @@ export function useGenerateFlow(
 /** 무대 단추 한 자리. 만들기(체리), 만드는 중(흰 바탕과 원 진행 표시), 다 된 결과(잉크) 가운데 하나를 그린다 */
 function StageGenerateButton({
   state,
+  busy,
   onMake,
   onOpen,
 }: {
   state: StageState;
+  /** 누른 뒤 계정과 옷 사진을 확인하는 중. 다시 눌러도 받지 않으므로 확인 중임을 보인다 */
+  busy: boolean;
   onMake: () => void;
   onOpen: (jobId: string) => void;
 }) {
@@ -342,12 +345,21 @@ function StageGenerateButton({
       role="button"
       aria-label="이대로 입히기"
       aria-disabled={state.empty}
-
+      aria-busy={busy}
       onPress={onMake}
-      style={[...frame, styles.make, state.empty && styles.dim]}
+      style={({ pressed }) => [
+        ...frame,
+        styles.make,
+        state.empty && styles.dim,
+        !state.empty && (pressed || busy) && styles.pressed,
+      ]}
     >
       <Text style={styles.label}>이대로 입히기</Text>
-      {state.note === null ? null : <Text style={styles.note}>{state.note}</Text>}
+      {busy ? (
+        <ActivityIndicator size="small" color="#fff" />
+      ) : state.note === null ? null : (
+        <Text style={styles.note}>{state.note}</Text>
+      )}
     </Pressable>
   );
 }
@@ -369,6 +381,7 @@ const styles = StyleSheet.create({
   },
   done: { backgroundColor: INK },
   dim: { opacity: 0.45 },
+  pressed: { opacity: 0.8 },
   label: { color: "#fff", fontSize: 16, lineHeight: 22, fontWeight: "600" },
   note: { color: "rgba(255,255,255,0.85)", fontSize: 13, lineHeight: 18, fontWeight: "500" },
   statusLabel: { color: INK, fontSize: 13, fontWeight: "600" },

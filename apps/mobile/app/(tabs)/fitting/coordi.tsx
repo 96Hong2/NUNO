@@ -51,11 +51,7 @@ import { switchTwin } from "../../../src/composition/twin";
 import { loadClosetImages, type GarmentDetail } from "../../../src/composition/wardrobe";
 import { AddGarmentSheet } from "../../../src/ui/add-garment-sheet";
 import { useAppToast, type ToastAction } from "../../../src/ui/app-toast";
-import {
-  buildCatalog,
-  pieceOf,
-  type CatalogItem,
-} from "../../../src/ui/coordi-catalog";
+import { buildCatalog, pieceOf, type CatalogItem } from "../../../src/ui/coordi-catalog";
 import {
   CoordiGarmentSheet,
   type SheetSnap,
@@ -129,7 +125,11 @@ function useStageTap(run: () => void) {
   if (Platform.OS === "web") {
     return {
       onPointerDown: (event: PointerEvent) =>
-        begin(event.nativeEvent.pageX, event.nativeEvent.pageY, event.nativeEvent.isPrimary ? 1 : 2),
+        begin(
+          event.nativeEvent.pageX,
+          event.nativeEvent.pageY,
+          event.nativeEvent.isPrimary ? 1 : 2,
+        ),
       onPointerUp: (event: PointerEvent) => end(event.nativeEvent.pageX, event.nativeEvent.pageY),
     };
   }
@@ -567,7 +567,6 @@ export default function CoordiScreen() {
         testID="coordi-stage"
         onLayout={measureStage}
         style={[styles.stageWrap, { height: stageH }]}
-        {...(snap === "full" ? {} : stagePan.panHandlers)}
       >
         {snap === "full" ? (
           // 목록 전체: 무대는 72 띠다. 띠 빈 자리를 눌러도 기본으로 돌아간다.
@@ -593,24 +592,27 @@ export default function CoordiScreen() {
           </View>
         ) : (
           <>
-            {/* 트윈 그림은 도구 줄 위 영역에 맞춰 전신이 다 보이게 그린다. 옷 고르기 상태에서 무대를 누르면 기본으로 돌아간다. */}
-            <View
-              style={[
-                styles.stageInner,
-                {
-                  height: figureH,
-                  transform: [{ translateX: pan.x }, { translateY: pan.y }, { scale: zoom }],
-                },
-              ]}
-              {...(snap === "half" ? stageTap : {})}
-            >
-              <CoordiStage
-                twinKey={twinKey}
-                outfit={outfit}
-                catalog={catalogMap}
-                twinParams={state.twinParams}
-                onTapPiece={zoom > 1 ? undefined : takeOff}
-              />
+            {/* 확대와 옮김은 그림 층만 받는다. 무대 단추는 이 층 밖 형제라, 확대한 뒤 단추를 누르다 손가락이 조금 밀려도 무대가 누름을 가져가지 않는다. */}
+            <View style={StyleSheet.absoluteFill} {...stagePan.panHandlers}>
+              {/* 트윈 그림은 도구 줄 위 영역에 맞춰 전신이 다 보이게 그린다. 옷 고르기 상태에서 무대를 누르면 기본으로 돌아간다. */}
+              <View
+                style={[
+                  styles.stageInner,
+                  {
+                    height: figureH,
+                    transform: [{ translateX: pan.x }, { translateY: pan.y }, { scale: zoom }],
+                  },
+                ]}
+                {...(snap === "half" ? stageTap : {})}
+              >
+                <CoordiStage
+                  twinKey={twinKey}
+                  outfit={outfit}
+                  catalog={catalogMap}
+                  twinParams={state.twinParams}
+                  onTapPiece={zoom > 1 ? undefined : takeOff}
+                />
+              </View>
             </View>
 
             <View style={styles.leftTop}>
