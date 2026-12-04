@@ -203,7 +203,11 @@ export default function OutfitAdjustScreen() {
   };
   const done = () => {
     const changed = !sameArrangement(loaded.outfit, draft);
-    void (changed ? changeOutfit(draft) : Promise.resolve(null)).then(() => router.back());
+    void (
+      changed
+        ? changeOutfit(draft, { on: loaded.twinKey, twinKey: loaded.twinKey })
+        : Promise.resolve(null)
+    ).then(() => router.back());
   };
 
   return (
