@@ -32,7 +32,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { changeOutfit, loadCoordi } from "../src/composition/outfit";
 import { loadClosetImages } from "../src/composition/wardrobe";
 import { buildCatalog, type CatalogItem } from "../src/ui/coordi-catalog";
-import { CoordiStage, type StageSelection } from "../src/ui/coordi-stage";
+import {
+  CoordiStage,
+  STAGE_TAP,
+  type StagePieceFrame,
+  type StageSelection,
+} from "../src/ui/coordi-stage";
 import { OverlayHeader } from "../src/ui/overlay-screen";
 import { drawnOnStage } from "../src/ui/stage-config";
 import { COLOR, SIZE, SPACE, TEXT } from "../src/ui/theme";
@@ -55,6 +60,16 @@ interface Loaded {
 }
 
 const adjustOf = (piece: OutfitPiece | undefined): PieceAdjust => piece?.adjust ?? NO_ADJUST;
+
+/** 옷 자리(돌린 상자) 안에 무대 위 점이 드는지. 점을 상자 가운데 기준으로 되돌려 잰다 */
+function contains(frame: StagePieceFrame, x: number, y: number): boolean {
+  const dx = x - (frame.left + frame.width / 2);
+  const dy = y - (frame.top + frame.height / 2);
+  const turn = (-frame.rotation * Math.PI) / 180;
+  const localX = dx * Math.cos(turn) - dy * Math.sin(turn);
+  const localY = dx * Math.sin(turn) + dy * Math.cos(turn);
+  return Math.abs(localX) <= frame.width / 2 && Math.abs(localY) <= frame.height / 2;
+}
 
 /**
  * 「옷 조정」: 코디 무대의 「조정하기」 가 연다. 입은 옷을 하나 골라 자리, 크기, 각도, 좌우, 겹침 순서를 바꾼다.
@@ -106,8 +121,23 @@ export default function OutfitAdjustScreen() {
   const currentKey = current ? refKey(current.ref) : null;
   const adjust = adjustOf(current);
 
-  const latest = useRef({ current, adjust, frame });
-  latest.current = { current, adjust, frame };
+  // 무대에 그린 옷마다의 자리. 무대를 누르면 맨 위 옷부터 누른 자리가 드는 옷을 고른다.
+  const pieceFrames = useRef(new Map<string, StagePieceFrame>());
+  const onPieceFrame = useMemo(
+    () => (key: string, next: StagePieceFrame | null) => {
+      if (next) pieceFrames.current.set(key, next);
+      else pieceFrames.current.delete(key);
+    },
+    [],
+  );
+  const pieceAt = (x: number, y: number) =>
+    pieces.find((piece) => {
+      const box = pieceFrames.current.get(refKey(piece.ref));
+      return box !== undefined && contains(box, x, y);
+    });
+
+  const latest = useRef({ current, adjust, frame, pieceAt });
+  latest.current = { current, adjust, frame, pieceAt };
   const update = (next: PieceAdjust) => {
     const piece = latest.current.current;
     if (piece) setDraft((outfit) => adjustPiece(outfit, piece.ref, next));
@@ -116,7 +146,9 @@ export default function OutfitAdjustScreen() {
   updateRef.current = update;
 
   // 무대: 한 손가락으로 끌면 옮기고, 두 손가락으로 벌리고 돌리면 크기와 각도가 바뀐다.
+  // 한 손가락으로 짧게 누르고 떼면 누른 자리의 옷을 고른다.
   const gesture = useRef({ start: NO_ADJUST, distance: 0, angle: 0, fingers: 0, dx: 0, dy: 0 });
+  const press = useRef({ at: 0, start: NO_ADJUST, multi: false });
   const stagePan = useMemo(() => {
     const two = (event: GestureResponderEvent) => {
       const [a, b] = event.nativeEvent.touches;
@@ -140,8 +172,17 @@ export default function OutfitAdjustScreen() {
     return PanResponder.create({
       onStartShouldSetPanResponder: () => latest.current.current !== undefined,
       onMoveShouldSetPanResponder: () => latest.current.current !== undefined,
-      onPanResponderGrant: (event) => begin(event, 0, 0),
+      onPanResponderGrant: (event) => {
+        begin(event, 0, 0);
+        measureStage();
+        press.current = {
+          at: Date.now(),
+          start: latest.current.adjust,
+          multi: event.nativeEvent.touches.length > 1,
+        };
+      },
       onPanResponderMove: (event, g) => {
+        if (event.nativeEvent.touches.length > 1) press.current.multi = true;
         const box = latest.current.frame;
         if (!box) return;
         // 손가락 수가 바뀌면 그 자리를 새 기준으로 삼는다.
@@ -161,6 +202,20 @@ export default function OutfitAdjustScreen() {
           offsetX: start.offsetX + (g.dx - gesture.current.dx) / box.photoWidth,
           offsetY: start.offsetY + (g.dy - gesture.current.dy) / box.photoHeight,
         });
+      },
+      onPanResponderRelease: (_, g) => {
+        const { at, start, multi } = press.current;
+        if (multi || Date.now() - at > STAGE_TAP.ms || Math.hypot(g.dx, g.dy) > STAGE_TAP.distance)
+          return;
+        const hit = latest.current.pieceAt(
+          g.x0 - stageOrigin.current.x,
+          g.y0 - stageOrigin.current.y,
+        );
+        // 누르기로 본 손가락이 조금 끌어 놓은 옷은 누른 자리와 상관없이 누르기 전 자리로 돌려 놓는다.
+        if (g.dx !== 0 || g.dy !== 0) updateRef.current(start);
+        const now = latest.current.current;
+        if (!hit || !now || refKey(hit.ref) === refKey(now.ref)) return;
+        setSelected(refKey(hit.ref));
       },
     });
   }, []);
@@ -257,6 +312,7 @@ export default function OutfitAdjustScreen() {
           selected={currentKey ?? undefined}
           onSelection={setFrame}
           handles={{ corner: handlePan.corner.panHandlers, rotate: handlePan.rotate.panHandlers }}
+          onPieceFrame={onPieceFrame}
         />
       </View>
 

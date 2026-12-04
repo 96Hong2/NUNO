@@ -12,7 +12,7 @@ import { refKey, type Outfit } from "@nuno/outfit";
 import { isSignedIn, signInNotice } from "@nuno/safety";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   canDevSignIn,
   loadAccount,
@@ -259,7 +259,7 @@ export function useGenerateFlow(
 
   const openJob = (jobId: string) => router.push(`/generate/${jobId}`);
   const button = visible ? (
-    <StageGenerateButton state={stage} onMake={press} onOpen={openJob} />
+    <StageGenerateButton state={stage} busy={busy} onMake={press} onOpen={openJob} />
   ) : null;
 
   const sheets = (
@@ -301,10 +301,13 @@ export function useGenerateFlow(
 /** 무대 단추 한 자리. 만들기(체리), 만드는 중(흰 바탕과 원 진행 표시), 다 된 결과(잉크) 가운데 하나를 그린다 */
 function StageGenerateButton({
   state,
+  busy,
   onMake,
   onOpen,
 }: {
   state: StageState;
+  /** 누른 뒤 계정과 옷 사진을 확인하는 중. 다시 눌러도 받지 않으므로 확인 중임을 보인다 */
+  busy: boolean;
   onMake: () => void;
   onOpen: (jobId: string) => void;
 }) {
@@ -342,13 +345,38 @@ function StageGenerateButton({
       role="button"
       aria-label="이대로 입히기"
       aria-disabled={state.empty}
-
+      aria-busy={busy}
       onPress={onMake}
-      style={[...frame, styles.make, state.empty && styles.dim]}
+      style={({ pressed }) => [
+        ...frame,
+        styles.make,
+        state.empty && styles.dim,
+        !state.empty && (pressed || busy) && styles.pressed,
+      ]}
     >
-      <Text style={styles.label}>이대로 입히기</Text>
-      {state.note === null ? null : <Text style={styles.note}>{state.note}</Text>}
+      {/* 확인 중 표시는 남은 장 글자(없으면 단추 글자) 자리에 겹쳐 그려 단추 폭이 바뀌지 않게 한다. */}
+      <View>
+        <Text style={[styles.label, busy && state.note === null && styles.hidden]}>
+          이대로 입히기
+        </Text>
+        {busy && state.note === null ? <BusyMark /> : null}
+      </View>
+      {state.note === null ? null : (
+        <View>
+          <Text style={[styles.note, busy && styles.hidden]}>{state.note}</Text>
+          {busy ? <BusyMark /> : null}
+        </View>
+      )}
     </Pressable>
+  );
+}
+
+/** 단추 글자 자리 가운데에 겹치는 흰 진행 표시 */
+function BusyMark() {
+  return (
+    <View style={styles.busyMark}>
+      <ActivityIndicator size="small" color="#fff" />
+    </View>
   );
 }
 
@@ -369,6 +397,17 @@ const styles = StyleSheet.create({
   },
   done: { backgroundColor: INK },
   dim: { opacity: 0.45 },
+  pressed: { opacity: 0.8 },
+  hidden: { opacity: 0 },
+  busyMark: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   label: { color: "#fff", fontSize: 16, lineHeight: 22, fontWeight: "600" },
   note: { color: "rgba(255,255,255,0.85)", fontSize: 13, lineHeight: 18, fontWeight: "500" },
   statusLabel: { color: INK, fontSize: 13, fontWeight: "600" },
