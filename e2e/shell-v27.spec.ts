@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { passSignup } from "./signup";
 
 // 기대값은 와이어프레임 v27 의 공통 틀(하단 탭, 머리 줄, 온보딩 트윈)과 시안 v2 명세(온보딩 트윈, 팔레트)에서 가져온다.
 // 크기는 와이어프레임 기준 틀 390×844 에서 잰다.
@@ -15,20 +16,23 @@ const header = (page: Page) => page.locator("h1:not([inert] *)");
 test.describe("빈 저장소의 온보딩", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("트윈 고르기에 「1 / 4」 와 설명 두 줄이 있고, 종류를 바꾸거나 「‹」 로 돌아와도 고른 트윈과 옷이 남는다", async ({
+  test("트윈 고르기에 「3 / 6」 과 설명 두 줄이 있고, 종류를 바꾸거나 「‹」 로 돌아와도 고른 트윈과 옷이 남는다", async ({
     page,
   }) => {
     await page.goto("/");
+    await passSignup(page);
     await page.getByRole("button", { name: "다음" }).click();
 
     await expect(
       page.getByRole("heading", { name: "옷을 입어 볼 트윈을 골라 주세요" }),
     ).toBeVisible();
-    await expect(page.getByText("1 / 4", { exact: true })).toBeVisible();
+    // UX3 Y28: 단계 점은 닉네임부터 룩까지 여섯이고 트윈 고르기는 셋째다.
+    await expect(page.getByText("3 / 6", { exact: true })).toBeVisible();
     // 01-1 머리 줄: 왼쪽 위 X 없이 오른쪽 위 「건너뛰기」.
     await expect(page.getByRole("button", { name: "닫기" })).toHaveCount(0);
     const skip = await box(page.getByRole("button", { name: "건너뛰기" }));
-    expect(Math.round(skip.x + skip.width)).toBe(370);
+    // 화면 좌우 여백은 시안 v3 frame.css 의 16 이다.
+    expect(Math.round(skip.x + skip.width)).toBe(374);
     await expect(page.getByText("트윈은 나를 대신하는 가상 모델이에요")).toBeVisible();
     await expect(
       page.getByText("트윈, 키, 체형은 피팅룸 트윈 탭에서 바꿀 수 있어요"),
@@ -38,7 +42,7 @@ test.describe("빈 저장소의 온보딩", () => {
 
     const harin = page.getByRole("radio", { name: "하린" });
     const photo = await box(harin);
-    expect(Math.round(photo.width)).toBe(169);
+    expect(Math.round(photo.width)).toBe(173);
     await harin.click();
     await expect(harin).toHaveAttribute("aria-checked", "true");
 
@@ -52,20 +56,20 @@ test.describe("빈 저장소의 온보딩", () => {
     await expect(
       page.getByRole("heading", { name: "좋아하는 스타일을 골라 주세요" }),
     ).toBeVisible();
-    await expect(page.getByText("2 / 4", { exact: true })).toBeVisible();
+    await expect(page.getByText("4 / 6", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "이전 단계" }).click();
     await expect(harin).toHaveAttribute("aria-checked", "true");
 
     await page.getByRole("button", { name: "하린으로 시작" }).click();
     await page.getByRole("button", { name: "나중에 고를게요" }).click();
-    await expect(page.getByText("3 / 4", { exact: true })).toBeVisible();
+    await expect(page.getByText("5 / 6", { exact: true })).toBeVisible();
     const coat = page.getByRole("radio", { name: "케이프 코트" });
     await coat.click();
     await page.getByRole("radio", { name: "코튼 미니" }).click();
     await page.getByRole("button", { name: "이대로 입히기" }).click();
 
     await expect(page.getByRole("heading", { name: "완성 룩이에요" })).toBeVisible();
-    await expect(page.getByText("4 / 4", { exact: true })).toBeVisible();
+    await expect(page.getByText("6 / 6", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "이전 단계" }).click();
     await expect(coat).toHaveAttribute("aria-checked", "true");
 

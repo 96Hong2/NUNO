@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { API_URL } from "./server-looks";
+import { passSignup } from "./signup";
 
 // 기대값은 로드맵 T8 DoD D24, D33 문장과 plan_T8 「화면 테스트 시나리오」 D24, D33, 설계 결정의
 // 「계정 삭제」 화면 줄, 「계정 삭제가 끝났어요」 시트, 「계정 삭제를 취소했어요」, 「삭제된 계정이에요」 다.
@@ -221,7 +222,8 @@ test("삭제가 확정된 뒤 「이 휴대폰에서도 삭제」 를 고르면 
 
   await doneSheet(page).getByRole("button", { name: "이 휴대폰에서도 삭제" }).click();
   await confirmSheet(page).getByRole("button", { name: "삭제", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "생년월일을 알려 주세요" })).toBeVisible();
+  // 기기 DB 를 비우면 닉네임도 지워져 새 설치처럼 간편 가입 화면부터 연다.
+  await expect(page.getByRole("button", { name: "카카오로 시작하기" })).toBeVisible();
   expect(await stored(page, RECORD_KEY)).toBeNull();
   expect(await stored(page, SUBJECT_KEY)).toBeNull();
   expect(await stored(page, TOKEN_KEY)).toBeNull();
@@ -240,6 +242,7 @@ test("삭제가 확정된 뒤 「이 휴대폰에서도 삭제」 를 고르면 
   expect(garmentFolder).toBe("없음");
 
   // 온보딩을 다시 마치면 옷장은 빈 상태다.
+  await passSignup(page);
   await page.getByRole("button", { name: "다음" }).click();
   await page.getByRole("button", { name: "건너뛰기" }).click();
   await expect(page.getByRole("tab", { name: "홈" })).toBeVisible();

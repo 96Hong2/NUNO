@@ -7,12 +7,19 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { finishOnboardingOutfit } from "../../src/composition/outfit";
 import { loadCurrentTwin } from "../../src/composition/twin";
-import { toastAboveFooter, useAppToast } from "../../src/ui/app-toast";
+import { useAppToast } from "../../src/ui/app-toast";
 import { buildCatalog } from "../../src/ui/coordi-catalog";
 import { CoordiStage } from "../../src/ui/coordi-stage";
 import { CHERRY } from "../../src/ui/garment-card";
 import { useProfile } from "../../src/ui/profile-gate";
 import { SAMPLE_GARMENT_IMAGES } from "../../src/ui/sample-assets";
+import {
+  FRAME,
+  frameText,
+  OnboardingButton,
+  OnboardingFooter,
+  onboardingFooterHeight,
+} from "../../src/ui/onboarding-frame";
 import { OnboardingHead } from "../../src/ui/onboarding-head";
 
 const ROWS = [
@@ -20,13 +27,13 @@ const ROWS = [
   { key: "bottom", label: categoryLabel("bottom"), items: ONBOARDING_SAMPLES.bottom },
 ] as const;
 
-// 온보딩 3단계 「입고 싶은 옷을 골라 보세요」. 줄마다 하나씩 고르면 트윈 위에 바로 겹친다.
+// 온보딩 5단계 「입고 싶은 옷을 골라 보세요」. 줄마다 하나씩 고르면 트윈 위에 바로 겹친다.
 // 「이대로 입히기」 는 4/4 「완성 룩이에요」 로 간다. 저장은 그 화면의 룩북 저장 시트에서 한다.
 export default function OnboardingOutfitScreen() {
   const { refresh } = useProfile();
   const toast = useAppToast();
   const insets = useSafeAreaInsets();
-  const toastAbove = { bottom: toastAboveFooter(insets.bottom) };
+  const toastAbove = { bottom: onboardingFooterHeight(insets.bottom) + 8 };
   const router = useRouter();
   const [twin, setTwin] = useState<PresetTwinKey | null>(null);
   const [picked, setPicked] = useState<{ outer?: SampleGarmentKey; bottom?: SampleGarmentKey }>({});
@@ -70,11 +77,11 @@ export default function OnboardingOutfitScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.body}>
-        <OnboardingHead step={3} previous="/onboarding/style" onSkip={() => void skip()} />
-        <Text role="heading" aria-level={1} style={styles.title}>
+        <OnboardingHead step={5} previous="/onboarding/style" onSkip={() => void skip()} />
+        <Text role="heading" aria-level={1} style={[frameText.title, styles.title]}>
           입고 싶은 옷을 골라 보세요
         </Text>
-        <Text style={styles.subtitle}>
+        <Text style={frameText.subtitle}>
           {"아우터와 하의를 하나씩 골라 주세요\n신발과 가방은 고른 옷에 맞춰 채워 드려요"}
         </Text>
         <View style={styles.stage}>
@@ -111,51 +118,33 @@ export default function OnboardingOutfitScreen() {
           </View>
         ))}
       </ScrollView>
-      <Pressable
-        role="button"
-        onPress={submit}
-        style={[styles.button, { marginBottom: 12 + insets.bottom }, !ready && styles.buttonIdle]}
-      >
-        <Text style={[styles.buttonLabel, !ready && styles.buttonLabelIdle]}>이대로 입히기</Text>
-      </Pressable>
+      <OnboardingFooter>
+        <OnboardingButton label="이대로 입히기" dimmed={!ready} onPress={submit} />
+      </OnboardingFooter>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#FCFBFA" },
-  body: { paddingHorizontal: 20, paddingBottom: 24, gap: 12 },
-  title: { fontSize: 24, fontWeight: "700" },
-  subtitle: { fontSize: 15, lineHeight: 22, color: "#5F5C56" },
-  stage: { height: 300, overflow: "hidden", borderRadius: 16 },
+  screen: { flex: 1, backgroundColor: FRAME.canvas },
+  body: { paddingHorizontal: FRAME.gutter, paddingBottom: 24, gap: 12 },
+  title: { marginTop: 8 },
+  stage: { height: 300, overflow: "hidden", borderRadius: 14 },
   fill: { width: "100%", height: "100%" },
   row: { gap: 8 },
-  rowLabel: { fontSize: 15, fontWeight: "700", color: "#151314" },
-  cards: { flexDirection: "row", gap: 10 },
+  rowLabel: { fontSize: 15, fontWeight: "700", color: FRAME.ink },
+  cards: { flexDirection: "row", gap: 8 },
   card: { flex: 1, gap: 6, alignItems: "center" },
   photo: {
     width: "100%",
     aspectRatio: 1,
     padding: 8,
-    borderRadius: 14,
+    borderRadius: 10,
     borderWidth: 2,
     borderColor: "transparent",
-    backgroundColor: "#F4F3F1",
+    backgroundColor: FRAME.neutral,
   },
   photoOn: { borderColor: CHERRY },
-  cardLabel: { fontSize: 13, color: "#151314" },
+  cardLabel: { fontSize: 13, lineHeight: 18, fontWeight: "500", color: FRAME.ink },
   cardLabelOn: { fontWeight: "700" },
-  // 아래 단추 높이 52, 바닥 12 + safe area. 맨 앞 알림은 toastAboveFooter 로 이 위에 뜬다.
-  button: {
-    height: 52,
-    marginHorizontal: 20,
-    marginTop: 8,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#151314",
-  },
-  buttonIdle: { backgroundColor: "#E7E6E3" },
-  buttonLabel: { color: "#fff", fontSize: 17, fontWeight: "600" },
-  buttonLabelIdle: { color: "#5F5C56" },
 });

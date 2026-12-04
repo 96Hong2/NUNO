@@ -22,10 +22,8 @@ export default async function globalSetup(config: FullConfig) {
     await Promise.race([
       (async () => {
         await page.goto(baseURL, { timeout: 120_000 });
-        // 빈 브라우저라 첫 화면은 생년월일 화면이다.
-        await page
-          .getByRole("heading", { name: "생년월일을 알려 주세요" })
-          .waitFor({ timeout: 120_000 });
+        // 빈 브라우저라 첫 화면은 간편 가입 화면이다.
+        await page.getByRole("button", { name: "카카오로 시작하기" }).waitFor({ timeout: 120_000 });
       })(),
       pageError,
     ]);

@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { API_URL } from "./server-looks";
+import { passSignup } from "./signup";
 
 // 아이폰 실기기 1차 피드백. 기대값은 docs/plans/plan_UX1.md 의 DoD(U 번호)와 「화면 문구」 표에서 가져온다.
 const EVIDENCE = "docs/plans/evidence/UX1";
@@ -46,6 +47,7 @@ async function labelsOf(items: Locator): Promise<string[]> {
 /** 생년월일부터 3/4 까지 하린, 후드 숏패딩, 코튼 미니로 온다 */
 async function toOutfitStep(page: Page) {
   await page.goto("/");
+  await passSignup(page);
   await page.getByRole("button", { name: "다음" }).click();
   await page.getByRole("radio", { name: "하린" }).click();
   await page.getByRole("button", { name: "하린으로 시작" }).click();
@@ -72,12 +74,14 @@ test.describe("빈 저장소", () => {
     page,
   }) => {
     await page.goto("/");
+    await passSignup(page);
     const title = page.getByRole("heading", { name: "생년월일을 알려 주세요" });
     await expect(title).toBeVisible();
-    // U1: 두 줄 제목, 위 여백 52 이상, 날짜 칸은 부제 아래 8 안팎, 1px #E7E6E3 테두리와 반지름 12, 「다음」 높이 54
+    // U1: 두 줄 제목, 위 여백 52 이상, 날짜 칸은 부제 아래 8 안팎, 1px #E7E6E3 테두리와 반지름 12.
+    // 제목 줄 높이(22/30)와 「다음」 높이 50 은 UX3 Y28 의 시안 v3 frame.css 값이다.
     const titleBox = await box(title);
     expect(titleBox.y).toBeGreaterThanOrEqual(52);
-    expect(Math.round(titleBox.height)).toBe(64);
+    expect(Math.round(titleBox.height)).toBe(60);
     const subtitle = page.getByText("생년월일은 프로필에 보이지 않아요", { exact: true });
     await expect(subtitle).toBeVisible();
     await expect(page.getByText("생년월일은 프로필에 보이지 않아요.")).toHaveCount(0);
@@ -89,7 +93,7 @@ test.describe("빈 저장소", () => {
     await expect(field).toHaveCSS("border-top-color", "rgb(231, 230, 227)");
     await expect(field).toHaveCSS("border-top-left-radius", "12px");
     const next = page.getByRole("button", { name: "다음" });
-    expect(Math.round((await box(next)).height)).toBe(54);
+    expect(Math.round((await box(next)).height)).toBe(50);
     await page.screenshot({ path: `${EVIDENCE}/01-birthdate.png` });
     await next.click();
 

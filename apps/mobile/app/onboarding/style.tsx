@@ -6,17 +6,24 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { finishStyleStep, saveStyleChoice } from "../../src/composition/profile";
 import { useProfile } from "../../src/ui/profile-gate";
 import { OnboardingHead } from "../../src/ui/onboarding-head";
-import { toastAboveFooter, useAppToast } from "../../src/ui/app-toast";
+import { useAppToast } from "../../src/ui/app-toast";
+import {
+  FRAME,
+  frameText,
+  OnboardingButton,
+  OnboardingFooter,
+  onboardingFooterHeight,
+} from "../../src/ui/onboarding-frame";
 import { StyleTagChips } from "../../src/ui/style-tag-chips";
 
-// 온보딩 2단계. 「다음」 은 고른 태그를 저장하고 3단계로, 「나중에 고를게요」 는 저장 없이 3단계로 간다.
+// 온보딩 4단계. 「다음」 은 고른 태그를 저장하고 5단계로, 「나중에 고를게요」 는 저장 없이 5단계로 간다.
 // 「건너뛰기」 는 온보딩을 끝내며, 프로필을 다시 읽으면 루트의 Stack.Protected 가 홈으로 보낸다.
 export default function StyleScreen() {
   const { refresh } = useProfile();
   const router = useRouter();
   const toast = useAppToast();
   const insets = useSafeAreaInsets();
-  const toastAbove = { bottom: toastAboveFooter(insets.bottom) };
+  const toastAbove = { bottom: onboardingFooterHeight(insets.bottom) + 8 };
   const [selected, setSelected] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -35,7 +42,8 @@ export default function StyleScreen() {
   const toggle = (tag: string) => {
     const result = toggleStyleTag(selected, tag);
     if (result.ok) setSelected(result.selected);
-    else if (result.reason === "max") toast.show(`${STYLE_TAGS_MAX}개까지 고를 수 있어요`, [], toastAbove);
+    else if (result.reason === "max")
+      toast.show(`${STYLE_TAGS_MAX}개까지 고를 수 있어요`, [], toastAbove);
   };
 
   const next = () => {
@@ -60,11 +68,11 @@ export default function StyleScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.body}>
-        <OnboardingHead step={2} previous="/onboarding/twin" onSkip={() => void finish()} />
-        <Text role="heading" aria-level={1} style={styles.title}>
+        <OnboardingHead step={4} previous="/onboarding/twin" onSkip={() => void finish()} />
+        <Text role="heading" aria-level={1} style={[frameText.title, styles.title]}>
           좋아하는 스타일을 골라 주세요
         </Text>
-        <Text style={styles.subtitle}>고른 스타일은 마이 프로필에 해시태그로 보여요</Text>
+        <Text style={frameText.subtitle}>고른 스타일은 마이 프로필에 해시태그로 보여요</Text>
         <Text style={styles.count}>
           {selected.length} / {STYLE_TAGS_MAX}
         </Text>
@@ -78,39 +86,18 @@ export default function StyleScreen() {
         </Pressable>
       </ScrollView>
 
-      <Pressable
-        role="button"
-        onPress={next}
-        style={StyleSheet.flatten([
-          styles.button,
-          { marginBottom: 12 + insets.bottom },
-          selected.length === 0 && styles.buttonIdle,
-        ])}
-      >
-        <Text style={styles.buttonLabel}>다음</Text>
-      </Pressable>
+      <OnboardingFooter>
+        <OnboardingButton label="다음" dimmed={selected.length === 0} onPress={next} />
+      </OnboardingFooter>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#FCFBFA" },
-  body: { paddingHorizontal: 20, paddingBottom: 24, gap: 14 },
-  title: { fontSize: 24, fontWeight: "700" },
-  subtitle: { fontSize: 15, lineHeight: 22, color: "#5F5C56" },
-  count: { fontSize: 14, color: "#555" },
-  later: { alignSelf: "center", paddingVertical: 8 },
-  laterLabel: { fontSize: 14, color: "#777", textDecorationLine: "underline" },
-  // 아래 단추 높이 52, 바닥 12 + safe area. 맨 앞 알림은 toastAboveFooter 로 이 위에 뜬다.
-  button: {
-    height: 52,
-    marginHorizontal: 20,
-    marginTop: 8,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#111",
-  },
-  buttonIdle: { backgroundColor: "#c8c8c8" },
-  buttonLabel: { color: "#fff", fontSize: 17, fontWeight: "600" },
+  screen: { flex: 1, backgroundColor: FRAME.canvas },
+  body: { paddingHorizontal: FRAME.gutter, paddingBottom: 24, gap: 12 },
+  title: { marginTop: 8 },
+  count: { fontSize: 13, lineHeight: 18, fontWeight: "500", color: FRAME.sub },
+  later: { alignSelf: "center", minHeight: 44, justifyContent: "center" },
+  laterLabel: { fontSize: 14, color: FRAME.sub, textDecorationLine: "underline" },
 });

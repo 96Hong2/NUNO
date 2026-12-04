@@ -1,5 +1,12 @@
 import type { Migration, SqlExecutor } from "@nuno/device-db";
-import { isValidBirthDate, STYLE_TAGS, STYLE_TAGS_MAX, type ProfileState } from "../domain";
+import {
+  DISPLAY_NAME_MAX,
+  isValidBirthDate,
+  normalizeDisplayName,
+  STYLE_TAGS,
+  STYLE_TAGS_MAX,
+  type ProfileState,
+} from "../domain";
 
 /**
  * profile 표를 만드는 옮기기 단계. 판 번호는 앱 composition 의 판 순서가 붙인다.
@@ -51,6 +58,13 @@ export async function finishOnboarding(db: SqlExecutor): Promise<void> {
 export async function saveBirthDate(db: SqlExecutor, value: string, today: string): Promise<void> {
   if (!isValidBirthDate(value, today)) throw new Error(`입력할 수 없는 생년월일이에요(${value})`);
   await db.run("UPDATE profile SET birth_date = ? WHERE id = 1", [value]);
+}
+
+/** 가입 닉네임을 마이 프로필 이름 칸에 저장한다. 이름 규칙에 맞지 않으면 던진다. */
+export async function saveDisplayName(db: SqlExecutor, value: string): Promise<void> {
+  const name = normalizeDisplayName(value);
+  if (name === null) throw new Error(`닉네임은 1~${DISPLAY_NAME_MAX}자로 써 주세요`);
+  await db.run("UPDATE profile SET display_name = ? WHERE id = 1", [name]);
 }
 
 /** 고른 스타일 태그를 저장한다. 목록에 없거나 다섯 개를 넘으면 던진다. */

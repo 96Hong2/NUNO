@@ -6,25 +6,31 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { pickTwin, skipTwinPick } from "../../src/composition/twin";
 import { withRo } from "../../src/ui/korean-particle";
 import { useProfile } from "../../src/ui/profile-gate";
-import { StepDots } from "../../src/ui/step-dots";
-import { toastAboveFooter, useAppToast } from "../../src/ui/app-toast";
+import { useAppToast } from "../../src/ui/app-toast";
+import {
+  FRAME,
+  frameText,
+  OnboardingButton,
+  OnboardingFooter,
+  onboardingFooterHeight,
+} from "../../src/ui/onboarding-frame";
+import { OnboardingHead } from "../../src/ui/onboarding-head";
 import { TWIN_ASSETS } from "../../src/ui/twin-assets";
 import { TwinCard } from "../../src/ui/twin-card";
 import { TwinPreviewModal } from "../../src/ui/twin-preview-modal";
 
-const INK = "#151314";
-const SUB = "#5F5C56";
-const PAPER = "#FCFBFA";
+const INK = FRAME.ink;
+const SUB = FRAME.sub;
 
-/** 아래 고정 영역(안내 두 줄과 52 단추) 높이. 카드 목록 끝에 이만큼 비워 둔다 */
-const FOOTER_HEIGHT = 120;
+/** 아래 고정 영역(위 12, 안내 두 줄 36, 간격 10, 단추 50, 아래 8) 높이. 카드 목록 끝에 이만큼 비워 둔다 */
+const FOOTER_HEIGHT = 116;
 
 const KINDS: { kind: PresetKind; label: string }[] = [
   { kind: "realistic", label: "실사" },
   { kind: "doll", label: "인형" },
 ];
 
-// 온보딩 1단계. 「<이름>으로 시작」 은 트윈을 저장하고 스타일 단계로 간다.
+// 온보딩 3단계. 「<이름>으로 시작」 은 트윈을 저장하고 스타일 단계로 간다.
 // 오른쪽 위 「건너뛰기」 는 기본 트윈으로 온보딩을 끝낸다. 프로필을 다시 읽으면 루트의 Stack.Protected 가 홈으로 보낸다.
 // 「실사」, 「인형」 을 바꿔도 고른 트윈은 그대로 둔다. 단추는 다른 종류 탭에서도 고른 트윈 이름을 보인다.
 export default function TwinPickScreen() {
@@ -40,7 +46,7 @@ export default function TwinPickScreen() {
   // 재기 전에는 단추 높이에 안내 글 두 줄(18 x 2)과 간격 10 을 더한 값을 쓴다.
   const [footerHeight, setFooterHeight] = useState<number | null>(null);
   const toastAbove = {
-    bottom: footerHeight !== null ? footerHeight + 8 : toastAboveFooter(insets.bottom) + 46,
+    bottom: footerHeight !== null ? footerHeight + 8 : onboardingFooterHeight(insets.bottom) + 54,
   };
 
   const save = async (task: () => Promise<void>) => {
@@ -69,27 +75,18 @@ export default function TwinPickScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView
-        contentContainerStyle={[
-          styles.body,
-          { paddingTop: insets.top, paddingBottom: FOOTER_HEIGHT + insets.bottom + 16 },
-        ]}
+        contentContainerStyle={[styles.body, { paddingBottom: FOOTER_HEIGHT + insets.bottom + 16 }]}
       >
-        <View style={styles.topRow}>
-          <StepDots current={1} />
-          <Pressable
-            role="button"
-            onPress={() =>
-              void save(async () => {
-                await skipTwinPick();
-                await refresh();
-              })
-            }
-            style={styles.skip}
-          >
-            <Text style={styles.skipLabel}>건너뛰기</Text>
-          </Pressable>
-        </View>
-        <Text role="heading" aria-level={1} style={styles.title}>
+        <OnboardingHead
+          step={3}
+          onSkip={() =>
+            void save(async () => {
+              await skipTwinPick();
+              await refresh();
+            })
+          }
+        />
+        <Text role="heading" aria-level={1} style={[frameText.title, styles.title]}>
           옷을 입어 볼 트윈을 골라 주세요
         </Text>
         <View style={styles.lead}>
@@ -136,22 +133,19 @@ export default function TwinPickScreen() {
         </View>
       </ScrollView>
 
-      <View
-        onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
-        style={[styles.footer, { paddingBottom: 12 + insets.bottom }]}
-      >
-        <Text style={styles.hint}>
-          트윈, 키, 체형은 피팅룸 트윈 탭에서 바꿀 수 있어요{"\n"}몸 치수는 입력하지 않아도 돼요
-        </Text>
-        <Pressable
-          role="button"
-          onPress={start}
-          style={StyleSheet.flatten([styles.button, picked === null && styles.buttonIdle])}
-        >
-          <Text style={[styles.buttonLabel, picked === null && styles.buttonLabelIdle]}>
-            {picked === null ? "트윈을 골라 주세요" : `${withRo(presetTwin(picked).name)} 시작`}
+      <View style={styles.footer}>
+        <OnboardingFooter onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}>
+          <Text style={styles.hint}>
+            트윈, 키, 체형은 피팅룸 트윈 탭에서 바꿀 수 있어요{"\n"}몸 치수는 입력하지 않아도 돼요
           </Text>
-        </Pressable>
+          <OnboardingButton
+            label={
+              picked === null ? "트윈을 골라 주세요" : `${withRo(presetTwin(picked).name)} 시작`
+            }
+            dimmed={picked === null}
+            onPress={start}
+          />
+        </OnboardingFooter>
       </View>
 
       <TwinPreviewModal
@@ -171,13 +165,9 @@ export default function TwinPickScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: PAPER },
-  body: { paddingHorizontal: 20 },
-  // 머리 줄 높이 44. 왼쪽 점 넷과 「1 / 4」, 오른쪽 「건너뛰기」(2~4단계 머리 줄과 같은 글자).
-  topRow: { height: 44, flexDirection: "row", alignItems: "center" },
-  skip: { height: 44, marginLeft: "auto", justifyContent: "center" },
-  skipLabel: { fontSize: 15, fontWeight: "500", color: SUB },
-  title: { marginTop: 8, fontSize: 24, lineHeight: 32, fontWeight: "700", color: INK },
+  screen: { flex: 1, backgroundColor: FRAME.canvas },
+  body: { paddingHorizontal: FRAME.gutter },
+  title: { marginTop: 8 },
   lead: { marginTop: 8 },
   leadText: { fontSize: 15, lineHeight: 22, color: SUB },
   kindRow: {
@@ -207,25 +197,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     rowGap: 12,
   },
-  footer: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingTop: 10,
-    paddingHorizontal: 20,
-    gap: 10,
-    backgroundColor: PAPER,
-  },
+  footer: { position: "absolute", left: 0, right: 0, bottom: 0 },
   hint: { fontSize: 13, lineHeight: 18, color: SUB, textAlign: "center" },
-  button: {
-    height: 52,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: INK,
-  },
-  buttonIdle: { backgroundColor: "#E7E6E3" },
-  buttonLabel: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  buttonLabelIdle: { color: SUB },
 });

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { passSignup } from "./signup";
 
 // plan_W27 기획 확인 답 12, 15, 17번. 기대값은 기획자가 정한 결정에서 가져온다.
 // 12: 옷장에 넣은 기본 제공 옷은 그 옷이 든 룩(기기 견본 룩, 서버 완성 룩)도 「룩 N개에 썼어요」 에 센다.
@@ -44,6 +45,7 @@ test.describe("빈 저장소", () => {
   }) => {
     test.setTimeout(180_000);
     await page.goto("/");
+    await passSignup(page);
     await page.getByRole("button", { name: "다음" }).click();
     await page.getByRole("radio", { name: "하린" }).click();
     await page.getByRole("button", { name: "하린으로 시작" }).click();
@@ -83,6 +85,7 @@ test.describe("빈 저장소", () => {
     page,
   }) => {
     await page.goto("/");
+    await passSignup(page);
     await expect(page.getByRole("heading", { name: "생년월일을 알려 주세요" })).toBeVisible();
     await page.getByRole("button", { name: "다음" }).click();
     await page.getByRole("button", { name: "건너뛰기" }).click();

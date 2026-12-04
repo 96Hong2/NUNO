@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { passSignup } from "./signup";
 
 // 「옷장 판」 의 주 흐름. 기대값은 로드맵 T5 DoD(plan_T5 D1~D4, D11)에서 가져온다.
 // 빈 저장소에서 연다. 견본 옷은 설치 파일 그림, 내 옷은 e2e/fixtures/garments 견본 사진이다.
@@ -10,6 +11,7 @@ test("생년월일, 하린, 입고 싶은 옷, 「첫 코디」 룩북 저장, �
   page,
 }) => {
   await page.goto("/");
+  await passSignup(page);
   await page.getByRole("button", { name: "다음" }).click();
   await page.getByRole("radio", { name: "하린" }).click();
   await page.getByRole("button", { name: "하린으로 시작" }).click();
@@ -22,7 +24,8 @@ test("생년월일, 하린, 입고 싶은 옷, 「첫 코디」 룩북 저장, �
 
   await expect(page.getByRole("heading", { name: "완성 룩이에요" })).toBeVisible();
   await expect(page.getByText("AI 가 만든 예시예요")).toBeInViewport();
-  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "4");
+  // 완성 룩은 닉네임부터 센 온보딩 여섯 단계의 마지막이다(UX3 Y28).
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "6");
   await page.getByRole("button", { name: "룩북에 저장", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "룩북 저장" });
   await expect(sheet.getByRole("textbox", { name: "제목" })).toHaveValue("첫 코디");

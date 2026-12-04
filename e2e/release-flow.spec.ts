@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { API_URL } from "./server-looks";
+import { passSignup } from "./signup";
 
 // 출시 전 웹 전체 흐름. 기대값은 로드맵 T9 DoD D18 의 웹 몫과 plan_T9 「화면 테스트 시나리오」 D18 이다.
 // 빈 기기 저장소의 새 브라우저에서 생년월일부터 「공유 중지」 까지 한 번에 잇는다. 「이대로 입히기」 는 가짜 성공 한 번이다.
@@ -63,11 +64,12 @@ test("D18 웹 몫: 빈 기기에서 생년월일, 트윈 고르기, 옷 추가, 
   step = 0;
   const errors = collectErrors(page);
 
-  // 1. 생년월일
+  // 1. 간편 가입, 닉네임, 생년월일
   await page.goto("/");
   await context.grantPermissions(["clipboard-read", "clipboard-write"], {
     origin: new URL(page.url()).origin,
   });
+  await passSignup(page);
   await expect(page.getByRole("heading", { name: "생년월일을 알려 주세요" })).toBeVisible();
   await page.getByLabel("생년월일").fill(BIRTH_DATE);
   await expect(page.getByLabel("생년월일")).toHaveValue(BIRTH_DATE);

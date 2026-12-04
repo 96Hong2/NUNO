@@ -2,7 +2,7 @@
 export type { OnboardingStep, ProfileState } from "./domain";
 export type { StyleTagToggle } from "./domain";
 export type { ProfileDetails, ProfileLinkAdd } from "./domain";
-export type { ProfileEdit } from "./application";
+export type { NicknameAvailability, NicknameCheck, ProfileEdit } from "./application";
 export {
   addProfileLink,
   BIO_MAX,
@@ -19,12 +19,14 @@ export {
 } from "./domain";
 export {
   addProfileDetails,
+  checkNickname,
   createProfileTable,
   finishOnboarding,
   markTourSeen,
   readProfile,
   readProfileDetails,
   saveBirthDate,
+  saveDisplayName,
   saveProfileEdit,
   saveStyleTags,
 } from "./application";

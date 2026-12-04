@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { passSignup } from "./signup";
 
 // 홈 무대 원형 단추, 시트 떠 있는 단추, 빈 칸의 추천 코디 줄.
 // 기대값은 와이어프레임 v27 의 홈 화면과 시안 v2 명세 「1. 홈」 에서 가져온다. 크기는 기준 틀 390×844 에서 잰다.
@@ -15,6 +16,7 @@ const recoList = (page: Page) => page.getByRole("list", { name: "홈 추천 목�
 /** 빈 저장소에서 생년월일, 하린, 「건너뛰기」 로 온보딩을 넘기고 둘러보기를 닫는다. 룩도 옷도 없다. */
 async function skipOnboardingAsHarin(page: Page) {
   await page.goto("/");
+  await passSignup(page);
   await page.getByRole("button", { name: "다음" }).click();
   await page.getByRole("radio", { name: "하린" }).click();
   await page.getByRole("button", { name: "하린으로 시작" }).click();
@@ -125,6 +127,7 @@ test("홈 무대 왼쪽에 「트윈 바꾸기」, 「오늘 추천」, 「룩�
 test("룩이 있으면 시트를 올렸을 때만 「+ 코디하기」 가 보인다", async ({ page }) => {
   // 온보딩 4단계에서 첫 코디를 룩북에 저장해 룩 한 장을 만든다.
   await page.goto("/");
+  await passSignup(page);
   await page.getByRole("button", { name: "다음" }).click();
   await page.getByRole("radio", { name: "하린" }).click();
   await page.getByRole("button", { name: "하린으로 시작" }).click();

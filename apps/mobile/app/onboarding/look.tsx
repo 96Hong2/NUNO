@@ -2,7 +2,7 @@ import { SAMPLE_GARMENTS, samplePiece, type SampleGarmentKey } from "@nuno/outfi
 import type { PresetTwinKey } from "@nuno/twin";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { newLookId, nowIso, todayLabels } from "../../src/composition/lookbook";
 import { finishOnboardingOutfit } from "../../src/composition/outfit";
 import { loadCurrentTwin } from "../../src/composition/twin";
@@ -11,12 +11,18 @@ import { LookImage, lookCaption } from "../../src/ui/look-image";
 import { LookSaveSheet } from "../../src/ui/look-save-sheet";
 import { useProfile } from "../../src/ui/profile-gate";
 import { ONBOARDING_LOOK_PHOTOS } from "../../src/ui/sample-assets";
+import {
+  FRAME,
+  frameText,
+  OnboardingButton,
+  OnboardingFooter,
+} from "../../src/ui/onboarding-frame";
 import { OnboardingHead } from "../../src/ui/onboarding-head";
 
 /** 「트윈에 입히고 있어요」 를 보이는 시간(와이어프레임 0.9초) */
 const MAKING_MS = 900;
 
-// 온보딩 4/4 「완성 룩이에요」. 3단계에서 고른 아우터와 하의를 트윈이 입은 모습을 보인다.
+// 온보딩 6단계 「완성 룩이에요」. 5단계에서 고른 아우터와 하의를 트윈이 입은 모습을 보인다.
 // 하린은 미리 만든 착장 사진, 다른 트윈은 옷 그림을 겹친다. 「룩북에 저장」 은 이 화면 위에 저장 시트를 연다.
 export default function OnboardingLookScreen() {
   const { outer, bottom } = useLocalSearchParams<{ outer?: string; bottom?: string }>();
@@ -28,7 +34,7 @@ export default function OnboardingLookScreen() {
   const [saving, setSaving] = useState(false);
   // 사진은 남은 높이에 맞춘다. 넓은 화면에서 폭으로만 정하면 문구가 화면 밖으로 밀린다.
   const [area, setArea] = useState({ width: 0, height: 0 });
-  const photoWidth = Math.min(area.width * 0.78, (area.height - 40) * (900 / 1205));
+  const photoWidth = Math.min(area.width * 0.78, (area.height - 64) * (900 / 1205));
   // 룩 ID 는 화면을 열 때 정한다. 저장 단추를 여러 번 눌러도 룩은 한 장이다.
   const lookId = useRef(newLookId()).current;
 
@@ -81,10 +87,12 @@ export default function OnboardingLookScreen() {
 
   return (
     <View style={styles.screen}>
-      <OnboardingHead step={4} previous="/onboarding/outfit" onSkip={() => void finish(null)} />
-      <Text role="heading" aria-level={1} style={styles.title}>
-        완성 룩이에요
-      </Text>
+      <View style={styles.top}>
+        <OnboardingHead step={6} previous="/onboarding/outfit" onSkip={() => void finish(null)} />
+        <Text role="heading" aria-level={1} style={[frameText.title, styles.title]}>
+          완성 룩이에요
+        </Text>
+      </View>
       <View style={styles.body} onLayout={(event) => setArea(event.nativeEvent.layout)}>
         {making || !twin ? (
           <View style={styles.making}>
@@ -100,14 +108,13 @@ export default function OnboardingLookScreen() {
           </>
         )}
       </View>
-      <Pressable
-        role="button"
-        aria-disabled={making}
-        onPress={() => !making && setSheet(true)}
-        style={[styles.button, making && styles.buttonIdle]}
-      >
-        <Text style={[styles.buttonLabel, making && styles.buttonLabelIdle]}>룩북에 저장</Text>
-      </Pressable>
+      <OnboardingFooter>
+        <OnboardingButton
+          label="룩북에 저장"
+          dimmed={making}
+          onPress={() => !making && setSheet(true)}
+        />
+      </OnboardingFooter>
       <LookSaveSheet
         visible={sheet}
         look={look}
@@ -122,20 +129,19 @@ export default function OnboardingLookScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: 20, paddingBottom: 24, gap: 14, backgroundColor: "#FCFBFA" },
-  title: { fontSize: 24, fontWeight: "700" },
-  body: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10 },
-  making: { alignItems: "center", gap: 14 },
-  makingLabel: { fontSize: 15, fontWeight: "700", color: "#151314" },
-  photo: { aspectRatio: 900 / 1205, overflow: "hidden", borderRadius: 20 },
-  caption: { fontSize: 12, color: "#5F5C56" },
-  button: {
-    paddingVertical: 16,
-    borderRadius: 12,
+  screen: { flex: 1, backgroundColor: FRAME.canvas },
+  top: { paddingHorizontal: FRAME.gutter },
+  title: { marginTop: 8 },
+  body: {
+    flex: 1,
+    paddingHorizontal: FRAME.gutter,
+    paddingVertical: 12,
     alignItems: "center",
-    backgroundColor: "#151314",
+    justifyContent: "center",
+    gap: 10,
   },
-  buttonIdle: { backgroundColor: "#E7E6E3" },
-  buttonLabel: { color: "#fff", fontSize: 17, fontWeight: "600" },
-  buttonLabelIdle: { color: "#5F5C56" },
+  making: { alignItems: "center", gap: 14 },
+  makingLabel: { fontSize: 15, fontWeight: "700", color: FRAME.ink },
+  photo: { aspectRatio: 900 / 1205, overflow: "hidden", borderRadius: 14 },
+  caption: { fontSize: 12, lineHeight: 16, color: FRAME.sub },
 });
