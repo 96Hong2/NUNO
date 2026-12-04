@@ -13,7 +13,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 | `pnpm --filter api ops switch <키> on\|off --reason <까닭>` | `DATABASE_ADMIN_URL` 로 붙어 `nuno_ops` 로 기능 스위치를 바꾼다. 기록은 `moderation_events` |
 | `pnpm --filter api trial run <요청 목록.json> <호출 장부.csv> <채점 폴더> --provider fake` | 반증 실험 호출. 모델별 상한(`MODEL_CALL_CAPS`)에 닿으면 멈추고 종료 코드 2. `check`, `report` 는 plan_T6 참고 |
 | `pnpm --filter api start` | `DATABASE_URL`(nuno_api) 로 서버를 띄운다. 포트는 `PORT`, 없으면 8787 |
-| `pnpm --filter api seed-preset-twins` | 프리셋 트윈 여섯의 기본 사진(앱 `assets/twins/<프리셋>/base.jpg`)을 저장소 `preset/<프리셋>/1.jpg` 에 넣는다. 판 번호 1 작업의 입력이라 서버마다 한 번 돌린다 |
+| `pnpm --filter api seed-preset-twins` | 프리셋 트윈 여섯의 기본 사진(앱 `assets/twins/<프리셋>/base.jpg`)을 저장소 `preset/<프리셋>/1.jpg` 에 넣는다. 판 번호 1 작업의 입력이라 서버마다 한 번 돌린다. 트윈 기본 사진을 바꾸면 서버마다 다시 돌려 같은 키를 덮어쓴다. 판 0022 의 CHECK 가 프리셋 행을 판 1 로 묶어 판 번호는 올리지 않는다 |
 | `pnpm --filter api worker` | 작업 worker 를 띄운다. API 와 같은 `DATABASE_URL`, 결과 폴더, 서명 키를 쓴다 |
 | `pnpm api:dev` (루트) | 로컬 DB `nuno_dev` 에 판을 옮기고 개발 전용 주소를 켠 API 와 worker 를 8787 에 띄운다. e2e 는 같은 스크립트가 `nuno_e2e` 로 띄운다 |
 | `pnpm api:dev --s3` (루트) | 위와 같고, 결과 사진을 개발용 Garage(`s3` 프로필, 39000) 버킷에 둔다. 버킷과 키는 `scripts/garage.mjs` |
