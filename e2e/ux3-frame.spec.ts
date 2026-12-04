@@ -91,7 +91,7 @@ test("Y24, Y25: 가입 뒤 마이에 「내 골드」 카드와 「내 공유 �
 
   const deletion = page.getByText("계정 삭제", { exact: true }).filter({ visible: true });
   await expect(deletion).toHaveCSS("color", "rgb(196, 49, 75)");
-  await expect(page.getByText("로그아웃", { exact: true })).toHaveCSS("color", "rgb(21, 19, 20)");
+  await expect(page.getByText("로그아웃", { exact: true })).toHaveCSS("color", "rgb(23, 21, 23)");
   // 「계정」 그룹 면: 흰 바탕, 테두리 없음, 모서리 14
   const group = page.getByRole("button", { name: "로그아웃" }).locator("..");
   await expect(group).toHaveCSS("background-color", "rgb(255, 255, 255)");

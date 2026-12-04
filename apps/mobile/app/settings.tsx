@@ -35,7 +35,6 @@ import { useProfile } from "../src/ui/profile-gate";
 import { TWIN_ASSETS } from "../src/ui/twin-assets";
 import { useProfileEditor } from "../src/ui/use-profile-editor";
 
-const INK = "#151314";
 const SUB = "#5F5C56";
 
 /** 비공개 베타 기간이면 가입 뒤 「계정」 맨 위에 「비공개 베타 테스트 초대」 줄을 보인다. 정식 출시 때 false 로 내린다 */
@@ -212,7 +211,7 @@ export default function SettingsScreen() {
               style={StyleSheet.flatten([styles.row, PRIVATE_BETA && styles.divider])}
             >
               <Text style={[styles.rowTitle, styles.rowText]}>구매 내역 복원</Text>
-              {restoring ? <ActivityIndicator color={INK} /> : null}
+              {restoring ? <ActivityIndicator color={COLOR.ink} /> : null}
             </Pressable>
             <Pressable
               role="button"
@@ -279,7 +278,7 @@ export default function SettingsScreen() {
           </Text>
         ) : null}
         {retention.kind === "loading" ? (
-          <ActivityIndicator aria-label="보관 기간을 불러오는 중" color={INK} />
+          <ActivityIndicator aria-label="보관 기간을 불러오는 중" color={COLOR.ink} />
         ) : null}
         {retention.kind === "failed" ? (
           <View style={styles.missing}>
@@ -401,7 +400,7 @@ const styles = StyleSheet.create({
     gap: SPACE.s12,
   },
   rowText: { flex: 1, gap: 2 },
-  rowTitle: { fontSize: 16, lineHeight: 22, fontWeight: "400", color: INK },
+  rowTitle: { fontSize: 16, lineHeight: 22, fontWeight: "400", color: COLOR.ink },
   rowSub: { fontSize: 13, color: SUB },
   rowValue: { ...TEXT.body, color: COLOR.muted },
   danger: { color: COLOR.danger },
@@ -414,7 +413,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     fontSize: 13,
     fontWeight: "600",
-    color: INK,
+    color: COLOR.ink,
     backgroundColor: "#F4F3F1",
   },
   profileCard: {
@@ -434,11 +433,11 @@ const styles = StyleSheet.create({
   },
   // 홈 무대 얼굴 원(48)과 같은 자리를 40 으로 줄여 보인다.
   profileFaceImage: { position: "absolute", width: 182, height: 244, left: -71, top: -11 },
-  profileName: { fontSize: 17, lineHeight: 24, fontWeight: "700", color: INK },
-  sheetText: { fontSize: 14, lineHeight: 22, color: INK },
+  profileName: { fontSize: 17, lineHeight: 24, fontWeight: "700", color: COLOR.ink },
+  sheetText: { fontSize: 14, lineHeight: 22, color: COLOR.ink },
   infoRow: { flexDirection: "row", gap: 12, paddingVertical: 6 },
   infoLabel: { width: 128, fontSize: 14, lineHeight: 21, color: SUB },
-  infoValue: { flex: 1, fontSize: 14, lineHeight: 21, color: INK },
+  infoValue: { flex: 1, fontSize: 14, lineHeight: 21, color: COLOR.ink },
   missing: {
     gap: 12,
     padding: 14,
@@ -446,7 +445,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#EDECEA",
   },
-  missingText: { fontSize: 15, lineHeight: 21, fontWeight: "700", color: INK },
+  missingText: { fontSize: 15, lineHeight: 21, fontWeight: "700", color: COLOR.ink },
   retry: {
     alignSelf: "flex-start",
     paddingHorizontal: 14,
@@ -454,5 +453,5 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: "#F4F3F1",
   },
-  retryLabel: { fontSize: 14, fontWeight: "700", color: INK },
+  retryLabel: { fontSize: 14, fontWeight: "700", color: COLOR.ink },
 });

@@ -6,8 +6,7 @@ import { useAppToast } from "../../../src/ui/app-toast";
 import { BookCover, NewBookCard } from "../../../src/ui/book-cover";
 import { SearchIcon } from "../../../src/ui/line-icon";
 import { NewLookbookSheet } from "../../../src/ui/lookbook-sheets";
-
-const INK = "#171517";
+import { COLOR, SIZE, SPACE, TEXT } from "../../../src/ui/theme";
 
 /** 시트가 열려 있으면 알림을 화면 위쪽에 띄운다. 화면 아래에서 잰 거리는 화면 높이에서 이만큼 뺀 값이다 */
 const TOAST_FROM_TOP = 140;
@@ -86,7 +85,7 @@ export default function LookbookScreen() {
             onPress={() => router.push("/search")}
             style={styles.searchButton}
           >
-            <SearchIcon color={INK} />
+            <SearchIcon color={COLOR.ink} />
           </Pressable>
         </View>
         {shelf === null ? null : empty ? (
@@ -137,34 +136,39 @@ export default function LookbookScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#FAF9F7" },
+  screen: { flex: 1, backgroundColor: COLOR.canvas },
   body: { paddingBottom: 32 },
   head: {
     height: 52,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingLeft: 16,
+    paddingLeft: SPACE.gutter,
     paddingRight: 6,
   },
-  headTitle: { fontSize: 17, lineHeight: 24, fontWeight: "700", color: INK },
-  searchButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  headTitle: { ...TEXT.section, color: COLOR.ink },
+  searchButton: {
+    width: SIZE.hit,
+    height: SIZE.hit,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   empty: { alignItems: "center", gap: 8, paddingVertical: 60, paddingHorizontal: 16 },
-  emptyTitle: { fontSize: 17, fontWeight: "700", color: INK },
+  emptyTitle: { ...TEXT.section, color: COLOR.ink },
   emptyButton: {
     marginTop: 8,
     paddingHorizontal: 18,
     paddingVertical: 11,
     borderRadius: 20,
-    backgroundColor: INK,
+    backgroundColor: COLOR.ink,
   },
   emptyButtonLabel: { color: "#fff", fontSize: 14, fontWeight: "700" },
   shelf: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    rowGap: 12,
-    paddingHorizontal: 16,
+    rowGap: SPACE.s12,
+    paddingHorizontal: SPACE.gutter,
     paddingTop: 4,
   },
 });

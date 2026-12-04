@@ -2,12 +2,7 @@ import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import type { BookLook } from "../composition/lookbook";
 import { BookLookImage } from "./book-look-image";
 import { PlusMark } from "./fitting-plus-menu";
-import { STAGE_PINK } from "./stage-config";
-
-const INK = "#171517";
-const MUTED = "#8A8682";
-const SUB = "#5F5C58";
-const NEUTRAL = "#F1EFED";
+import { COLOR, RADIUS, SPACE, TEXT } from "./theme";
 
 /** 표지 사진: 「모든 룩」 은 룩 그림, 서버 룩북은 서명 주소 사진 */
 export type CoverPicture = { look: BookLook } | { url: string };
@@ -77,7 +72,7 @@ export function NewBookCard({ onPress }: { onPress: () => void }) {
   return (
     <Pressable role="button" aria-label="새 룩북" onPress={onPress} style={styles.book}>
       <View style={[styles.cover, styles.newCover]}>
-        <PlusMark color={INK} size={44} stroke={1.75} />
+        <PlusMark color={COLOR.ink} size={44} stroke={1.75} />
         <Text style={styles.newTitle}>새 룩북</Text>
       </View>
     </Pressable>
@@ -88,27 +83,37 @@ const styles = StyleSheet.create({
   book: { width: "48.3%" },
   cover: {
     aspectRatio: 3 / 4,
-    borderRadius: 10,
+    borderRadius: RADIUS.image,
     overflow: "hidden",
-    backgroundColor: STAGE_PINK,
+    backgroundColor: COLOR.stage,
   },
   fill: { width: "100%", height: "100%" },
-  emptyCover: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: NEUTRAL },
-  emptyText: { fontSize: 12, color: SUB },
+  emptyCover: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: COLOR.neutral,
+  },
+  emptyText: { ...TEXT.caption, color: COLOR.sub },
   // 이름 22 + 룩 수 18 + 태그 36 으로 높이를 고정해 태그가 없는 카드도 같은 줄에서 끝난다
   info: { height: 84 },
-  title: { marginTop: 8, fontSize: 16, lineHeight: 22, fontWeight: "600", color: INK },
-  count: { marginTop: 2, fontSize: 12, lineHeight: 16, color: MUTED },
-  tags: { flexDirection: "row", gap: 6, marginTop: 8 },
+  title: { marginTop: SPACE.s8, fontSize: 16, lineHeight: 22, fontWeight: "600", color: COLOR.ink },
+  count: { marginTop: 2, ...TEXT.caption, color: COLOR.muted },
+  tags: { flexDirection: "row", gap: 6, marginTop: SPACE.s8 },
   tag: {
     flexShrink: 1,
     height: 28,
     justifyContent: "center",
     paddingHorizontal: 10,
     borderRadius: 14,
-    backgroundColor: NEUTRAL,
+    backgroundColor: COLOR.neutral,
   },
-  tagLabel: { fontSize: 13, fontWeight: "500", color: SUB },
-  newCover: { alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: NEUTRAL },
-  newTitle: { fontSize: 16, lineHeight: 22, fontWeight: "600", color: INK },
+  tagLabel: { fontSize: 13, fontWeight: "500", color: COLOR.sub },
+  newCover: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: SPACE.s4,
+    backgroundColor: COLOR.neutral,
+  },
+  newTitle: { fontSize: 16, lineHeight: 22, fontWeight: "600", color: COLOR.ink },
 });
