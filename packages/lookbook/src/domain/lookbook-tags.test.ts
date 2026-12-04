@@ -27,6 +27,15 @@ describe("룩북 태그 저장 꼴", () => {
       error: "이미 추가한 태그예요",
     });
     expect(addLookbookTag([], " # ").error).toBe("태그를 입력해 주세요");
+    // # 로 이어 적으면 태그 여럿으로 붙이고, 이미 있는 태그는 건너뛴다.
+    expect(addLookbookTag(["겨울"], "#겨울#출근 #데이트")).toEqual({
+      tags: ["겨울", "출근", "데이트"],
+      error: null,
+    });
+    expect(addLookbookTag([], "#겨울#열한글자짜리태그입니다")).toEqual({
+      tags: [],
+      error: "태그는 10자까지 입력할 수 있어요",
+    });
     expect(addLookbookTag([], "열한글자짜리태그입니다").error).toBe(
       "태그는 10자까지 입력할 수 있어요",
     );

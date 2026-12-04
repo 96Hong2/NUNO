@@ -7,7 +7,7 @@ import {
   type PutSheetRow,
   type PutSheetState,
 } from "@nuno/lookbook";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { PlusMark } from "./fitting-plus-menu";
 import { CHERRY } from "./garment-card";
@@ -125,11 +125,16 @@ export function LookbookEditSheet({
   const [name, setName] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [draft, setDraft] = useState("");
+  // 시트가 열릴 때만 지금 값으로 채운다. 열린 동안 화면이 룩북을 다시 읽어도 적던 글을 지우지 않는다.
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (!book) return;
-    setName(book.title);
-    setTags([...book.tags]);
-    setDraft("");
+    const open = book !== null;
+    if (open && !wasOpen.current) {
+      setName(book.title);
+      setTags([...book.tags]);
+      setDraft("");
+    }
+    wasOpen.current = open;
   }, [book]);
 
   /** 이미 붙인 태그와 같은 글이다. 다시 붙이지 않고 칸만 비운다 */

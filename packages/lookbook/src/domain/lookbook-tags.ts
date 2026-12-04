@@ -27,19 +27,27 @@ export interface TagAddResult {
   error: string | null;
 }
 
-/** 「태그 추가」 칸이나 「추천 태그」 칩으로 태그를 붙인다 */
+/**
+ * 「태그 추가」 칸이나 「추천 태그」 칩으로 태그를 붙인다. 「#겨울#출근」 처럼 # 로 이어 적으면 태그 여럿으로 붙인다.
+ * 하나라도 붙일 수 없으면 아무것도 붙이지 않고 알림 글을 준다. 이미 붙인 태그는 건너뛴다.
+ */
 export function addLookbookTag(tags: readonly string[], raw: string): TagAddResult {
-  const cleaned = raw.replace(/\s+/gu, "").replace(/^#+/u, "");
-  if (cleaned === "") return { tags: [...tags], error: "태그를 입력해 주세요" };
-  const tag = normalizeLookbookTag(raw);
-  if (tag === null) {
-    return { tags: [...tags], error: `태그는 ${LOOKBOOK_TAG_MAX}자까지 입력할 수 있어요` };
+  const unchanged = (error: string): TagAddResult => ({ tags: [...tags], error });
+  const parts = raw
+    .split("#")
+    .map((part) => part.replace(/\s+/gu, ""))
+    .filter((part) => part !== "");
+  if (parts.length === 0) return unchanged("태그를 입력해 주세요");
+  if (parts.some((part) => lengthOf(part) > LOOKBOOK_TAG_MAX)) {
+    return unchanged(`태그는 ${LOOKBOOK_TAG_MAX}자까지 입력할 수 있어요`);
   }
-  if (tags.includes(tag)) return { tags: [...tags], error: "이미 추가한 태그예요" };
-  if (tags.length >= LOOKBOOK_TAGS_MAX) {
-    return { tags: [...tags], error: `태그는 ${LOOKBOOK_TAGS_MAX}개까지 추가할 수 있어요` };
+  const next = [...tags];
+  for (const part of parts) if (!next.includes(part)) next.push(part);
+  if (next.length === tags.length) return unchanged("이미 추가한 태그예요");
+  if (next.length > LOOKBOOK_TAGS_MAX) {
+    return unchanged(`태그는 ${LOOKBOOK_TAGS_MAX}개까지 추가할 수 있어요`);
   }
-  return { tags: [...tags, tag], error: null };
+  return { tags: next, error: null };
 }
 
 /** 「추천 태그」 칩. 이미 붙인 태그는 뺀다 */

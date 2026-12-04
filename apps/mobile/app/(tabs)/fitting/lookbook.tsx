@@ -79,8 +79,11 @@ export default function LookbookScreen() {
   const empty = shelf !== null && shelf.allLooks.length === 0 && shelf.books.length === 0;
   const firstLook = shelf?.allLooks[0];
   const filters = shelfTagFilters(shelf?.books ?? []);
-  // 고른 태그가 어느 룩북에서도 빠졌으면 「전체」 로 본다
+  // 고른 태그가 어느 룩북에서도 빠졌으면 「전체」 로 보고, 고른 값도 지운다
   const picked = tag !== null && filters.includes(tag) ? tag : null;
+  useEffect(() => {
+    if (tag !== null && picked === null) setTag(null);
+  }, [tag, picked]);
   const books = filterBooksByTag(shelf?.books ?? [], picked);
 
   return (

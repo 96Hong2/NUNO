@@ -152,6 +152,19 @@ test("Y14, Y15: 「룩북 편집」 으로 이름과 태그를 저장하면 바�
   ]);
   await sheet.getByRole("button", { name: "데이트 태그 삭제" }).click();
   await expect(sheet.getByRole("button", { name: /태그 삭제$/ })).toHaveCount(2);
+  // 「#여행#출장」 처럼 # 로 이어 적으면 태그 둘로 붙는다.
+  await add.fill("#여행#출장");
+  await add.press("Enter");
+  await expect(sheet.getByRole("button", { name: /태그 삭제$/ })).toHaveText([
+    "겨울×",
+    "출근×",
+    "여행×",
+    "출장×",
+  ]);
+  await expect(add).toHaveValue("");
+  await sheet.getByRole("button", { name: "여행 태그 삭제" }).click();
+  await sheet.getByRole("button", { name: "출장 태그 삭제" }).click();
+  await expect(sheet.getByRole("button", { name: /태그 삭제$/ })).toHaveCount(2);
   await page.screenshot({ path: `${EVIDENCE_C2}/Y14-1-edit-sheet.png` });
   await sheet.getByRole("button", { name: "저장", exact: true }).click();
 
@@ -180,8 +193,10 @@ test("Y14, Y15: 「룩북 편집」 으로 이름과 태그를 저장하면 바�
   await expect(book(page, "겨울 출근룩")).toHaveCount(0);
   await expect(book(page, "모든 룩")).toHaveCount(0);
   await page.screenshot({ path: `${EVIDENCE_C2}/Y13-3-shelf-filtered.png` });
-  await page.getByRole("button", { name: "전체", exact: true }).click();
+  // 「#출근」 칩을 고른 채로 둔다. 아래에서 그 태그를 빼면 칩 줄이 「전체」 로 돌아와야 한다.
+  await page.getByRole("button", { name: "#출근", exact: true }).click();
   await expect(book(page, "겨울 출근룩")).toBeVisible();
+  await expect(book(page, "주말 데이트")).toHaveCount(0);
 
   // 책장 돋보기 → 「검색」. # 없는 태그로 찾으면 「룩북」 묶음이 생기고, 누르면 그 룩북 크게 보기가 열린다.
   await page.getByRole("button", { name: "검색", exact: true }).click();
@@ -201,4 +216,26 @@ test("Y14, Y15: 「룩북 편집」 으로 이름과 태그를 저장하면 바�
   await page.getByRole("button", { name: "룩북 겨울 출근룩" }).click();
   await expect(page.getByRole("heading", { name: "겨울 출근룩", level: 1 })).toBeVisible();
   await page.screenshot({ path: `${EVIDENCE_C2}/Y15-2-search-opens-book.png` });
+
+  // 이름과 태그에서 「출근」 을 빼고 돌아오면, 다시 찾은 결과에 「룩북」 탭이 없어 「코디」 탭으로 돌아간다.
+  await page.getByRole("button", { name: "룩북 편집" }).click();
+  await sheet.getByLabel("룩북 이름").fill("겨울룩");
+  await sheet.getByRole("button", { name: "출근 태그 삭제" }).click();
+  await sheet.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "겨울룩", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "뒤로" }).click();
+  await expect(page.getByRole("tab", { name: /^룩북 / })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "코디 0", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByText("「#출근」 결과가 없어요.")).toBeVisible();
+
+  // 책장으로 돌아오면 「#출근」 칩이 사라지고 「전체」 가 골라져 모든 카드가 보인다.
+  await page.getByRole("button", { name: "뒤로" }).click();
+  await expect(chips).toHaveText(["전체", "#겨울", "#데이트"]);
+  await expect(chips.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(book(page, "모든 룩")).toBeVisible();
+  await expect(book(page, "주말 데이트")).toBeVisible();
+  await expect(book(page, "겨울룩")).toBeVisible();
 });
