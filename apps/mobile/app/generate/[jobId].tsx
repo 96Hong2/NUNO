@@ -30,6 +30,7 @@ import {
   loadJobItems,
   markJobSeen,
   sendResultFeedback,
+  submittedStageOf,
   type JobView,
 } from "../../src/composition/generation";
 import { changeOutfit, loadCoordi } from "../../src/composition/outfit";
@@ -93,11 +94,15 @@ export default function GenerateJobScreen() {
   const saved = saveState === "saved";
 
   useEffect(() => {
-    void loadJobItems(jobId).then(async (loaded) => {
-      // 만드는 중 그림도 무대처럼 꾸민 트윈으로 그린다. 기본 사진으로 그리면 결과와 다른 트윈처럼 보인다.
-      if (isPresetTwinKey(loaded.twinKey)) setTwinParams(await loadTwinParams(loaded.twinKey));
+    void loadJobItems(jobId).then((loaded) => {
       setItems(loaded.items);
       setTwinKey(loaded.twinKey);
+      // 만드는 중 그림도 꾸민 트윈으로 그린다. 이 실행에서 접수했으면 접수 때 꾸밈 값을 쓰고,
+      // 아니면 지금 꾸밈 값을 쓴다. 기본 사진으로 그리면 결과와 다른 트윈처럼 보인다.
+      const submittedParams = submittedStageOf(jobId)?.params;
+      if (submittedParams) setTwinParams(submittedParams);
+      else if (isPresetTwinKey(loaded.twinKey))
+        void loadTwinParams(loaded.twinKey).then(setTwinParams, () => undefined);
     });
     void loadClosetImages("mine").then((garments) =>
       setCatalog(new Map(buildCatalog(garments).map((item) => [item.key, item]))),
@@ -235,7 +240,17 @@ export default function GenerateJobScreen() {
     });
   };
 
-  const preview = twinKey ? (
+  // 시험 빌드는 접수 때 올린 무대 그림을 그대로 보인다. 결과도 같은 그림이라 바뀌지 않는다.
+  const submittedPreview = submittedStageOf(jobId)?.previewUri ?? null;
+  const preview = submittedPreview ? (
+    <Image
+      role="img"
+      aria-label="접수한 무대 그림"
+      source={{ uri: submittedPreview }}
+      resizeMode="contain"
+      style={styles.fill}
+    />
+  ) : twinKey ? (
     <CoordiStage
       thumbnail
       twinKey={twinKey as PresetTwinKey}

@@ -1,4 +1,5 @@
 import type { GenerationProvider, ProviderAnswer } from "../generation/provider.ts";
+import { uploadFormat } from "../generation/upload-check.ts";
 
 /** 가짜 공급사가 할 일: 그림 주기, 거절하기, 끊길 때까지 답하지 않기. */
 export type FakeBehavior = "succeed" | "refuse" | "hang";
@@ -64,12 +65,16 @@ export function createFakeProvider(
       await wait(delayMs, signal);
       if (behavior === "succeed") {
         if (!mirrorRequest) return { kind: "succeeded", image, mimeType, costUsd };
-        // 트윈 사진은 판 0022 정면 사진이나 프리셋 기본 사진이라 JPEG 다.
-        const mirrored = request.stagePreview ?? {
+        if (request.stagePreview) return { kind: "succeeded", ...request.stagePreview, costUsd };
+        // 트윈 사진의 형식은 바이트로 가린다. PNG, JPEG 가 아니면 결과로 줄 수 없어 거절한다.
+        const format = uploadFormat(request.twinImage);
+        if (!format) return { kind: "refused", reason: "twin_image_format" };
+        return {
+          kind: "succeeded",
           image: request.twinImage,
-          mimeType: "image/jpeg",
+          mimeType: format.contentType,
+          costUsd,
         };
-        return { kind: "succeeded", ...mirrored, costUsd };
       }
       return { kind: "refused", reason: "safety" };
     },

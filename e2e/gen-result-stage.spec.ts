@@ -134,14 +134,19 @@ test("노엘에 재킷을 입혀 「이대로 입히기」 하면 만드는 중 
     .click();
   await page.getByRole("button", { name: "모두 동의하기" }).click();
   await page.getByRole("button", { name: "동의하고 만들기" }).click();
+  // 만드는 중 화면을 볼 수 있게 가짜 공급사가 3초 뒤에 답하게 한다.
+  const devToken = await page.evaluate(() => localStorage.getItem("nuno.session-token") ?? "");
+  const mode = await page.request.post(`${API_URL}/v1/dev/provider`, {
+    headers: { Authorization: `Bearer ${devToken}` },
+    data: { mode: "succeed", delayMs: 3000 },
+  });
+  expect(mode.ok()).toBe(true);
   await makeSheet(page).getByRole("button", { name: "무료로 만들기" }).click();
 
-  // 만드는 중 그림도 노엘이다(만드는 중 화면이 너무 빨리 지나가면 결과 화면에서 본다).
-  const making = page.getByRole("progressbar", { name: "만드는 중" });
-  if (await making.isVisible().catch(() => false)) {
-    await expect(page.getByRole("img", { name: "트윈 기본 사진" }).first()).toBeVisible();
-    await page.screenshot({ path: `${EVIDENCE}/v8-e2e-2-making.png` });
-  }
+  // 만드는 중 그림은 접수 때 올린 무대 그림이다(결과와 같은 그림이라 다른 트윈으로 바뀌지 않는다).
+  await expect(page.getByRole("progressbar", { name: "만드는 중" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "접수한 무대 그림" }).first()).toBeVisible();
+  await page.screenshot({ path: `${EVIDENCE}/v8-e2e-2-making.png` });
   await expect(page.getByText("AI로 만든 이미지", { exact: true })).toBeVisible({
     timeout: 30_000,
   });

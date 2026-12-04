@@ -166,20 +166,43 @@ export interface StageSnapshot {
  * 그리기나 올리기에 실패해도 접수는 막지 않는다(가짜 공급사는 트윈 사진을 돌려준다).
  */
 async function uploadStagePreview(
-  db: SqlExecutor,
   token: string,
-  twinKey: string,
+  twinKey: PresetTwinKey,
+  params: TwinParams,
   stage: StageSnapshot | undefined,
-): Promise<GenerationManifest["stagePreview"]> {
-  if (!stage || !canDevSignIn() || !isPresetTwinKey(twinKey)) return undefined;
+): Promise<{ ref: NonNullable<GenerationManifest["stagePreview"]>; bytes: Uint8Array } | null> {
+  if (!stage || !canDevSignIn()) return null;
   try {
-    const params = await currentTwinParams(db, twinKey);
     const bytes = await renderStagePreview(twinKey, params, stage.outfit, stage.catalog);
     const put = await uploadBytes(token, new Uint8Array(bytes));
-    return put.ok ? { uploadId: put.data.uploadId, imageHash: put.data.sha256 } : undefined;
+    return put.ok
+      ? { ref: { uploadId: put.data.uploadId, imageHash: put.data.sha256 }, bytes }
+      : null;
   } catch {
-    return undefined;
+    return null;
   }
+}
+
+/** 접수할 때의 트윈 꾸밈 값과, 시험 빌드면 함께 올린 무대 그림. 만드는 중 화면이 그때 모습을 그린다 */
+export interface SubmittedStage {
+  params: TwinParams | null;
+  /** 무대 그림 JPEG 의 data URI. 시험 빌드가 아니거나 그리지 못했으면 null */
+  previewUri: string | null;
+}
+
+/** 이 실행에서 접수한 작업의 접수 때 모습. 앱을 다시 켜면 비고, 만드는 중 화면은 지금 꾸밈 값으로 그린다 */
+const submittedStages = new Map<string, SubmittedStage>();
+
+export function submittedStageOf(jobId: string): SubmittedStage | null {
+  return submittedStages.get(jobId) ?? null;
+}
+
+function jpegDataUri(bytes: Uint8Array): string {
+  let text = "";
+  for (let start = 0; start < bytes.length; start += 0x8000) {
+    text += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+  }
+  return `data:image/jpeg;base64,${btoa(text)}`;
 }
 
 function asCall<T>(result: ApiResult<T>): TwinReferenceCall<T> {
@@ -241,7 +264,8 @@ async function prepareManifest(
   token: string,
   twinKey: string,
   items: readonly ManifestGarment[],
-  stage?: StageSnapshot,
+  stage: StageSnapshot | undefined,
+  submitted: SubmittedStage,
 ): Promise<Prepared> {
   const twin = await ensureTwinReference(db, token, twinKey);
   if (!twin.ok) {
@@ -256,8 +280,12 @@ async function prepareManifest(
   }
   if (uploaded.ok) {
     const manifest = buildManifest(twinKey, uploaded.items, twin.version);
-    const stagePreview = await uploadStagePreview(db, token, twinKey, stage);
-    return { ok: true, manifest: stagePreview ? { ...manifest, stagePreview } : manifest };
+    if (!isPresetTwinKey(twinKey)) return { ok: true, manifest };
+    const params = await currentTwinParams(db, twinKey);
+    const preview = await uploadStagePreview(token, twinKey, params, stage);
+    submitted.params = params;
+    submitted.previewUri = preview ? jpegDataUri(preview.bytes) : null;
+    return { ok: true, manifest: preview ? { ...manifest, stagePreview: preview.ref } : manifest };
   }
   if (uploaded.status === 401) {
     await forgetSession();
@@ -291,7 +319,8 @@ export async function submitGeneration(
   if (!token) return { kind: "rejected", next: nextAfterRejection("unauthorized") };
 
   const outfitKey = outfitKeyOf(buildManifest(twinKey, items));
-  const prepare = () => prepareManifest(db, token, twinKey, items, stage);
+  const submitted: SubmittedStage = { params: null, previewUri: null };
+  const prepare = () => prepareManifest(db, token, twinKey, items, stage, submitted);
   // 이 접수가 다루는 요청 ID 는 끝날 때까지 작업 감시가 건드리지 않는다(적은 줄을 지우지 않게).
   const mine: string[] = [];
   const hold = (id: string) => {
@@ -300,7 +329,9 @@ export async function submitGeneration(
     return id;
   };
   try {
-    return await sendRequest(db, token, prepare, outfitKey, payWith, hold);
+    const outcome = await sendRequest(db, token, prepare, outfitKey, payWith, hold);
+    if (outcome.kind === "job" && submitted.params) submittedStages.set(outcome.jobId, submitted);
+    return outcome;
   } finally {
     for (const id of mine) inFlight.delete(id);
   }
