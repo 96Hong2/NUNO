@@ -5,6 +5,7 @@ import { legalInfo, openLink } from "../../src/composition/legal";
 import { startSocialSignup, type SocialProvider } from "../../src/composition/profile";
 import { useAppToast } from "../../src/ui/app-toast";
 import { FRAME } from "../../src/ui/onboarding-frame";
+import { COLOR } from "../../src/ui/theme";
 import { useProfile } from "../../src/ui/profile-gate";
 import { SignupHero } from "../../src/ui/signup-hero";
 
@@ -115,7 +116,7 @@ function GoogleMark() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: FRAME.canvas },
   copy: { marginTop: 28, paddingHorizontal: FRAME.gutter, alignItems: "center" },
-  brand: { fontSize: 13, lineHeight: 18, fontWeight: "700", letterSpacing: 3, color: "#B82043" },
+  brand: { fontSize: 13, lineHeight: 18, fontWeight: "700", letterSpacing: 3, color: COLOR.brand },
   title: {
     marginTop: 8,
     fontSize: 24,

@@ -1,26 +1,28 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { COLOR, RADIUS, SIZE, SPACE, TEXT } from "./theme";
 
-/** 온보딩 화면이 함께 쓰는 값. 개선 시안 v3 공통 규칙(frame.css)의 값을 옮겼다. */
+/** 온보딩 화면이 함께 쓰는 값. 정본은 theme.ts 이고, 온보딩에서 줄여 쓰는 이름만 여기서 묶는다. */
 export const FRAME = {
-  ink: "#171517",
-  canvas: "#FAF9F7",
-  surface: "#FFFFFF",
-  neutral: "#F1EFED",
-  sub: "#5F5C58",
-  muted: "#8A8682",
-  line: "#E5E2DF",
-  danger: "#C4314B",
+  ink: COLOR.ink,
+  canvas: COLOR.canvas,
+  surface: COLOR.surface,
+  neutral: COLOR.neutral,
+  sub: COLOR.sub,
+  muted: COLOR.muted,
+  line: COLOR.line,
+  danger: COLOR.danger,
+  /** 닉네임 「사용할 수 있는 닉네임이에요」 초록. theme.ts 에 아직 없는 색이다 */
   success: "#1E7B4F",
-  gutter: 16,
-  buttonHeight: 50,
-  radius: 12,
+  gutter: SPACE.gutter,
+  buttonHeight: SIZE.button,
+  radius: RADIUS.button,
 } as const;
 
 export const frameText = StyleSheet.create({
-  title: { fontSize: 22, lineHeight: 30, fontWeight: "700", color: FRAME.ink },
-  subtitle: { fontSize: 15, lineHeight: 22, color: FRAME.sub },
+  title: { ...TEXT.screen, color: COLOR.ink },
+  subtitle: { ...TEXT.body, color: COLOR.sub },
 });
 
 /** 하단 고정 버튼 줄 높이(위 12, 버튼 50, 아래 안전 영역 + 8). 맨 앞 알림을 이 위에 띄울 때 쓴다. */
@@ -83,6 +85,6 @@ const styles = StyleSheet.create({
     backgroundColor: FRAME.ink,
   },
   buttonOff: { backgroundColor: "#E7E6E3" },
-  label: { fontSize: 16, lineHeight: 22, fontWeight: "600", color: "#fff" },
+  label: { ...TEXT.button, color: "#fff" },
   labelOff: { color: FRAME.sub },
 });
