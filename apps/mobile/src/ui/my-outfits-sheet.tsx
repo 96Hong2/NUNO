@@ -8,6 +8,7 @@ import { CHERRY } from "./garment-card";
 import { OverlaySheet } from "./overlay-sheet";
 import { twinAssetsFor } from "./twin-assets";
 import { useTwinHairs } from "./use-twin-hairs";
+import { TwinFace } from "./twin-face";
 
 interface Common {
   saved: readonly SavedOutfit[];
@@ -193,7 +194,6 @@ export function SavedMenuSheet({
   onGenerate,
   onDelete,
 }: MenuSheetProps) {
-  const twinHairs = useTwinHairs();
   const [title, setTitle] = useState("");
   const [picking, setPicking] = useState(false);
   useEffect(() => {
@@ -239,10 +239,7 @@ export function SavedMenuSheet({
                 style={styles.twinItem}
               >
                 <View style={styles.twinFace}>
-                  <Image
-                    source={twinAssetsFor(twin.key, twinHairs[twin.key]).base}
-                    style={styles.twinFaceImage}
-                  />
+                  <TwinFace twinKey={twin.key} size={TWIN_FACE} />
                 </View>
                 <Text style={styles.twinName}>{twin.name}</Text>
               </Pressable>
@@ -357,13 +354,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     borderRadius: TWIN_FACE / 2,
     backgroundColor: "#EFEDEA",
-  },
-  // 기본 사진의 얼굴이 원 가운데 오도록 크게 키워 위쪽을 보인다.
-  twinFaceImage: {
-    width: TWIN_FACE * 3.2,
-    height: TWIN_FACE * 4.3,
-    marginLeft: -TWIN_FACE * 1.1,
-    marginTop: -TWIN_FACE * 0.25,
   },
   twinName: { fontSize: 12, color: "#151314" },
 });

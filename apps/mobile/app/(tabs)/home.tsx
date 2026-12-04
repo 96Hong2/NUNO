@@ -11,7 +11,6 @@ import { categoryLabel, type GarmentMethod } from "@nuno/wardrobe";
 import { Tabs, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -56,10 +55,10 @@ import { LOOK_PHOTOS } from "../../src/ui/sample-assets";
 import { GarmentCard } from "../../src/ui/garment-card";
 import { useProfile } from "../../src/ui/profile-gate";
 import { useAppToast } from "../../src/ui/app-toast";
-import { twinAssetsFor } from "../../src/ui/twin-assets";
 import { TwinOutfitPhoto } from "../../src/ui/twin-outfit-photo";
 import { TwinSwitchSheet } from "../../src/ui/twin-switch-sheet";
 import { useStartGarment } from "../../src/ui/use-start-garment";
+import { TwinFace } from "../../src/ui/twin-face";
 
 const INK = "#151314";
 const ACCENT = "#B8233F";
@@ -311,10 +310,7 @@ export default function HomeScreen() {
               ? () => (
                   <View style={styles.headTwin}>
                     <View style={styles.headFace}>
-                      <Image
-                        source={twinAssetsFor(twin, look.hair).base}
-                        style={styles.headFaceImage}
-                      />
+                      <TwinFace twinKey={twin} hair={look.hair} size={36} />
                     </View>
                     <View>
                       <Text role="heading" aria-level={1} style={styles.headName}>
@@ -372,9 +368,7 @@ export default function HomeScreen() {
           <View style={[styles.stageColumn, styles.stageLeft]}>
             <StageButton label="트윈 바꾸기" onPress={() => setSwitching(true)}>
               <View testID="stage-twin-face" style={styles.faceCircle}>
-                {twin ? (
-                  <Image source={twinAssetsFor(twin, look.hair).base} style={styles.faceImage} />
-                ) : null}
+                {twin ? <TwinFace twinKey={twin} hair={look.hair} size={46} /> : null}
               </View>
               <View style={styles.swapBadge}>
                 <Text style={styles.swapGlyph}>⇄</Text>
@@ -604,7 +598,14 @@ const styles = StyleSheet.create({
   // 로고 「NUNO.」: 검정 글자 뒤 주색 점. 점은 글자가 아니라서 머리글 이름은 「NUNO」 그대로다.
   wordmarkRow: { flexDirection: "row", alignItems: "flex-end" },
   wordmark: { fontSize: 20, lineHeight: 26, fontWeight: "800", letterSpacing: 0.5, color: INK },
-  wordmarkDot: { width: 6, height: 6, borderRadius: 3, marginLeft: 2, marginBottom: 6, backgroundColor: ACCENT },
+  wordmarkDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginLeft: 2,
+    marginBottom: 6,
+    backgroundColor: ACCENT,
+  },
   wordmarkBox: { marginLeft: 16 },
   // 종 24 아이콘, 누르는 영역 44. 오른쪽 끝을 화면 안쪽 16 에 맞춘다.
   bell: { width: 44, height: 44, marginRight: 6, alignItems: "center", justifyContent: "center" },
@@ -628,8 +629,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: "#F2F1EF",
   },
-  // 기본 사진(900x1205)에서 얼굴이 동그라미 가운데에 오게 키워 옮긴다.
-  headFaceImage: { position: "absolute", width: 164, height: 220, left: -64, top: -10 },
   headName: { fontSize: 16, fontWeight: "700", color: INK },
   headOutfit: { maxWidth: 240, fontSize: 13, color: SUB },
   // 무대 448, 사진 높이 420 을 위 12 띄워 가운데에 세운다. 시트가 무대 아래 12 를 덮는다.
@@ -660,8 +659,6 @@ const styles = StyleSheet.create({
     borderColor: LINE,
     backgroundColor: "#F2F1EF",
   },
-  // 머리 줄 얼굴(원 36)과 같은 자리를 원 48 에 맞게 키운다.
-  faceImage: { position: "absolute", width: 219, height: 293, left: -85, top: -13 },
   swapBadge: {
     position: "absolute",
     right: -2,

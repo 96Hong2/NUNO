@@ -1,8 +1,7 @@
 import { PRESET_TWINS, type PresetTwinKey } from "@nuno/twin";
-import { Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useToastOverSheet } from "./app-toast";
-import { twinAssetsFor } from "./twin-assets";
-import { useTwinHairs } from "./use-twin-hairs";
+import { TwinFace } from "./twin-face";
 
 interface TwinSwitchSheetProps {
   visible: boolean;
@@ -13,7 +12,6 @@ interface TwinSwitchSheetProps {
 
 /** 홈 「트윈 바꾸기」 시트. 프리셋 여섯을 둥근 얼굴로 보이고 지금 트윈에 테두리를 붙인다. */
 export function TwinSwitchSheet({ visible, current, onPick, onClose }: TwinSwitchSheetProps) {
-  const twinHairs = useTwinHairs();
   useToastOverSheet(visible);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -40,10 +38,7 @@ export function TwinSwitchSheet({ visible, current, onPick, onClose }: TwinSwitc
                 style={styles.item}
               >
                 <View style={[styles.face, on && styles.faceOn]}>
-                  <Image
-                    source={twinAssetsFor(twin.key, twinHairs[twin.key]).base}
-                    style={styles.faceImage}
-                  />
+                  <TwinFace twinKey={twin.key} size={FACE - 4} />
                 </View>
                 <Text style={styles.name}>{twin.name}</Text>
               </Pressable>
@@ -81,12 +76,5 @@ const styles = StyleSheet.create({
     backgroundColor: "#f2f2f2",
   },
   faceOn: { borderColor: "#111" },
-  // 기본 사진의 얼굴이 원 가운데 오도록 크게 키워 위쪽을 보인다.
-  faceImage: {
-    width: FACE * 3.2,
-    height: FACE * 4.3,
-    marginLeft: -FACE * 1.1,
-    marginTop: -FACE * 0.25,
-  },
   name: { fontSize: 13 },
 });

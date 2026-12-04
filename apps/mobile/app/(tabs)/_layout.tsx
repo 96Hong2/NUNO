@@ -1,7 +1,7 @@
 import type { PresetTwinKey, TwinHair } from "@nuno/twin";
 import { Tabs, usePathname, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
-import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   loadCurrentTwin,
@@ -12,7 +12,7 @@ import {
 import { useSheetOpen } from "../../src/ui/app-toast";
 import { FittingPlusMenu, PLUS_BADGE_COLOR, PlusMark } from "../../src/ui/fitting-plus-menu";
 import { HomeIcon, PersonIcon } from "../../src/ui/line-icon";
-import { twinAssetsFor } from "../../src/ui/twin-assets";
+import { TwinFace } from "../../src/ui/twin-face";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -55,10 +55,7 @@ export default function TabsLayout() {
     void loadFace().then(setFace, () => undefined);
   }, [pathname]);
   useEffect(() => onTwinChange(() => void loadFace().then(setFace, () => undefined)), []);
-  useEffect(
-    () => onTwinLookChange(() => void loadFace().then(setFace, () => undefined)),
-    [],
-  );
+  useEffect(() => onTwinLookChange(() => void loadFace().then(setFace, () => undefined)), []);
   useEffect(() => {
     if (!inFitting) setMenuOpen(false);
   }, [inFitting]);
@@ -125,12 +122,7 @@ export default function TabsLayout() {
                 style={styles.face}
               >
                 <View style={styles.faceClip}>
-                  {face ? (
-                    <Image
-                      source={twinAssetsFor(face.twin, face.hair).base}
-                      style={styles.faceImage}
-                    />
-                  ) : null}
+                  {face ? <TwinFace twinKey={face.twin} hair={face.hair} size={CLIP} /> : null}
                 </View>
               </View>
             ),
@@ -194,13 +186,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
   },
   faceClip: { flex: 1, overflow: "hidden", borderRadius: CLIP / 2, backgroundColor: "#EFEDEA" },
-  // 기본 사진의 얼굴이 원 가운데 오도록 크게 키워 위쪽을 보인다.
-  faceImage: {
-    width: CLIP * 4.48,
-    height: CLIP * 6,
-    marginLeft: -CLIP * 1.74,
-    marginTop: -CLIP * 0.32,
-  },
   badgeHit: {
     position: "absolute",
     zIndex: 31,

@@ -3,15 +3,7 @@ import { shareLinksRowSub } from "@nuno/share";
 import type { PresetTwinKey } from "@nuno/twin";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   loadAccount,
@@ -33,9 +25,8 @@ import { OverlaySheet } from "../src/ui/overlay-sheet";
 import { OverlayHeader } from "../src/ui/overlay-screen";
 import { COLOR, RADIUS, SIZE, SPACE, TEXT } from "../src/ui/theme";
 import { useProfile } from "../src/ui/profile-gate";
-import { twinAssetsFor } from "../src/ui/twin-assets";
-import { useTwinHairs } from "../src/ui/use-twin-hairs";
 import { useProfileEditor } from "../src/ui/use-profile-editor";
+import { TwinFace } from "../src/ui/twin-face";
 
 const SUB = "#5F5C56";
 
@@ -50,7 +41,6 @@ type RetentionLoad = { kind: "loading" } | { kind: "ready"; days: number } | { k
 // 가입 전에는 프로필 카드와 「약관과 사업자 정보」 만 보인다. 값이 없는 약관 줄은 이름만 보이고 눌리지 않는다.
 // 「구매 내역 복원」 은 충전 스위치가 꺼져도 보인다. 이미 결제한 골드를 받는 길이다.
 export default function SettingsScreen() {
-  const twinHairs = useTwinHairs();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useAppToast();
@@ -150,13 +140,7 @@ export default function SettingsScreen() {
       style={styles.profileCard}
     >
       <View testID="settings-twin-face" style={styles.profileFace}>
-        {twin ? (
-          <Image
-            testID="settings-twin-face-image"
-            source={twinAssetsFor(twin, twinHairs[twin]).base}
-            style={styles.profileFaceImage}
-          />
-        ) : null}
+        {twin ? <TwinFace twinKey={twin} size={40} imageTestID="settings-twin-face-image" /> : null}
       </View>
       <View style={styles.rowText}>
         <Text style={styles.profileName} numberOfLines={1}>
@@ -474,8 +458,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: COLOR.neutral,
   },
-  // 홈 무대 얼굴 원(48)과 같은 자리를 40 으로 줄여 보인다.
-  profileFaceImage: { position: "absolute", width: 182, height: 244, left: -71, top: -11 },
   profileName: { fontSize: 17, lineHeight: 24, fontWeight: "700", color: COLOR.ink },
   sheetText: { fontSize: 14, lineHeight: 22, color: COLOR.ink },
   infoRow: { flexDirection: "row", gap: 12, paddingVertical: 6 },
