@@ -40,6 +40,12 @@ export function onTwinLookChange(listener: () => void): () => void {
   return () => lookListeners.delete(listener);
 }
 
+/** 설정 「앱 초기화」: 기기 DB 를 비운 뒤 대표 트윈과 꾸민 값을 듣는 화면이 다시 읽게 한다 */
+export function twinStorageReset(): void {
+  twinChanged();
+  for (const listener of lookListeners) listener();
+}
+
 /** 트윈 고르기의 「<이름>으로 시작」. 고른 트윈만 저장하고, 온보딩은 스타일 단계에서 끝난다. */
 export async function pickTwin(key: PresetTwinKey): Promise<void> {
   const { db } = await getDeviceDb();

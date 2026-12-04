@@ -123,6 +123,14 @@ export function showTwinOnStage(key: PresetTwinKey | null): void {
   stageTwin = key;
 }
 
+/** 설정 「앱 초기화」: 기기 DB 를 비운 뒤 이 실행 동안의 기억(되돌리기 기록, 남긴 알림, 무대 트윈)도 비운다 */
+export function forgetOutfitMemory(): void {
+  histories.clear();
+  pendingNotice = null;
+  stageTwin = null;
+  changed();
+}
+
 /** 코디 무대 상태. on 을 주면 그 트윈의 것, 없으면 무대 트윈(기본은 대표 트윈)의 것을 읽는다 */
 export async function loadCoordi(on?: PresetTwinKey): Promise<CoordiState> {
   const representative = await loadCurrentTwin();

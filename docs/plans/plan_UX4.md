@@ -17,7 +17,9 @@
 
 ## 바꿀 곳
 
-- `apps/mobile/src/composition/account.ts`: `canResetApp()`, `resetApp()`(로그아웃 시도 뒤 기존 `deleteDeviceRecords()`, 간편 가입 기억과 무대 트윈 비우기).
+- 새 `apps/mobile/src/composition/app-reset.ts`: `canResetApp()`, `resetApp()`. account, outfit, profile, twin, wardrobe composition 을 묶는 자리라 account.ts 에 두면 순환 import 가 생겨 따로 둔다.
+- `outfit.ts` `forgetOutfitMemory`, `wardrobe.ts` `forgetGarmentMemory`, `twin.ts` `twinStorageReset`: 실행 동안의 기억(되돌리기 기록, 남긴 알림, 무대 트윈, 옷 초안, 옷장 칸 상한)을 비우고 듣는 화면이 다시 읽게 한다.
+- `adapters/session-store.ts`: 기기 시험 빌드의 시험 로그인 subject 를 보안 저장소에 두고, 초기화 때 새 값을 적어 다음 시험 로그인이 새 서버 계정이 되게 한다. 저장한 값이 없으면 예전 고정 값 「ios-dev」 로 이전 시험 계정을 잇는다.
 - `apps/mobile/src/composition/profile.ts`: 간편 가입 기억 비우기 함수.
 - `apps/mobile/app/settings.tsx`: 「시험 도구」 묶음, 확인 시트, 초기화 뒤 프로필 다시 읽기.
 - `GLOSSARY.md`: 「앱 초기화」, 「시험 도구」.
@@ -38,3 +40,12 @@
 | Z3 | 통과 | 초기화 뒤 「카카오로 시작하기」, 다시 가입하면 생년월일 단계부터, 로그인한 기기는 세션 값이 비워짐(`evidence/UX4/z3-after-reset-signup.png`) |
 | Z4 | 통과(로컬) | `pnpm verify:fast`, e2e app-reset, twin-entry-settings, ux3-frame, account-deletion 17건 통과 |
 | Z5 | 남음 | 머지 뒤 아이폰 설치 |
+
+## 리뷰 반영
+
+| 지적 | 판정 |
+| --- | --- |
+| 초기화 뒤 코디 되돌리기 기록, 남긴 알림, 옷 초안 같은 메모리 상태가 남아 이전 코디가 되살아남 | 반영. 모듈마다 비우는 함수를 두고 초기화 때 부른다. 화면 시험은 온보딩을 다시 끝까지 가야 해 코드로만 막았다 |
+| 아이폰 시험 빌드는 시험 계정 subject 가 고정이라 다시 로그인하면 이전 서버 계정 | 반영. subject 를 저장하고 초기화 때 새 값으로 |
+| 로그인 기기 시험의 세션 단언이 비어도 통과 | 반영. 토큰 키와 subject 키를 직접 단언 |
+| 컨텍스트가 아닌 composition 파일이 plan 과 AGENTS 표에 없음 | 반영. plan 바꿀 곳과 루트 AGENTS 표에 더함 |

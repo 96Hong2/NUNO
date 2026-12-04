@@ -462,6 +462,17 @@ function writeDraft(): void {
 // 초안 행을 지우면 옷장 「손보던 옷이 있어요」 줄이 다시 읽는다. 「나가기」 로 닫힌 화면이 초안을 비우는 때는 옷장이 다시 보인 뒤다.
 const storedDraftListeners = new Set<() => void>();
 
+/** 설정 「앱 초기화」: 기기 DB 를 비운 뒤 메모리에 남은 옷 초안과 옷장 칸 상한을 비운다 */
+export function forgetGarmentMemory(): void {
+  draft = null;
+  draftStartedAt = null;
+  savedDraftId = null;
+  slotLimitLoading = null;
+  setSlotLimit(null);
+  closetChanged();
+  for (const listener of storedDraftListeners) listener();
+}
+
 export function onStoredDraftChange(listener: () => void): () => void {
   storedDraftListeners.add(listener);
   return () => storedDraftListeners.delete(listener);

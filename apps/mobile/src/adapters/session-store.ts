@@ -1,4 +1,4 @@
-import { deleteItemAsync, getItemAsync, setItemAsync } from "expo-secure-store";
+import { deleteItemAsync, getItem, getItemAsync, setItemAsync } from "expo-secure-store";
 
 // 서버 세션 토큰과 계정 삭제 신청 기록을 기기 보안 저장소(iOS 키체인, 안드로이드 키스토어)에 둔다.
 // 웹은 session-store.web.ts 다.
@@ -7,6 +7,9 @@ const TOKEN_KEY = "nuno.session-token";
 /** 마지막으로 결제 창을 연 시각(ISO). 앱을 켤 때 구매 대조를 부를지 정한다. 로그아웃해도 남긴다 */
 const PURCHASE_ATTEMPT_KEY = "nuno.purchase-attempt-at";
 const DELETION_KEY = "nuno.deletion-request";
+/** 기기 시험 빌드의 시험 로그인 subject. 없으면 처음부터 쓰던 고정 값 「ios-dev」 다 */
+const DEV_SUBJECT_KEY = "nuno.dev-subject";
+const LEGACY_DEV_SUBJECT = "ios-dev";
 
 export interface SessionStore {
   read(): Promise<string | null>;
@@ -16,7 +19,7 @@ export interface SessionStore {
   devSubject(): string | null;
   readPurchaseAttemptAt(): Promise<string | null>;
   writePurchaseAttemptAt(at: string): Promise<void>;
-  /** 시험 로그인 subject 를 지운다. 다음 시험 로그인은 새 사용자다. 기기에서는 할 일이 없다 */
+  /** 시험 로그인 subject 를 지운다. 다음 시험 로그인은 새 사용자다 */
   clearDevSubject(): Promise<void>;
   /** 계정 삭제 신청 기록(글 하나). 없으면 null */
   readDeletionRecord(): Promise<string | null>;
@@ -28,11 +31,18 @@ export const sessionStore: SessionStore = {
   read: () => getItemAsync(TOKEN_KEY),
   write: (token) => setItemAsync(TOKEN_KEY, token),
   clear: () => deleteItemAsync(TOKEN_KEY),
-  // 기기 시험 빌드는 사용자 하나로 충분해 고정 subject 를 쓴다
-  devSubject: () => (process.env.EXPO_PUBLIC_DEV_SIGN_IN === "1" ? "ios-dev" : null),
+  // 기기 시험 빌드는 저장해 둔 subject 를 쓰고, 처음에는 예전부터 쓰던 고정 값으로 이전 시험 계정을 잇는다.
+  devSubject: () => {
+    if (process.env.EXPO_PUBLIC_DEV_SIGN_IN !== "1") return null;
+    return getItem(DEV_SUBJECT_KEY) ?? LEGACY_DEV_SUBJECT;
+  },
   readPurchaseAttemptAt: () => getItemAsync(PURCHASE_ATTEMPT_KEY),
   writePurchaseAttemptAt: (at) => setItemAsync(PURCHASE_ATTEMPT_KEY, at),
-  clearDevSubject: () => Promise.resolve(),
+  // 「앱 초기화」, 「이 휴대폰에서도 삭제」 뒤 다음 시험 로그인이 새 서버 계정이 되게 새 subject 를 적는다.
+  clearDevSubject: () => {
+    const next = `ios-dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    return setItemAsync(DEV_SUBJECT_KEY, next);
+  },
   readDeletionRecord: () => getItemAsync(DELETION_KEY),
   writeDeletionRecord: (text) => setItemAsync(DELETION_KEY, text),
   clearDeletionRecord: () => deleteItemAsync(DELETION_KEY),
