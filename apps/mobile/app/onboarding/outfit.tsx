@@ -28,7 +28,7 @@ const ROWS = [
 ] as const;
 
 // 온보딩 5단계 「입고 싶은 옷을 골라 보세요」. 줄마다 하나씩 고르면 트윈 위에 바로 겹친다.
-// 「이대로 입히기」 는 4/4 「완성 룩이에요」 로 간다. 저장은 그 화면의 룩북 저장 시트에서 한다.
+// 「이대로 입히기」 는 6/6 「완성 룩이에요」 로 간다. 저장은 그 화면의 룩북 저장 시트에서 한다.
 export default function OnboardingOutfitScreen() {
   const { refresh } = useProfile();
   const toast = useAppToast();
@@ -62,7 +62,7 @@ export default function OnboardingOutfitScreen() {
     }
   };
 
-  /** 「이대로 입히기」: 저장하지 않고 4/4 「완성 룩이에요」 로 간다. 저장은 4/4 의 룩북 저장 시트에서 한다 */
+  /** 「이대로 입히기」: 저장하지 않고 6/6 「완성 룩이에요」 로 간다. 저장은 6/6 의 룩북 저장 시트에서 한다 */
   const submit = () => {
     if (!ready || !picked.outer || !picked.bottom) {
       toast.show("아우터와 하의를 아직 고르지 않았어요", [], toastAbove);

@@ -6,7 +6,7 @@ import { buildCatalog } from "./coordi-catalog";
 import { CoordiStage, STAGE_PINK } from "./coordi-stage";
 import { ONBOARDING_LOOK_PHOTOS } from "./sample-assets";
 
-/** 룩 그림에 필요한 것. 저장한 룩과 저장 전 4/4 의 룩이 같은 꼴이다 */
+/** 룩 그림에 필요한 것. 저장한 룩과 저장 전 온보딩 6/6 의 룩이 같은 꼴이다 */
 export interface LookPicture {
   twinKey: string;
   photoKey: string | null;
@@ -27,7 +27,7 @@ export function lookCaption(look: LookPicture): string {
 
 /**
  * 룩 그림. 착장 사진이 있으면 사진, 없으면 그 룩의 트윈 위에 입은 옷을 겹친 무대 그림이다(지금 트윈이 아니다).
- * 홈 카드, 책 표지, 영수증 카드, 룩 크게 보기, 4/4 가 함께 쓴다.
+ * 홈 카드, 책 표지, 영수증 카드, 룩 크게 보기, 온보딩 6/6 이 함께 쓴다.
  */
 export function LookImage({ look, label }: { look: LookPicture; label?: string }) {
   const catalog = useMemo(() => new Map(buildCatalog([]).map((item) => [item.key, item])), []);
