@@ -196,27 +196,42 @@ test("Y33, Y34: 헤어와 메이크업을 고르면 무대 트윈이 바뀌고, 
   expect(errors).toEqual([]);
 });
 
-test("Y33, Y35: 그림이 없는 헤어 칸은 「준비 중」 으로 고를 수 없고, 기본 머리를 다시 고르면 처음 값과 같다", async ({
+// 트윈마다 기본 머리(PRESET_DEFAULT_HAIR)와 골라 볼 다른 헤어 둘
+const SIX_TWINS = [
+  { twin: "yuna", name: "유나", base: "긴 생머리", picks: ["물결 웨이브", "메시 번"] },
+  { twin: "harin", name: "하린", base: "리본 올림머리", picks: ["긴 생머리", "와인 반묶음"] },
+  { twin: "serin", name: "세린", base: "일자 앞머리", picks: ["옆 땋은 머리", "레이어드"] },
+  { twin: "moa", name: "모아", base: "긴 생머리", picks: ["일자 앞머리", "리본 올림머리"] },
+  { twin: "lulu", name: "루루", base: "옆 땋은 머리", picks: ["메시 번", "물결 웨이브"] },
+  { twin: "noel", name: "노엘", base: "와인 반묶음", picks: ["레이어드", "긴 생머리"] },
+] as const;
+
+test("Y33, Y35: 여섯 트윈 모두 헤어 여덟 칸을 고를 수 있고, 기본 머리를 다시 고르면 처음 값과 같다", async ({
   page,
 }) => {
+  test.setTimeout(180_000);
   const errors = watchErrors(page);
   mkdirSync(EVIDENCE, { recursive: true });
 
-  // 하린은 헤어 칸 그림이 아직 없어 기본 머리 「리본 올림머리」 만 고를 수 있다.
-  await page.goto("/twin/edit?twin=harin&tab=hair");
-  const figure = await readyFigure(page, "twin-edit-figure");
-  const hair = page.getByRole("radiogroup", { name: "헤어" });
-  await expect(hair.getByRole("radio", { name: "리본 올림머리" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  const waiting = hair.getByRole("radio", { name: /, 준비 중$/ });
-  await expect(waiting).toHaveCount(7);
-  await expect(waiting.first()).toHaveAttribute("aria-disabled", "true");
-  await waiting.first().click({ force: true });
-  await expect(figure).toHaveAttribute("aria-label", DEFAULT_LABEL);
-  await expect(page.getByRole("button", { name: "저장", exact: true })).toBeVisible();
-  await page.screenshot({ path: `${EVIDENCE}/Y35-harin-hair-waiting.png` });
+  for (const { twin, name, base, picks } of SIX_TWINS) {
+    await page.goto(`/twin/edit?twin=${twin}&tab=hair`);
+    await expect(page.getByRole("heading", { level: 1, name: `${name} 꾸미기` })).toBeVisible();
+    const figure = await readyFigure(page, "twin-edit-figure");
+    const hair = page.getByRole("radiogroup", { name: "헤어" });
+    await expect(hair.getByRole("radio")).toHaveCount(8);
+    await expect(hair.getByRole("radio", { name: /준비 중/ })).toHaveCount(0);
+    await expect(hair.getByRole("radio", { name: base })).toHaveAttribute("aria-checked", "true");
+    const before = await headShot(page, figure);
+    for (const [index, pick] of picks.entries()) {
+      await hair.getByRole("radio", { name: pick }).click();
+      await expect(hair.getByRole("radio", { name: pick })).toHaveAttribute("aria-checked", "true");
+      await expect(figure).toHaveAttribute("aria-label", new RegExp(`헤어 ${pick}`));
+      await expect.poll(async () => (await headShot(page, figure)).equals(before)).toBe(false);
+      await page.screenshot({ path: `${EVIDENCE}/Y33-six-${twin}-${index + 1}.png` });
+    }
+    await hair.getByRole("radio", { name: base }).click();
+    await expect(figure).toHaveAttribute("aria-label", DEFAULT_LABEL);
+  }
 
   // 세린은 고른 헤어를 기본 머리로 되돌리면 바뀐 것이 없다.
   await page.goto("/twin/edit?twin=serin&tab=hair");
