@@ -420,7 +420,7 @@ export function describeTwinParams(params: TwinParams): string {
 }
 
 /** 정면 사진 그리기 방식의 판. 같은 꾸민 값이라도 그리는 코드나 프리셋 기본 사진이 바뀌어 사진이 달라지면 올린다. */
-export const TWIN_PHOTO_DRAW_VERSION = 2;
+export const TWIN_PHOTO_DRAW_VERSION = 3;
 
 /**
  * 해시 재료에 값이 처음 값이어도 늘 넣는 키. 조절 항목 목록이 생기기 전의 해시 꼴을 지킨다.
@@ -438,7 +438,7 @@ const ALWAYS_HASHED_KEYS: readonly TwinEditItem["key"][] = [
 /**
  * 꾸민 값 해시의 재료. 프리셋 키, 그리기 판, 사진을 바꾸는 항목 값을 잇는다.
  * 늘 넣는 키를 이름 순으로 먼저 잇고, 그 밖의 사진 항목은 처음 값이 아닐 때만 이름 순으로 뒤에 붙인다.
- * 예: 「harin|draw2|bodyPreset=original;eyeSize=0;faceWidth=3;shoulderWidth=0;stretchX=100;stretchY=100」
+ * 예: 「harin|draw3|bodyPreset=original;eyeSize=0;faceWidth=3;shoulderWidth=0;stretchX=100;stretchY=100」
  * items 는 시험이 가짜 항목을 넣어 볼 때만 준다.
  */
 export function twinPhotoSource(
