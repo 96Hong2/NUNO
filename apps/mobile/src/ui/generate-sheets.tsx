@@ -203,6 +203,7 @@ export function ConfirmSheet({
   body,
   action,
   busy,
+  danger = false,
   onConfirm,
   onClose,
 }: {
@@ -211,6 +212,8 @@ export function ConfirmSheet({
   body?: string;
   action: string;
   busy: boolean;
+  /** 되돌릴 수 없는 일이면 버튼을 빨간 면으로 그린다 */
+  danger?: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -221,7 +224,7 @@ export function ConfirmSheet({
         role="button"
         disabled={busy}
         onPress={onConfirm}
-        style={[styles.primary, styles.inkFill, busy && styles.busy]}
+        style={[styles.primary, danger ? styles.dangerFill : styles.inkFill, busy && styles.busy]}
       >
         <Text style={styles.primaryLabel}>{action}</Text>
       </Pressable>
@@ -273,6 +276,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   inkFill: { backgroundColor: INK },
+  dangerFill: { backgroundColor: "#C4314B" },
   cherryFill: { backgroundColor: GENERATE_CHERRY },
   // 남은 무료 장 줄이나 「내 골드」 줄에서 20 아래
   makeButton: { marginTop: 6 },
