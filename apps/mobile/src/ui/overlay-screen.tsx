@@ -26,6 +26,8 @@ export interface OverlayHeaderProps {
   right?: ReactNode;
   /** 어두운 바탕 화면이면 아이콘과 제목을 흰색으로 그린다 */
   dark?: boolean;
+  /** 오른쪽 자리가 넓을 때 제목을 양옆에서 띄울 거리. 기본은 버튼 둘(88) */
+  titleInset?: number;
 }
 
 /**
@@ -42,7 +44,12 @@ export function OverlayHeader(props: OverlayHeaderProps) {
     <View style={[styles.header, { paddingTop: insets.top }]}>
       <View style={styles.headerRow}>
         {props.title ? (
-          <View style={styles.titleBox}>
+          <View
+            style={[
+              styles.titleBox,
+              props.titleInset !== undefined && { left: props.titleInset, right: props.titleInset },
+            ]}
+          >
             <Text
               role="heading"
               aria-level={1}
