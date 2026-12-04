@@ -29,7 +29,7 @@ describe("메이크업 사각 옮기기", () => {
   });
 
   it("헤어 칸 사진의 얼굴이 아래로 10px 옮겨 가면 사각도 10px 내려간다", () => {
-    const to = landmarks({ x: 0, y: 10 / 1300 });
+    const to = landmarks({ x: 0, y: 10 / PHOTO.height });
     const moved = moveMakeupRect(RECT, landmarks(), to, PHOTO);
     expect((moved.y - RECT.y) * PHOTO.height).toBeCloseTo(10, 6);
     expect(moved.x).toBeCloseTo(RECT.x, 10);
@@ -44,13 +44,14 @@ describe("메이크업 사각 옮기기", () => {
 });
 
 describe("메이크업을 그릴 얼굴 안쪽 영역", () => {
-  it("점은 사진 가운데에 놓인 사진 픽셀 좌표로 바뀐다", () => {
+  it("점은 사진 전체 대비 비율이라 사진 크기를 곱한 픽셀 좌표로 바뀐다", () => {
     const point = facePhotoPoint(
-      { image: { width: 1000, height: 1300 }, face: [[0.5, 0.5]], pose: [] },
+      { image: { width: 1000, height: 1300 }, face: [[0.2, 0.1]], pose: [] },
       PHOTO,
       0,
     );
-    expect(point).toEqual({ x: 450, y: 602.5 });
+    expect(point.x).toBeCloseTo(180, 10);
+    expect(point.y).toBeCloseTo(120.5, 10);
   });
 
   it("영역의 모든 점은 눈썹 아랫줄 높이 이상 아래이고, 코끝 둘레로 한 바퀴 돈다", () => {

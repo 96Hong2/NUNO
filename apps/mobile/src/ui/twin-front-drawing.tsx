@@ -50,7 +50,7 @@ export async function drawTwinFront(
       return item.value;
     }) as [SkImage, SkImage, SkImage | undefined];
     const makeup =
-      layer && makeupImage ? makeupTexture(makeupImage, layer, photo, landmarks.image) : null;
+      layer && makeupImage ? makeupTexture(makeupImage, layer, landmarks.image) : null;
     if (makeup) hold(makeup.image);
     const layout = twinFrontLayout(landmarks.image);
     const mesh = twinMeshPoints(landmarks, params, layout.rect);

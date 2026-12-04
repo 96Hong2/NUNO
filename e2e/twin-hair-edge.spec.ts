@@ -9,7 +9,7 @@ test.use({ viewport: { width: 402, height: 874 } });
 const EVIDENCE = "docs/plans/evidence/UX5/H";
 
 // 칸 사진(base.jpg)의 크기(화소)와 그물 텍스처 사각(landmarks.json 의 image).
-// 그림 상자는 텍스처 사각을 비율 그대로 아래 가운데에 놓고(twinFrame), 사진은 그 사각 가운데에 놓인다.
+// 그림 상자는 텍스처 사각을 비율 그대로 아래 가운데에 놓고(twinFrame), 사진은 그 사각에 꽉 채워 펼친다.
 const PHOTO = { width: 900, height: 1205 };
 const HEIGHT_SHARE = 0.92;
 const LULU_HIME_IMAGE = (
@@ -81,10 +81,16 @@ async function photoLuma(
   const pixels = decodePng(await figure.screenshot());
   const ratio = pixels.width / box.width;
   const scale = Math.min(box.width / image.width, (box.height * HEIGHT_SHARE) / image.height);
-  const left = (box.width - image.width * scale) / 2 + ((image.width - PHOTO.width) / 2) * scale;
-  const top = box.height - image.height * scale + ((image.height - PHOTO.height) / 2) * scale;
+  const width = image.width * scale;
+  const height = image.height * scale;
+  const left = (box.width - width) / 2;
+  const top = box.height - height;
   return points.map((point) =>
-    lumaAround(pixels, (left + point.x * scale) * ratio, (top + point.y * scale) * ratio),
+    lumaAround(
+      pixels,
+      (left + (point.x / PHOTO.width) * width) * ratio,
+      (top + (point.y / PHOTO.height) * height) * ratio,
+    ),
   );
 }
 

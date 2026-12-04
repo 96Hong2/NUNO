@@ -80,13 +80,12 @@ const MAKEUP_EDGE_BLUR = 4;
 
 /**
  * 덧그림을 얼굴 안쪽 다각형으로 잘라 새 그림으로 만들고, 그물 텍스처 좌표의 사각과 함께 돌려준다.
- * 기본 사진은 점 image 크기 사각에 fit="none" 으로 가운데 놓이므로 같은 어긋남을 더한다.
+ * 기본 사진은 점 image 크기 사각에 꽉 채워 펼치므로, 사진 비율 사각에 image 크기를 곱한다.
  * 돌려준 그림은 부른 쪽이 다 쓴 뒤 dispose 한다. 자르지 못하면 null 이다.
  */
 export function makeupTexture(
   makeup: SkImage,
   layer: TwinMakeupLayer,
-  photo: SkImage,
   image: { width: number; height: number },
 ): TwinMakeupTexture | null {
   const width = makeup.width();
@@ -121,15 +120,13 @@ export function makeupTexture(
   surface.dispose();
   edge.dispose();
   path.dispose();
-  const photoW = photo.width();
-  const photoH = photo.height();
   return {
     image: clipped,
     rect: {
-      x: (image.width - photoW) / 2 + (rect.x / layer.photo.width) * photoW,
-      y: (image.height - photoH) / 2 + (rect.y / layer.photo.height) * photoH,
-      width: (rect.width / layer.photo.width) * photoW,
-      height: (rect.height / layer.photo.height) * photoH,
+      x: (rect.x / layer.photo.width) * image.width,
+      y: (rect.y / layer.photo.height) * image.height,
+      width: (rect.width / layer.photo.width) * image.width,
+      height: (rect.height / layer.photo.height) * image.height,
     },
   };
 }
@@ -168,7 +165,7 @@ export function twinFigureLayers({
           indices={mesh.indices}
           mode="triangles"
         >
-          <ImageShader image={photo} fit="none" rect={imageRect} />
+          <ImageShader image={photo} fit="fill" rect={imageRect} />
         </Vertices>
         {makeup ? (
           <Vertices
@@ -187,7 +184,7 @@ export function twinFigureLayers({
             indices={mesh.indices}
             mode="triangles"
           >
-            <ImageShader image={mask} fit="none" rect={imageRect} />
+            <ImageShader image={mask} fit="fill" rect={imageRect} />
           </Vertices>
         </Group>
       </Group>
@@ -293,7 +290,7 @@ export default function TwinFigureCanvas({
       if (!live || !photo || !mask) return;
       const landmarks = assets.landmarks as TwinLandmarks;
       const makeup =
-        layer && makeupImage ? makeupTexture(makeupImage, layer, photo, landmarks.image) : null;
+        layer && makeupImage ? makeupTexture(makeupImage, layer, landmarks.image) : null;
       owned = true;
       setDrawn({
         photo,

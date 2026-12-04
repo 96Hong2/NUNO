@@ -24,6 +24,7 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r tools
 - 얼굴은 몸 점의 얼굴 영역을 잘라 512px 로 키운 뒤 찾는다. 전신 사진에서는 얼굴이 작아 그대로 넣으면 놓친다.
 - 점을 못 찾은 트윈이 있으면 종료 코드 1 과 그 키를 낸다. 손으로 고친 값은 `docs/plans/plan_T2.md` 에 적는다.
 - `landmarks.json` 좌표는 사진 폭과 높이를 1 로 둔 비율이고 원점은 왼쪽 위다.
+- `landmarks.json` 의 `image` 는 앱 판 `base.jpg` 크기로 적는다. 원본 크기로 두면 트윈 그림 비율이 원본을 따라가 무대 옷 자리와 어긋난다.
 
 ## 마스크 다시 만들기 (Apple Vision)
 
