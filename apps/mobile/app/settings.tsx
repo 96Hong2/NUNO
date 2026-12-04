@@ -21,6 +21,7 @@ import {
   withdrawConsent,
   type AccountState,
 } from "../src/composition/account";
+import { canResetApp, resetApp } from "../src/composition/app-reset";
 import { businessRows, legalInfo, openLink, openMail } from "../src/composition/legal";
 import { loadBlocks } from "../src/composition/safety";
 import { loadMyShareLinks, openLinkCount } from "../src/composition/share";
@@ -54,7 +55,9 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const toast = useAppToast();
   const [account, setAccount] = useState<AccountState | null>(null);
-  const [sheet, setSheet] = useState<"withdraw" | "signOut" | "retention" | "business" | null>(
+  const [sheet, setSheet] = useState<
+    "withdraw" | "signOut" | "retention" | "business" | "reset" | null
+  >(
     null,
   );
   const legal = legalInfo();
@@ -62,7 +65,7 @@ export default function SettingsScreen() {
   const [busy, setBusy] = useState(false);
   const [retention, setRetention] = useState<RetentionLoad>({ kind: "loading" });
   const { restore, busy: restoring } = useRestorePurchases();
-  const { profile } = useProfile();
+  const { profile, refresh } = useProfile();
   const editor = useProfileEditor();
   const [twin, setTwin] = useState<PresetTwinKey | null>(null);
 
@@ -94,6 +97,32 @@ export default function SettingsScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace("/my"));
 
   // 성공일 때만 시트를 닫고 성공 알림을 띄운다. 실패하면 시트를 열어 둔 채 실패 알림이다.
+  // 「앱 초기화」: 지운 뒤 프로필을 다시 읽으면 루트가 첫 실행 「간편 가입」 으로 보낸다.
+  const reset = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await resetApp();
+    } catch {
+      setBusy(false);
+      toast.show("앱을 초기화하지 못했어요. 잠시 후 다시 시도해 주세요");
+      return;
+    }
+    setBusy(false);
+    setSheet(null);
+    await refresh();
+  };
+  const resetSection = canResetApp() ? (
+    <>
+      <Text style={styles.section}>시험 도구</Text>
+      <View style={styles.card}>
+        <Pressable role="button" onPress={() => setSheet("reset")} style={styles.row}>
+          <Text style={[styles.rowTitle, styles.rowText, styles.danger]}>앱 초기화</Text>
+        </Pressable>
+      </View>
+    </>
+  ) : null;
+
   const confirm = async (task: () => Promise<boolean>, ok: string, fail: string) => {
     if (busy) return;
     setBusy(true);
@@ -236,6 +265,7 @@ export default function SettingsScreen() {
             operatorEmail={legal.operatorEmail}
             onBusiness={business ? () => setSheet("business") : null}
           />
+          {resetSection}
         </ScrollView>
       ) : null}
       {account && !account.signedIn ? (
@@ -248,6 +278,7 @@ export default function SettingsScreen() {
             operatorEmail={legal.operatorEmail}
             onBusiness={business ? () => setSheet("business") : null}
           />
+          {resetSection}
         </ScrollView>
       ) : null}
 
@@ -319,6 +350,16 @@ export default function SettingsScreen() {
             "로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요",
           )
         }
+        onClose={() => setSheet(null)}
+      />
+      <ConfirmSheet
+        visible={sheet === "reset"}
+        title="앱 초기화"
+        body="이 휴대폰의 옷, 코디, 룩, 트윈 꾸미기와 로그인을 모두 지우고 첫 화면으로 돌아가요. 서버 계정은 그대로예요"
+        action="초기화"
+        danger
+        busy={busy}
+        onConfirm={() => void reset()}
         onClose={() => setSheet(null)}
       />
       {editor.sheets}

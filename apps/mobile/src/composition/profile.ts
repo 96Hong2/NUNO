@@ -46,7 +46,7 @@ export async function startSocialSignup(provider: SocialProvider): Promise<void>
   signedUp = true;
 }
 
-/** 닉네임 화면 「‹」: 간편 가입 화면으로 돌아간다. */
+/** 닉네임 화면 「‹」 와 설정 「앱 초기화」: 간편 가입 기억을 비워 간편 가입 화면부터 다시 본다. */
 export function cancelSocialSignup(): void {
   signedUp = false;
 }
