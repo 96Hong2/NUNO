@@ -2,7 +2,7 @@
 
 > 로드맵 밖 작업: 기획자가 2026-12-04 GPT 리뷰 뒤 개선 시안 v3 를 보고 「시안대로 다 개선」 을 지시했다.
 > 시안: `~/Documents/부가업무/NUNO/2_와이어프레임/6_GPT_UI리뷰와_개선시안_v3/`(판정과 명세 `2_판정/판정과_시안명세.md`, 공통 규칙 `3_개선시안/_공통/frame.css`).
-> 작성 2026-12-04, 상태: 진행 중(S 헤어·메이크업 화면, 와이어프레임 v33, 아이폰 재설치 남음)
+> 작성 2026-12-04, 상태: 완료(Y31 아이폰 설치는 기기 연결 뒤 기획자 확인 대기)
 
 ## 목표
 
@@ -172,12 +172,14 @@
 | Y14, Y15 | 통과 | `pnpm test:db` 288건 두 회차, `e2e/lookbook-rename.spec.ts`, `evidence/UX3/C2/` |
 | Y17~Y21 | 통과 | `e2e/lookbook-worn.spec.ts`, `twin-edit.spec.ts`, `twin-body.spec.ts`, `evidence/UX3/D/` |
 | Y22 | 통과(명령) | `twin-params.test.ts` 해시와 선택 키 타입 시험. 항목 칩 줄은 Y33, Y34 의 고르기형 부위로 화면에서 확인 |
-| Y23 | 통과 | `evidence/UX3/H/six-twins-heads-before-after.jpg`, `looks-before-after.jpg`, 막대 양 끝 웹 캡처. 개발 서버 기준 사진 덮어쓰기는 마무리 때 |
+| Y23 | 통과 | `evidence/UX3/H/six-twins-heads-before-after.jpg`, `looks-before-after.jpg`, 막대 양 끝 웹 캡처. 개발 R2 버킷 nuno-dev 에 `seed-preset-twins` 로 새 기준 사진 6장을 덮어씀(2026-12-05) |
 | Y24, Y25 | 통과 | `evidence/UX3/A/compare-y24-my.png`, `compare-y25-settings.png` |
 | Y26~Y28 | 통과 | `e2e/signup.spec.ts`, `evidence/UX3/E/` |
 | Y29 | 통과(머지한 PR) | 각 PR CI `verify` 통과 |
-| Y30 | 진행 중 | 와이어프레임 v33 |
-| Y31 | 남음 | 마지막 main 빌드 뒤 |
-| Y32 | 진행 중 | #104, #105, #106, #107, #108, #110, #111, #112, #113, #114, #115, #117 머지. #116 남음 |
-| Y33~Y35 | 진행 중 | PR #116 리뷰 반영 중 |
+| Y30 | 통과 | `~/Documents/부가업무/NUNO/2_와이어프레임/NUNO 모바일 와이어프레임 v33.html`(v32 유지, 데모 설정에서 v32 화면 보기 가능), html-wrapcheck 1440, 1640 실패 0, 버전 문서 보관 목록 등록 |
+| Y31 | 빌드 완료, 설치 대기 | main b1cd591 Release 빌드 성공. 기획자 아이폰이 연결되지 않아(CoreDevice 4016) 설치 못 함. 연결 뒤 `devicectl device install` 한 줄로 설치 |
+| Y32 | 통과 | #104~#108, #110~#118 squash 머지. #109 는 base 삭제로 닫혀 #113 으로 옮김 |
+| Y33 | 통과 | `e2e/twin-style.spec.ts`(저장 뒤 홈, 코디 무대, 다른 트윈 무대, 트윈 칸, 얼굴 원), `evidence/UX3/S/Y33-*.png` |
+| Y34 | 통과 | `twin-front-render.spec.ts` 모아 일자 앞머리 + 글로시 로즈 화소 비교(바뀐 화소가 눈썹 아래, 얼굴 폭 안), `moveMakeupRect` 단위 시험, `evidence/UX3/S/Y34-*` |
+| Y35 | 통과 | `twin-style.test.ts` 해시 그대로, 기존 e2e(twin-edit, twin-body) 접근 이름 그대로 통과 |
 | Y36 | 통과(iOS 시뮬레이터) | `evidence/UX3/E/sim/after-*.png` |
