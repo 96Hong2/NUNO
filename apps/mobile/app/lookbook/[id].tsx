@@ -1,6 +1,7 @@
 import {
   bookPages,
   closetSavedMessage,
+  lookbookRenamedMessage,
   putBlockedMessage,
   putSheetRows,
   putSheetState,
@@ -23,6 +24,7 @@ import {
   loadWornRows,
   moveLook,
   setLookFavorite,
+  updateLookbook,
   type BookLook,
   type BookView,
   type WornRow,
@@ -34,8 +36,9 @@ import { useClosetSlotGuard } from "../../src/ui/closet-slot-sheets";
 import { BookLookImage } from "../../src/ui/book-look-image";
 import { CHERRY } from "../../src/ui/garment-card";
 import { withRo } from "../../src/ui/korean-particle";
-import { NewLookbookSheet, PutLookSheet } from "../../src/ui/lookbook-sheets";
+import { LookbookEditSheet, NewLookbookSheet, PutLookSheet } from "../../src/ui/lookbook-sheets";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
+import { COLOR, SIZE } from "../../src/ui/theme";
 import { SAMPLE_GARMENT_IMAGES } from "../../src/ui/sample-assets";
 import { ShareLinkButton } from "../../src/ui/share-link-button";
 import { WearTwinSheet } from "../../src/ui/wear-twin-sheet";
@@ -86,7 +89,7 @@ export default function LookbookBookScreen() {
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [currentKey, setCurrentKey] = useState<string | null>(startKey ?? null);
   const [edge, setEdge] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<"put" | "new" | "worn" | null>(null);
+  const [sheet, setSheet] = useState<"put" | "new" | "worn" | "edit" | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [wornRows, setWornRows] = useState<WornRow[]>([]);
   const [wornPicked, setWornPicked] = useState<string[]>([]);
@@ -260,6 +263,24 @@ export default function LookbookBookScreen() {
     void reload();
   };
 
+  /** 「룩북 편집」 의 「저장」. 머리 줄 제목과 태그 줄을 다시 읽기 전에 바로 바꾼다 */
+  const saveEdit = async (title: string, tags: string[]) => {
+    if (book.id === null || busy) return;
+    setBusy(true);
+    const saved = await updateLookbook(book.id, title, tags);
+    setBusy(false);
+    if (!saved) {
+      notify("룩북을 저장하지 못했어요. 잠시 후 다시 시도해 주세요");
+      return;
+    }
+    setSheet(null);
+    setView({ ...book, title: saved.title, tags: saved.tags });
+    toast.show(
+      saved.title === book.title ? "룩북을 저장했어요" : lookbookRenamedMessage(saved.title),
+    );
+    void reload();
+  };
+
   const create = async (title: string) => {
     const made = await createLookbook(title);
     if (!made) {
@@ -390,7 +411,23 @@ export default function LookbookBookScreen() {
 
   return (
     <View testID="lookbook-book" style={styles.screen}>
-      <OverlayHeader title={book.title} onBack={back} />
+      <OverlayHeader
+        title={book.title}
+        onBack={back}
+        right={
+          // 「모든 룩」 은 이름과 태그를 바꿀 수 없어 ⋯ 를 두지 않는다
+          book.id !== null ? (
+            <Pressable
+              role="button"
+              aria-label="룩북 편집"
+              onPress={() => setSheet("edit")}
+              style={styles.more}
+            >
+              <Text style={styles.moreIcon}>⋯</Text>
+            </Pressable>
+          ) : undefined
+        }
+      />
       <View style={styles.chips}>
         <Pressable
           role="button"
@@ -412,6 +449,11 @@ export default function LookbookBookScreen() {
             즐겨찾기만 {favoriteCount}
           </Text>
         </Pressable>
+        {book.tags.length > 0 ? (
+          <Text style={styles.tagLine} numberOfLines={1} aria-label="룩북 태그">
+            {book.tags.map((tag) => `#${tag}`).join("  ")}
+          </Text>
+        ) : null}
       </View>
 
       {!current ? (
@@ -568,6 +610,12 @@ export default function LookbookBookScreen() {
         onMove={() => void move()}
         onClose={() => setSheet(null)}
       />
+      <LookbookEditSheet
+        book={sheet === "edit" && book.id !== null ? book : null}
+        onClose={() => setSheet(null)}
+        onSave={(title, tags) => void saveEdit(title, tags)}
+        notify={notify}
+      />
       <NewLookbookSheet
         visible={sheet === "new"}
         onClose={() => setSheet("put")}
@@ -582,7 +630,16 @@ export default function LookbookBookScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
   center: { alignItems: "center", justifyContent: "center", gap: 10 },
-  chips: { flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingBottom: 12 },
+  more: { width: SIZE.hit, height: SIZE.hit, alignItems: "center", justifyContent: "center" },
+  moreIcon: { fontSize: 22, lineHeight: 24, fontWeight: "700", color: COLOR.ink },
+  tagLine: { flex: 1, textAlign: "right", fontSize: 13, color: COLOR.sub },
+  chips: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+  },
   chip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 18, backgroundColor: "#F6F5F3" },
   chipOn: { backgroundColor: "#151314" },
   chipLabel: { fontSize: 14, fontWeight: "700", color: "#151314" },

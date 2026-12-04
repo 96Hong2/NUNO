@@ -246,6 +246,8 @@ export interface BookView {
   /** null 이면 「모든 룩」 */
   id: string | null;
   title: string;
+  /** # 없이 저장한 태그. 「모든 룩」 은 빈 목록이다 */
+  tags: string[];
   looks: BookLook[];
   /** 「룩북에 추가」 줄로 쓸 서버 룩북 */
   books: LookbookSummary[];
@@ -288,7 +290,9 @@ async function serverShelf(
     apiRequest<{ allCount: number; books: ShelfBook[] }>("/v1/lookbooks", { token }),
   ]);
   if (!looks.ok || !shelf.ok) return null;
-  return { looks: looks.data.looks, books: shelf.data.books };
+  // 판 0025 전 서버는 tags 를 주지 않는다. 빈 목록으로 받는다
+  const books = shelf.data.books.map((book) => ({ ...book, tags: book.tags ?? [] }));
+  return { looks: looks.data.looks, books };
 }
 
 /** 피팅룸 「룩북」 책장 */
@@ -345,12 +349,13 @@ export async function loadGarmentLookCounts(): Promise<Record<string, number>> {
 /** 룩북 크게 보기. id 는 `all` 이나 서버 룩북 ID 다. 없거나 남의 룩북이면 null */
 export async function loadBook(id: string): Promise<BookView | null> {
   const shelf = await loadShelf();
-  const books = shelf.books.map(({ id: bookId, title, lookCount }) => ({
+  const books = shelf.books.map(({ id: bookId, title, lookCount, tags }) => ({
     id: bookId,
     title,
     lookCount,
+    tags,
   }));
-  if (id === "all") return { id: null, title: "모든 룩", looks: shelf.allLooks, books };
+  if (id === "all") return { id: null, title: "모든 룩", tags: [], looks: shelf.allLooks, books };
   const book = books.find((item) => item.id === id);
   const token = await lookbookToken();
   if (!book || !token) return null;
@@ -359,7 +364,13 @@ export async function loadBook(id: string): Promise<BookView | null> {
     { token },
   );
   if (!result.ok) return null;
-  return { id, title: book.title, looks: result.data.looks.map(serverLook), books };
+  return {
+    id,
+    title: book.title,
+    tags: book.tags,
+    looks: result.data.looks.map(serverLook),
+    books,
+  };
 }
 
 /** 룩 사진 오른쪽 위 별. 같은 결과가 든 다른 룩북 줄도 함께 바뀐다 */
@@ -416,18 +427,34 @@ export async function createLookbook(title: string): Promise<{ id: string; title
   return result.ok ? result.data : null;
 }
 
-/** 「룩북 이름 바꾸기」 의 「바꾸기」. 서버는 만들기와 같은 이름 규칙으로 받는다 */
-export async function renameLookbook(
+/** 「룩북 편집」 의 「저장」: 이름과 태그를 함께 바꾼다. 서버는 만들기와 같은 이름 규칙, 태그는 판 0025 규칙으로 받는다 */
+export async function updateLookbook(
   id: string,
   title: string,
-): Promise<{ id: string; title: string } | null> {
+  tags: readonly string[],
+): Promise<{ id: string; title: string; tags: string[] } | null> {
   const token = await lookbookToken();
   if (!token) return null;
-  const result = await apiRequest<{ id: string; title: string }>(
+  const result = await apiRequest<{ id: string; title: string; tags: string[] }>(
     `/v1/lookbooks/${encodeURIComponent(id)}`,
-    { method: "PATCH", token, body: { title } },
+    { method: "PATCH", token, body: { title, tags } },
   );
   return result.ok ? result.data : null;
+}
+
+/** 「검색」 의 「룩북」 묶음이 찾을 서버 룩북. 가입 전이거나 읽지 못하면 빈 목록이다 */
+export async function loadShelfBooks(): Promise<LookbookSummary[]> {
+  const token = await lookbookToken();
+  if (!token) return [];
+  const shelf = await apiRequest<{ books: ShelfBook[] }>("/v1/lookbooks", { token });
+  return shelf.ok
+    ? shelf.data.books.map(({ id, title, lookCount, tags }) => ({
+        id,
+        title,
+        lookCount,
+        tags: tags ?? [],
+      }))
+    : [];
 }
 
 /** 입은 옷 시트의 한 줄. 룩북 크게 보기의 기기 견본 룩과 서버 완성 룩이 함께 쓴다 */

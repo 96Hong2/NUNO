@@ -15,3 +15,15 @@ export {
   type PutSheetRow,
   type PutSheetState,
 } from "./lookbook-shelf";
+export {
+  addLookbookTag,
+  filterBooksByTag,
+  LOOKBOOK_TAG_MAX,
+  LOOKBOOK_TAGS_MAX,
+  normalizeLookbookTag,
+  searchLookbooks,
+  shelfTagFilters,
+  suggestedLookbookTags,
+  titleCounter,
+  type TagAddResult,
+} from "./lookbook-tags";

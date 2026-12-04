@@ -73,7 +73,7 @@ describe("룩북 이름 바꾸기", () => {
 
     const renamed = await rename(token, id, `  ${twelve}  `);
     expect(renamed.status).toBe(200);
-    expect(await renamed.json()).toEqual({ id, title: twelve });
+    expect(await renamed.json()).toEqual({ id, title: twelve, tags: [] });
     expect(await titles(token)).toEqual([twelve, "출근룩"]);
   });
 

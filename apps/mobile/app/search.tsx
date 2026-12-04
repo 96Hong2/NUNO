@@ -6,6 +6,7 @@ import {
   searchDevice,
   wearSearchOutfit,
   wearSearchSample,
+  type SearchLookbookHit,
   type SearchOutfitHit,
   type SearchProductHit,
   type SearchResult,
@@ -19,7 +20,7 @@ const LINE = "#E7E6E3";
 const CARD = "#F2F1EF";
 const PAPER = "#FCFBFA";
 
-type Tab = "outfits" | "products";
+type Tab = "outfits" | "products" | "lookbooks";
 
 const OUTFIT_KIND: Record<SearchOutfitHit["kind"], string> = {
   saved: "내 코디",
@@ -30,8 +31,19 @@ const OUTFIT_KIND: Record<SearchOutfitHit["kind"], string> = {
 const PRODUCT_SUBLINE = (hit: SearchProductHit) =>
   hit.kind === "sample" ? "기본 제공 옷" : hit.closet === "mine" ? "내 옷" : "담은 옷";
 
-// 「검색」: 피팅룸 「옷장」 머리 줄의 돋보기로 연다. 1차 출시는 기기에 있는 「내 코디」, 저장한 룩, 추천 코디와
-// 옷장 옷, 기본 제공 옷만 찾는다. 「검색」 버튼이나 자판의 완료로 찾고, 결과는 「코디 N」, 「상품 N」 두 탭이다.
+/** 결과가 있는 첫 탭: 코디, 상품, 룩북 순. 모두 없으면 코디 */
+const firstTab = (result: SearchResult): Tab =>
+  result.outfits.length > 0
+    ? "outfits"
+    : result.products.length > 0
+      ? "products"
+      : result.lookbooks.length > 0
+        ? "lookbooks"
+        : "outfits";
+
+// 「검색」: 피팅룸 「옷장」 과 「룩북」 머리 줄의 돋보기로 연다. 기기에 있는 「내 코디」, 저장한 룩, 추천 코디와
+// 옷장 옷, 기본 제공 옷, 그리고 가입했으면 서버 룩북(이름이나 태그)을 찾는다. 「검색」 버튼이나 자판의 완료로 찾고,
+// 결과는 「코디 N」, 「상품 N」 두 탭이다. 맞는 룩북이 있으면 「룩북 N」 탭이 더 생긴다.
 export default function SearchScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -39,16 +51,20 @@ export default function SearchScreen() {
   const [searched, setSearched] = useState<{ query: string; result: SearchResult } | null>(null);
   const [tab, setTab] = useState<Tab>("outfits");
   const lastQuery = useRef<string | null>(null);
+  // 서버 룩북 목록을 받느라 응답 순서가 바뀔 수 있다. 마지막으로 보낸 찾기만 화면에 반영한다.
+  const latest = useRef(0);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/fitting/closet"));
 
   const run = async () => {
     const query = text.trim();
     if (query === "") return;
+    const ticket = ++latest.current;
     const result = await searchDevice(query);
+    if (ticket !== latest.current) return;
     lastQuery.current = query;
     setSearched({ query, result });
-    setTab(result.outfits.length === 0 && result.products.length > 0 ? "products" : "outfits");
+    setTab(firstTab(result));
   };
 
   // 결과에서 옷 상세를 열어 옷을 지우거나 칸을 옮기고 돌아오면, 같은 검색어로 결과를 다시 읽는다. 고른 탭은 그대로 둔다.
@@ -56,7 +72,15 @@ export default function SearchScreen() {
     useCallback(() => {
       const query = lastQuery.current;
       if (query === null) return;
-      void searchDevice(query).then((result) => setSearched({ query, result }));
+      const ticket = ++latest.current;
+      void searchDevice(query).then((result) => {
+        if (ticket !== latest.current) return;
+        setSearched({ query, result });
+        // 다시 찾은 결과에 「룩북」 탭이 없어졌으면 처음 찾을 때와 같은 규칙으로 탭을 다시 고른다
+        setTab((now) =>
+          now === "lookbooks" && result.lookbooks.length === 0 ? firstTab(result) : now,
+        );
+      });
     }, []),
   );
 
@@ -77,6 +101,15 @@ export default function SearchScreen() {
 
   const outfits = searched?.result.outfits ?? [];
   const products = searched?.result.products ?? [];
+  const lookbooks = searched?.result.lookbooks ?? [];
+  const tabs: (readonly [Tab, string])[] = [
+    ["outfits", `코디 ${outfits.length}`],
+    ["products", `상품 ${products.length}`],
+    ...(lookbooks.length > 0 ? [["lookbooks", `룩북 ${lookbooks.length}`] as const] : []),
+  ];
+
+  const openLookbook = (hit: SearchLookbookHit) =>
+    router.push({ pathname: "/lookbook/[id]", params: { id: hit.id } });
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -109,12 +142,7 @@ export default function SearchScreen() {
       {searched ? (
         <>
           <View role="tablist" aria-label="검색 결과" style={styles.tabs}>
-            {(
-              [
-                ["outfits", `코디 ${outfits.length}`],
-                ["products", `상품 ${products.length}`],
-              ] as const
-            ).map(([key, label]) => {
+            {tabs.map(([key, label]) => {
               const on = key === tab;
               return (
                 <Pressable
@@ -130,8 +158,28 @@ export default function SearchScreen() {
             })}
           </View>
           <ScrollView contentContainerStyle={styles.body}>
-            {outfits.length + products.length === 0 ? (
+            {outfits.length + products.length + lookbooks.length === 0 ? (
               <Text style={styles.none}>「{searched.query}」 결과가 없어요.</Text>
+            ) : tab === "lookbooks" ? (
+              lookbooks.map((hit) => (
+                <Pressable
+                  key={hit.key}
+                  role="button"
+                  aria-label={`룩북 ${hit.title}`}
+                  onPress={() => openLookbook(hit)}
+                  style={styles.row}
+                >
+                  <Text style={styles.rowKind}>룩북</Text>
+                  <View style={styles.bookText}>
+                    <Text style={styles.bookTitle} numberOfLines={1}>
+                      {hit.title}
+                    </Text>
+                    <Text style={styles.bookMeta} numberOfLines={1}>
+                      {[`룩 ${hit.lookCount}개`, ...hit.tags.map((tag) => `#${tag}`)].join("  ")}
+                    </Text>
+                  </View>
+                </Pressable>
+              ))
             ) : tab === "outfits" ? (
               outfits.map((hit) => (
                 <Pressable
@@ -236,6 +284,9 @@ const styles = StyleSheet.create({
   },
   rowKind: { width: 60, fontSize: 12, color: SUB },
   rowName: { flex: 1, fontSize: 15, color: INK },
+  bookText: { flex: 1, gap: 2, paddingVertical: 8 },
+  bookTitle: { fontSize: 15, color: INK },
+  bookMeta: { fontSize: 12, color: SUB },
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
