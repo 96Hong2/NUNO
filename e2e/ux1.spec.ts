@@ -602,7 +602,11 @@ test.describe("시트 위 맨 앞 알림", () => {
       .getByRole("button", { name: "계정 삭제 신청" })
       .click();
     await expect(toast(page)).toContainText("계정 삭제를 신청했어요");
-    sql(`UPDATE users SET deletion_due_at = now() - interval '1 minute' WHERE id = '${userId}'`);
+    // 기한만 지난 시각으로 옮기면 1분마다 도는 worker 의 「계정 삭제 확정」 이 이 계정을 먼저 지울 수 있다.
+    // 지워진 계정의 subject 로 로그인하면 새 계정이 생겨 알림이 뜨지 않으므로, 다음 확정 시도 시각을 뒤로 민다.
+    sql(
+      `UPDATE users SET deletion_due_at = now() - interval '1 minute', deletion_next_attempt_at = now() + interval '1 hour' WHERE id = '${userId}'`,
+    );
 
     // 옷장 100칸을 채우고 「옷 추가」 → 「사진 찍기」 → 「옷장 칸 추가」 로 가입 시트까지 연다.
     await page.waitForFunction(() => "nunoAddBuiltInGarments" in globalThis);

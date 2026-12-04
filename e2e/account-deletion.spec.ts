@@ -275,7 +275,11 @@ test("삭제 기한 안에 다시 로그인하면 「계정 삭제를 취소했�
   await page.goto("/");
   await openAccountDeletion(page);
   await requestDeletion(page);
-  sql(`UPDATE users SET deletion_due_at = now() - interval '1 minute' WHERE id = '${userId}'`);
+  // 기한만 지난 시각으로 옮기면 1분마다 도는 worker 의 「계정 삭제 확정」 이 이 계정을 먼저 지울 수 있다.
+  // 지워진 계정의 subject 로 로그인하면 새 계정이 생겨 알림이 뜨지 않으므로, 다음 확정 시도 시각을 뒤로 민다.
+  sql(
+    `UPDATE users SET deletion_due_at = now() - interval '1 minute', deletion_next_attempt_at = now() + interval '1 hour' WHERE id = '${userId}'`,
+  );
   await openFitting(page, "코디");
   await page.getByRole("button", { name: "이대로 입히기" }).click();
   await join.getByRole("button", { name: "시험 계정으로 계속하기" }).click();
