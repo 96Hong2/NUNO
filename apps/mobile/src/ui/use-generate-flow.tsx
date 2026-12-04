@@ -45,10 +45,8 @@ const PERSON_PHOTO_MESSAGE = "사람이 함께 찍힌 옷 사진은 완성 룩�
 type FlowSheet = "join" | "make" | null;
 
 interface GenerateFlow {
-  /** 무대 안 오른쪽 아래 「이대로 입히기」. 서버가 없거나 스위치가 꺼지면 null */
+  /** 무대 바닥 도구 줄 오른쪽 「이대로 입히기」. 자리는 그리는 쪽이 정한다. 서버가 없거나 스위치가 꺼지면 null */
   button: ReactNode;
-  /** 옷 칸을 끌어 올렸을 때 작은 무대 줄 왼쪽에 두는 작은 「이대로 입히기」. 자리는 그리는 쪽이 정한다 */
-  compactButton: ReactNode;
   /** 화면 맨 위에 덮는 가입 시트와 「완성 룩 만들기」 시트 */
   sheets: ReactNode;
   /** 무대 단추가 보이는지. 서버가 없거나 스위치가 꺼졌거나 계정을 아직 읽지 않았으면 false */
@@ -260,10 +258,9 @@ export function useGenerateFlow(
   else if (account?.signedIn && runningJob) stage = { kind: "running", jobId: runningJob };
 
   const openJob = (jobId: string) => router.push(`/generate/${jobId}`);
-  const render = (compact: boolean) =>
-    visible ? (
-      <StageGenerateButton state={stage} compact={compact} onMake={press} onOpen={openJob} />
-    ) : null;
+  const button = visible ? (
+    <StageGenerateButton state={stage} onMake={press} onOpen={openJob} />
+  ) : null;
 
   const sheets = (
     <>
@@ -293,8 +290,7 @@ export function useGenerateFlow(
   };
 
   return {
-    button: render(false),
-    compactButton: render(true),
+    button,
     sheets,
     available: visible,
     hasPendingJob: stage.kind !== "make",
@@ -305,25 +301,21 @@ export function useGenerateFlow(
 /** 무대 단추 한 자리. 만들기(체리), 만드는 중(흰 바탕과 원 진행 표시), 다 된 결과(잉크) 가운데 하나를 그린다 */
 function StageGenerateButton({
   state,
-  compact,
   onMake,
   onOpen,
 }: {
   state: StageState;
-  compact: boolean;
   onMake: () => void;
   onOpen: (jobId: string) => void;
 }) {
-  const frame = [styles.base, compact ? styles.compact : styles.full];
-  // 작은 단추는 높이 36 이라 위아래 4 씩 넓혀 누르는 영역 44 를 맞춘다.
-  const hitSlop = compact ? { top: 4, bottom: 4 } : undefined;
+  const frame = [styles.base, styles.full];
 
   if (state.kind === "done") {
     return (
       <Pressable
         role="button"
         aria-label="완성된 룩 보기"
-        hitSlop={hitSlop}
+
         onPress={() => onOpen(state.jobId)}
         style={[...frame, styles.done]}
       >
@@ -336,7 +328,7 @@ function StageGenerateButton({
       <Pressable
         role="button"
         aria-label="완성 룩 만드는 중"
-        hitSlop={hitSlop}
+
         onPress={() => onOpen(state.jobId)}
         style={[...frame, styles.running]}
       >
@@ -350,11 +342,11 @@ function StageGenerateButton({
       role="button"
       aria-label="이대로 입히기"
       aria-disabled={state.empty}
-      hitSlop={hitSlop}
+
       onPress={onMake}
       style={[...frame, styles.make, state.empty && styles.dim]}
     >
-      <Text style={compact ? styles.labelCompact : styles.label}>이대로 입히기</Text>
+      <Text style={styles.label}>이대로 입히기</Text>
       {state.note === null ? null : <Text style={styles.note}>{state.note}</Text>}
     </Pressable>
   );
@@ -367,18 +359,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  // 무대 안 오른쪽 아래: 높이 44, 모서리 22, 폭 185 이상, 좌우 안쪽 16
-  full: {
-    position: "absolute",
-    right: 16,
-    bottom: 28,
-    height: 44,
-    minWidth: 185,
-    paddingHorizontal: 16,
-    borderRadius: 22,
-  },
-  // 옷 칸을 올린 상태의 작은 무대 줄: 높이 36, 모서리 18, 폭 175 이상, 좌우 안쪽 14
-  compact: { height: 36, minWidth: 175, paddingHorizontal: 14, borderRadius: 18 },
+  // 무대 바닥 도구 줄 오른쪽: 높이 48, 모서리 24, 좌우 안쪽 20
+  full: { height: 48, paddingHorizontal: 20, borderRadius: 24 },
   make: { backgroundColor: GENERATE_CHERRY },
   running: {
     borderWidth: 1,
@@ -387,9 +369,8 @@ const styles = StyleSheet.create({
   },
   done: { backgroundColor: INK },
   dim: { opacity: 0.45 },
-  label: { color: "#fff", fontSize: 15, fontWeight: "700" },
-  labelCompact: { color: "#fff", fontSize: 14, fontWeight: "700" },
-  note: { color: "rgba(255,255,255,0.85)", fontSize: 12, fontWeight: "500" },
+  label: { color: "#fff", fontSize: 16, lineHeight: 22, fontWeight: "600" },
+  note: { color: "rgba(255,255,255,0.85)", fontSize: 13, lineHeight: 18, fontWeight: "500" },
   statusLabel: { color: INK, fontSize: 13, fontWeight: "600" },
   statusLabelLight: { color: "#fff", fontSize: 13, fontWeight: "600" },
 });

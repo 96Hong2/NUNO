@@ -35,20 +35,27 @@ test("기본 제공 아우터를 누르면 입고 다시 누르면 벗고, 옷 �
   expect(outside).toEqual([]);
 });
 
-test("코디를 바꾸면 최근 줄 맨 앞에 「입는 중」 이 붙고 새로고침해도 남으며, 내 코디 첫 칸에 담긴다", async ({
+test("코디를 바꾸면 최근 줄 맨 앞 카드가 골라진 표시이고 새로고침해도 남으며, 내 코디 첫 칸에 담긴다", async ({
   page,
 }) => {
   await openCoordi(page);
+  // 코디 묶음은 옷 고르기 상태부터 보인다. 손잡이를 눌러 시트를 올린다.
+  await page.getByRole("button", { name: "옷 목록 크게 올리기" }).click();
   await page.getByRole("button", { name: "추천 코디", exact: true }).click();
   await page.getByRole("list", { name: "추천 코디" }).getByRole("button").nth(1).click();
   await expect(page.getByRole("alert")).toContainText("코디로 바꿨어요");
 
   await page.getByRole("button", { name: "최근 입혀 본 코디", exact: true }).click();
   const recent = page.getByRole("list", { name: "최근 입혀 본 코디" }).getByRole("button");
-  await expect(recent.first()).toHaveAccessibleName(/입는 중$/);
+  await expect(recent.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(recent.first().getByTestId("selected-mark")).toBeVisible();
+  await expect(recent.first()).not.toContainText("입는 중");
   const name = await recent.first().getAttribute("aria-label");
   await page.reload();
+  await page.getByRole("button", { name: "옷 목록 크게 올리기" }).click();
+  await page.getByRole("button", { name: "최근 입혀 본 코디", exact: true }).click();
   await expect(recent.first()).toHaveAccessibleName(name ?? "");
+  await expect(recent.first()).toHaveAttribute("aria-pressed", "true");
 
   await page.getByRole("button", { name: "내 코디" }).click();
   const sheet = page.getByRole("dialog", { name: "내 코디" });

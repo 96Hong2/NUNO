@@ -27,6 +27,8 @@ import {
   useWindowDimensions,
   View,
   type GestureResponderEvent,
+  type LayoutChangeEvent,
+  type PointerEvent,
   type ScrollView,
 } from "react-native";
 import {
@@ -51,17 +53,19 @@ import { AddGarmentSheet } from "../../../src/ui/add-garment-sheet";
 import { useAppToast, type ToastAction } from "../../../src/ui/app-toast";
 import {
   buildCatalog,
-  lookPhotoOf,
   pieceOf,
   type CatalogItem,
 } from "../../../src/ui/coordi-catalog";
-import { CoordiGarmentSheet, type StripTab } from "../../../src/ui/coordi-garment-sheet";
+import {
+  CoordiGarmentSheet,
+  type SheetSnap,
+  type StripTab,
+} from "../../../src/ui/coordi-garment-sheet";
 import { CoordiStage } from "../../../src/ui/coordi-stage";
 import { withObject, withTopic } from "../../../src/ui/korean-particle";
-import { PersonIcon } from "../../../src/ui/line-icon";
 import { MyOutfitsSheet, SavedFullSheet, SavedMenuSheet } from "../../../src/ui/my-outfits-sheet";
 import { MyTwinSheet } from "../../../src/ui/my-twin-sheet";
-import { drawnOnStage } from "../../../src/ui/stage-config";
+import { drawnOnStage, STAGE_PINK } from "../../../src/ui/stage-config";
 import { SuggestPanel } from "../../../src/ui/suggest-panel";
 import { SuggestScopeSheet } from "../../../src/ui/suggest-scope-sheet";
 import { TWIN_ASSETS } from "../../../src/ui/twin-assets";
@@ -69,38 +73,74 @@ import { useGenerateFlow } from "../../../src/ui/use-generate-flow";
 import { useStartGarment } from "../../../src/ui/use-start-garment";
 
 const ZOOM = { min: 1, max: 3 } as const;
-const INK = "#151314";
-/** 옷 칸을 올렸을 때 작은 무대 줄 높이 */
-const MINI_STAGE = 80;
-/** 옷 칸 시트가 무대 아래를 덮는 높이. 옷 칸을 올리면 12 */
-const SHEET_OVERLAP = { normal: 20, expanded: 12 } as const;
-/** 코디 탭 알림 띠의 윗변은 무대 아랫변에서 128 위, 띠 높이 44 라 아랫변은 84 위다 */
+const INK = "#171517";
+/** 시트가 무대 아래를 덮는 높이. 목록 전체 상태의 무대 띠 아래는 8 만 덮는다 */
+const SHEET_OVERLAP = { stage: 20, band: 8 } as const;
+/** 기본 상태 시트 높이: 손잡이, 분류 칩 한 줄, 옷 카드 한 줄, 하단 탭 얼굴이 솟은 몫 */
+const PEEK_SHEET = 170;
+/** 목록 전체 상태의 무대 띠 높이 */
+const BAND = 72;
+/** 무대 바닥 도구 줄 높이와 무대 아랫변에서 도구 줄 아랫변까지. 트윈 그림은 도구 줄 위에서 끝난다 */
+const TOOLS = { height: 48, bottom: 28 } as const;
+/** 피팅룸 칸 줄과 하단 탭 높이. 화면 크기를 재기 전 첫 그림에만 쓴다 */
+const CHROME_GUESS = 44 + 90;
+/** 코디 탭 알림 띠의 아랫변은 무대 아랫변에서 84 위, 도구 줄 바로 위다 */
 const TOAST_ABOVE_STAGE_BOTTOM = 84;
-const HINT_MS = 3000;
 
-/** 무대 기본 높이. 와이어프레임 v27 처럼 화면 높이에서 아래 옷 칸 몫을 빼고 236~308 안에 둔다. */
-function stageHeight(screenHeight: number): number {
-  return Math.min(308, Math.max(236, screenHeight - 536));
-}
-/** 처음 연 무대와 무대를 누른 뒤의 무대는 기본 높이보다 이만큼 크다(아래로 늘어난다). */
-const BIG_STAGE_SCALE = 1.15;
+/** 옷 고르기 시트에서 목록 위에 붙는 손잡이, 분류 칩, 「전체, 즐겨찾기」 줄 높이와, 아래 하단 탭 얼굴이 솟은 몫 */
+const HALF_HEAD = 23 + 36 + 44;
+const HALF_FOOT = 24;
 
 /**
- * 누름이 끝난 뒤 부르는 속성. 누르는 동안 무대 높이가 바뀌면 웹은 click 이 다른 칸에 떨어져 단추가 눌리지 않는다.
- * 그래서 웹은 pointerup, 기기는 touchend 에서 받고 높이는 click 과 onPress 가 끝난 다음 바꾼다.
+ * 시트 단계마다 무대 높이. 무대 = 본문 − 시트 + 시트가 덮는 몫.
+ * minSheet 를 주면 옷 고르기 시트가 그 높이보다 낮아지지 않는다(추천 칸이 다 보이게).
  */
-function afterRelease(run: () => void) {
-  const later = () => setTimeout(run, 0);
-  return Platform.OS === "web" ? { onPointerUp: later } : { onTouchEnd: later };
+function stageHeightOf(snap: SheetSnap, body: number, minSheet = 0): number {
+  if (snap === "full") return BAND + SHEET_OVERLAP.band;
+  const sheet = snap === "peek" ? PEEK_SHEET : Math.max(Math.round(body / 2), minSheet);
+  return Math.max(BAND + SHEET_OVERLAP.band, body - sheet + SHEET_OVERLAP.stage);
 }
 
-/** 웹에서 휠로 옷 목록을 내리기 시작한 순간. RN 타입에는 없어 웹에서만 얹는다 */
-function onWebWheel(run: () => void) {
-  return Platform.OS === "web" ? { onWheel: run } : {};
-}
+/** 무대를 「누른」 것으로 보는 손가락 이동 거리와 시간. 이보다 길면 끌기나 확대다 */
+const TAP = { distance: 8, ms: 400 } as const;
 
-// 「옷을 누르면 빠져요」 는 앱을 켠 뒤 처음 옷을 입힌 직후 한 번만 보인다. 기기에 적지 않는다.
-let removeHintShown = false;
+/**
+ * 무대 빈 자리를 짧게 한 손가락으로 누르고 뗐을 때만 run 을 부른다. 끌기, 두 손가락 확대, 길게 누르기는 무시한다.
+ * 누르는 동안 무대 높이가 바뀌면 웹은 click 이 다른 칸에 떨어지므로, 높이는 click 과 onPress 가 끝난 다음 바꾼다.
+ */
+function useStageTap(run: () => void) {
+  const start = useRef<{ x: number; y: number; at: number; multi: boolean } | null>(null);
+  const runRef = useRef(run);
+  runRef.current = run;
+  const begin = (x: number, y: number, fingers: number) => {
+    start.current = { x, y, at: Date.now(), multi: fingers > 1 };
+  };
+  const move = (fingers: number) => {
+    if (start.current && fingers > 1) start.current.multi = true;
+  };
+  const end = (x: number, y: number) => {
+    const from = start.current;
+    start.current = null;
+    if (!from || from.multi) return;
+    if (Date.now() - from.at > TAP.ms) return;
+    if (Math.hypot(x - from.x, y - from.y) > TAP.distance) return;
+    setTimeout(() => runRef.current(), 0);
+  };
+  if (Platform.OS === "web") {
+    return {
+      onPointerDown: (event: PointerEvent) =>
+        begin(event.nativeEvent.pageX, event.nativeEvent.pageY, event.nativeEvent.isPrimary ? 1 : 2),
+      onPointerUp: (event: PointerEvent) => end(event.nativeEvent.pageX, event.nativeEvent.pageY),
+    };
+  }
+  return {
+    onTouchStart: (event: GestureResponderEvent) =>
+      begin(event.nativeEvent.pageX, event.nativeEvent.pageY, event.nativeEvent.touches.length),
+    onTouchMove: (event: GestureResponderEvent) => move(event.nativeEvent.touches.length),
+    onTouchEnd: (event: GestureResponderEvent) =>
+      end(event.nativeEvent.pageX, event.nativeEvent.pageY),
+  };
+}
 
 /** 입은 옷 가운데 무대에 그려지지 않는 옷(내 옷 액세서리 등) */
 function hiddenPieces(outfit: Outfit, catalog: ReadonlyMap<string, CatalogItem>): OutfitPiece[] {
@@ -117,17 +157,16 @@ export default function CoordiScreen() {
   const router = useRouter();
   const toast = useAppToast();
   const { height: screenHeight } = useWindowDimensions();
-  const baseStage = stageHeight(screenHeight);
-  // 옷 목록을 누르거나 내리면 기본 높이로 줄고, 무대 어디를 눌러도 다시 커진다.
-  const [bigStage, setBigStage] = useState(true);
-  const fullStage = bigStage ? Math.round(baseStage * BIG_STAGE_SCALE) : baseStage;
+  // 시트 단계: 기본(peek), 옷 고르기(half), 목록 전체(full). 무대는 남는 높이를 모두 쓴다.
+  const [snap, setSnap] = useState<SheetSnap>("peek");
+  const [body, setBody] = useState(screenHeight - CHROME_GUESS);
+  const [suggestHeight, setSuggestHeight] = useState(0);
   const { start } = useStartGarment("mine");
   const [state, setState] = useState<CoordiState | null>(null);
   const [garments, setGarments] = useState<GarmentDetail[]>([]);
   const [category, setCategory] = useState<OutfitCategory>("outer");
   const [favoriteOnly, setFavoriteOnly] = useState(false);
-  const [tab, setTab] = useState<StripTab>("recent");
-  const [expanded, setExpanded] = useState(false);
+  const [tab, setTab] = useState<StripTab>("reco");
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [sheet, setSheet] = useState<"my" | "full" | "twin" | "add" | "suggest" | null>(null);
@@ -146,11 +185,13 @@ export default function CoordiScreen() {
     null,
   );
   const notifyRef = useRef<(message: string, actions?: ToastAction[]) => void>(() => {});
-  const [hint, setHint] = useState(false);
   const [stageBottom, setStageBottom] = useState<number | null>(null);
   const stageRef = useRef<ComponentRef<typeof View>>(null);
-  const hintTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(hintTimer.current), []);
+  // 웹은 같은 크기의 칸을 다시 그리면 onLayout 을 다시 부르지 않는다. 읽는 중 화면과 무대 화면 둘 다 잰다.
+  const onScreenLayout = (event: LayoutChangeEvent) => {
+    const next = Math.round(event.nativeEvent.layout.height);
+    if (next > 0) setBody(next);
+  };
 
   // 겹쳐 부른 읽기는 마지막 것만 그린다(무대 트윈이 바뀌는 사이 앞 트윈 상태가 늦게 도착해도 덮지 않게).
   const loadSeq = useRef(0);
@@ -203,12 +244,12 @@ export default function CoordiScreen() {
     startGenerate();
   }, [pendingMake, state, startGenerate]);
 
-  // 옷 칸이 내려와 있으면 알림을 옷 칸 시트 바로 위, 무대 아래쪽에 띄운다.
+  // 무대가 보이면 알림을 무대 도구 줄 바로 위에 띄운다.
   const notify = (message: string, actions?: ToastAction[]) =>
     toast.show(
       message,
       actions,
-      !expanded && stageBottom !== null
+      snap !== "full" && stageBottom !== null
         ? { bottom: screenHeight - (stageBottom - TOAST_ABOVE_STAGE_BOTTOM) }
         : undefined,
     );
@@ -271,17 +312,58 @@ export default function CoordiScreen() {
   const measureStage = () =>
     stageRef.current?.measureInWindow((_x, y, _width, height) => setStageBottom(y + height));
 
-  // 손잡이: 누르거나 위로 끌면 옷 칸이 올라오고, 아래로 끌면 내려온다.
-  const handle = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onPanResponderRelease: (_, gesture) => {
-        if (gesture.dy < -14) setExpanded(true);
-        else if (gesture.dy > 14) setExpanded(false);
-        else setExpanded((value) => !value);
-      },
-    }),
-  ).current;
+  // 손잡이: 위로 끌면 한 단계 올라가고 아래로 끌면 한 단계 내려온다.
+  // 누르면 기본과 옷 고르기는 한 단계 올라가고, 목록 전체는 옷 고르기로 내려온다. 기본으로는 무대를 눌러 돌아간다.
+  // 웹 PanResponder 는 마우스 끌기 거리를 놓쳐 누름과 끌기를 손가락이 닿은 자리와 뗀 자리로 직접 가른다.
+  const gripStart = useRef<number | null>(null);
+  const gripEnd = (pageY: number) => {
+    const from = gripStart.current;
+    gripStart.current = null;
+    if (from === null) return;
+    const dy = pageY - from;
+    if (dy < -14) setSnap((value) => (value === "peek" ? "half" : "full"));
+    else if (dy > 14) setSnap((value) => (value === "full" ? "half" : "peek"));
+    else setSnap((value) => (value === "half" ? "full" : "half"));
+  };
+  const gripProps =
+    Platform.OS === "web"
+      ? {
+          onPointerDown: (event: PointerEvent) => {
+            // 손가락이 손잡이 밖으로 나가도 뗀 자리를 받도록 포인터를 붙잡는다(웹 전용 DOM 기능).
+            const native = event.nativeEvent as unknown as {
+              target?: { setPointerCapture?: (id: number) => void };
+            };
+            native.target?.setPointerCapture?.(event.nativeEvent.pointerId);
+            gripStart.current = event.nativeEvent.pageY;
+          },
+          onPointerUp: (event: PointerEvent) => gripEnd(event.nativeEvent.pageY),
+        }
+      : {
+          onTouchStart: (event: GestureResponderEvent) => {
+            gripStart.current = event.nativeEvent.pageY;
+          },
+          onTouchEnd: (event: GestureResponderEvent) => gripEnd(event.nativeEvent.pageY),
+        };
+
+  // 무대 높이가 바뀌면(기본으로 내리거나 목록 전체로 올리면) 확대와 옮김을 처음으로 되돌린다.
+  // 기본으로 내리면 「즐겨찾기」 거르기도 푼다. 기본 상태 옷 줄에는 거르기 표시가 없다.
+  useEffect(() => {
+    if (snap === "half") return;
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+    if (snap === "peek") setFavoriteOnly(false);
+  }, [snap]);
+
+  // 옷 고르기 상태에서 무대 빈 자리를 짧게 누르면 기본으로 내린다. 무대 옷을 눌러 벗긴 때는 내리지 않는다.
+  const pieceTapped = useRef(false);
+  const stageTap = useStageTap(() => {
+    if (pieceTapped.current) {
+      pieceTapped.current = false;
+      return;
+    }
+    if (zoomRef.current > 1) return;
+    setSnap("peek");
+  });
 
   // 확대한 무대는 한 손가락으로 옮기고, 두 손가락 벌리기로 키운다.
   const gesture = useRef({ startPan: { x: 0, y: 0 }, startZoom: 1, startDistance: 0 });
@@ -323,7 +405,7 @@ export default function CoordiScreen() {
 
   if (!state) {
     return (
-      <View style={styles.screen}>
+      <View style={styles.screen} onLayout={onScreenLayout}>
         {/* 화면 읽기 프로그램용 칸 제목. 피팅룸 칸마다 본문 첫 제목이 칸 이름이다. */}
         <Text role="heading" aria-level={2} style={styles.hiddenHeading}>
           코디
@@ -343,27 +425,10 @@ export default function CoordiScreen() {
     if (before) notify(message, [restore(before)]);
   };
 
-  const showRemoveHint = () => {
-    removeHintShown = true;
-    // 안내는 알림 띠와 같은 높이에 뜬다. 앞서 띄운 알림은 걷어 안내가 가려지지 않게 한다.
-    toast.hide();
-    setHint(true);
-    clearTimeout(hintTimer.current);
-    hintTimer.current = setTimeout(() => setHint(false), HINT_MS);
-  };
-
   const wear = (item: CatalogItem) => {
-    const next = toggleGarment(outfit, pieceOf(item));
-    // 무대에 옷 그림이 겹쳐 보일 때만 「옷을 누르면 빠져요」 를 띄운다. 착장 사진이면 옷을 누를 수 없다.
-    const firstWear =
-      !removeHintShown &&
-      !expanded &&
-      next.length > outfit.length &&
-      !lookPhotoOf(twinKey, next) &&
-      drawnOnStage(pieceOf(item));
-    void changeOutfit((current) => toggleGarment(current, pieceOf(item))).then(() => {
-      if (firstWear) showRemoveHint();
-    });
+    void changeOutfit((current) => toggleGarment(current, pieceOf(item)));
+    // 기본 상태에서 옷 카드를 누르면 옷 고르기로 올라온다.
+    if (snap === "peek") setSnap("half");
   };
 
   const clear = () => {
@@ -376,7 +441,12 @@ export default function CoordiScreen() {
       if (!done) notify(direction === "undo" ? "이전 코디가 없어요" : "다음 코디가 없어요");
     });
 
-  const takeOff = (piece: OutfitPiece) =>
+  const takeOff = (piece: OutfitPiece) => {
+    // 무대 옷을 눌러 벗길 때는 시트를 접지 않는다.
+    if (snap === "half") pieceTapped.current = true;
+    takeOffPiece(piece);
+  };
+  const takeOffPiece = (piece: OutfitPiece) =>
     void changeOutfit((current) => current.filter((item) => !sameRef(item.ref, piece.ref))).then(
       withRestore(`${withObject(categoryLabel(piece.category))} 벗었어요`),
     );
@@ -396,6 +466,9 @@ export default function CoordiScreen() {
       withRestore(fresh.length > 0 ? hiddenMessage(fresh, catalogMap) : `${title} 코디로 바꿨어요`),
     );
   };
+
+  // 옷 조정 화면은 다음 PR 에서 연다.
+  const adjust = () => notify("옷 조정 화면을 준비하고 있어요");
 
   const save = () =>
     void saveCurrentOutfit().then((result) => {
@@ -431,6 +504,8 @@ export default function CoordiScreen() {
     }
     setSheet(null);
     setSuggest({ seed, scope, picks: result.picks });
+    // 추천 결과는 옷 고르기 상태부터 보인다.
+    if (snap === "peek") setSnap("half");
     // 옷 목록을 내린 채 열어도 칸이 화면 안에서 열리게 맨 위로 올린다.
     listRef.current?.scrollTo({ y: 0, animated: false });
   };
@@ -439,6 +514,13 @@ export default function CoordiScreen() {
     .map((item) => catalogMap.get(item.key))
     .filter((item): item is CatalogItem => Boolean(item));
   const suggestOpen = suggest !== null && livePicks.length > 0;
+  // 추천 칸이 열린 옷 고르기 시트는 추천 칸이 다 보이는 높이까지는 올라온다.
+  const stageH = stageHeightOf(
+    snap,
+    body,
+    suggestOpen && suggestHeight > 0 ? HALF_HEAD + suggestHeight + HALF_FOOT : 0,
+  );
+  const figureH = Math.max(0, stageH - TOOLS.height - TOOLS.bottom);
   const look = todayLookOf(twinKey);
   const today = look
     ? {
@@ -447,8 +529,25 @@ export default function CoordiScreen() {
       }
     : null;
 
+  const twinName = presetTwin(twinKey).name;
+  const faceButton = (
+    <Pressable
+      role="button"
+      aria-label={`${twinName}, 트윈 메뉴 열기`}
+      onPress={() => setSheet("twin")}
+      style={styles.face}
+    >
+      <View style={styles.faceClip}>
+        <Image source={TWIN_ASSETS[twinKey].base} style={styles.faceImage} />
+      </View>
+      <View style={styles.faceBadge}>
+        <Text style={styles.faceBadgeLabel}>⇄</Text>
+      </View>
+    </Pressable>
+  );
+
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} onLayout={onScreenLayout}>
       {/* 화면 읽기 프로그램용 칸 제목. 피팅룸 칸마다 본문 첫 제목이 칸 이름이다. */}
       <Text role="heading" aria-level={2} style={styles.hiddenHeading}>
         코디
@@ -457,60 +556,55 @@ export default function CoordiScreen() {
         ref={stageRef}
         testID="coordi-stage"
         onLayout={measureStage}
-        style={[styles.stageWrap, { height: expanded ? MINI_STAGE : fullStage }]}
-        {...stagePan.panHandlers}
-        {...afterRelease(() => setBigStage(true))}
+        style={[styles.stageWrap, { height: stageH }]}
+        {...(snap === "full" ? {} : stagePan.panHandlers)}
       >
-        {/* 옷 칸을 올리면 트윈은 기본 높이 무대 크기로 두고 작은 무대 줄이 얼굴과 어깨만 보인다. */}
-        <View
-          style={[
-            styles.stageInner,
-            {
-              height: expanded ? baseStage : fullStage,
-              transform: [{ translateX: pan.x }, { translateY: pan.y }, { scale: zoom }],
-            },
-          ]}
-        >
-          <CoordiStage
-            twinKey={twinKey}
-            outfit={outfit}
-            catalog={catalogMap}
-            twinParams={state.twinParams}
-            onTapPiece={expanded || zoom > 1 ? undefined : takeOff}
-          />
-        </View>
-
-        {expanded ? (
-          <>
-            <View style={styles.miniLeft}>{generate.compactButton}</View>
+        {snap === "full" ? (
+          // 목록 전체: 무대는 72 띠다. 띠 빈 자리를 눌러도 기본으로 돌아간다.
+          <View style={styles.band}>
+            <Pressable
+              aria-hidden
+              tabIndex={-1}
+              onPress={() => setSnap("peek")}
+              style={StyleSheet.absoluteFill}
+            />
+            {faceButton}
+            <Text style={styles.bandName}>{twinName}</Text>
+            <View style={styles.flex} />
             <Pressable
               role="button"
+              onPress={() => setSnap("peek")}
               hitSlop={{ top: 4, bottom: 4 }}
-              onPress={() => setExpanded(false)}
-              style={[styles.pill, styles.miniRight]}
+              style={styles.bandButton}
             >
-              <Text style={styles.pillLabelStrong}>트윈 크게 보기</Text>
-              <View aria-hidden style={styles.chevronBox}>
-                <View style={styles.chevron} />
-              </View>
+              <ExpandIcon />
+              <Text style={styles.bandButtonLabel}>무대 크게 보기</Text>
             </Pressable>
-          </>
+          </View>
         ) : (
           <>
+            {/* 트윈 그림은 도구 줄 위 영역에 맞춰 전신이 다 보이게 그린다. 옷 고르기 상태에서 무대를 누르면 기본으로 돌아간다. */}
+            <View
+              style={[
+                styles.stageInner,
+                {
+                  height: figureH,
+                  transform: [{ translateX: pan.x }, { translateY: pan.y }, { scale: zoom }],
+                },
+              ]}
+              {...(snap === "half" ? stageTap : {})}
+            >
+              <CoordiStage
+                twinKey={twinKey}
+                outfit={outfit}
+                catalog={catalogMap}
+                twinParams={state.twinParams}
+                onTapPiece={zoom > 1 ? undefined : takeOff}
+              />
+            </View>
+
             <View style={styles.leftTop}>
-              <Pressable
-                role="button"
-                aria-label={`${presetTwin(twinKey).name}, 트윈 메뉴 열기`}
-                onPress={() => setSheet("twin")}
-                style={styles.face}
-              >
-                <View style={styles.faceClip}>
-                  <Image source={TWIN_ASSETS[twinKey].base} style={styles.faceImage} />
-                </View>
-                <View style={styles.faceBadge}>
-                  <Text style={styles.faceBadgeLabel}>⇄</Text>
-                </View>
-              </Pressable>
+              {faceButton}
               <Pressable
                 role="button"
                 aria-label={outfit.length > 0 ? "옷 비우기" : "입은 옷이 없어요"}
@@ -518,40 +612,40 @@ export default function CoordiScreen() {
                 onPress={clear}
                 style={[styles.pill, outfit.length === 0 && styles.dim]}
               >
-                <View aria-hidden style={styles.icon16}>
-                  <View style={styles.icon16Scale}>
-                    <PersonIcon color={INK} />
-                  </View>
-                </View>
+                <HangerIcon />
                 <Text style={styles.pillLabel}>옷 비우기</Text>
               </Pressable>
             </View>
-            <Pressable role="button" onPress={() => setSheet("my")} style={styles.myButton}>
-              <View style={styles.round}>
-                <View aria-hidden style={styles.bookmark}>
-                  <View style={styles.bookmarkNotch} />
+            <View style={styles.rightTop}>
+              <Pressable role="button" onPress={() => setSheet("my")} style={styles.roundButton}>
+                <View style={styles.round}>
+                  <View aria-hidden style={styles.bookmark}>
+                    <View style={styles.bookmarkNotch} />
+                  </View>
                 </View>
-              </View>
-              <Text style={styles.myLabel}>내 코디</Text>
-            </Pressable>
-            {hint ? (
-              <View pointerEvents="none" style={styles.hint}>
-                <Text style={styles.hintLabel}>입은 옷을 누르면 벗을 수 있어요</Text>
-              </View>
-            ) : null}
-            <Pressable
-              role="button"
-              hitSlop={{ top: 4, bottom: 4 }}
-              onPress={() => setSheet("suggest")}
-              style={[styles.pill, styles.leftBottom]}
-            >
-              <View aria-hidden style={styles.bulb}>
-                <View style={styles.bulbGlass} />
-                <View style={styles.bulbBase} />
-              </View>
-              <Text style={styles.pillLabelStrong}>코디 추천</Text>
-            </Pressable>
-            {generate.button}
+                <Text style={styles.roundLabel}>내 코디</Text>
+              </Pressable>
+              <Pressable role="button" onPress={adjust} style={styles.roundButton}>
+                <View style={styles.round}>
+                  <SlidersIcon />
+                </View>
+                <Text style={styles.roundLabel}>조정하기</Text>
+              </Pressable>
+            </View>
+            <View style={styles.tools}>
+              <Pressable
+                role="button"
+                onPress={() => setSheet("suggest")}
+                style={[styles.pill, styles.pillTall]}
+              >
+                <View aria-hidden style={styles.bulb}>
+                  <View style={styles.bulbGlass} />
+                  <View style={styles.bulbBase} />
+                </View>
+                <Text style={styles.pillTallLabel}>코디 추천</Text>
+              </Pressable>
+              {generate.button}
+            </View>
           </>
         )}
       </View>
@@ -559,63 +653,56 @@ export default function CoordiScreen() {
       <View
         style={[
           styles.sheet,
-          { marginTop: -(expanded ? SHEET_OVERLAP.expanded : SHEET_OVERLAP.normal) },
+          { marginTop: -(snap === "full" ? SHEET_OVERLAP.band : SHEET_OVERLAP.stage) },
         ]}
       >
         <View
           role="button"
-          aria-label={expanded ? "옷 목록 내리고 트윈 크게 보기" : "옷 목록 크게 올리기"}
+          aria-label={snap === "full" ? "옷 목록 내리기" : "옷 목록 크게 올리기"}
           style={styles.handleArea}
-          {...handle.panHandlers}
+          {...gripProps}
         >
           <View style={styles.handle} />
         </View>
-        <View
-          style={styles.flex}
-          {...afterRelease(() => setBigStage(false))}
-          {...onWebWheel(() => setBigStage(false))}
-        >
-          <CoordiGarmentSheet
-            twinKey={twinKey}
-            outfit={outfit}
-            catalog={catalog}
-            catalogMap={catalogMap}
-            recents={state.recents}
-            category={category}
-            onCategory={setCategory}
-            favoriteOnly={favoriteOnly}
-            onFavoriteOnly={setFavoriteOnly}
-            canUndo={state.canUndo}
-            canRedo={state.canRedo}
-            onStep={step}
-            showStrip={!expanded && !suggestOpen}
-            tab={tab}
-            onTab={setTab}
-            onWear={wear}
-            onDetail={(item) =>
-              item.ref.kind === "garment" && router.push(`/garment/${item.ref.id}`)
-            }
-            onAdd={() => setSheet("add")}
-            onPickOutfit={pickOutfit}
-            listRef={listRef}
-            onListDrag={() => setBigStage(false)}
-            suggestion={
-              suggest !== null && suggestOpen ? (
-                <SuggestPanel
-                  picks={livePicks}
-                  scope={suggest.scope}
-                  isWorn={(item) => isWorn(outfit, item.ref)}
-                  onWear={wear}
-                  onDetail={(item) =>
-                    item.ref.kind === "garment" && router.push(`/garment/${item.ref.id}`)
-                  }
-                  onRetry={() => openSuggest(suggest.scope, suggest.seed + 1)}
-                  onClose={() => setSuggest(null)}
-                />
-              ) : null
-            }
-          />
-        </View>
+        <CoordiGarmentSheet
+          snap={snap}
+          twinKey={twinKey}
+          outfit={outfit}
+          catalog={catalog}
+          catalogMap={catalogMap}
+          recents={state.recents}
+          category={category}
+          onCategory={setCategory}
+          favoriteOnly={favoriteOnly}
+          onFavoriteOnly={setFavoriteOnly}
+          canUndo={state.canUndo}
+          canRedo={state.canRedo}
+          onStep={step}
+          showStrip={snap === "half" && !suggestOpen}
+          tab={tab}
+          onTab={setTab}
+          onWear={wear}
+          onDetail={(item) => item.ref.kind === "garment" && router.push(`/garment/${item.ref.id}`)}
+          onAdd={() => setSheet("add")}
+          onPickOutfit={pickOutfit}
+          listRef={listRef}
+          onSuggestionHeight={setSuggestHeight}
+          suggestion={
+            suggest !== null && suggestOpen ? (
+              <SuggestPanel
+                picks={livePicks}
+                scope={suggest.scope}
+                isWorn={(item) => isWorn(outfit, item.ref)}
+                onWear={wear}
+                onDetail={(item) =>
+                  item.ref.kind === "garment" && router.push(`/garment/${item.ref.id}`)
+                }
+                onRetry={() => openSuggest(suggest.scope, suggest.seed + 1)}
+                onClose={() => setSuggest(null)}
+              />
+            ) : null
+          }
+        />
       </View>
 
       <SuggestScopeSheet
@@ -729,16 +816,49 @@ export default function CoordiScreen() {
   );
 }
 
-const PILL_BG = "rgba(255,255,255,0.92)";
+/** 「조정하기」 의 가로 막대 두 줄과 손잡이 원 */
+function SlidersIcon() {
+  return (
+    <View aria-hidden style={styles.icon22}>
+      <View style={[styles.sliderLine, { top: 6 }]} />
+      <View style={[styles.sliderKnob, { top: 3, left: 11 }]} />
+      <View style={[styles.sliderLine, { top: 15 }]} />
+      <View style={[styles.sliderKnob, { top: 12, left: 4 }]} />
+    </View>
+  );
+}
 
-// 자리와 크기는 와이어프레임 v27 코디 무대(390x844 기준 무대 308)를 따른다.
+/** 「옷 비우기」 의 옷걸이: 위 갈고리, 양쪽 어깨선, 아래 가로선 */
+function HangerIcon() {
+  return (
+    <View aria-hidden style={styles.icon18}>
+      <View style={styles.hangerHook} />
+      <View style={[styles.hangerArm, styles.hangerArmLeft]} />
+      <View style={[styles.hangerArm, styles.hangerArmRight]} />
+      <View style={styles.hangerBar} />
+    </View>
+  );
+}
+
+/** 「무대 크게 보기」 의 대각선 양쪽 화살표 */
+function ExpandIcon() {
+  return (
+    <View aria-hidden style={styles.icon22}>
+      <View style={styles.expandLine} />
+      <View style={[styles.expandHead, styles.expandHeadTop]} />
+      <View style={[styles.expandHead, styles.expandHeadBottom]} />
+    </View>
+  );
+}
+
+// 자리와 크기는 개선 시안 v3 코디 무대(01_coordi, 402x874 기준)를 따른다.
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
   flex: { flex: 1 },
   hiddenHeading: { position: "absolute", width: 1, height: 1, opacity: 0, overflow: "hidden" },
-  stageWrap: { overflow: "hidden" },
-  stageInner: { width: "100%" },
-  leftTop: { position: "absolute", top: 12, left: 16, gap: 12, alignItems: "flex-start" },
+  stageWrap: { overflow: "hidden", backgroundColor: STAGE_PINK },
+  stageInner: { position: "absolute", top: 0, left: 0, right: 0 },
+  leftTop: { position: "absolute", top: 12, left: 16, gap: 10, alignItems: "flex-start" },
   face: { width: 48, height: 48 },
   faceClip: {
     flex: 1,
@@ -746,20 +866,20 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     borderWidth: 2,
     borderColor: "#fff",
-    backgroundColor: "#EFEDEA",
+    backgroundColor: "#F1EFED",
   },
   // 기본 사진(900x1205)에서 얼굴(가로 0.49, 세로 0.12)이 동그라미 가운데에 오게 키워 옮긴다.
   faceImage: { position: "absolute", width: 220, height: 295, left: -86, top: -13 },
   faceBadge: {
     position: "absolute",
-    left: 32,
-    top: 32,
-    width: 18,
-    height: 18,
+    right: -4,
+    bottom: -4,
+    width: 22,
+    height: 22,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 9,
-    borderWidth: 1.5,
+    borderRadius: 11,
+    borderWidth: 2,
     borderColor: "#fff",
     backgroundColor: INK,
   },
@@ -769,36 +889,62 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    paddingHorizontal: 12,
+    paddingLeft: 10,
+    paddingRight: 14,
     borderRadius: 18,
-    backgroundColor: PILL_BG,
+    backgroundColor: "#fff",
   },
-  pillLabel: { fontSize: 13, fontWeight: "500", color: INK },
-  pillLabelStrong: { fontSize: 13, fontWeight: "600", color: INK },
+  pillLabel: { fontSize: 14, lineHeight: 20, fontWeight: "500", color: INK },
+  pillTall: { height: 44, borderRadius: 22, paddingLeft: 14, paddingRight: 18 },
+  pillTallLabel: { fontSize: 15, lineHeight: 20, fontWeight: "600", color: INK },
   dim: { opacity: 0.38 },
-  icon16: { width: 16, height: 16, overflow: "hidden" },
-  icon16Scale: { width: 24, height: 24, margin: -4, transform: [{ scale: 16 / 24 }] },
-  myButton: {
+  icon18: { width: 18, height: 18 },
+  hangerHook: {
     position: "absolute",
-    top: 12,
-    right: 16,
-    width: 48,
-    alignItems: "center",
-    gap: 4,
+    left: 6.5,
+    top: 1,
+    width: 5,
+    height: 5,
+    borderTopWidth: 1.75,
+    borderRightWidth: 1.75,
+    borderTopRightRadius: 3,
+    borderColor: INK,
   },
+  // 어깨선은 갈고리 아래(가운데 9, 6)에서 양 끝 아래(1.5, 14)와 (16.5, 14)로 내려온다.
+  hangerArm: {
+    position: "absolute",
+    top: 9.5,
+    width: 10.4,
+    height: 1.75,
+    borderRadius: 1,
+    backgroundColor: INK,
+  },
+  hangerArmLeft: { left: 0.8, transform: [{ rotate: "-46deg" }] },
+  hangerArmRight: { right: 0.8, transform: [{ rotate: "46deg" }] },
+  hangerBar: {
+    position: "absolute",
+    left: 1.5,
+    right: 1.5,
+    top: 13.2,
+    height: 1.75,
+    borderRadius: 1,
+    backgroundColor: INK,
+  },
+  rightTop: { position: "absolute", top: 12, right: 12, width: 56, gap: 12, alignItems: "center" },
+  roundButton: { width: 56, alignItems: "center", gap: 4 },
   round: {
     width: 48,
     height: 48,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 24,
-    backgroundColor: PILL_BG,
+    backgroundColor: "#fff",
   },
-  myLabel: {
-    width: 80,
+  roundLabel: {
+    width: 72,
     textAlign: "center",
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 12,
+    lineHeight: 16,
     fontWeight: "500",
     color: INK,
   },
@@ -822,45 +968,85 @@ const styles = StyleSheet.create({
     borderTopWidth: 1.75,
     borderLeftWidth: 1.75,
     borderColor: INK,
-    backgroundColor: PILL_BG,
+    backgroundColor: "#fff",
     transform: [{ rotate: "45deg" }],
   },
+  icon22: { width: 22, height: 22 },
+  sliderLine: {
+    position: "absolute",
+    left: 2,
+    right: 2,
+    height: 1.75,
+    borderRadius: 1,
+    backgroundColor: INK,
+  },
+  sliderKnob: {
+    position: "absolute",
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    borderWidth: 1.75,
+    borderColor: INK,
+    backgroundColor: "#fff",
+  },
+  expandLine: {
+    position: "absolute",
+    left: 10.1,
+    top: 2,
+    width: 1.75,
+    height: 18,
+    borderRadius: 1,
+    backgroundColor: INK,
+    transform: [{ rotate: "45deg" }],
+  },
+  expandHead: {
+    position: "absolute",
+    width: 7,
+    height: 7,
+    borderColor: INK,
+  },
+  expandHeadTop: { right: 3, top: 3, borderTopWidth: 1.75, borderRightWidth: 1.75 },
+  expandHeadBottom: { left: 3, bottom: 3, borderBottomWidth: 1.75, borderLeftWidth: 1.75 },
   // 전구 16: 동그란 유리와 아래 받침
   bulb: { width: 16, height: 16, alignItems: "center" },
   bulbGlass: { width: 11, height: 11, borderRadius: 5.5, borderWidth: 1.75, borderColor: INK },
   bulbBase: { width: 6, height: 3, marginTop: 1, borderRadius: 1, backgroundColor: INK },
-  // 옷 칸 시트가 무대 아래를 20 만큼 덮으므로 무대 아래 알약은 아랫변을 무대 끝에서 32 위에 둔다.
-  leftBottom: { position: "absolute", left: 16, bottom: 32 },
-  hint: {
+  // 무대 바닥 도구 줄 48: 시트가 무대 아래 20 을 덮으므로 아랫변을 무대 끝에서 28 위에 둔다.
+  tools: {
     position: "absolute",
-    alignSelf: "center",
-    bottom: 80,
-    height: 32,
-    justifyContent: "center",
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    backgroundColor: "rgba(21,19,20,0.8)",
+    left: 16,
+    right: 16,
+    bottom: TOOLS.bottom,
+    height: TOOLS.height,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
-  hintLabel: { color: "#fff", fontSize: 13, fontWeight: "500" },
-  miniLeft: { position: "absolute", left: 16, top: 16 },
-  miniRight: { position: "absolute", right: 16, top: 16 },
-  chevronBox: { width: 16, height: 16, alignItems: "center", justifyContent: "center" },
-  chevron: {
-    width: 7,
-    height: 7,
-    marginTop: -4,
-    borderRightWidth: 1.75,
-    borderBottomWidth: 1.75,
-    borderColor: INK,
-    transform: [{ rotate: "45deg" }],
+  band: {
+    height: BAND,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingLeft: 16,
+    paddingRight: 8,
   },
+  bandName: { fontSize: 15, lineHeight: 20, fontWeight: "600", color: INK, pointerEvents: "none" },
+  bandButton: {
+    height: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 8,
+  },
+  bandButtonLabel: { fontSize: 14, lineHeight: 20, fontWeight: "600", color: INK },
   sheet: {
     flex: 1,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     backgroundColor: "#fff",
-    boxShadow: "0px -2px 12px rgba(21,19,20,0.06)",
+    boxShadow: "0px -4px 20px rgba(23,21,23,0.08)",
   },
-  handleArea: { height: 21, alignItems: "center", paddingTop: 8 },
-  handle: { width: 40, height: 5, borderRadius: 3, backgroundColor: "rgba(21,19,20,0.2)" },
+  // 손잡이 칸 23 은 시안의 손잡이 위 8, 손잡이 5, 칩 위 10 을 합친 높이다.
+  handleArea: { height: 23, alignItems: "center", paddingTop: 8 },
+  handle: { width: 36, height: 5, borderRadius: 3, backgroundColor: "#D3D0CC" },
 });

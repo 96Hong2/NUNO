@@ -93,7 +93,7 @@ export function progressStep(status: string): ProgressStep {
 
 /** 무대 「이대로 입히기」 옆 작은 글. freeLooks 는 `freeLooksNow` 값이다 */
 export function stageButtonNote(freeLooks: number): string {
-  return freeLooks > 0 ? `무료 ${freeLooks}장 남음` : `1장 ${LOOK_PRICE_GOLD}골드`;
+  return freeLooks > 0 ? `무료 ${freeLooks}장 남음` : `${LOOK_PRICE_GOLD}골드`;
 }
 
 /** 「1,200원」 처럼 원화 값을 세 자리마다 쉼표로 끊는다 */

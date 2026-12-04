@@ -85,6 +85,10 @@ test("무대에 머물러도 「완성된 룩 보기」 가 남고, 알림은 �
   await saveResultAndBack(page);
 
   // 「…코디로 바꿨어요」 알림이 떠 있는 채로 시트를 열면 알림이 화면 위로 올라가고 시트 단추가 눌린다.
+  // 코디 묶음은 옷 고르기 상태부터 보인다. 기본 상태면 손잡이를 눌러 시트를 올린다.
+  if ((await page.getByRole("button", { name: "추천 코디", exact: true }).count()) === 0) {
+    await page.getByRole("button", { name: "옷 목록 크게 올리기" }).click();
+  }
   await page.getByRole("button", { name: "추천 코디", exact: true }).click();
   await page.getByRole("list", { name: "추천 코디" }).getByRole("button").first().click();
   await expect(toast(page)).toContainText("코디로 바꿨어요");

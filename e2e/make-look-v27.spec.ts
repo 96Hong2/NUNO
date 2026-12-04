@@ -79,12 +79,11 @@ test("가입 시트, 무료 상태 시트, 만드는 중, 무대 단추 상태�
 }) => {
   await wearCoat(page);
 
-  // 무대 「이대로 입히기」: 높이 44, 옆 글 「무료 2장 남음」
+  // 무대 「이대로 입히기」: 무대 도구 줄의 높이 48 단추(plan_UX3 Y6), 옆 글 「무료 2장 남음」
   const button = stageButton(page);
   await expect(button).toContainText("무료 2장 남음");
   const rect = await button.boundingBox();
-  expect(Math.round(rect?.height ?? 0)).toBe(44);
-  expect(Math.round(rect?.width ?? 0)).toBeGreaterThanOrEqual(185);
+  expect(Math.round(rect?.height ?? 0)).toBe(48);
 
   await signUpFromStage(page);
   await dev(page, "provider", { mode: "succeed", delayMs: 4000 });
@@ -186,7 +185,7 @@ test("무료 장 작업을 가짜 공급사가 안전 기준으로 거절하면 
   await expect(stageButton(page)).toContainText("무료 2장 남음");
 });
 
-test("무료 장을 다 쓰면 「1장 4골드」 와 골드 상태 시트, 골드 작업 실패는 4골드를 돌려주고 「내 골드」 에 반환 안내가 없다", async ({
+test("무료 장을 다 쓰면 무대 단추 옆 글 「4골드」 와 골드 상태 시트, 골드 작업 실패는 4골드를 돌려주고 「내 골드」 에 반환 안내가 없다", async ({
   page,
 }) => {
   await wearCoat(page);
@@ -199,7 +198,8 @@ test("무료 장을 다 쓰면 「1장 4골드」 와 골드 상태 시트, 골�
   await makeFreeAndSave(page);
 
   // 무대 옆 글과 골드 상태 시트
-  await expect(stageButton(page)).toContainText("1장 4골드");
+  await expect(stageButton(page)).toContainText("4골드");
+  await expect(stageButton(page)).not.toContainText("1장");
   await dev(page, "provider", { mode: "refuse" });
   await stageButton(page).click();
   const sheet = makeSheet(page);

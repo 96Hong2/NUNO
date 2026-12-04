@@ -20,14 +20,14 @@ const textsOf = (value: object): string[] =>
   });
 
 describe("무대 「이대로 입히기」 옆 글", () => {
-  it("무료 장이 남았으면 「무료 N장 남음」, 다 썼으면 「1장 4골드」 다", () => {
+  it("무료 장이 남았으면 「무료 N장 남음」, 다 썼으면 「4골드」 다(개선 시안 v3, plan_UX3 Y6)", () => {
     expect(stageButtonNote(2)).toBe("무료 2장 남음");
     expect(stageButtonNote(1)).toBe("무료 1장 남음");
-    expect(stageButtonNote(0)).toBe("1장 4골드");
+    expect(stageButtonNote(0)).toBe("4골드");
   });
 
-  it("무료 장이 남아도 오늘 무료 한도에 닿았으면 「1장 4골드」 다", () => {
-    expect(stageButtonNote(freeLooksNow(2, false))).toBe("1장 4골드");
+  it("무료 장이 남아도 오늘 무료 한도에 닿았으면 「4골드」 다", () => {
+    expect(stageButtonNote(freeLooksNow(2, false))).toBe("4골드");
   });
 });
 
