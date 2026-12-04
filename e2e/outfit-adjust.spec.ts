@@ -296,8 +296,8 @@ test("Y11: 「완료」 는 조정을 저장해 새로 열어도, 「내 코디�
   expect(await firstPiece()).toBe(`무대의 ${COAT}`);
 });
 
-// plan_UX5 V6: 무대의 옷을 누르면 그 옷이 골라지고 점선 상자가 옮겨 간다. 겹친 자리는 위에 그린 옷이 먼저다.
-test("V6: 무대의 옷을 짧게 누르면 그 옷이 골라지고 점선 상자가 옮겨 가며, 겹친 자리는 위에 그린 옷을 고른다", async ({
+// 무대의 옷을 누르면 그 옷이 골라지고 점선 상자가 옮겨 간다. 겹친 자리는 위에 그린 옷이 먼저다.
+test("무대의 옷을 짧게 누르면 그 옷이 골라지고 점선 상자가 옮겨 가며, 겹친 자리는 위에 그린 옷을 고른다", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -375,5 +375,23 @@ test("V6: 무대의 옷을 짧게 누르면 그 옷이 골라지고 점선 상�
   expect(await selectedName(page)).toBe(picked);
   const after = center(await box(selection(page)));
   expect(after.x - before.x).toBeCloseTo(40, -1);
+
+  // 고른 옷을 누르다 손가락이 몇 점 밀려도 누르기로 보고 옷 자리를 그대로 둔다(「완료」 때 바뀐 코디로 저장되지 않게).
+  const pickedPiece = page.getByRole("img", { name: `무대의 ${picked}` });
+  const rest = await box(pickedPiece);
+  const at = center(rest);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: at.x, y: at.y, id: 0 }],
+  });
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [{ x: at.x + 3, y: at.y + 3, id: 0 }],
+  });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  const settled = await box(pickedPiece);
+  expect(Math.round(settled.x)).toBe(Math.round(rest.x));
+  expect(Math.round(settled.y)).toBe(Math.round(rest.y));
   expect(errors).toEqual([]);
 });

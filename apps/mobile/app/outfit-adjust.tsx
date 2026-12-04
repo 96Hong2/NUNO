@@ -32,7 +32,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { changeOutfit, loadCoordi } from "../src/composition/outfit";
 import { loadClosetImages } from "../src/composition/wardrobe";
 import { buildCatalog, type CatalogItem } from "../src/ui/coordi-catalog";
-import { CoordiStage, type StagePieceFrame, type StageSelection } from "../src/ui/coordi-stage";
+import {
+  CoordiStage,
+  STAGE_TAP,
+  type StagePieceFrame,
+  type StageSelection,
+} from "../src/ui/coordi-stage";
 import { OverlayHeader } from "../src/ui/overlay-screen";
 import { drawnOnStage } from "../src/ui/stage-config";
 import { COLOR, SIZE, SPACE, TEXT } from "../src/ui/theme";
@@ -55,9 +60,6 @@ interface Loaded {
 }
 
 const adjustOf = (piece: OutfitPiece | undefined): PieceAdjust => piece?.adjust ?? NO_ADJUST;
-
-/** 무대를 「누른」 것으로 보는 손가락 이동 거리와 시간. 이보다 길면 끌기다 */
-const TAP = { distance: 8, ms: 400 } as const;
 
 /** 옷 자리(돌린 상자) 안에 무대 위 점이 드는지. 점을 상자 가운데 기준으로 되돌려 잰다 */
 function contains(frame: StagePieceFrame, x: number, y: number): boolean {
@@ -203,15 +205,16 @@ export default function OutfitAdjustScreen() {
       },
       onPanResponderRelease: (_, g) => {
         const { at, start, multi } = press.current;
-        if (multi || Date.now() - at > TAP.ms || Math.hypot(g.dx, g.dy) > TAP.distance) return;
+        if (multi || Date.now() - at > STAGE_TAP.ms || Math.hypot(g.dx, g.dy) > STAGE_TAP.distance)
+          return;
         const hit = latest.current.pieceAt(
           g.x0 - stageOrigin.current.x,
           g.y0 - stageOrigin.current.y,
         );
+        // 누르기로 본 손가락이 조금 끌어 놓은 옷은 누른 자리와 상관없이 누르기 전 자리로 돌려 놓는다.
+        if (g.dx !== 0 || g.dy !== 0) updateRef.current(start);
         const now = latest.current.current;
         if (!hit || !now || refKey(hit.ref) === refKey(now.ref)) return;
-        // 누르는 사이 조금 끌린 옷은 누르기 전 자리로 돌려 놓고 누른 옷을 고른다.
-        if (g.dx !== 0 || g.dy !== 0) updateRef.current(start);
         setSelected(refKey(hit.ref));
       },
     });

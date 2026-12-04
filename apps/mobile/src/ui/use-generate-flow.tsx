@@ -12,7 +12,7 @@ import { refKey, type Outfit } from "@nuno/outfit";
 import { isSignedIn, signInNotice } from "@nuno/safety";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   canDevSignIn,
   loadAccount,
@@ -354,13 +354,29 @@ function StageGenerateButton({
         !state.empty && (pressed || busy) && styles.pressed,
       ]}
     >
-      <Text style={styles.label}>이대로 입히기</Text>
-      {busy ? (
-        <ActivityIndicator size="small" color="#fff" />
-      ) : state.note === null ? null : (
-        <Text style={styles.note}>{state.note}</Text>
+      {/* 확인 중 표시는 남은 장 글자(없으면 단추 글자) 자리에 겹쳐 그려 단추 폭이 바뀌지 않게 한다. */}
+      <View>
+        <Text style={[styles.label, busy && state.note === null && styles.hidden]}>
+          이대로 입히기
+        </Text>
+        {busy && state.note === null ? <BusyMark /> : null}
+      </View>
+      {state.note === null ? null : (
+        <View>
+          <Text style={[styles.note, busy && styles.hidden]}>{state.note}</Text>
+          {busy ? <BusyMark /> : null}
+        </View>
       )}
     </Pressable>
+  );
+}
+
+/** 단추 글자 자리 가운데에 겹치는 흰 진행 표시 */
+function BusyMark() {
+  return (
+    <View style={styles.busyMark}>
+      <ActivityIndicator size="small" color="#fff" />
+    </View>
   );
 }
 
@@ -382,6 +398,16 @@ const styles = StyleSheet.create({
   done: { backgroundColor: INK },
   dim: { opacity: 0.45 },
   pressed: { opacity: 0.8 },
+  hidden: { opacity: 0 },
+  busyMark: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   label: { color: "#fff", fontSize: 16, lineHeight: 22, fontWeight: "600" },
   note: { color: "rgba(255,255,255,0.85)", fontSize: 13, lineHeight: 18, fontWeight: "500" },
   statusLabel: { color: INK, fontSize: 13, fontWeight: "600" },

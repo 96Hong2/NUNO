@@ -57,7 +57,7 @@ import {
   type SheetSnap,
   type StripTab,
 } from "../../../src/ui/coordi-garment-sheet";
-import { CoordiStage } from "../../../src/ui/coordi-stage";
+import { CoordiStage, STAGE_TAP } from "../../../src/ui/coordi-stage";
 import { withObject, withTopic } from "../../../src/ui/korean-particle";
 import { MyOutfitsSheet, SavedFullSheet, SavedMenuSheet } from "../../../src/ui/my-outfits-sheet";
 import { MyTwinSheet } from "../../../src/ui/my-twin-sheet";
@@ -97,9 +97,6 @@ function stageHeightOf(snap: SheetSnap, body: number, minSheet = 0): number {
   return Math.max(BAND + SHEET_OVERLAP.band, body - sheet + SHEET_OVERLAP.stage);
 }
 
-/** 무대를 「누른」 것으로 보는 손가락 이동 거리와 시간. 이보다 길면 끌기나 확대다 */
-const TAP = { distance: 8, ms: 400 } as const;
-
 /**
  * 무대 빈 자리를 짧게 한 손가락으로 누르고 뗐을 때만 run 을 부른다. 끌기, 두 손가락 확대, 길게 누르기는 무시한다.
  * 누르는 동안 무대 높이가 바뀌면 웹은 click 이 다른 칸에 떨어지므로, 높이는 click 과 onPress 가 끝난 다음 바꾼다.
@@ -118,8 +115,8 @@ function useStageTap(run: () => void) {
     const from = start.current;
     start.current = null;
     if (!from || from.multi) return;
-    if (Date.now() - from.at > TAP.ms) return;
-    if (Math.hypot(x - from.x, y - from.y) > TAP.distance) return;
+    if (Date.now() - from.at > STAGE_TAP.ms) return;
+    if (Math.hypot(x - from.x, y - from.y) > STAGE_TAP.distance) return;
     setTimeout(() => runRef.current(), 0);
   };
   if (Platform.OS === "web") {
@@ -615,7 +612,7 @@ export default function CoordiScreen() {
               </View>
             </View>
 
-            <View style={styles.leftTop}>
+            <View pointerEvents="box-none" style={styles.leftTop}>
               {faceButton}
               <Pressable
                 role="button"
@@ -628,7 +625,7 @@ export default function CoordiScreen() {
                 <Text style={styles.pillLabel}>옷 비우기</Text>
               </Pressable>
             </View>
-            <View style={styles.rightTop}>
+            <View pointerEvents="box-none" style={styles.rightTop}>
               <Pressable role="button" onPress={() => setSheet("my")} style={styles.roundButton}>
                 <View style={styles.round}>
                   <View aria-hidden style={styles.bookmark}>
@@ -644,7 +641,7 @@ export default function CoordiScreen() {
                 <Text style={styles.roundLabel}>조정하기</Text>
               </Pressable>
             </View>
-            <View style={styles.tools}>
+            <View pointerEvents="box-none" style={styles.tools}>
               <Pressable
                 role="button"
                 onPress={() => setSheet("suggest")}

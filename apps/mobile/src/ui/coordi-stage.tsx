@@ -40,6 +40,9 @@ export interface StagePieceFrame {
   rotation: number;
 }
 
+/** 무대를 「누른」 것으로 보는 손가락 이동 거리와 시간. 이보다 길면 끌기나 확대다 */
+export const STAGE_TAP = { distance: 8, ms: 400 } as const;
+
 /** 손잡이 원 지름과 회전 손잡이까지의 거리 */
 const HANDLE = 20;
 const ROTATE_GAP = 28;
