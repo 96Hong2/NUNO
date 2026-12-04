@@ -9,7 +9,7 @@ import { Redirect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
 import { STAGE_PINK } from "../../src/ui/stage-config";
-import { TWIN_ASSETS } from "../../src/ui/twin-assets";
+import { twinAssetsFor } from "../../src/ui/twin-assets";
 import { TwinFigure } from "../../src/ui/twin-figure";
 import { twinFrame } from "../../src/ui/twin-figure-frame";
 import { renderTwinFront } from "../../src/ui/twin-front-render";
@@ -61,7 +61,7 @@ function DevTwinFront() {
     () => clampTwinParams(query.params ? (JSON.parse(query.params) as unknown) : {}),
     [query.params],
   );
-  const landmarks = TWIN_ASSETS[twinKey].landmarks as TwinLandmarks;
+  const landmarks = twinAssetsFor(twinKey, params.hair).landmarks as TwinLandmarks;
   const canvasRef = useRef<CanvasRef>(null);
   const [result, setResult] = useState<DevTwinFrontResult | null>(null);
   const [error, setError] = useState<string | null>(null);

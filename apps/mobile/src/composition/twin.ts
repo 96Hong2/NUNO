@@ -4,9 +4,11 @@ import {
   currentTwin,
   currentTwinParams,
   DEFAULT_PRESET_TWIN,
+  PRESET_TWIN_KEYS,
   readTwinChoice,
   saveTwinParams,
   type PresetTwinKey,
+  type TwinHair,
   type TwinParams,
 } from "@nuno/twin";
 import { systemClock } from "../adapters/system-clock";
@@ -25,6 +27,17 @@ export function onTwinChange(listener: () => void): () => void {
 /** 트윈을 바꾼 다른 composition 이 커밋한 뒤에 부른다 */
 export function twinChanged(): void {
   for (const listener of twinListeners) listener();
+}
+
+const lookListeners = new Set<() => void>();
+
+/**
+ * 트윈 꾸민 값(막대, 헤어, 메이크업)을 저장하면 부른다. 대표 트윈이 바뀐 것은 아니라
+ * 코디 무대가 보던 트윈을 그대로 두고 그 트윈의 모습만 다시 읽는다.
+ */
+export function onTwinLookChange(listener: () => void): () => void {
+  lookListeners.add(listener);
+  return () => lookListeners.delete(listener);
 }
 
 /** 트윈 고르기의 「<이름>으로 시작」. 고른 트윈만 저장하고, 온보딩은 스타일 단계에서 끝난다. */
@@ -79,6 +92,15 @@ export async function saveTwinLook(key: PresetTwinKey, patch: Partial<TwinParams
     const current = await currentTwinParams(tx, key);
     await saveTwinParams(tx, key, { ...current, ...patch }, now);
   });
-  twinChanged();
+  for (const listener of lookListeners) listener();
   uploadTwinReferenceAfterSave(key);
+}
+
+/** 프리셋 여섯의 저장한 헤어. 얼굴 원이 그 트윈의 저장한 머리로 보이게 쓴다 */
+export async function loadTwinHairs(): Promise<Partial<Record<PresetTwinKey, TwinHair>>> {
+  const { db } = await getDeviceDb();
+  const entries = await Promise.all(
+    PRESET_TWIN_KEYS.map(async (key) => [key, (await currentTwinParams(db, key)).hair] as const),
+  );
+  return Object.fromEntries(entries.filter(([, hair]) => hair !== undefined));
 }

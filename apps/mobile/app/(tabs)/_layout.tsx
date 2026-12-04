@@ -1,13 +1,18 @@
-import type { PresetTwinKey } from "@nuno/twin";
+import type { PresetTwinKey, TwinHair } from "@nuno/twin";
 import { Tabs, usePathname, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { loadCurrentTwin, onTwinChange } from "../../src/composition/twin";
+import {
+  loadCurrentTwin,
+  loadTwinParams,
+  onTwinChange,
+  onTwinLookChange,
+} from "../../src/composition/twin";
 import { useSheetOpen } from "../../src/ui/app-toast";
 import { FittingPlusMenu, PLUS_BADGE_COLOR, PlusMark } from "../../src/ui/fitting-plus-menu";
 import { HomeIcon, PersonIcon } from "../../src/ui/line-icon";
-import { TWIN_ASSETS } from "../../src/ui/twin-assets";
+import { twinAssetsFor } from "../../src/ui/twin-assets";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -38,7 +43,8 @@ export default function TabsLayout() {
   const sheetOpen = useSheetOpen();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const [twin, setTwin] = useState<PresetTwinKey | null>(null);
+  // 피팅룸 탭 얼굴 원은 대표 트윈의 저장한 헤어로 보인다.
+  const [face, setFace] = useState<{ twin: PresetTwinKey; hair?: TwinHair } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [faceBox, setFaceBox] = useState<{ x: number; y: number; bottom: number } | null>(null);
   const rootRef = useRef<ComponentRef<typeof View>>(null);
@@ -46,9 +52,13 @@ export default function TabsLayout() {
   const inFitting = pathname.startsWith("/fitting");
 
   useEffect(() => {
-    loadCurrentTwin().then(setTwin, () => undefined);
+    void loadFace().then(setFace, () => undefined);
   }, [pathname]);
-  useEffect(() => onTwinChange(() => void loadCurrentTwin().then(setTwin, () => undefined)), []);
+  useEffect(() => onTwinChange(() => void loadFace().then(setFace, () => undefined)), []);
+  useEffect(
+    () => onTwinLookChange(() => void loadFace().then(setFace, () => undefined)),
+    [],
+  );
   useEffect(() => {
     if (!inFitting) setMenuOpen(false);
   }, [inFitting]);
@@ -115,7 +125,12 @@ export default function TabsLayout() {
                 style={styles.face}
               >
                 <View style={styles.faceClip}>
-                  {twin ? <Image source={TWIN_ASSETS[twin].base} style={styles.faceImage} /> : null}
+                  {face ? (
+                    <Image
+                      source={twinAssetsFor(face.twin, face.hair).base}
+                      style={styles.faceImage}
+                    />
+                  ) : null}
                 </View>
               </View>
             ),
@@ -207,3 +222,9 @@ const styles = StyleSheet.create({
   },
   badgeOpen: { transform: [{ rotate: "45deg" }] },
 });
+
+async function loadFace(): Promise<{ twin: PresetTwinKey; hair?: TwinHair }> {
+  const twin = await loadCurrentTwin();
+  const { hair } = await loadTwinParams(twin);
+  return { twin, hair };
+}

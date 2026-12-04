@@ -49,6 +49,8 @@ const ToastContext = createContext<AppToast | null>(null);
 const SheetCountContext = createContext<(() => () => void) | null>(null);
 /** 지금 앞 화면에 열린 시트 수 */
 const OpenSheetsContext = createContext(0);
+/** 앞 화면이 정한 알림 띠의 가장 낮은 자리를 바꾼다 */
+const ToastFloorContext = createContext<((bottom: number) => void) | null>(null);
 
 /** 단추가 없으면 2초, 있으면 누를 틈을 주려고 5초 뒤에 사라진다. */
 const PLAIN_MS = 2000;
@@ -61,6 +63,7 @@ const TOP_OVER_SHEET = 56;
 export function AppToastProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ToastState | null>(null);
   const [openSheets, setOpenSheets] = useState(0);
+  const [floor, setFloor] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const shown = useRef(0);
   const insets = useSafeAreaInsets();
@@ -100,40 +103,42 @@ export function AppToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={value}>
       <SheetCountContext.Provider value={countSheet}>
         <OpenSheetsContext.Provider value={openSheets}>
-          <View style={styles.root}>
-            {children}
-            {state ? (
-              <ToastLayer stamp={`${state.id}-${openSheets}`}>
-                <View
-                  role="alert"
-                  pointerEvents="box-none"
-                  style={[
-                    styles.toast,
-                    openSheets > 0
-                      ? { top: insets.top + TOP_OVER_SHEET }
-                      : { bottom: state.bottom },
-                  ]}
-                >
-                  <View pointerEvents="none" style={styles.textBox}>
-                    <Text style={styles.text}>{state.message}</Text>
+          <ToastFloorContext.Provider value={setFloor}>
+            <View style={styles.root}>
+              {children}
+              {state ? (
+                <ToastLayer stamp={`${state.id}-${openSheets}`}>
+                  <View
+                    role="alert"
+                    pointerEvents="box-none"
+                    style={[
+                      styles.toast,
+                      openSheets > 0
+                        ? { top: insets.top + TOP_OVER_SHEET }
+                        : { bottom: Math.max(state.bottom, floor) },
+                    ]}
+                  >
+                    <View pointerEvents="none" style={styles.textBox}>
+                      <Text style={styles.text}>{state.message}</Text>
+                    </View>
+                    {state.actions.map((action) => (
+                      <Pressable
+                        key={action.label}
+                        role="button"
+                        hitSlop={8}
+                        onPress={() => {
+                          hide();
+                          action.onPress();
+                        }}
+                      >
+                        <Text style={styles.action}>{action.label}</Text>
+                      </Pressable>
+                    ))}
                   </View>
-                  {state.actions.map((action) => (
-                    <Pressable
-                      key={action.label}
-                      role="button"
-                      hitSlop={8}
-                      onPress={() => {
-                        hide();
-                        action.onPress();
-                      }}
-                    >
-                      <Text style={styles.action}>{action.label}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </ToastLayer>
-            ) : null}
-          </View>
+                </ToastLayer>
+              ) : null}
+            </View>
+          </ToastFloorContext.Provider>
         </OpenSheetsContext.Provider>
       </SheetCountContext.Provider>
     </ToastContext.Provider>
@@ -151,6 +156,20 @@ export function useToastOverSheet(open: boolean): void {
     () => (open && focused && countSheet ? countSheet() : undefined),
     [open, focused, countSheet],
   );
+}
+
+/**
+ * 아래 칸이 높은 화면이 부른다. 그 화면이 앞에 있는 동안 알림 띠를 bottom 보다 낮게 띄우지 않는다.
+ * 앞 화면에서 띄운 알림이 넘어와도 아래 칸 글자를 가리지 않는다.
+ */
+export function useToastFloor(bottom: number): void {
+  const setFloor = useContext(ToastFloorContext);
+  const focused = useIsFocused();
+  useLayoutEffect(() => {
+    if (!setFloor || !focused) return;
+    setFloor(bottom);
+    return () => setFloor(0);
+  }, [setFloor, focused, bottom]);
 }
 
 /** 앞 화면에 열린 시트가 하나라도 있으면 true. 탭 막대 위에 따로 얹은 단추가 시트 위에 겹치지 않게 숨길 때 쓴다 */

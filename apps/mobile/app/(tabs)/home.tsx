@@ -6,7 +6,7 @@ import {
   type OutfitPiece,
   type RecommendedLook,
 } from "@nuno/outfit";
-import { DEFAULT_PRESET_TWIN, presetTwin, type PresetTwinKey } from "@nuno/twin";
+import { DEFAULT_PRESET_TWIN, presetTwin, type PresetTwinKey, type TwinParams } from "@nuno/twin";
 import { categoryLabel, type GarmentMethod } from "@nuno/wardrobe";
 import { Tabs, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -32,7 +32,13 @@ import { onAccountChange } from "../../src/composition/account";
 import { loadRecentLooks, type BookLook } from "../../src/composition/lookbook";
 import { hasUnreadNotifications } from "../../src/composition/notifications";
 import { completeTour } from "../../src/composition/profile";
-import { loadCurrentTwin, switchTwin } from "../../src/composition/twin";
+import {
+  loadCurrentTwin,
+  loadTwinParams,
+  onTwinChange,
+  onTwinLookChange,
+  switchTwin,
+} from "../../src/composition/twin";
 import {
   loadClosetImages,
   loadRecentGarments,
@@ -50,7 +56,8 @@ import { LOOK_PHOTOS } from "../../src/ui/sample-assets";
 import { GarmentCard } from "../../src/ui/garment-card";
 import { useProfile } from "../../src/ui/profile-gate";
 import { useAppToast } from "../../src/ui/app-toast";
-import { TWIN_ASSETS } from "../../src/ui/twin-assets";
+import { twinAssetsFor } from "../../src/ui/twin-assets";
+import { TwinOutfitPhoto } from "../../src/ui/twin-outfit-photo";
 import { TwinSwitchSheet } from "../../src/ui/twin-switch-sheet";
 import { useStartGarment } from "../../src/ui/use-start-garment";
 
@@ -87,6 +94,11 @@ export default function HomeScreen() {
   const toast = useAppToast();
   const { show } = toast;
   const [twin, setTwin] = useState<PresetTwinKey | null>(null);
+  // 무대 트윈의 저장한 헤어와 메이크업. 홈 무대 코디 사진과 얼굴 원이 그 모습으로 보인다.
+  const [savedLook, setSavedLook] = useState<
+    (Pick<TwinParams, "hair" | "makeup"> & { twin: PresetTwinKey }) | null
+  >(null);
+  const look: Pick<TwinParams, "hair" | "makeup"> = savedLook?.twin === twin ? savedLook : {};
   const [switching, setSwitching] = useState(false);
   const [adding, setAdding] = useState(false);
   const [cell, setCell] = useState<CellKey>("recentLooks");
@@ -155,6 +167,17 @@ export default function HomeScreen() {
   useEffect(() => {
     loadCurrentTwin().then(setTwin, (caught: unknown) => show(String(caught)));
   }, [show]);
+
+  const loadLook = useCallback(() => {
+    if (!twin) return;
+    loadTwinParams(twin).then(
+      ({ hair, makeup }) => setSavedLook({ twin, hair, makeup }),
+      () => setSavedLook(null),
+    );
+  }, [twin]);
+  useFocusEffect(loadLook);
+  useEffect(() => onTwinChange(loadLook), [loadLook]);
+  useEffect(() => onTwinLookChange(loadLook), [loadLook]);
 
   const pick = async (key: PresetTwinKey) => {
     if (key === twin) {
@@ -288,7 +311,10 @@ export default function HomeScreen() {
               ? () => (
                   <View style={styles.headTwin}>
                     <View style={styles.headFace}>
-                      <Image source={TWIN_ASSETS[twin].base} style={styles.headFaceImage} />
+                      <Image
+                        source={twinAssetsFor(twin, look.hair).base}
+                        style={styles.headFaceImage}
+                      />
                     </View>
                     <View>
                       <Text role="heading" aria-level={1} style={styles.headName}>
@@ -336,18 +362,19 @@ export default function HomeScreen() {
       >
         <View style={styles.stage}>
           {twin ? (
-            <Image
-              role="img"
-              aria-label={`${presetTwin(twin).name} 기본 코디`}
-              source={TWIN_ASSETS[twin].outfit}
-              resizeMode="contain"
+            <TwinOutfitPhoto
+              twinKey={twin}
+              look={look}
+              label={`${presetTwin(twin).name} 기본 코디`}
               style={styles.stageImage}
             />
           ) : null}
           <View style={[styles.stageColumn, styles.stageLeft]}>
             <StageButton label="트윈 바꾸기" onPress={() => setSwitching(true)}>
               <View testID="stage-twin-face" style={styles.faceCircle}>
-                {twin ? <Image source={TWIN_ASSETS[twin].base} style={styles.faceImage} /> : null}
+                {twin ? (
+                  <Image source={twinAssetsFor(twin, look.hair).base} style={styles.faceImage} />
+                ) : null}
               </View>
               <View style={styles.swapBadge}>
                 <Text style={styles.swapGlyph}>⇄</Text>

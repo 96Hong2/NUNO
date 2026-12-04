@@ -307,3 +307,131 @@ test("한 화면에서 정면 사진을 20번 연달아 그려도 무대 그림�
   expect(webglWarnings).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test("UX3 S: 헤어와 메이크업을 고른 정면 사진이 같은 값의 무대와 맞고, 기본 머리 사진과 다르다", async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const errors = watchErrors(page);
+  const dir = "docs/plans/evidence/UX3/S";
+  mkdirSync(dir, { recursive: true });
+  const styled = { faceWidth: 3, eyeSize: 2, hair: "wave-bang", makeup: "glossy-rose" };
+  for (const twin of ["yuna", "serin"] as const) {
+    const plain = await drawFront(page, twin, { faceWidth: 3, eyeSize: 2 });
+    const result = await drawFront(page, twin, styled);
+    const measured = await measure(page, result);
+    writeFileSync(
+      `${dir}/front-compare-${twin}-wave-bang-glossy-rose.jpg`,
+      Buffer.from(measured.composite, "base64"),
+    );
+    expect(measured.photoWidth, `${twin} 사진 폭`).toBe(900);
+    expect(measured.meanDiff, `${twin} 무대와의 차이`).toBeLessThanOrEqual(MAX_MEAN_DIFF);
+    const againstPlain = await measure(page, result, plain);
+    expect(measured.meanDiff, `${twin} 같은 값 무대에 더 가깝다`).toBeLessThan(
+      againstPlain.meanDiff,
+    );
+    expect(sha256(Buffer.from(result.photo, "base64"))).not.toBe(
+      sha256(Buffer.from(plain.photo, "base64")),
+    );
+  }
+  expect(errors).toEqual([]);
+});
+
+test("UX3 S: 모아 일자 앞머리에 글로시 로즈를 그려도 바뀐 화소는 모두 눈썹 아랫줄 아래 얼굴 안쪽이다", async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const errors = watchErrors(page);
+  const dir = "docs/plans/evidence/UX3/S";
+  mkdirSync(dir, { recursive: true });
+  const plain = await drawFront(page, "moa", { hair: "hime-bang" }, { stage: false });
+  const made = await drawFront(
+    page,
+    "moa",
+    { hair: "hime-bang", makeup: "glossy-rose" },
+    { stage: false },
+  );
+  writeFileSync(
+    `${dir}/Y34-moa-hime-bang-glossy-rose-front.jpg`,
+    Buffer.from(made.photo, "base64"),
+  );
+  writeFileSync(`${dir}/Y34-moa-hime-bang-plain-front.jpg`, Buffer.from(plain.photo, "base64"));
+
+  // 칸 점에서 두 눈썹 아랫줄(MediaPipe 46, 53, 52, 65, 55, 285, 295, 282, 283, 276)의 정면 사진 높이를 잰다.
+  // 정면 사진은 폭 900 에 점 image 크기 배율로 그리고, 위에 「위아래」 끝값 8% 만큼 여백을 둔다.
+  const marks = JSON.parse(
+    readFileSync("apps/mobile/assets/twins/moa/hair/hime-bang/landmarks.json", "utf8"),
+  ) as { image: { width: number; height: number }; face: number[][] };
+  const height = (marks.image.height * 900) / marks.image.width;
+  const top = height * 0.08;
+  const browY = Math.min(
+    ...[46, 53, 52, 65, 55, 285, 295, 282, 283, 276].map(
+      (i) => top + (marks.face[i]?.[1] ?? 0) * height,
+    ),
+  );
+  const faceXs = marks.face.map((point) => (point[0] ?? 0) * 900);
+
+  const changed = await page.evaluate(
+    async ({ a, b }) => {
+      interface Bitmap {
+        width: number;
+        height: number;
+      }
+      const dom = globalThis as unknown as {
+        createImageBitmap(blob: Blob): Promise<Bitmap>;
+        OffscreenCanvas: new (
+          width: number,
+          height: number,
+        ) => {
+          getContext(kind: "2d"): {
+            drawImage(image: Bitmap, x: number, y: number): void;
+            getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
+          } | null;
+        };
+      };
+      const decode = (base64: string) =>
+        dom.createImageBitmap(
+          new Blob([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))], {
+            type: "image/jpeg",
+          }),
+        );
+      const [first, second] = await Promise.all([decode(a), decode(b)]);
+      const read = (image: Bitmap) => {
+        const context = new dom.OffscreenCanvas(image.width, image.height).getContext("2d");
+        if (!context) throw new Error("2d 캔버스가 없어요");
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, image.width, image.height).data;
+      };
+      const pa = read(first);
+      const pb = read(second);
+      let count = 0;
+      let minY = Infinity;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      for (let y = 0; y < first.height; y += 1) {
+        for (let x = 0; x < first.width; x += 1) {
+          const i = (y * first.width + x) * 4;
+          const diff = Math.max(
+            Math.abs((pa[i] ?? 0) - (pb[i] ?? 0)),
+            Math.abs((pa[i + 1] ?? 0) - (pb[i + 1] ?? 0)),
+            Math.abs((pa[i + 2] ?? 0) - (pb[i + 2] ?? 0)),
+          );
+          // JPEG 압축 흔들림(8 안팎)보다 큰 차이만 메이크업으로 센다.
+          if (diff <= 24) continue;
+          count += 1;
+          minY = Math.min(minY, y);
+          minX = Math.min(minX, x);
+          maxX = Math.max(maxX, x);
+        }
+      }
+      return { count, minY, minX, maxX };
+    },
+    { a: plain.photo, b: made.photo },
+  );
+  expect(changed.count, "메이크업이 그려졌다").toBeGreaterThan(200);
+  // JPEG 8x8 블록 경계만큼(8px) 넘침을 둔다.
+  expect(changed.minY, "눈썹 아랫줄 위는 바뀌지 않는다").toBeGreaterThanOrEqual(browY - 8);
+  expect(changed.minX).toBeGreaterThanOrEqual(Math.min(...faceXs) - 8);
+  expect(changed.maxX).toBeLessThanOrEqual(Math.max(...faceXs) + 8);
+  expect(errors).toEqual([]);
+});

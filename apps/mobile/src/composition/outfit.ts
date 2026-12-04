@@ -38,7 +38,13 @@ import { listCloset, readGarment } from "@nuno/wardrobe";
 import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
 import { getDeviceDb } from "./device-db";
-import { loadCurrentTwin, loadTwinParams, onTwinChange, twinChanged } from "./twin";
+import {
+  loadCurrentTwin,
+  loadTwinParams,
+  onTwinChange,
+  onTwinLookChange,
+  twinChanged,
+} from "./twin";
 import { recordOutfitSaved, trackUsageWork } from "./usage";
 import { onClosetChange } from "./wardrobe";
 
@@ -110,6 +116,8 @@ let stageTwin: PresetTwinKey | null = null;
 onTwinChange(() => {
   stageTwin = null;
 });
+// 꾸민 값을 저장하면 무대 트윈은 그대로 두고 그 모습만 다시 그린다.
+onTwinLookChange(changed);
 
 export function showTwinOnStage(key: PresetTwinKey | null): void {
   stageTwin = key;

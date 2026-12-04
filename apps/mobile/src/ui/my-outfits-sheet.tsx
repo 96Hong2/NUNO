@@ -6,7 +6,8 @@ import { lookPhotoOf, type CatalogItem } from "./coordi-catalog";
 import { CoordiStage, STAGE_PINK } from "./coordi-stage";
 import { CHERRY } from "./garment-card";
 import { OverlaySheet } from "./overlay-sheet";
-import { TWIN_ASSETS } from "./twin-assets";
+import { twinAssetsFor } from "./twin-assets";
+import { useTwinHairs } from "./use-twin-hairs";
 
 interface Common {
   saved: readonly SavedOutfit[];
@@ -38,6 +39,7 @@ interface MyOutfitsSheetProps extends Common {
 
 /** 무대 「내 코디」 시트: 「오늘 뭐 입지」 카드와 다섯 칸 */
 export function MyOutfitsSheet(props: MyOutfitsSheetProps) {
+  const twinHairs = useTwinHairs();
   const { saved, catalog, today, twinKey } = props;
   const slots = Array.from({ length: SAVED_SLOTS }, (_, index) =>
     saved.find((item) => item.slot === index + 1),
@@ -68,7 +70,7 @@ export function MyOutfitsSheet(props: MyOutfitsSheetProps) {
           >
             <View style={styles.todayPhoto}>
               <Image
-                source={todayPhoto ?? TWIN_ASSETS[twinKey].base}
+                source={todayPhoto ?? twinAssetsFor(twinKey, twinHairs[twinKey]).base}
                 resizeMode="cover"
                 style={styles.fill}
               />
@@ -191,6 +193,7 @@ export function SavedMenuSheet({
   onGenerate,
   onDelete,
 }: MenuSheetProps) {
+  const twinHairs = useTwinHairs();
   const [title, setTitle] = useState("");
   const [picking, setPicking] = useState(false);
   useEffect(() => {
@@ -236,7 +239,10 @@ export function SavedMenuSheet({
                 style={styles.twinItem}
               >
                 <View style={styles.twinFace}>
-                  <Image source={TWIN_ASSETS[twin.key].base} style={styles.twinFaceImage} />
+                  <Image
+                    source={twinAssetsFor(twin.key, twinHairs[twin.key]).base}
+                    style={styles.twinFaceImage}
+                  />
                 </View>
                 <Text style={styles.twinName}>{twin.name}</Text>
               </Pressable>

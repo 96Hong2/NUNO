@@ -10,6 +10,8 @@ export type {
   TwinEditItem,
   TwinEditPart,
   TwinEditPartKey,
+  TwinPickItem,
+  TwinPickKey,
   NumberKeyOf,
   TwinParamsNumberKey,
 } from "./twin-params";
@@ -18,6 +20,7 @@ export {
   BODY_PRESET_SHAPES,
   BODY_PRESETS,
   clampParam,
+  chooseTwinPick,
   clampTwinParams,
   DEFAULT_TWIN_PARAMS,
   describeTwinParams,
@@ -31,9 +34,22 @@ export {
   TWIN_EDIT_PARTS,
   TWIN_PARAM_RANGES,
   twinEditPart,
+  twinHairOf,
   twinParamValue,
   twinPhotoSource,
 } from "./twin-params";
+export type { TwinHair, TwinMakeup } from "./twin-style";
+export {
+  isTwinHair,
+  isTwinMakeup,
+  PRESET_DEFAULT_HAIR,
+  TWIN_HAIR_NAMES,
+  TWIN_HAIRS,
+  TWIN_MAKEUP_NAMES,
+  TWIN_MAKEUPS,
+} from "./twin-style";
+export type { MakeupRect, PhotoPoint } from "./twin-makeup";
+export { facePhotoPoint, makeupClipPolygon, moveMakeupRect } from "./twin-makeup";
 export { heightScale, parseHeightCm, stageHeightScale } from "./twin-height";
 export type { LandmarkPoints, MeshGrid, TwinLandmarks, TwinMesh, TwinPoint } from "./twin-warp";
 export { warpMesh, warpPose } from "./twin-warp";

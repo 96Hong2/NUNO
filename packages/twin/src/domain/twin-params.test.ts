@@ -115,12 +115,21 @@ describe("체형 고르기 칩", () => {
 });
 
 describe("꾸미기 부위와 조절 항목 목록", () => {
-  it("부위는 기본 모습, 얼굴형, 눈, 체형 순서이고 항목은 저장 꼴의 키를 그대로 쓴다", () => {
-    expect(TWIN_EDIT_PARTS.map((part) => part.label)).toEqual(["기본 모습", "얼굴형", "눈", "체형"]);
+  it("부위는 기본 모습, 얼굴형, 눈, 헤어, 메이크업, 체형 순서이고 항목은 저장 꼴의 키를 그대로 쓴다", () => {
+    expect(TWIN_EDIT_PARTS.map((part) => part.label)).toEqual([
+      "기본 모습",
+      "얼굴형",
+      "눈",
+      "헤어",
+      "메이크업",
+      "체형",
+    ]);
     expect(TWIN_EDIT_PARTS.map((part) => part.items.map((item) => item.key))).toEqual([
       [],
       ["faceWidth"],
       ["eyeSize"],
+      ["hair"],
+      ["makeup"],
       ["bodyPreset", "shoulderWidth", "stretchX", "stretchY", "heightCm"],
     ]);
   });
@@ -168,8 +177,10 @@ describe("숫자 항목 값 읽기", () => {
     const value: number = twinParamValue(old, "eyeTail");
     expect(value).toBe(0);
     expect(twinParamValue({ ...old, eyeTail: 2 }, "eyeTail")).toBe(2);
-    expectTypeOf(twinParamValue<WithEyeTail>).parameter(1).toEqualTypeOf<
-      "faceWidth" | "eyeSize" | "shoulderWidth" | "stretchX" | "stretchY" | "heightCm" | "eyeTail"
-    >();
+    expectTypeOf(twinParamValue<WithEyeTail>)
+      .parameter(1)
+      .toEqualTypeOf<
+        "faceWidth" | "eyeSize" | "shoulderWidth" | "stretchX" | "stretchY" | "heightCm" | "eyeTail"
+      >();
   });
 });

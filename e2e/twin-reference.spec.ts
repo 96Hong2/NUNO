@@ -510,3 +510,44 @@ test("D20: 키만 바꾼 트윈은 트윈 사진 요청 없이 판 번호 1 로 
   expect(versionOfRequest(userId, log.jobs[0]?.requestId ?? "")).toBe("1");
   expect(twinRows(userId)).toBe("0");
 });
+
+test("UX3 S: 메이크업만 고른 트윈은 「이대로 입히기」 때 그 메이크업을 그린 정면 사진을 올리고 그 판 번호로 접수한다", async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const log = watchTwin(page);
+  await page.goto(`/twin/edit?twin=${TWIN}&tab=makeup`);
+  await expect(page.getByTestId("twin-edit-figure-ready")).toBeVisible({ timeout: 30_000 });
+  await page
+    .getByRole("radiogroup", { name: "메이크업" })
+    .getByRole("radio", { name: "퍼플 포인트" })
+    .click();
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("트윈을 저장했어요");
+  // 가입 전 저장은 올리지 않는다.
+  expect(log.all).toBe(0);
+
+  await wearOnly(page, COAT);
+  await signUpAndAgree(page);
+  const userId = await userIdOf(page);
+  await make(page);
+  await resultShown(page);
+  expect(log.puts).toBe(1);
+  const version = log.putResponses[0]?.body.version;
+  expect(version).toBeGreaterThan(1);
+  expect(log.jobs.map((job) => job.version)).toEqual([version]);
+  await leaveResult(page);
+
+  const key = sql(
+    `SELECT front_image_key FROM twin_reference_sets WHERE user_id = '${userId}' AND version = ${version}`,
+  );
+  const bytes = readFileSync(`${RESULTS}/${key}`);
+  const compared = await compareWithStage(page, TWIN, { makeup: "purple-point" }, bytes);
+  const plain = await compareWithStage(page, TWIN, {}, bytes);
+  writeFileSync(
+    "docs/plans/evidence/UX3/S/twin-reference-makeup-uploaded.jpg",
+    Buffer.from(compared.composite, "base64"),
+  );
+  expect(compared.meanDiff).toBeLessThanOrEqual(MAX_MEAN_DIFF);
+  expect(compared.meanDiff).toBeLessThan(plain.meanDiff);
+});

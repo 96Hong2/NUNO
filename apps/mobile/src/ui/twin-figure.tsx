@@ -16,7 +16,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { STAGE_PINK } from "./stage-config";
-import { TWIN_ASSETS } from "./twin-assets";
+import { twinAssetsFor } from "./twin-assets";
 import { twinFrame } from "./twin-figure-frame";
 import { TwinFigureHost } from "./twin-figure-host";
 
@@ -34,10 +34,13 @@ interface TwinFigureProps {
   onReady?: () => void;
   /** 개발 화면이 무대 그림을 makeImageSnapshot 으로 뜰 때 쓴다 */
   canvasRef?: RefObject<CanvasRef | null>;
+  /** 지금 그리지 않아도 미리 받아 둘 헤어와 메이크업. 「처음과 비교」 를 오가도 바로 그린다 */
+  hold?: Pick<TwinParams, "hair" | "makeup">;
 }
 
 /**
  * 막대 값대로 휜 트윈 그림. 「트윈」 칸, 「트윈 꾸미기」, 체형 편집이 같이 쓴다.
+ * 고른 헤어 칸의 사진으로 그리고, 고른 메이크업을 얼굴에 덧그린다.
  * 캔버스가 그리기 전에는 기본 사진을 그대로 보인다. 접근 이름으로 지금 막대 값을 낸다.
  */
 export function TwinFigure({
@@ -49,10 +52,11 @@ export function TwinFigure({
   onPose,
   onReady,
   canvasRef,
+  hold,
 }: TwinFigureProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [readyKey, setReadyKey] = useState<PresetTwinKey | null>(null);
-  const assets = TWIN_ASSETS[twinKey];
+  const assets = twinAssetsFor(twinKey, params.hair);
   const landmarks = assets.landmarks as TwinLandmarks;
   const frame = useMemo(
     () =>
@@ -107,6 +111,7 @@ export function TwinFigure({
             background={background}
             onReady={markReady}
             canvasRef={canvasRef}
+            hold={hold}
           />
         </View>
       ) : null}

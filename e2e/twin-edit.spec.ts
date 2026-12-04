@@ -116,7 +116,7 @@ test("D10, D12, Y19: 「코디」 에서 옷을 입혀도 「트윈」 칸 트�
   expect(errors).toEqual([]);
 });
 
-test("D11, D32: 「얼굴형」, 「눈」 은 그 탭으로, 「체형」 은 체형 편집을 열고, 「메이크업」, 「헤어」, 새 트윈 버튼은 없다", async ({
+test("D11, D32: 「얼굴형」, 「눈」 은 그 탭으로, 「체형」 은 체형 편집을 열고, 트윈 칸에 「메이크업」, 「헤어」, 새 트윈 버튼은 없다", async ({
   page,
 }) => {
   const errors = watchErrors(page);
@@ -129,12 +129,19 @@ test("D11, D32: 「얼굴형」, 「눈」 은 그 탭으로, 「체형」 은 �
   await page.getByRole("button", { name: "얼굴형", exact: true }).click();
   await expect(page).toHaveURL(/\/twin\/edit\?twin=harin&tab=face$/);
   const tabs = page.getByRole("tablist", { name: "꾸미기 항목" });
-  await expect(tabs.getByRole("tab")).toHaveText(["기본 모습", "얼굴형", "눈", "체형"]);
+  // plan_UX3 S: 「트윈 꾸미기」 아래 탭에 「헤어」, 「메이크업」 이 「눈」 과 「체형」 사이에 생긴다.
+  await expect(tabs.getByRole("tab")).toHaveText([
+    "기본 모습",
+    "얼굴형",
+    "눈",
+    "헤어",
+    "메이크업",
+    "체형",
+  ]);
   await expect(tabs.getByRole("tab", { name: "얼굴형" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("slider", { name: "얼굴 폭" })).toBeVisible();
   for (const name of ["메이크업", "헤어"]) {
     await expect(page.getByRole("button", { name })).toHaveCount(0);
-    await expect(page.getByRole("tab", { name })).toHaveCount(0);
   }
   await expect(page.getByRole("button", { name: /새 트윈/ })).toHaveCount(0);
   await tabs.getByRole("tab", { name: "기본 모습" }).click();

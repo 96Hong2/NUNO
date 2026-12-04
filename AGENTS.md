@@ -23,6 +23,7 @@
 | --- | --- |
 | 프리셋 트윈 여섯, 트윈 꾸미기 계산 | `packages/twin` |
 | 트윈 그림(Skia 그물 그리기), 웹 `canvaskit.wasm` 복사 | `apps/mobile/src/ui/twin-figure*.tsx`, `apps/mobile/scripts/copy-canvaskit.mjs` |
+| 헤어, 메이크업 샘플 목록과 트윈 기본 머리 / 헤어 칸 그림 켜기 | `packages/twin` 의 `twin-style.ts` / `apps/mobile/src/ui/twin-assets.ts` 의 `TWIN_HAIR_ASSETS` |
 | 앱 아이콘, 안드로이드 적응형 아이콘, 웹 파비콘. SVG 원본을 고친 뒤 PNG 를 다시 굽는다 | `assets-source/brand/*.svg`, `apps/mobile/assets/brand/`, `apps/mobile/app.json` |
 | 생년월일, 좋아하는 스타일, 온보딩과 처음 둘러보기 상태 | `packages/profile`: T2 에서 new:context 로 만든다 |
 | 옷 정보, 옷장 두 칸 「내 옷」 `mine` 과 「담은 옷」 `wanted` | `packages/wardrobe`: T3 에서 new:context 로 만든다 |

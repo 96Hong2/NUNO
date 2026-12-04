@@ -41,7 +41,8 @@ import {
 import { useAppToast } from "../../../src/ui/app-toast";
 import { useClosetSlotGuard } from "../../../src/ui/closet-slot-sheets";
 import { FlowScreen, PrimaryButton } from "../../../src/ui/flow-screen";
-import { TWIN_ASSETS } from "../../../src/ui/twin-assets";
+import { twinAssetsFor } from "../../../src/ui/twin-assets";
+import { useTwinHairs } from "../../../src/ui/use-twin-hairs";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -78,6 +79,7 @@ const touchGap = (event: GestureResponderEvent): number | null => {
 // 맞춘 값은 기준 상자 대비 비율로 저장해 코디 무대가 같은 자리에 놓는다.
 // edit 에 옷 ID 를 주면 옷 상세 「수정」 으로 여는 「치수 수정」 이다. 단계 표시 없이 「저장」 으로 끝난다.
 export default function FitScreen() {
+  const twinHairs = useTwinHairs();
   const router = useRouter();
   const toast = useAppToast();
   const slots = useClosetSlotGuard();
@@ -213,7 +215,7 @@ export default function FitScreen() {
   };
 
   const filled = Object.keys(parseMeasurements(form.measurements, form.category)).length;
-  const landmarks = twin ? (TWIN_ASSETS[twin].landmarks as Landmarks) : null;
+  const landmarks = twin ? (twinAssetsFor(twin, twinHairs[twin]).landmarks as Landmarks) : null;
   const photoAspect = landmarks ? landmarks.image.width / landmarks.image.height : 3 / 4;
   const onStageLayout = (event: LayoutChangeEvent) => setStage(event.nativeEvent.layout);
   // 무대 안에 트윈 사진을 맞춘 자리와 그 위 옷 자리(무대 픽셀)
@@ -258,7 +260,7 @@ export default function FitScreen() {
       <View onLayout={onStageLayout} style={styles.stage}>
         {twin ? (
           <Image
-            source={TWIN_ASSETS[twin].base}
+            source={twinAssetsFor(twin, twinHairs[twin]).base}
             resizeMode="contain"
             style={[
               styles.abs,

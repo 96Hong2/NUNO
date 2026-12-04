@@ -68,7 +68,7 @@ import { MyTwinSheet } from "../../../src/ui/my-twin-sheet";
 import { drawnOnStage, STAGE_PINK } from "../../../src/ui/stage-config";
 import { SuggestPanel } from "../../../src/ui/suggest-panel";
 import { SuggestScopeSheet } from "../../../src/ui/suggest-scope-sheet";
-import { TWIN_ASSETS } from "../../../src/ui/twin-assets";
+import { twinAssetsFor } from "../../../src/ui/twin-assets";
 import { useGenerateFlow } from "../../../src/ui/use-generate-flow";
 import { useStartGarment } from "../../../src/ui/use-start-garment";
 
@@ -545,7 +545,10 @@ export default function CoordiScreen() {
       style={styles.face}
     >
       <View style={styles.faceClip}>
-        <Image source={TWIN_ASSETS[twinKey].base} style={styles.faceImage} />
+        <Image
+          source={twinAssetsFor(twinKey, state.twinParams.hair).base}
+          style={styles.faceImage}
+        />
       </View>
       <View style={styles.faceBadge}>
         <Text style={styles.faceBadgeLabel}>⇄</Text>

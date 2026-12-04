@@ -11,7 +11,8 @@ import { useGoldCharge } from "../../src/ui/gold-charge";
 import { BodyIcon, BookIcon, LinkIcon, SettingsIcon } from "../../src/ui/line-icon";
 import { useProfile } from "../../src/ui/profile-gate";
 import { COLOR, RADIUS, SIZE, SPACE, TEXT } from "../../src/ui/theme";
-import { TWIN_ASSETS } from "../../src/ui/twin-assets";
+import { twinAssetsFor } from "../../src/ui/twin-assets";
+import { useTwinHairs } from "../../src/ui/use-twin-hairs";
 import { useProfileEditor } from "../../src/ui/use-profile-editor";
 
 // 마이: 머리 줄 왼쪽 「마이」, 오른쪽 선 톱니 「설정」. 그 아래 얼굴 원, 이름, 스타일 해시태그 칩, 소개, 프로필 링크.
@@ -19,6 +20,7 @@ import { useProfileEditor } from "../../src/ui/use-profile-editor";
 // 가입 뒤에는 「내 골드」 카드(오른쪽 「충전」), 가입 전에는 그 자리에 「골드 충전」 줄을 둔다. 충전 스위치가 꺼지면 충전 버튼을 숨긴다.
 // 메뉴 행은 내 트윈 수, 내 룩북 수, 열린 공유 링크 수를 보인다. 「내 공유 링크」 는 가입 뒤에만 있다.
 export default function MyScreen() {
+  const twinHairs = useTwinHairs();
   const { profile } = useProfile();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -64,7 +66,9 @@ export default function MyScreen() {
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.profileRow}>
           <View testID="my-twin-face" style={styles.face}>
-            {twin ? <Image source={TWIN_ASSETS[twin].base} style={styles.faceImage} /> : null}
+            {twin ? (
+              <Image source={twinAssetsFor(twin, twinHairs[twin]).base} style={styles.faceImage} />
+            ) : null}
           </View>
           <View style={styles.profileText}>
             {profile.displayName ? (
