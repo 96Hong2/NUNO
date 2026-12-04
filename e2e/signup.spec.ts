@@ -27,11 +27,18 @@ test("Y26, Y27: 새 기기는 간편 가입, 닉네임 중복 확인을 거쳐 �
   await expect(google).toBeVisible();
   await expect(kakao).toHaveCSS("background-color", "rgb(254, 229, 0)");
   await expect(google).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  for (const button of [kakao, google]) {
-    const found = await box(button);
-    expect(Math.round(found.height)).toBe(50);
+  // 가입 버튼 묶음은 높이 52, 간격 12, 좌우 16 이고 아래에 약관 동의 글 한 줄이 있다.
+  const kakaoBox = await box(kakao);
+  const googleBox = await box(google);
+  for (const found of [kakaoBox, googleBox]) {
+    expect(Math.round(found.height)).toBe(52);
     expect(Math.round(found.x)).toBe(16);
   }
+  expect(Math.round(googleBox.y - (kakaoBox.y + kakaoBox.height))).toBe(12);
+  await expect(
+    page.getByText("시작하면 이용약관과 개인정보 처리방침에 동의하게 돼요"),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "내 옷을 트윈에게 입혀 보세요" })).toBeVisible();
   await page.screenshot({ path: `${EVIDENCE}/e2e-y26-signup.png` });
 
   // Google 로 들어갔다가 「‹」 로 돌아오면 다시 간편 가입 화면이다.

@@ -131,7 +131,7 @@ export default function OnboardingLookScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: FRAME.canvas },
   top: { paddingHorizontal: FRAME.gutter },
-  title: { marginTop: 8 },
+  title: { marginTop: 16 },
   body: {
     flex: 1,
     paddingHorizontal: FRAME.gutter,

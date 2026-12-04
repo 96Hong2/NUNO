@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { legalInfo, openLink } from "../../src/composition/legal";
 import { startSocialSignup, type SocialProvider } from "../../src/composition/profile";
 import { useAppToast } from "../../src/ui/app-toast";
-import { FRAME, frameText, onboardingFooterHeight } from "../../src/ui/onboarding-frame";
+import { FRAME } from "../../src/ui/onboarding-frame";
 import { useProfile } from "../../src/ui/profile-gate";
+import { SignupHero } from "../../src/ui/signup-hero";
 
 const KAKAO_YELLOW = "#FEE500";
 const KAKAO_LABEL = "rgba(0, 0, 0, 0.85)";
+const BUTTON_HEIGHT = 52;
 
 // 새로 설치한 기기의 첫 화면 「간편 가입」. 두 버튼 모두 실제 로그인 없이 가입된 것처럼 닉네임 화면으로 간다.
 // 서버 계정은 만들지 않는다. 피팅룸의 Apple 가입 시트와는 따로 돈다.
@@ -15,6 +18,7 @@ export default function SignupScreen() {
   const { refresh } = useProfile();
   const toast = useAppToast();
   const insets = useSafeAreaInsets();
+  const legal = legalInfo();
   const [busy, setBusy] = useState(false);
 
   const start = async (provider: SocialProvider) => {
@@ -25,28 +29,32 @@ export default function SignupScreen() {
       await refresh();
     } catch {
       toast.show("가입하지 못했어요. 다시 시도해 주세요", [], {
-        bottom: onboardingFooterHeight(insets.bottom) + 60,
+        bottom: insets.bottom + 16 + BUTTON_HEIGHT * 2 + 12 + 40,
       });
       setBusy(false);
     }
   };
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <View style={styles.brand}>
-        <Text role="heading" aria-level={1} style={styles.logo}>
-          NUNO
+    <View
+      style={[styles.screen, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}
+    >
+      <SignupHero />
+      <View style={styles.copy}>
+        <Text style={styles.brand}>NUNO</Text>
+        <Text role="heading" aria-level={1} style={styles.title}>
+          내 옷을 트윈에게 입혀 보세요
         </Text>
-        <Text style={[frameText.subtitle, styles.center]}>내 옷을 트윈에게 입혀 보세요</Text>
+        <Text style={styles.subtitle}>옷 사진만 넣으면 트윈이 대신 입어 봐요</Text>
       </View>
-      <View style={[styles.buttons, { paddingBottom: insets.bottom + 8 }]}>
+      <View style={styles.buttons}>
         <Pressable
           role="button"
           aria-disabled={busy}
           onPress={() => void start("kakao")}
           style={StyleSheet.flatten([styles.button, styles.kakao])}
         >
-          <KakaoBubble />
+          <KakaoSymbol />
           <Text style={[styles.label, { color: KAKAO_LABEL }]}>카카오로 시작하기</Text>
         </Pressable>
         <Pressable
@@ -55,18 +63,29 @@ export default function SignupScreen() {
           onPress={() => void start("google")}
           style={StyleSheet.flatten([styles.button, styles.google])}
         >
-          <Text aria-hidden style={styles.gMark}>
-            G
-          </Text>
+          <GoogleMark />
           <Text style={[styles.label, { color: FRAME.ink }]}>Google로 시작하기</Text>
         </Pressable>
       </View>
+      <Text style={styles.terms}>
+        시작하면 <LegalLink label="이용약관" url={legal.termsUrl} />과{" "}
+        <LegalLink label="개인정보 처리방침" url={legal.privacyUrl} />에 동의하게 돼요
+      </Text>
     </View>
   );
 }
 
-/** 카카오 버튼 왼쪽 말풍선. 상표 그림 파일 대신 타원과 꼬리 두 도형으로 그린다. */
-function KakaoBubble() {
+function LegalLink({ label, url }: { label: string; url: string | null }) {
+  if (!url) return <Text style={styles.termsStrong}>{label}</Text>;
+  return (
+    <Text role="link" onPress={() => void openLink(url)} style={styles.termsStrong}>
+      {label}
+    </Text>
+  );
+}
+
+/** 카카오 버튼 왼쪽 말풍선 기호. 상표 그림 파일 대신 타원과 꼬리 두 도형으로 그린다. */
+function KakaoSymbol() {
   return (
     <View aria-hidden style={styles.icon}>
       <View style={styles.bubble} />
@@ -75,14 +94,40 @@ function KakaoBubble() {
   );
 }
 
+/** Google 버튼 왼쪽 G. 그림 파일 없이 글자 하나에 네 색을 겹쳐 그린다. */
+function GoogleMark() {
+  return (
+    <View aria-hidden style={styles.icon}>
+      <Text style={[styles.g, { color: "#4285F4" }]}>G</Text>
+      <View style={[styles.gClip, styles.gTop]}>
+        <Text style={[styles.g, { color: "#EA4335" }]}>G</Text>
+      </View>
+      <View style={[styles.gClip, styles.gLeft]}>
+        <Text style={[styles.g, styles.gShiftLeft, { color: "#FBBC05" }]}>G</Text>
+      </View>
+      <View style={[styles.gClip, styles.gBottom]}>
+        <Text style={[styles.g, styles.gShiftBottom, { color: "#34A853" }]}>G</Text>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: FRAME.canvas },
-  brand: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8 },
-  logo: { fontSize: 36, lineHeight: 44, fontWeight: "800", letterSpacing: 2, color: FRAME.ink },
-  center: { textAlign: "center" },
-  buttons: { paddingTop: 12, paddingHorizontal: FRAME.gutter, gap: 10 },
+  copy: { marginTop: 28, paddingHorizontal: FRAME.gutter, alignItems: "center" },
+  brand: { fontSize: 13, lineHeight: 18, fontWeight: "700", letterSpacing: 3, color: "#B82043" },
+  title: {
+    marginTop: 8,
+    fontSize: 24,
+    lineHeight: 32,
+    fontWeight: "700",
+    color: FRAME.ink,
+    textAlign: "center",
+  },
+  subtitle: { marginTop: 8, fontSize: 15, lineHeight: 22, color: FRAME.sub, textAlign: "center" },
+  buttons: { marginTop: 32, paddingHorizontal: FRAME.gutter, gap: 12 },
   button: {
-    height: FRAME.buttonHeight,
+    height: BUTTON_HEIGHT,
     borderRadius: FRAME.radius,
     flexDirection: "row",
     alignItems: "center",
@@ -90,10 +135,19 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   kakao: { backgroundColor: KAKAO_YELLOW },
-  google: { backgroundColor: FRAME.surface, borderWidth: 1, borderColor: FRAME.line },
+  google: { backgroundColor: FRAME.surface, borderWidth: 1, borderColor: "#DADCE0" },
   label: { fontSize: 16, lineHeight: 22, fontWeight: "600" },
+  terms: {
+    marginTop: 16,
+    paddingHorizontal: FRAME.gutter,
+    fontSize: 12,
+    lineHeight: 16,
+    color: FRAME.muted,
+    textAlign: "center",
+  },
+  termsStrong: { fontWeight: "600", color: FRAME.sub },
   icon: { width: 20, height: 20, alignItems: "center", justifyContent: "center" },
-  bubble: { width: 20, height: 16, borderRadius: 10, backgroundColor: "#000" },
+  bubble: { width: 20, height: 17, borderRadius: 10, backgroundColor: "#000" },
   tail: {
     position: "absolute",
     left: 4,
@@ -107,12 +161,11 @@ const styles = StyleSheet.create({
     borderRightColor: "transparent",
     borderTopColor: "#000",
   },
-  gMark: {
-    width: 20,
-    fontSize: 18,
-    lineHeight: 22,
-    fontWeight: "700",
-    textAlign: "center",
-    color: "#4285F4",
-  },
+  g: { width: 20, fontSize: 19, lineHeight: 20, fontWeight: "800", textAlign: "center" },
+  gClip: { position: "absolute", overflow: "hidden" },
+  gTop: { left: 0, top: 0, width: 20, height: 8 },
+  gLeft: { left: 0, top: 6, width: 8, height: 9 },
+  gShiftLeft: { marginTop: -6 },
+  gBottom: { left: 3, top: 13, width: 13, height: 7 },
+  gShiftBottom: { marginLeft: -3, marginTop: -13 },
 });

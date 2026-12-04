@@ -77,8 +77,8 @@ test.describe("빈 저장소", () => {
     await passSignup(page);
     const title = page.getByRole("heading", { name: "생년월일을 알려 주세요" });
     await expect(title).toBeVisible();
-    // U1: 두 줄 제목, 위 여백 52 이상, 날짜 칸은 부제 아래 8 안팎, 1px #E7E6E3 테두리와 반지름 12.
-    // 제목 줄 높이(22/30)와 「다음」 높이 50 은 UX3 Y28 의 시안 v3 frame.css 값이다.
+    // U1: 두 줄 제목, 위 여백 52 이상, 1px #E7E6E3 테두리와 반지름 12.
+    // 제목 줄 높이(22/30)와 「다음」 높이 50 은 UX3 Y28 의 시안 v3 frame.css 값이고, 제목 묶음과 날짜 칸 사이 24 는 UX3 기획자 지시다.
     const titleBox = await box(title);
     expect(titleBox.y).toBeGreaterThanOrEqual(52);
     expect(Math.round(titleBox.height)).toBe(60);
@@ -88,7 +88,7 @@ test.describe("빈 저장소", () => {
     const field = page.getByLabel("생년월일");
     const fieldBox = await box(field);
     const subBox = await box(subtitle);
-    expect(Math.abs(fieldBox.y - (subBox.y + subBox.height) - 8)).toBeLessThanOrEqual(2);
+    expect(Math.abs(fieldBox.y - (subBox.y + subBox.height) - 24)).toBeLessThanOrEqual(2);
     await expect(field).toHaveCSS("border-top-width", "1px");
     await expect(field).toHaveCSS("border-top-color", "rgb(231, 230, 227)");
     await expect(field).toHaveCSS("border-top-left-radius", "12px");

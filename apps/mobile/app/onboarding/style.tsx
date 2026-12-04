@@ -96,7 +96,7 @@ export default function StyleScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: FRAME.canvas },
   body: { paddingHorizontal: FRAME.gutter, paddingBottom: 24, gap: 12 },
-  title: { marginTop: 8 },
+  title: { marginTop: 4 },
   count: { fontSize: 13, lineHeight: 18, fontWeight: "500", color: FRAME.sub },
   later: { alignSelf: "center", minHeight: 44, justifyContent: "center" },
   laterLabel: { fontSize: 14, color: FRAME.sub, textDecorationLine: "underline" },

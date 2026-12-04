@@ -167,7 +167,7 @@ export default function TwinPickScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: FRAME.canvas },
   body: { paddingHorizontal: FRAME.gutter },
-  title: { marginTop: 8 },
+  title: { marginTop: 16 },
   lead: { marginTop: 8 },
   leadText: { fontSize: 15, lineHeight: 22, color: SUB },
   kindRow: {

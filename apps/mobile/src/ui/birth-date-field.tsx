@@ -38,5 +38,5 @@ export function BirthDateField({ value, min, max, onChange }: BirthDateFieldProp
   );
 }
 
-// 와이어프레임 바퀴 높이 200. 가운데 선택 띠는 iOS 가 그린다.
-const styles = StyleSheet.create({ wheel: { height: 200 } });
+// 와이어프레임 바퀴 높이 200. 가운데 선택 띠는 iOS 가 그린다. 바퀴는 제 폭만 쓰므로 가운데에 둔다.
+const styles = StyleSheet.create({ wheel: { height: 200, alignSelf: "center" } });

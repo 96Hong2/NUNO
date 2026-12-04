@@ -47,6 +47,8 @@ export default function NicknameScreen() {
   const confirmed = check.kind === "available";
 
   const change = (next: string) => {
+    // 한글 자판이 조합을 끝내며 같은 글자로 다시 알리면 확인 결과를 지우지 않는다.
+    if (next === latest.current) return;
     latest.current = next;
     setValue(next);
     setCheck({ kind: "idle" });
@@ -89,10 +91,11 @@ export default function NicknameScreen() {
 
   const message = check.kind === "idle" || check.kind === "checking" ? null : MESSAGE[check.kind];
 
-  // 아이폰 자판이 올라와도 「다음」 이 자판 위에 보이게 한다.
+  // 아이폰 자판이 올라오면 「다음」 을 자판 바로 위 8 에 둔다. 자판이 하단 안전 영역을 덮으므로 그만큼 뺀다.
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={-insets.bottom}
       style={styles.screen}
     >
       <View style={styles.body}>
@@ -145,7 +148,7 @@ export default function NicknameScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: FRAME.canvas },
   body: { flex: 1, paddingHorizontal: FRAME.gutter },
-  title: { marginTop: 24 },
+  title: { marginTop: 16 },
   subtitle: { marginTop: 8 },
   fieldRow: { marginTop: 24, flexDirection: "row", gap: 8 },
   input: {

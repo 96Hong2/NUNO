@@ -128,7 +128,7 @@ export default function OnboardingOutfitScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: FRAME.canvas },
   body: { paddingHorizontal: FRAME.gutter, paddingBottom: 24, gap: 12 },
-  title: { marginTop: 8 },
+  title: { marginTop: 4 },
   stage: { height: 300, overflow: "hidden", borderRadius: 14 },
   fill: { width: "100%", height: "100%" },
   row: { gap: 8 },

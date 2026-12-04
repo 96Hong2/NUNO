@@ -66,9 +66,9 @@ export default function BirthDateScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: FRAME.canvas },
   body: { flex: 1, paddingHorizontal: FRAME.gutter },
-  title: { marginTop: 24 },
+  title: { marginTop: 16 },
   subtitle: { marginTop: 8 },
-  // 날짜 칸은 부제 바로 아래(위 8, 아래 16)에 둔다.
-  field: { marginTop: 8, marginBottom: 16 },
+  // 제목 묶음과 날짜 칸 사이는 24 다.
+  field: { marginTop: 24, marginBottom: 16 },
   error: { fontSize: 13, lineHeight: 18, color: FRAME.danger },
 });
