@@ -33,14 +33,17 @@ import { changeOutfit, loadCoordi } from "../src/composition/outfit";
 import { loadClosetImages } from "../src/composition/wardrobe";
 import { buildCatalog, type CatalogItem } from "../src/ui/coordi-catalog";
 import { CoordiStage, type StageSelection } from "../src/ui/coordi-stage";
+import { OverlayHeader } from "../src/ui/overlay-screen";
 import { drawnOnStage } from "../src/ui/stage-config";
+import { COLOR, SIZE, SPACE, TEXT } from "../src/ui/theme";
 
-const INK = "#171517";
+const INK = COLOR.ink;
+/** 쓸 수 없는 겹침 버튼 글자와 아이콘(시안 02 의 흐린 회색) */
 const MUTED = "#BDB9B5";
-const BRAND = "#B82043";
-const CANVAS = "#FAF9F7";
-const NEUTRAL = "#F1EFED";
-const LINE = "#E5E2DF";
+const BRAND = COLOR.brand;
+const CANVAS = COLOR.canvas;
+const NEUTRAL = COLOR.neutral;
+const LINE = COLOR.line;
 
 const FIRST_PICK = ["outer", "top", "bottom"] as const;
 
@@ -218,22 +221,25 @@ export default function OutfitAdjustScreen() {
   };
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <Pressable role="button" onPress={() => leave(false)} style={styles.headerButton}>
-          <Text style={styles.cancel}>취소</Text>
-        </Pressable>
-        <Text role="heading" aria-level={1} style={styles.title}>
-          옷 조정
-        </Text>
-        <Pressable
-          role="button"
-          onPress={() => leave(true)}
-          style={[styles.headerButton, styles.right]}
-        >
-          <Text style={styles.done}>완료</Text>
-        </Pressable>
-      </View>
+    <View style={styles.screen}>
+      <OverlayHeader
+        title="옷 조정"
+        left={
+          <Pressable role="button" onPress={() => leave(false)} style={styles.headerButton}>
+            <Text style={styles.cancel}>취소</Text>
+          </Pressable>
+        }
+        right={
+          <Pressable
+            role="button"
+            onPress={() => leave(true)}
+            style={[styles.headerButton, styles.right]}
+          >
+            <Text style={styles.done}>완료</Text>
+          </Pressable>
+        }
+      />
+      <View style={styles.headerLine} />
 
       <View
         ref={stageRef}
@@ -516,26 +522,16 @@ function ResetIcon() {
 // 크기는 개선 시안 v3 옷 조정(02_adjust, 402x874)을 따른다.
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: CANVAS },
-  header: {
-    height: 44,
-    flexDirection: "row",
-    alignItems: "center",
-    borderBottomWidth: 1,
-    borderBottomColor: LINE,
-    backgroundColor: CANVAS,
+  headerLine: { height: 1, backgroundColor: COLOR.line },
+  headerButton: {
+    minWidth: SIZE.hit,
+    height: SIZE.header,
+    justifyContent: "center",
+    paddingHorizontal: SPACE.s12,
   },
-  headerButton: { width: 72, height: 44, justifyContent: "center", paddingHorizontal: 16 },
   right: { alignItems: "flex-end" },
-  cancel: { fontSize: 16, lineHeight: 22, fontWeight: "500", color: INK },
-  done: { fontSize: 16, lineHeight: 22, fontWeight: "700", color: BRAND },
-  title: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: 17,
-    lineHeight: 24,
-    fontWeight: "600",
-    color: INK,
-  },
+  cancel: { ...TEXT.button, fontWeight: "500", color: COLOR.ink },
+  done: { ...TEXT.button, fontWeight: "700", color: COLOR.brand },
   stage: { flex: 1, overflow: "hidden" },
   panel: { backgroundColor: CANVAS, paddingTop: 10 },
   listScroll: { flexGrow: 0, flexShrink: 0 },
