@@ -1,9 +1,15 @@
-import { goldAmountLabel, goldWonLabel, ledgerDateLabel, WITHDRAWAL_NOTICE } from "@nuno/generation";
+import {
+  goldAmountLabel,
+  goldWonLabel,
+  ledgerDateLabel,
+  WITHDRAWAL_NOTICE,
+} from "@nuno/generation";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { loadAccount, onAccountChange, type GoldSummary } from "../src/composition/account";
 import { useGoldCharge } from "../src/ui/gold-charge";
+import { OverlayHeader } from "../src/ui/overlay-screen";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -31,15 +37,8 @@ export default function GoldScreen() {
 
   return (
     <View testID="gold-screen" style={styles.screen}>
-      <View style={styles.top}>
-        <Pressable role="button" aria-label="뒤로" hitSlop={12} onPress={back}>
-          <Text style={styles.backIcon}>‹</Text>
-        </Pressable>
-      </View>
+      <OverlayHeader title="내 골드" onBack={back} />
       <ScrollView contentContainerStyle={styles.body}>
-        <Text role="heading" aria-level={1} style={styles.title}>
-          내 골드
-        </Text>
         {gold ? (
           <>
             <View style={styles.balanceBlock}>
@@ -82,11 +81,8 @@ export default function GoldScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
-  top: { paddingHorizontal: 16, paddingVertical: 12 },
-  backIcon: { fontSize: 28, color: INK },
   body: { paddingHorizontal: 20, paddingBottom: 40, gap: 8 },
-  title: { fontSize: 26, fontWeight: "800", color: INK, marginTop: 8 },
-  balanceBlock: { marginTop: 20, gap: 4 },
+  balanceBlock: { marginTop: 12, gap: 4 },
   charge: {
     alignItems: "center",
     justifyContent: "center",

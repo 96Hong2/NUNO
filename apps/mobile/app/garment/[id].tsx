@@ -17,6 +17,7 @@ import { useAppToast, useToastOverSheet } from "../../src/ui/app-toast";
 import { CHERRY, formatPrice } from "../../src/ui/garment-card";
 import { withObject } from "../../src/ui/korean-particle";
 import { ShareIcon } from "../../src/ui/line-icon";
+import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { SimilarGarmentsSheet } from "../../src/ui/similar-garments-sheet";
 
 /** 아래 단추 묶음을 재기 전에 쓰는 알림 높이. 단추 두 줄과 여백을 더한 값이다 */
@@ -123,16 +124,21 @@ export default function GarmentDetailScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.top}>
-        <Pressable role="button" aria-label="뒤로" hitSlop={12} onPress={close}>
-          <Text style={styles.back}>‹</Text>
-        </Pressable>
-        {garment.linkUrl ? (
-          <Pressable role="button" aria-label="공유" hitSlop={12} onPress={() => void share()}>
-            <ShareIcon color="#151314" />
-          </Pressable>
-        ) : null}
-      </View>
+      <OverlayHeader
+        onBack={close}
+        right={
+          garment.linkUrl ? (
+            <Pressable
+              role="button"
+              aria-label="공유"
+              onPress={() => void share()}
+              style={styles.iconButton}
+            >
+              <ShareIcon color="#151314" />
+            </Pressable>
+          ) : null
+        }
+      />
       <ScrollView contentContainerStyle={{ paddingBottom: footerHeight + 24 }}>
         <View style={styles.photo}>
           <Image source={{ uri: garment.cutoutUri }} resizeMode="contain" style={styles.image} />
@@ -198,7 +204,7 @@ export default function GarmentDetailScreen() {
         </View>
       </ScrollView>
 
-      <View
+      <OverlayFooter
         style={styles.footer}
         onLayout={(event) => setFooterHeight(Math.round(event.nativeEvent.layout.height))}
       >
@@ -237,7 +243,7 @@ export default function GarmentDetailScreen() {
             </Text>
           </Pressable>
         ) : null}
-      </View>
+      </OverlayFooter>
 
       <SimilarGarmentsSheet
         visible={similar !== null}
@@ -297,15 +303,7 @@ const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center", gap: 12 },
   missing: { fontSize: 16, color: "#5F5C56" },
   link: { fontSize: 15, fontWeight: "700", color: "#151314" },
-  top: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 8,
-  },
-  back: { fontSize: 28, lineHeight: 30, color: "#151314" },
+  iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   photo: { aspectRatio: 1, backgroundColor: "#F2F1EF", padding: 24 },
   image: { width: "100%", height: "100%" },
   info: { padding: 20, gap: 10 },
@@ -333,17 +331,8 @@ const styles = StyleSheet.create({
   similarLabel: { fontSize: 14, fontWeight: "600", color: "#151314" },
   delete: { alignSelf: "flex-start", paddingVertical: 10 },
   deleteLabel: { fontSize: 14, color: "#5F5C56", textDecorationLine: "underline" },
-  // 화면 바탕을 깔아 뒤의 글자가 단추 사이로 비치지 않게 한다.
-  footer: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: "#FCFBFA",
-  },
+  // 바탕은 아래 고정 줄이 깐다. 뒤의 글자가 단추 사이로 비치지 않는다.
+  footer: { position: "absolute", left: 0, right: 0, bottom: 0 },
   footerRow: { flexDirection: "row", gap: 8 },
   wear: {
     flex: 1,

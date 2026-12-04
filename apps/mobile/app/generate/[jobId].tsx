@@ -39,7 +39,8 @@ import { useAppToast } from "../../src/ui/app-toast";
 import { buildCatalog, type CatalogItem } from "../../src/ui/coordi-catalog";
 import { CoordiStage, STAGE_PINK } from "../../src/ui/coordi-stage";
 import { LeaveResultSheet } from "../../src/ui/generate-sheets";
-import { CloseIcon } from "../../src/ui/line-icon";
+import { BackIcon, CloseIcon } from "../../src/ui/line-icon";
+import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { ResultFeedbackSheet } from "../../src/ui/result-feedback-sheet";
 import { ShareLinkButton } from "../../src/ui/share-link-button";
 
@@ -276,7 +277,7 @@ export default function GenerateJobScreen() {
           <Text style={styles.makingTitle}>{copy.title}</Text>
           <Text style={styles.makingNote}>{copy.note}</Text>
         </View>
-        <View style={styles.footer}>
+        <OverlayFooter style={styles.footer}>
           <Pressable
             role="button"
             onPress={() => toStage()}
@@ -284,7 +285,7 @@ export default function GenerateJobScreen() {
           >
             <Text style={styles.surfaceLabel}>코디로 돌아가기</Text>
           </Pressable>
-        </View>
+        </OverlayFooter>
       </View>
     );
   }
@@ -310,7 +311,7 @@ export default function GenerateJobScreen() {
             <Text style={styles.refundValue}>{copy.refund.value}</Text>
           </View>
         </ScrollView>
-        <View style={styles.footer}>
+        <OverlayFooter style={styles.footer}>
           <Pressable
             role="button"
             onPress={() => (copy.action === "retry" ? void retry() : toStage())}
@@ -318,7 +319,7 @@ export default function GenerateJobScreen() {
           >
             <Text style={styles.inkLabel}>{copy.actionLabel}</Text>
           </Pressable>
-        </View>
+        </OverlayFooter>
       </View>
     );
   }
@@ -368,7 +369,7 @@ export default function GenerateJobScreen() {
           </Pressable>
         ) : null}
       </ScrollView>
-      <View style={styles.bar}>
+      <OverlayFooter style={styles.bar}>
         <Pressable
           role="button"
           aria-label={saved ? "룩북에 저장했어요" : undefined}
@@ -390,7 +391,7 @@ export default function GenerateJobScreen() {
           busy={busy}
           toastBottom={TOAST_OVER_PHOTO}
         />
-      </View>
+      </OverlayFooter>
       <LeaveResultSheet
         visible={leaveOpen}
         busy={busy}
@@ -412,21 +413,13 @@ export default function GenerateJobScreen() {
 
 /** 머리 줄: 왼쪽 단추와 가운데 「완성 룩」 */
 function Header({ left }: { left: ReactNode }) {
-  return (
-    <View style={styles.header}>
-      <View style={styles.headerSide}>{left}</View>
-      <Text role="heading" aria-level={1} style={styles.headerTitle}>
-        완성 룩
-      </Text>
-      <View style={styles.headerSide} />
-    </View>
-  );
+  return <OverlayHeader title="완성 룩" left={left} />;
 }
 
 function BackButton({ onPress }: { onPress: () => void }) {
   return (
     <Pressable role="button" aria-label="뒤로" onPress={onPress} style={styles.backButton}>
-      <Text style={styles.backIcon}>‹</Text>
+      <BackIcon color={INK} />
     </Pressable>
   );
 }
@@ -434,9 +427,6 @@ function BackButton({ onPress }: { onPress: () => void }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: PAPER },
   center: { alignItems: "center", justifyContent: "center", gap: 10 },
-  header: { flexDirection: "row", alignItems: "center", height: 44, paddingHorizontal: 8 },
-  headerSide: { width: 96, alignItems: "flex-start" },
-  headerTitle: { flex: 1, textAlign: "center", fontSize: 18, fontWeight: "600", color: INK },
   // X 와 「닫기」 를 함께 누르는 영역 88×44
   closeButton: {
     flexDirection: "row",
@@ -444,11 +434,10 @@ const styles = StyleSheet.create({
     gap: 4,
     width: 88,
     height: 44,
-    paddingLeft: 8,
+    paddingLeft: 10,
   },
   closeLabel: { fontSize: 15, fontWeight: "500", color: INK },
-  backButton: { width: 44, height: 44, justifyContent: "center", paddingLeft: 10 },
-  backIcon: { fontSize: 30, lineHeight: 34, color: INK },
+  backButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   makingBody: { flex: 1, paddingHorizontal: 20, paddingTop: 8, overflow: "hidden" },
   makingPhoto: {
     width: "100%",
@@ -475,7 +464,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   makingNote: { marginTop: 8, fontSize: 13, lineHeight: 20, color: SUB, textAlign: "center" },
-  footer: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16 },
+  footer: { backgroundColor: PAPER },
   button: { alignItems: "center", justifyContent: "center", height: 52, borderRadius: 12 },
   inkFill: { backgroundColor: INK },
   surfaceFill: { backgroundColor: SURFACE },
@@ -528,7 +517,7 @@ const styles = StyleSheet.create({
   refundLabel: { fontSize: 15, fontWeight: "500", color: INK },
   refundValue: { fontSize: 16, fontWeight: "700", color: INK },
   // 목록 끝에 아래 고정 영역 높이만큼 빈 자리를 둔다
-  resultBody: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 170 },
+  resultBody: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 200 },
   photo: { aspectRatio: 3 / 4, overflow: "hidden", borderRadius: 12, backgroundColor: STAGE_PINK },
   fill: { width: "100%", height: "100%" },
   // 사진 바로 아래 회색 작은 글자 한 줄
@@ -556,17 +545,5 @@ const styles = StyleSheet.create({
   closet: { fontSize: 12, color: SUB },
   muted: { fontSize: 13, color: SUB },
   link: { fontSize: 14, fontWeight: "700", color: INK },
-  bar: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 16,
-    borderTopWidth: 1,
-    borderTopColor: LINE,
-    backgroundColor: "#fff",
-  },
+  bar: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "#fff" },
 });

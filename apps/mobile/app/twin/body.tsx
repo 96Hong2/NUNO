@@ -36,7 +36,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadCurrentTwin, loadTwinParams, saveTwinLook } from "../../src/composition/twin";
 import { useAppToast } from "../../src/ui/app-toast";
-import { BackIcon, CompareIcon, UndoIcon } from "../../src/ui/line-icon";
+import { CompareIcon, UndoIcon } from "../../src/ui/line-icon";
+import { OverlayHeader } from "../../src/ui/overlay-screen";
 import { TWIN_ASSETS } from "../../src/ui/twin-assets";
 import { TwinFigure } from "../../src/ui/twin-figure";
 import { twinFrame } from "../../src/ui/twin-figure-frame";
@@ -101,8 +102,7 @@ export default function TwinBodyScreen() {
     let live = true;
     void (async () => {
       // 꾸밀 트윈은 라우트 값 twin 이다. 없으면 대표 트윈이다.
-      const twinKey =
-        twinParam && isPresetTwinKey(twinParam) ? twinParam : await loadCurrentTwin();
+      const twinKey = twinParam && isPresetTwinKey(twinParam) ? twinParam : await loadCurrentTwin();
       const saved = await loadTwinParams(twinKey);
       if (!live) return;
       setLoaded({ twinKey, saved });
@@ -212,33 +212,35 @@ export default function TwinBodyScreen() {
   const stageHeight = Math.min(360, Math.max(260, screenHeight * 0.42));
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <Pressable role="button" aria-label="뒤로" onPress={back} style={styles.headerIcon}>
-          <BackIcon color={INK} />
-        </Pressable>
-        <Text role="heading" aria-level={1} style={styles.title} numberOfLines={1}>
-          {twin ? `${twin.name} 체형` : "체형"}
-        </Text>
-        <Pressable
-          role="button"
-          aria-label="되돌리기"
-          aria-disabled={history.length === 0}
-          onPress={undo}
-          style={[styles.headerIcon, history.length === 0 && styles.off]}
-        >
-          <UndoIcon color={history.length === 0 ? SUB : INK} />
-        </Pressable>
-        <Pressable
-          role="button"
-          onPress={() => void save()}
-          style={[styles.save, dirty ? styles.saveOn : styles.saveOff]}
-        >
-          <Text style={[styles.saveLabel, dirty ? styles.saveLabelOn : styles.saveLabelOff]}>
-            저장
-          </Text>
-        </Pressable>
-      </View>
+    <View style={styles.screen}>
+      <OverlayHeader
+        title={twin ? `${twin.name} 체형` : "체형"}
+        onBack={back}
+        titleInset={120}
+        right={
+          <>
+            <Pressable
+              role="button"
+              aria-label="되돌리기"
+              aria-disabled={history.length === 0}
+              onPress={undo}
+              style={[styles.headerIcon, history.length === 0 && styles.off]}
+            >
+              <UndoIcon color={history.length === 0 ? SUB : INK} />
+            </Pressable>
+            <Pressable
+              role="button"
+              onPress={() => void save()}
+              style={[styles.save, dirty ? styles.saveOn : styles.saveOff]}
+            >
+              <Text style={[styles.saveLabel, dirty ? styles.saveLabelOn : styles.saveLabelOff]}>
+                저장
+              </Text>
+            </Pressable>
+          </>
+        }
+      />
+      <View style={styles.headerLine} />
 
       <View style={[styles.stage, { height: stageHeight }]} onLayout={onStageLayout}>
         {loaded ? (
@@ -592,22 +594,13 @@ const PHOTO_TALL = 1205 / 900;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
-  header: {
-    height: 52,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    paddingLeft: 4,
-    paddingRight: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: LINE,
-  },
+  headerLine: { height: 1, backgroundColor: LINE },
   headerIcon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   off: { opacity: 0.35 },
-  title: { flex: 1, textAlign: "center", fontSize: 16, fontWeight: "700", color: INK },
   save: {
     height: 36,
     marginLeft: 4,
+    marginRight: 8,
     paddingHorizontal: 16,
     borderRadius: 18,
     justifyContent: "center",

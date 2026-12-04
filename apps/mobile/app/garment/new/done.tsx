@@ -1,5 +1,5 @@
 import { CLOSET_LABELS, closetSlotsLabel } from "@nuno/wardrobe";
-import { Redirect, Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { wearGarment } from "../../../src/composition/outfit";
@@ -9,7 +9,7 @@ import {
   type GarmentDetail,
 } from "../../../src/composition/wardrobe";
 import { useClosetSlotLimit } from "../../../src/ui/closet-slot-sheets";
-import { CloseIcon } from "../../../src/ui/line-icon";
+import { OverlayFooter, OverlayHeader } from "../../../src/ui/overlay-screen";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -68,17 +68,10 @@ export default function GarmentDoneScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ headerShown: false }} />
-      <View style={styles.top}>
-        <Pressable
-          role="button"
-          aria-label="닫기"
-          onPress={() => garment && leaveTo({ closet: garment.closet })}
-          style={styles.close}
-        >
-          <CloseIcon color={INK} />
-        </Pressable>
-      </View>
+      <OverlayHeader
+        backKind="close"
+        onBack={() => garment && leaveTo({ closet: garment.closet })}
+      />
       {garment ? (
         <>
           <Text role="heading" aria-level={1} style={styles.title}>
@@ -97,7 +90,7 @@ export default function GarmentDoneScreen() {
             {garment.name}
           </Text>
           <Text style={styles.sub}>{slots ? `${fitLine}. ${slots}` : fitLine}</Text>
-          <View style={styles.footer}>
+          <OverlayFooter style={styles.footer}>
             {mine ? (
               <>
                 <Pressable
@@ -125,7 +118,7 @@ export default function GarmentDoneScreen() {
                 <Text style={styles.primaryLabel}>한 벌 더 추가</Text>
               </Pressable>
             )}
-          </View>
+          </OverlayFooter>
         </>
       ) : null}
     </View>
@@ -134,9 +127,6 @@ export default function GarmentDoneScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#FCFBFA" },
-  top: { height: 52, justifyContent: "center", paddingHorizontal: 10 },
-  // X 24 아이콘, 누르는 영역 44
-  close: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   title: {
     marginTop: 8,
     paddingHorizontal: 20,
@@ -163,7 +153,7 @@ const styles = StyleSheet.create({
     color: INK,
   },
   sub: { marginTop: 4, paddingHorizontal: 20, textAlign: "center", fontSize: 13, color: SUB },
-  footer: { position: "absolute", left: 20, right: 20, bottom: 20, gap: 4 },
+  footer: { position: "absolute", left: 0, right: 0, bottom: 0, gap: 4, borderTopWidth: 0 },
   primary: {
     height: 52,
     alignItems: "center",

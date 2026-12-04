@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { loadBook, type BookView } from "../../src/composition/lookbook";
 import { BookLookImage } from "../../src/ui/book-look-image";
+import { OverlayHeader } from "../../src/ui/overlay-screen";
 
 /** 칸의 가장 좁은 가로 폭과 칸 사이. 390 폭에서 4열이다 */
 const TILE_MIN = 88;
@@ -36,16 +37,7 @@ export default function LookbookGridScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace("/fitting/lookbook"));
   const title = view && view !== "missing" ? `${view.title} 전체 보기` : "";
 
-  const top = (
-    <View style={styles.top}>
-      <Pressable role="button" aria-label="뒤로" hitSlop={12} onPress={back}>
-        <Text style={styles.backIcon}>‹</Text>
-      </Pressable>
-      <Text role="heading" aria-level={1} style={styles.topTitle} numberOfLines={1}>
-        {title}
-      </Text>
-    </View>
-  );
+  const top = <OverlayHeader title={title} onBack={back} />;
 
   if (view === null) return <View style={styles.screen}>{top}</View>;
   if (view === "missing") {
@@ -109,15 +101,6 @@ export default function LookbookGridScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
-  top: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backIcon: { fontSize: 28, color: "#151314" },
-  topTitle: { flex: 1, fontSize: 18, fontWeight: "700", color: "#151314" },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10 },
   muted: { fontSize: 14, color: "#5F5C56", textAlign: "center" },
   link: { fontSize: 14, fontWeight: "700", color: "#151314" },

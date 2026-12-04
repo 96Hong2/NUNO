@@ -16,6 +16,7 @@ import {
 import { legalInfo, openMail } from "../src/composition/legal";
 import { useAppToast } from "../src/ui/app-toast";
 import { ConfirmSheet } from "../src/ui/generate-sheets";
+import { OverlayFooter, OverlayHeader } from "../src/ui/overlay-screen";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -71,15 +72,7 @@ export default function AccountDeletionScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
-        <Pressable role="button" aria-label="뒤로" hitSlop={12} onPress={back} style={styles.side}>
-          <Text style={styles.backIcon}>‹</Text>
-        </Pressable>
-        <Text role="heading" aria-level={1} style={styles.headerTitle}>
-          계정 삭제
-        </Text>
-        <View style={styles.side} />
-      </View>
+      <OverlayHeader title="계정 삭제" onBack={back} />
       <ScrollView contentContainerStyle={styles.body}>
         <Text role="heading" aria-level={2} style={styles.lead}>
           {"계정을 삭제하면\n되돌릴 수 없어요"}
@@ -116,7 +109,7 @@ export default function AccountDeletionScreen() {
         )}
         <Text style={styles.note}>{DELETION_NOTE}</Text>
       </ScrollView>
-      <View style={styles.footer}>
+      <OverlayFooter style={styles.footer}>
         <Pressable
           role="button"
           disabled={rows === null}
@@ -125,7 +118,7 @@ export default function AccountDeletionScreen() {
         >
           <Text style={styles.submitLabel}>계정 삭제 신청</Text>
         </Pressable>
-      </View>
+      </OverlayFooter>
       <ConfirmSheet
         visible={confirming}
         title="계정 삭제를 신청할까요?"
@@ -140,15 +133,6 @@ export default function AccountDeletionScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  side: { width: 40, alignItems: "flex-start" },
-  backIcon: { fontSize: 28, color: INK },
-  headerTitle: { flex: 1, textAlign: "center", fontSize: 17, fontWeight: "700", color: INK },
   body: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, gap: 18 },
   lead: { fontSize: 22, lineHeight: 30, fontWeight: "700", color: INK },
   card: { paddingHorizontal: 16, borderRadius: 16, borderWidth: 1, borderColor: LINE },
@@ -176,7 +160,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   note: { fontSize: 13, lineHeight: 20, color: SUB },
-  footer: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24 },
+  footer: { backgroundColor: "#fff" },
   submit: {
     alignItems: "center",
     justifyContent: "center",

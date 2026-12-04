@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { loadBlocks, UNNAMED_USER, unblockUser, type BlockedUser } from "../src/composition/safety";
 import { useAppToast } from "../src/ui/app-toast";
+import { OverlayHeader } from "../src/ui/overlay-screen";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -45,15 +46,7 @@ export default function BlocksScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
-        <Pressable role="button" aria-label="뒤로" hitSlop={12} onPress={back} style={styles.side}>
-          <Text style={styles.backIcon}>‹</Text>
-        </Pressable>
-        <Text role="heading" aria-level={1} style={styles.headerTitle}>
-          차단 목록
-        </Text>
-        <View style={styles.side} />
-      </View>
+      <OverlayHeader title="차단 목록" onBack={back} />
       <ScrollView contentContainerStyle={styles.body}>
         {load.kind === "loading" ? (
           <ActivityIndicator aria-label="차단 목록을 불러오는 중" color={INK} />
@@ -106,15 +99,6 @@ export default function BlocksScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  side: { width: 40, alignItems: "flex-start" },
-  backIcon: { fontSize: 28, color: INK },
-  headerTitle: { flex: 1, textAlign: "center", fontSize: 17, fontWeight: "700", color: INK },
   body: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 40, gap: 10 },
   card: { paddingHorizontal: 16, borderRadius: 16, borderWidth: 1, borderColor: LINE },
   row: { flexDirection: "row", alignItems: "center", paddingVertical: 14, gap: 12 },

@@ -30,7 +30,9 @@ test.describe("빈 저장소의 온보딩", () => {
     const skip = await box(page.getByRole("button", { name: "건너뛰기" }));
     expect(Math.round(skip.x + skip.width)).toBe(370);
     await expect(page.getByText("트윈은 나를 대신하는 가상 모델이에요")).toBeVisible();
-    await expect(page.getByText("트윈, 키, 체형은 피팅룸 트윈 탭에서 바꿀 수 있어요")).toBeVisible();
+    await expect(
+      page.getByText("트윈, 키, 체형은 피팅룸 트윈 탭에서 바꿀 수 있어요"),
+    ).toBeVisible();
     await expect(page.getByText("몸 치수는 입력하지 않아도 돼요")).toBeVisible();
     await expect(page.getByRole("button", { name: "트윈을 골라 주세요" })).toBeVisible();
 
@@ -111,7 +113,7 @@ test("홈 머리글은 「NUNO」 20px 800 이다", async ({ page }) => {
   await expect(header(page)).toHaveCSS("font-weight", "800");
 });
 
-test("피팅룸 「코디」 칸은 머리 줄 없이 위 칸 줄이 화면 맨 위에 오고, 옷장 칸 머리 줄의 「피팅룸」 은 22px, 「+ 옷 추가」 는 높이 40 알약이다", async ({
+test("피팅룸 네 칸은 머리 줄 없이 위 칸 줄(44)이 화면 맨 위에 오고, 옷장 칸 「+ 옷 추가」 는 높이 40 알약이다", async ({
   page,
 }) => {
   await page.goto("/");
@@ -121,9 +123,14 @@ test("피팅룸 「코디」 칸은 머리 줄 없이 위 칸 줄이 화면 맨 
   const cells = await box(page.getByRole("tablist", { name: "피팅룸 칸" }));
   expect(Math.round(cells.y)).toBe(0);
 
-  await page.getByRole("tablist", { name: "피팅룸 칸" }).getByRole("tab", { name: "옷장" }).click();
-  await expect(header(page)).toHaveText("피팅룸");
-  await expect(header(page)).toHaveCSS("font-size", "22px");
+  expect(Math.round(cells.height)).toBe(44);
+
+  for (const cell of ["트윈", "룩북", "옷장"]) {
+    await page.getByRole("tablist", { name: "피팅룸 칸" }).getByRole("tab", { name: cell }).click();
+    await expect(header(page)).toHaveCount(0);
+    const moved = await box(page.getByRole("tablist", { name: "피팅룸 칸" }));
+    expect(Math.round(moved.y)).toBe(0);
+  }
   const add = page.getByRole("button", { name: "옷 추가", exact: true }).first();
   const pill = await box(add);
   expect(Math.round(pill.height)).toBe(40);

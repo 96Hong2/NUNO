@@ -24,6 +24,7 @@ import {
 } from "../src/composition/share";
 import { useAppToast } from "../src/ui/app-toast";
 import { STAGE_PINK } from "../src/ui/coordi-stage";
+import { OverlayHeader } from "../src/ui/overlay-screen";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -79,15 +80,7 @@ export default function ShareLinksScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
-        <Pressable role="button" aria-label="뒤로" hitSlop={12} onPress={back} style={styles.side}>
-          <Text style={styles.backIcon}>‹</Text>
-        </Pressable>
-        <Text role="heading" aria-level={1} style={styles.headerTitle}>
-          내 공유 링크
-        </Text>
-        <View style={styles.side} />
-      </View>
+      <OverlayHeader title="내 공유 링크" onBack={back} />
       <ScrollView contentContainerStyle={styles.body}>
         <Text style={styles.note}>{SHARE_LINKS_NOTE}</Text>
         {load.kind === "loading" ? (
@@ -193,15 +186,6 @@ function LinkCard({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  side: { width: 40, alignItems: "flex-start" },
-  backIcon: { fontSize: 28, color: INK },
-  headerTitle: { flex: 1, textAlign: "center", fontSize: 17, fontWeight: "700", color: INK },
   body: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 40, gap: 14 },
   note: { fontSize: 13, lineHeight: 20, color: SUB },
   list: { gap: 12 },

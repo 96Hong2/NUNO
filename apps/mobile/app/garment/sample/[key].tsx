@@ -9,6 +9,7 @@ import { moveToCloset, onClosetChange } from "../../../src/composition/wardrobe"
 import { useAppToast } from "../../../src/ui/app-toast";
 import { useClosetSlotGuard } from "../../../src/ui/closet-slot-sheets";
 import { withObject } from "../../../src/ui/korean-particle";
+import { OverlayFooter, OverlayHeader } from "../../../src/ui/overlay-screen";
 import { SAMPLE_GARMENT_IMAGES } from "../../../src/ui/sample-assets";
 
 /** 아래 단추 묶음을 재기 전에 쓰는 알림 높이 */
@@ -126,11 +127,7 @@ export default function SampleGarmentScreen() {
 
   return (
     <View testID="sample-garment" style={styles.screen}>
-      <View style={styles.top}>
-        <Pressable role="button" aria-label="뒤로" hitSlop={12} onPress={close}>
-          <Text style={styles.back}>‹</Text>
-        </Pressable>
-      </View>
+      <OverlayHeader onBack={close} />
       <ScrollView contentContainerStyle={{ paddingBottom: footerHeight + 24 }}>
         <View style={styles.photo}>
           <Image source={SAMPLE_GARMENT_IMAGES[key]} resizeMode="contain" style={styles.image} />
@@ -146,7 +143,7 @@ export default function SampleGarmentScreen() {
         </View>
       </ScrollView>
 
-      <View
+      <OverlayFooter
         style={styles.footer}
         onLayout={(event) => setFooterHeight(Math.round(event.nativeEvent.layout.height))}
       >
@@ -170,7 +167,7 @@ export default function SampleGarmentScreen() {
             <Text style={[styles.halfLabel, styles.wearLabel]}>트윈에 입혀 보기</Text>
           </Pressable>
         </View>
-      </View>
+      </OverlayFooter>
       {slots.sheets}
     </View>
   );
@@ -181,8 +178,6 @@ const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center", gap: 12 },
   missing: { fontSize: 16, color: "#5F5C56" },
   link: { fontSize: 15, fontWeight: "700", color: "#151314" },
-  top: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
-  back: { fontSize: 28, lineHeight: 30, color: "#151314" },
   photo: { aspectRatio: 1, backgroundColor: "#F2F1EF", padding: 24 },
   image: { width: "100%", height: "100%" },
   info: { padding: 20, gap: 10 },
@@ -191,15 +186,7 @@ const styles = StyleSheet.create({
   factLabel: { width: 52, fontSize: 14, color: "#5F5C56" },
   factValue: { fontSize: 14, color: "#151314" },
   // 화면 바탕을 깔아 뒤의 글자가 단추 사이로 비치지 않게 한다.
-  footer: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: "#FCFBFA",
-  },
+  footer: { position: "absolute", left: 0, right: 0, bottom: 0 },
   footerRow: { flexDirection: "row", gap: 8 },
   half: {
     flex: 1,

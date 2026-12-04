@@ -12,6 +12,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   loadAccount,
   loadPhotoRetention,
@@ -28,6 +29,8 @@ import { useAppToast } from "../src/ui/app-toast";
 import { ConfirmSheet } from "../src/ui/generate-sheets";
 import { useRestorePurchases } from "../src/ui/gold-charge";
 import { OverlaySheet } from "../src/ui/overlay-sheet";
+import { OverlayHeader } from "../src/ui/overlay-screen";
+import { COLOR, RADIUS, SIZE, SPACE, TEXT } from "../src/ui/theme";
 import { useProfile } from "../src/ui/profile-gate";
 import { TWIN_ASSETS } from "../src/ui/twin-assets";
 import { useProfileEditor } from "../src/ui/use-profile-editor";
@@ -47,6 +50,7 @@ type RetentionLoad = { kind: "loading" } | { kind: "ready"; days: number } | { k
 // 「구매 내역 복원」 은 충전 스위치가 꺼져도 보인다. 이미 결제한 골드를 받는 길이다.
 export default function SettingsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const toast = useAppToast();
   const [account, setAccount] = useState<AccountState | null>(null);
   const [sheet, setSheet] = useState<"withdraw" | "signOut" | "retention" | "business" | null>(
@@ -136,17 +140,11 @@ export default function SettingsScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
-        <Pressable role="button" aria-label="뒤로" hitSlop={12} onPress={back} style={styles.side}>
-          <Text style={styles.backIcon}>‹</Text>
-        </Pressable>
-        <Text role="heading" aria-level={1} style={styles.headerTitle}>
-          설정
-        </Text>
-        <View style={styles.side} />
-      </View>
+      <OverlayHeader title="설정" onBack={back} />
       {account?.signedIn ? (
-        <ScrollView contentContainerStyle={styles.body}>
+        <ScrollView
+          contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + SPACE.s16 }]}
+        >
           {profileCard}
           <Text style={styles.section}>개인정보와 안전</Text>
           <View style={styles.card}>
@@ -159,10 +157,8 @@ export default function SettingsScreen() {
               }
               style={styles.row}
             >
-              <View style={styles.rowText}>
-                <Text style={styles.rowTitle}>완성 룩 만들기 동의</Text>
-                <Text style={styles.rowSub}>{agreed ? "동의함" : "동의하지 않음"}</Text>
-              </View>
+              <Text style={[styles.rowTitle, styles.rowText]}>완성 룩 만들기 동의</Text>
+              <Text style={styles.rowValue}>{agreed ? "동의함" : "동의하지 않음"}</Text>
               <Text style={styles.chevron}>›</Text>
             </Pressable>
             <Pressable role="button" onPress={openRetention} style={[styles.row, styles.divider]}>
@@ -230,7 +226,7 @@ export default function SettingsScreen() {
               onPress={() => router.push("/account-deletion")}
               style={[styles.row, styles.divider]}
             >
-              <Text style={[styles.rowTitle, styles.rowText]}>계정 삭제</Text>
+              <Text style={[styles.rowTitle, styles.rowText, styles.danger]}>계정 삭제</Text>
               <Text style={styles.chevron}>›</Text>
             </Pressable>
           </View>
@@ -242,7 +238,9 @@ export default function SettingsScreen() {
         </ScrollView>
       ) : null}
       {account && !account.signedIn ? (
-        <ScrollView contentContainerStyle={styles.body}>
+        <ScrollView
+          contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + SPACE.s16 }]}
+        >
           {profileCard}
           <LegalSection
             termsUrl={legal.termsUrl}
@@ -383,26 +381,32 @@ function LegalSection({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#fff" },
-  header: {
+  // 바탕 위에 테두리 없는 흰 그룹 면을 얹는다.
+  screen: { flex: 1, backgroundColor: COLOR.canvas },
+  body: { paddingHorizontal: SPACE.gutter, paddingTop: SPACE.s8, gap: SPACE.s8 },
+  section: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "500",
+    color: SUB,
+    marginTop: SPACE.s16,
+    paddingHorizontal: SPACE.s4,
+  },
+  card: { paddingHorizontal: SPACE.s16, borderRadius: RADIUS.card, backgroundColor: COLOR.surface },
+  row: {
+    minHeight: SIZE.row,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: SPACE.s12,
+    gap: SPACE.s12,
   },
-  side: { width: 40, alignItems: "flex-start" },
-  backIcon: { fontSize: 28, color: INK },
-  headerTitle: { flex: 1, textAlign: "center", fontSize: 17, fontWeight: "700", color: INK },
-  body: { paddingHorizontal: 20, paddingBottom: 40, gap: 10 },
-  section: { fontSize: 13, fontWeight: "700", color: SUB, marginTop: 14 },
-  card: { paddingHorizontal: 16, borderRadius: 16, borderWidth: 1, borderColor: "#EDECEA" },
-  row: { flexDirection: "row", alignItems: "center", paddingVertical: 16, gap: 12 },
-  rowText: { flex: 1, gap: 3 },
-  rowTitle: { fontSize: 16, fontWeight: "600", color: INK },
+  rowText: { flex: 1, gap: 2 },
+  rowTitle: { fontSize: 16, lineHeight: 22, fontWeight: "400", color: INK },
   rowSub: { fontSize: 13, color: SUB },
-  rowValue: { fontSize: 14, color: SUB },
+  rowValue: { ...TEXT.body, color: COLOR.muted },
+  danger: { color: COLOR.danger },
   chevron: { fontSize: 22, color: "#B5B2AC" },
-  divider: { borderTopWidth: 1, borderTopColor: "#EDECEA" },
+  divider: { borderTopWidth: 1, borderTopColor: COLOR.line },
   pill: {
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -416,23 +420,21 @@ const styles = StyleSheet.create({
   profileCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    marginTop: 4,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#EDECEA",
+    gap: SPACE.s12,
+    padding: SPACE.s16,
+    borderRadius: RADIUS.card,
+    backgroundColor: COLOR.surface,
   },
   profileFace: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     overflow: "hidden",
-    backgroundColor: "#F2F1EF",
+    backgroundColor: COLOR.neutral,
   },
-  // 홈 무대 얼굴 원(48)과 같은 자리를 보인다.
-  profileFaceImage: { position: "absolute", width: 219, height: 293, left: -85, top: -13 },
-  profileName: { fontSize: 17, fontWeight: "800", color: INK },
+  // 홈 무대 얼굴 원(48)과 같은 자리를 40 으로 줄여 보인다.
+  profileFaceImage: { position: "absolute", width: 182, height: 244, left: -71, top: -11 },
+  profileName: { fontSize: 17, lineHeight: 24, fontWeight: "700", color: INK },
   sheetText: { fontSize: 14, lineHeight: 22, color: INK },
   infoRow: { flexDirection: "row", gap: 12, paddingVertical: 6 },
   infoLabel: { width: 128, fontSize: 14, lineHeight: 21, color: SUB },

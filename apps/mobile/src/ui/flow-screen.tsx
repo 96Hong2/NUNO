@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { OverlayFooter, OverlayHeader } from "./overlay-screen";
 
 interface FlowScreenProps {
   /** 오른쪽 위 「2 / 4」. 없으면 비운다. */
@@ -18,27 +18,21 @@ interface FlowScreenProps {
   scrollEnabled?: boolean;
 }
 
-/** 옷 넣기 네 단계 화면의 공통 틀: 위 줄, 제목, 설명, 본문, 아래 단추 */
+/** 옷 넣기 네 단계 화면의 공통 틀: 덮는 화면 머리 줄, 제목, 설명, 본문, 아래 고정 버튼 줄 */
 export function FlowScreen(props: FlowScreenProps) {
   const dark = props.dark === true;
-  // 머리줄 없이 열리는 화면이라 아이폰 상태 막대만큼 내려야 「‹」 가 눌린다.
-  const insets = useSafeAreaInsets();
   return (
     <View style={[styles.screen, dark && styles.screenDark]}>
-      <View style={[styles.top, { paddingTop: 16 + insets.top }]}>
-        <Pressable
-          role="button"
-          aria-label={props.backKind === "close" ? "닫기" : "뒤로"}
-          hitSlop={12}
-          onPress={props.onBack}
-        >
-          <Text style={[styles.back, dark && styles.light]}>
-            {props.backKind === "close" ? "✕" : "‹"}
-          </Text>
-        </Pressable>
-        {props.step ? <Text style={[styles.step, dark && styles.light]}>{props.step}</Text> : null}
-      </View>
+      <OverlayHeader
+        dark={dark}
+        onBack={props.onBack}
+        backKind={props.backKind}
+        right={
+          props.step ? <Text style={[styles.step, dark && styles.light]}>{props.step}</Text> : null
+        }
+      />
       <ScrollView
+        style={styles.scroll}
         contentContainerStyle={styles.body}
         keyboardShouldPersistTaps="handled"
         scrollEnabled={props.scrollEnabled !== false}
@@ -49,7 +43,7 @@ export function FlowScreen(props: FlowScreenProps) {
         {props.sub ? <Text style={[styles.sub, dark && styles.subDark]}>{props.sub}</Text> : null}
         {props.children}
       </ScrollView>
-      {props.footer ? <View style={styles.footer}>{props.footer}</View> : null}
+      {props.footer ? <OverlayFooter dark={dark}>{props.footer}</OverlayFooter> : null}
     </View>
   );
 }
@@ -81,21 +75,13 @@ export function PrimaryButton({ label, onPress, disabled, dimmed }: PrimaryButto
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#FCFBFA" },
   screenDark: { backgroundColor: "#151314" },
-  top: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingBottom: 8,
-  },
-  back: { fontSize: 28, lineHeight: 30, color: "#151314" },
-  step: { fontSize: 15, color: "#5F5C56" },
+  scroll: { flex: 1 },
+  step: { fontSize: 15, color: "#5F5C56", paddingRight: 12 },
   light: { color: "#fff" },
-  body: { paddingHorizontal: 20, paddingBottom: 120, gap: 14 },
+  body: { paddingHorizontal: 20, paddingBottom: 24, gap: 14 },
   title: { fontSize: 26, fontWeight: "800", color: "#151314", marginTop: 8 },
   sub: { fontSize: 15, lineHeight: 22, color: "#5F5C56" },
   subDark: { color: "#C9C6C0" },
-  footer: { position: "absolute", left: 20, right: 20, bottom: 20, gap: 10 },
   primary: {
     alignItems: "center",
     paddingVertical: 17,
