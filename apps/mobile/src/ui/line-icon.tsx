@@ -140,6 +140,50 @@ export function ShareIcon({ color, testID }: LineIconProps) {
   );
 }
 
+/** 마이 머리 줄 오른쪽 「설정」 톱니: 바깥 고리, 가운데 구멍, 고리 둘레 톱니 여덟 */
+export function SettingsIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={styles.box} aria-hidden>
+      {GEAR_TEETH.map((angle) => (
+        <View
+          key={angle}
+          style={[
+            styles.gearTooth,
+            {
+              backgroundColor: color,
+              transform: [{ rotate: `${angle}deg` }, { translateY: -8.5 }],
+            },
+          ]}
+        />
+      ))}
+      <View style={[styles.gearRing, { borderColor: color }]} />
+      <View style={[styles.gearHole, { borderColor: color }]} />
+    </View>
+  );
+}
+
+/** 마이 메뉴 「내 룩북」 의 책: 세운 표지와 아래 책장 띠 */
+export function BookIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={styles.box} aria-hidden>
+      <View style={[styles.bookCover, { borderColor: color }]} />
+      <View style={[styles.bar, styles.bookPage, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
+/** 마이 메뉴 「내 공유 링크」 의 사슬: 비스듬히 엇걸린 고리 둘 */
+export function LinkIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={styles.box} aria-hidden>
+      <View style={[styles.linkLoop, styles.linkLoopA, { borderColor: color }]} />
+      <View style={[styles.linkLoop, styles.linkLoopB, { borderColor: color }]} />
+    </View>
+  );
+}
+
+const GEAR_TEETH = [0, 45, 90, 135, 180, 225, 270, 315];
+
 const styles = StyleSheet.create({
   compareFrame: {
     margin: 3,
@@ -151,6 +195,52 @@ const styles = StyleSheet.create({
   },
   compareHalf: { width: "50%", height: "100%" },
   box: { width: SIZE, height: SIZE },
+  gearTooth: {
+    position: "absolute",
+    left: 10.25,
+    top: 10.5,
+    width: 3.5,
+    height: 3,
+    borderRadius: 0.75,
+  },
+  gearRing: {
+    position: "absolute",
+    left: 4.5,
+    top: 4.5,
+    width: 15,
+    height: 15,
+    borderRadius: 7.5,
+    borderWidth: STROKE,
+  },
+  gearHole: {
+    position: "absolute",
+    left: 9,
+    top: 9,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    borderWidth: STROKE,
+  },
+  bookCover: {
+    position: "absolute",
+    left: 5,
+    top: 3,
+    width: 14,
+    height: 18,
+    borderWidth: STROKE,
+    borderRadius: 2,
+  },
+  bookPage: { left: 5, top: 16, width: 14 },
+  linkLoop: {
+    position: "absolute",
+    width: 12,
+    height: 7,
+    borderRadius: 3.5,
+    borderWidth: STROKE,
+    transform: [{ rotate: "-45deg" }],
+  },
+  linkLoopA: { left: 3, top: 11 },
+  linkLoopB: { left: 9, top: 6 },
   shareTray: {
     position: "absolute",
     left: 4,

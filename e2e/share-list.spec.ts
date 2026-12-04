@@ -121,7 +121,9 @@ async function openShareLinks(page: Page) {
   await page.goto("/");
   await page.getByRole("tab", { name: "마이" }).click();
   await page.getByRole("button", { name: "설정" }).click();
-  await page.getByRole("button", { name: "내 공유 링크" }).click();
+  // 마이에도 「내 공유 링크」 행이 있어 설정 화면이 뜬 뒤에 누른다.
+  await expect(page.getByRole("heading", { name: "설정", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "내 공유 링크", exact: true }).click();
   await expect(page.getByRole("heading", { name: "내 공유 링크", level: 1 })).toBeVisible();
 }
 
@@ -192,10 +194,10 @@ test("D2, D3: 「공유하기」 로 만든 링크는 「내 공유 링크」 �
   expect(Number(sql(`SELECT open_count FROM share_links WHERE id = '${linkId}'`))).toBe(1);
 
   await page.getByRole("button", { name: "뒤로" }).click();
-  await expect(page.getByRole("button", { name: "내 공유 링크" })).toContainText(
+  await expect(page.getByRole("button", { name: "내 공유 링크", exact: true })).toContainText(
     "링크 1개 열려 있어요",
   );
-  await page.getByRole("button", { name: "내 공유 링크" }).click();
+  await page.getByRole("button", { name: "내 공유 링크", exact: true }).click();
   await expect(cards(page).first().getByText("조회 1회", { exact: true })).toBeVisible();
   await shot(page, "e-share-links-d3-opened");
   expect(errors).toEqual([]);
@@ -242,7 +244,7 @@ test("D6: 「공유 중지」 를 누르면 확인 시트 없이 카드가 흐�
   await expect(cards(page).first().getByText("공유 종료", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "뒤로" })).toBeVisible();
   await page.getByRole("button", { name: "뒤로" }).click();
-  await expect(page.getByRole("button", { name: "내 공유 링크" })).toContainText(
+  await expect(page.getByRole("button", { name: "내 공유 링크", exact: true })).toContainText(
     "링크 0개 열려 있어요",
   );
   // 브라우저는 닫힌 링크를 앱에서 연 404 하나를 자원 오류로 적는다. 그 밖의 콘솔 오류는 없어야 한다.

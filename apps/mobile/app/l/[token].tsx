@@ -22,6 +22,7 @@ import { loadSharedLook, type SharedLookLoad } from "../../src/composition/share
 import { useAppToast } from "../../src/ui/app-toast";
 import { STAGE_PINK } from "../../src/ui/coordi-stage";
 import { ConfirmSheet } from "../../src/ui/generate-sheets";
+import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { ReportSheet } from "../../src/ui/report-sheet";
 
 const INK = "#151314";
@@ -121,11 +122,7 @@ export default function SharedLookScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
-        <Pressable role="button" aria-label="닫기" hitSlop={12} onPress={close} style={styles.side}>
-          <Text style={styles.closeIcon}>✕</Text>
-        </Pressable>
-      </View>
+      <OverlayHeader onBack={close} backKind="close" />
       {load.kind === "loading" ? (
         <View style={styles.center}>
           <ActivityIndicator aria-label="룩을 불러오는 중" color={INK} />
@@ -195,7 +192,7 @@ export default function SharedLookScreen() {
               ))}
             </View>
           </ScrollView>
-          <View style={styles.footer}>
+          <OverlayFooter style={styles.footer}>
             <Pressable role="button" onPress={goHome} style={styles.primary}>
               <Text style={styles.primaryLabel}>NUNO 에서 나도 입어 보기</Text>
             </Pressable>
@@ -221,7 +218,7 @@ export default function SharedLookScreen() {
                 </Pressable>
               ) : null}
             </View>
-          </View>
+          </OverlayFooter>
         </>
       ) : null}
       <ReportSheet
@@ -247,9 +244,6 @@ export default function SharedLookScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
-  header: { flexDirection: "row", paddingHorizontal: 12, paddingVertical: 10 },
-  side: { width: 40, height: 32, justifyContent: "center" },
-  closeIcon: { fontSize: 20, color: INK },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, padding: 24 },
   deadIcon: { fontSize: 28 },
   deadTitle: { fontSize: 18, fontWeight: "700", color: INK, textAlign: "center" },
@@ -269,7 +263,7 @@ const styles = StyleSheet.create({
   divider: { borderTopWidth: 1, borderTopColor: LINE },
   wornName: { flex: 1, fontSize: 15, color: INK },
   wornCategory: { fontSize: 13, color: SUB },
-  footer: { gap: 6, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 16 },
+  footer: { gap: 6, backgroundColor: "#fff" },
   primary: {
     alignItems: "center",
     justifyContent: "center",

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // 기대값은 로드맵 T1 DoD D16, D17 과 GLOSSARY.md 「탭과 칸」 에서 가져온다.
-// 머리글은 와이어프레임 v27 을 따른다: 홈은 「NUNO」, 피팅룸 「코디」 칸은 머리 줄이 없다.
+// 머리글은 와이어프레임 v27 과 개선 시안 v3 을 따른다: 홈은 「NUNO」, 피팅룸 네 칸은 「피팅룸」 머리 줄이 없다.
 const TABS = ["홈", "피팅룸", "마이"];
 const HEADERS: { tab: string; title: string | null }[] = [
   { tab: "홈", title: "NUNO" },
@@ -45,7 +45,7 @@ test("하단에 「탐색」 과 「찜」 탭이 없고 탭은 셋뿐이다", a
   }
 });
 
-test("「피팅룸」 위쪽 네 칸을 누르면 그 칸의 빈 화면이 열리고 「스토어」 칸은 없다", async ({
+test("「피팅룸」 위쪽 네 칸을 누르면 그 칸 화면이 「피팅룸」 머리 줄 없이 열리고 「스토어」 칸은 없다", async ({
   page,
 }) => {
   await page.goto("/");
@@ -61,8 +61,7 @@ test("「피팅룸」 위쪽 네 칸을 누르면 그 칸의 빈 화면이 열�
     await cells.getByRole("tab", { name: label, exact: true }).click();
     await expect(page).toHaveURL(path);
     await expect(bodyHeading(page, label)).toHaveText(label);
-    if (label === "코디") await expect(header(page)).toHaveCount(0);
-    else await expect(header(page)).toHaveText("피팅룸");
+    await expect(header(page)).toHaveCount(0);
     await expect(cells.getByRole("tab", { name: label, exact: true })).toHaveAttribute(
       "aria-selected",
       "true",

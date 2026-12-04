@@ -15,6 +15,7 @@ import {
   type NotificationsLoad,
 } from "../src/composition/notifications";
 import { useAppToast } from "../src/ui/app-toast";
+import { OverlayHeader } from "../src/ui/overlay-screen";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -68,21 +69,22 @@ export default function NotificationsScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
-        <Pressable role="button" aria-label="뒤로" hitSlop={12} onPress={back} style={styles.side}>
-          <Text style={styles.backIcon}>‹</Text>
-        </Pressable>
-        <Text role="heading" aria-level={1} style={styles.headerTitle}>
-          알림
-        </Text>
-        <View style={[styles.side, styles.sideRight]}>
-          {load.kind === "ready" && load.notifications.length > 0 ? (
-            <Pressable role="button" hitSlop={8} disabled={!unread} onPress={() => void readAll()}>
+      <OverlayHeader
+        title="알림"
+        onBack={back}
+        right={
+          load.kind === "ready" && load.notifications.length > 0 ? (
+            <Pressable
+              role="button"
+              disabled={!unread}
+              onPress={() => void readAll()}
+              style={styles.readAllButton}
+            >
               <Text style={[styles.readAll, !unread && styles.readAllDone]}>모두 읽음</Text>
             </Pressable>
-          ) : null}
-        </View>
-      </View>
+          ) : null
+        }
+      />
       <ScrollView contentContainerStyle={styles.body}>
         {load.kind === "loading" ? (
           <ActivityIndicator aria-label="알림을 불러오는 중" color={INK} />
@@ -132,16 +134,7 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  side: { width: 72, alignItems: "flex-start" },
-  sideRight: { alignItems: "flex-end" },
-  backIcon: { fontSize: 28, color: INK },
-  headerTitle: { flex: 1, textAlign: "center", fontSize: 17, fontWeight: "700", color: INK },
+  readAllButton: { height: 44, justifyContent: "center", paddingHorizontal: 12 },
   readAll: { fontSize: 14, fontWeight: "600", color: INK },
   readAllDone: { color: "#B5B2AC" },
   body: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 40, gap: 10 },

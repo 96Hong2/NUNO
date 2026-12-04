@@ -35,6 +35,7 @@ import { BookLookImage } from "../../src/ui/book-look-image";
 import { CHERRY } from "../../src/ui/garment-card";
 import { withRo } from "../../src/ui/korean-particle";
 import { NewLookbookSheet, PutLookSheet } from "../../src/ui/lookbook-sheets";
+import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { SAMPLE_GARMENT_IMAGES } from "../../src/ui/sample-assets";
 import { ShareLinkButton } from "../../src/ui/share-link-button";
 import { WearTwinSheet } from "../../src/ui/wear-twin-sheet";
@@ -389,14 +390,7 @@ export default function LookbookBookScreen() {
 
   return (
     <View testID="lookbook-book" style={styles.screen}>
-      <View style={styles.top}>
-        <Pressable role="button" aria-label="뒤로" hitSlop={12} onPress={back}>
-          <Text style={styles.backIcon}>‹</Text>
-        </Pressable>
-        <Text role="heading" aria-level={1} style={styles.topTitle} numberOfLines={1}>
-          {book.title}
-        </Text>
-      </View>
+      <OverlayHeader title={book.title} onBack={back} />
       <View style={styles.chips}>
         <Pressable
           role="button"
@@ -527,7 +521,7 @@ export default function LookbookBookScreen() {
       )}
 
       {current ? (
-        <View style={styles.bar}>
+        <OverlayFooter row style={styles.bar}>
           <Pressable role="button" onPress={toGrid} style={[styles.barButton, styles.barAll]}>
             <Text style={styles.barAllLabel}>전체 보기</Text>
           </Pressable>
@@ -539,7 +533,7 @@ export default function LookbookBookScreen() {
           >
             <Text style={styles.barWearLabel}>트윈에 입혀 보기</Text>
           </Pressable>
-        </View>
+        </OverlayFooter>
       ) : null}
 
       <WearTwinSheet
@@ -588,21 +582,12 @@ export default function LookbookBookScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
   center: { alignItems: "center", justifyContent: "center", gap: 10 },
-  top: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backIcon: { fontSize: 28, color: "#151314" },
-  topTitle: { flex: 1, fontSize: 18, fontWeight: "700", color: "#151314" },
   chips: { flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingBottom: 12 },
   chip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 18, backgroundColor: "#F6F5F3" },
   chipOn: { backgroundColor: "#151314" },
   chipLabel: { fontSize: 14, fontWeight: "700", color: "#151314" },
   chipLabelOn: { color: "#fff" },
-  body: { paddingHorizontal: 8, paddingBottom: 100, gap: 12 },
+  body: { paddingHorizontal: 8, paddingBottom: 130, gap: 12 },
   photo: { aspectRatio: 3 / 4, overflow: "hidden", borderRadius: 14 },
   fill: { flex: 1 },
   photoTop: { position: "absolute", top: 12, left: 10, flexDirection: "row", gap: 6 },
@@ -657,19 +642,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
   },
   wornPillLabel: { fontSize: 13, fontWeight: "700", color: "#151314" },
-  bar: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    flexDirection: "row",
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "#E7E6E3",
-    backgroundColor: "#fff",
-  },
+  bar: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "#fff" },
   barButton: { height: 52, alignItems: "center", justifyContent: "center", borderRadius: 12 },
   barAll: { flex: 1, backgroundColor: "#F6F5F3" },
   barAllLabel: { fontSize: 15, fontWeight: "700", color: "#151314" },

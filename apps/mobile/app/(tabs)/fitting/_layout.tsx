@@ -2,14 +2,12 @@ import { Link, Slot, Tabs, useGlobalSearchParams, usePathname, useRouter } from 
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SearchIcon } from "../../../src/ui/line-icon";
+import { SIZE, TEXT } from "../../../src/ui/theme";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
 const LINE = "#E7E6E3";
 const PAPER = "#FCFBFA";
-
-/** 피팅룸 머리 줄 높이(상태 표시줄 아래) */
-const HEADER_HEIGHT = 52;
 
 // 피팅룸 위쪽 네 칸. 경로는 GLOSSARY.md 의 fitting/* 이름이다.
 // Link asChild 의 자식에는 스타일 배열을 넘기지 못해 flatten 한다.
@@ -27,50 +25,14 @@ export default function FittingLayout() {
   const insets = useSafeAreaInsets();
   const { moving } = useGlobalSearchParams<{ moving?: string }>();
   const inCloset = pathname.startsWith("/fitting/closet");
-  // 「코디」 칸은 무대를 넓게 쓰려고 「피팅룸」 머리 줄을 두지 않는다. 위 칸 줄이 상태 표시줄 바로 아래에 온다.
-  const inCoordi = pathname === "/fitting" || pathname.startsWith("/fitting/coordi");
+  // 네 칸 모두 「피팅룸」 큰 제목 줄을 두지 않는다. 위 칸 줄(44)이 상태 표시줄 바로 아래에 온다.
   return (
     <View style={styles.container}>
-      {/* 옷장 칸에서만 머리 줄 오른쪽에 돋보기 「검색」 과 「+ 옷 추가」 를 둔다. 돋보기는 「검색」 화면을,
-          「+ 옷 추가」 는 옷장의 「옷을 어떻게 추가할까요?」 시트를 연다. 「여러 벌 옮기기」 중(moving=1)에는 둘 다 숨긴다. */}
-      <Tabs.Screen
-        options={{
-          headerShown: !inCoordi,
-          headerTitleAlign: "left",
-          headerTitleStyle: styles.headerTitle,
-          headerTitleContainerStyle: styles.headerTitleBox,
-          headerStyle: StyleSheet.flatten([styles.header, { height: HEADER_HEIGHT + insets.top }]),
-          headerShadowVisible: false,
-          headerRight:
-            inCloset && moving !== "1"
-              ? () => (
-                  <View style={styles.headerActions}>
-                    <Pressable
-                      role="button"
-                      aria-label="검색"
-                      onPress={() => router.push("/search")}
-                      style={styles.searchButton}
-                    >
-                      <SearchIcon color={INK} />
-                    </Pressable>
-                    <Pressable
-                      role="button"
-                      aria-label="옷 추가"
-                      hitSlop={{ top: 2, bottom: 2 }}
-                      onPress={() => router.setParams({ add: "1" })}
-                      style={styles.addButton}
-                    >
-                      <Text style={styles.addLabel}>+ 옷 추가</Text>
-                    </Pressable>
-                  </View>
-                )
-              : undefined,
-        }}
-      />
+      <Tabs.Screen options={{ headerShown: false }} />
       <View
         role="tablist"
         aria-label="피팅룸 칸"
-        style={[styles.cells, inCoordi && { height: 44 + insets.top, paddingTop: insets.top }]}
+        style={[styles.cells, { height: SIZE.cells + insets.top, paddingTop: insets.top }]}
       >
         {CELLS.map(({ href, label }) => {
           const selected = pathname === href || pathname.startsWith(`${href}/`);
@@ -88,6 +50,37 @@ export default function FittingLayout() {
           );
         })}
       </View>
+      {/* 옷장 칸에서만 칸 줄 아래에 「옷장」 줄을 두고 오른쪽에 돋보기 「검색」 과 「+ 옷 추가」 를 둔다. 돋보기는 「검색」 화면을,
+          「+ 옷 추가」 는 옷장의 「옷을 어떻게 추가할까요?」 시트를 연다. 「여러 벌 옮기기」 중(moving=1)에는 둘 다 숨긴다.
+          칸 제목 머리글은 옷장 본문에 있어 이 글자는 화면 읽기에서 뺀다. */}
+      {inCloset ? (
+        <View style={styles.closetBar}>
+          <Text aria-hidden style={styles.closetTitle}>
+            옷장
+          </Text>
+          {moving !== "1" ? (
+            <View style={styles.headerActions}>
+              <Pressable
+                role="button"
+                aria-label="검색"
+                onPress={() => router.push("/search")}
+                style={styles.searchButton}
+              >
+                <SearchIcon color={INK} />
+              </Pressable>
+              <Pressable
+                role="button"
+                aria-label="옷 추가"
+                hitSlop={{ top: 2, bottom: 2 }}
+                onPress={() => router.setParams({ add: "1" })}
+                style={styles.addButton}
+              >
+                <Text style={styles.addLabel}>+ 옷 추가</Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
       <Slot />
     </View>
   );
@@ -95,9 +88,6 @@ export default function FittingLayout() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#fff" },
-  header: { backgroundColor: PAPER },
-  headerTitle: { fontSize: 22, fontWeight: "700", color: INK },
-  headerTitleBox: { marginLeft: 16 },
   cells: {
     flexDirection: "row",
     height: 44,
@@ -118,7 +108,17 @@ const styles = StyleSheet.create({
     height: 2,
     backgroundColor: INK,
   },
-  headerActions: { flexDirection: "row", alignItems: "center", gap: 4, marginRight: 16 },
+  closetBar: {
+    height: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingLeft: 16,
+    paddingRight: 16,
+    backgroundColor: PAPER,
+  },
+  closetTitle: { ...TEXT.section, color: INK },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 4 },
   searchButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   // 높이 40 알약, 누르는 영역은 위아래로 넓혀 44 다.
   addButton: {

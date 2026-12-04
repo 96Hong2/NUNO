@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingVertical: 6,
+    height: 44,
     paddingLeft: 4,
     paddingRight: 12,
   },
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
   field: {
     flex: 1,
     minWidth: 0,
-    height: 42,
+    height: 36,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
     backgroundColor: CARD,
   },
   input: { flex: 1, minWidth: 0, height: 42, fontSize: 15, color: INK },
-  go: { height: 42, paddingLeft: 10, paddingRight: 4, justifyContent: "center" },
+  go: { height: 44, paddingLeft: 10, paddingRight: 4, justifyContent: "center" },
   goLabel: { fontSize: 15, fontWeight: "700", color: INK },
   tabs: {
     flexDirection: "row",

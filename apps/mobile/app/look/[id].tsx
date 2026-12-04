@@ -14,6 +14,7 @@ import { wearSamples } from "../../src/composition/outfit";
 import { useAppToast } from "../../src/ui/app-toast";
 import { useClosetSlotGuard } from "../../src/ui/closet-slot-sheets";
 import { LookImage } from "../../src/ui/look-image";
+import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { SAMPLE_GARMENT_IMAGES } from "../../src/ui/sample-assets";
 import { WearTwinSheet } from "../../src/ui/wear-twin-sheet";
 import { WornItemsSheet } from "../../src/ui/worn-items-sheet";
@@ -128,14 +129,7 @@ export default function LookScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.top}>
-        <Pressable role="button" aria-label="뒤로" hitSlop={12} onPress={back}>
-          <Text style={styles.backIcon}>‹</Text>
-        </Pressable>
-        <Text role="heading" aria-level={1} style={styles.topTitle}>
-          모든 룩
-        </Text>
-      </View>
+      <OverlayHeader title="모든 룩" onBack={back} />
       <ScrollView contentContainerStyle={styles.body}>
         <Pressable
           role="button"
@@ -173,11 +167,11 @@ export default function LookScreen() {
           ))}
         </ScrollView>
       </ScrollView>
-      <View style={styles.bar}>
+      <OverlayFooter style={styles.bar}>
         <Pressable role="button" onPress={() => setTwinSheet(true)} style={styles.primary}>
           <Text style={styles.primaryLabel}>트윈에 입혀 보기</Text>
         </Pressable>
-      </View>
+      </OverlayFooter>
 
       <WearTwinSheet
         visible={twinSheet}
@@ -217,16 +211,7 @@ export default function LookScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
   center: { alignItems: "center", justifyContent: "center", gap: 10 },
-  top: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  backIcon: { fontSize: 28, color: "#151314" },
-  topTitle: { fontSize: 17, fontWeight: "700", color: "#151314" },
-  body: { paddingHorizontal: 16, paddingBottom: 170, gap: 12 },
+  body: { paddingHorizontal: 16, paddingBottom: 200, gap: 12 },
   photo: { aspectRatio: 3 / 4, overflow: "hidden", borderRadius: 18 },
   wornPill: {
     position: "absolute",
@@ -248,17 +233,7 @@ const styles = StyleSheet.create({
   itemPhoto: { width: 96, height: 96, padding: 6, borderRadius: 12, backgroundColor: "#F4F3F1" },
   itemName: { fontSize: 13, fontWeight: "600", color: "#151314" },
   fill: { width: "100%", height: "100%" },
-  bar: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    gap: 8,
-    padding: 16,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "#E7E6E3",
-    backgroundColor: "#fff",
-  },
+  bar: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "#fff" },
   primary: {
     alignItems: "center",
     paddingVertical: 14,

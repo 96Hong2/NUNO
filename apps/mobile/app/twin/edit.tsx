@@ -356,7 +356,7 @@ const FACE = 54;
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
   header: {
-    height: 52,
+    height: 44,
     flexDirection: "row",
     alignItems: "center",
     gap: 2,

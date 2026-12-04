@@ -184,7 +184,9 @@ test("D18 웹 몫: 빈 기기에서 생년월일, 트윈 고르기, 옷 추가, 
     await page.goto("/");
     await page.getByRole("tab", { name: "마이" }).click();
     await page.getByRole("button", { name: "설정" }).click();
-    await page.getByRole("button", { name: "내 공유 링크" }).click();
+    // 마이에도 「내 공유 링크」 행이 있어 설정 화면이 뜬 뒤에 누른다.
+    await expect(page.getByRole("heading", { name: "설정", level: 1 })).toBeVisible();
+    await page.getByRole("button", { name: "내 공유 링크", exact: true }).click();
     const card = page.getByRole("list", { name: "내 공유 링크" }).getByRole("listitem").first();
     await expect(card.getByText("조회 1회", { exact: true })).toBeVisible();
     await shot(page, "share-links");

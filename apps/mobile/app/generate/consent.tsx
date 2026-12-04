@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { agreeConsent, loadConsentProvider } from "../../src/composition/account";
 import { useAppToast } from "../../src/ui/app-toast";
+import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -87,11 +88,7 @@ export default function ConsentScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.top}>
-        <Pressable role="button" aria-label="뒤로" hitSlop={12} onPress={back}>
-          <Text style={styles.backIcon}>‹</Text>
-        </Pressable>
-      </View>
+      <OverlayHeader onBack={back} />
       <ScrollView contentContainerStyle={styles.body}>
         <Text role="heading" aria-level={1} style={styles.title}>
           완성 룩을 만들기 전에 확인해 주세요
@@ -125,10 +122,11 @@ export default function ConsentScreen() {
           </Pressable>
         ))}
         <Text style={styles.note}>
-          동의하지 않아도 「코디」에서 옷을 겹쳐 입혀 보는 기능은 그대로 쓸 수 있어요. 「이대로 입히기」 만 쓸 수 없어요
+          동의하지 않아도 「코디」에서 옷을 겹쳐 입혀 보는 기능은 그대로 쓸 수 있어요. 「이대로
+          입히기」 만 쓸 수 없어요
         </Text>
       </ScrollView>
-      <View style={styles.bar}>
+      <OverlayFooter style={styles.bar}>
         <Pressable
           role="button"
           aria-disabled={busy || !ready}
@@ -138,16 +136,14 @@ export default function ConsentScreen() {
         >
           <Text style={styles.primaryLabel}>{all ? "동의하고 만들기" : "모두 동의하기"}</Text>
         </Pressable>
-      </View>
+      </OverlayFooter>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
-  top: { paddingHorizontal: 16, paddingVertical: 12 },
-  backIcon: { fontSize: 28, color: INK },
-  body: { paddingHorizontal: 20, paddingBottom: 120, gap: 18 },
+  body: { paddingHorizontal: 20, paddingBottom: 24, gap: 18 },
   title: { fontSize: 22, lineHeight: 30, fontWeight: "800", color: INK, marginBottom: 6 },
   row: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   box: {
@@ -189,7 +185,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#F4F3F1",
   },
   retryLabel: { fontSize: 14, fontWeight: "700", color: INK },
-  bar: { position: "absolute", left: 0, right: 0, bottom: 0, padding: 16, backgroundColor: "#fff" },
+  bar: { backgroundColor: "#fff" },
   primary: {
     alignItems: "center",
     justifyContent: "center",
