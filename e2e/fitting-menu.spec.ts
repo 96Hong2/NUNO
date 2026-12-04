@@ -64,7 +64,7 @@ async function saveCurrentOutfit(page: Page): Promise<string> {
   return label.replace(/ 메뉴$/, "");
 }
 
-test("D29: 「옷장」 칸에서 하단 얼굴 원을 누르면 「코디」 칸이 열리고, + 배지가 여는 「피팅룸 + 메뉴」 에 「새 트윈」 이 없다", async ({
+test("D29: 「옷장」 칸에서 하단 얼굴 원을 누르면 「코디」 칸이 열리고, + 배지가 여는 「피팅룸 + 메뉴」 에 「새 트윈」 이 없으며 「룩북 만들기」 는 새 룩북 시트를 연다", async ({
   page,
 }) => {
   await page.goto("/");
@@ -120,13 +120,38 @@ test("D29: 「옷장」 칸에서 하단 얼굴 원을 누르면 「코디」 �
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "옷을 어떻게 추가할까요?" })).toHaveCount(0);
 
-  // 「룩북 만들기」 는 「코디」 칸을 열고 알림을 띄운다.
+  // 가입 전에는 서버 룩북을 만들 수 없어 「룩북 만들기」 가 「코디」 칸을 열고 알림을 띄운다.
   await plusBadge(page).click();
   await plusMenu(page).getByRole("button", { name: "룩북 만들기" }).click();
   await expect(page).toHaveURL("/fitting/coordi");
   await expect(page.getByRole("alert")).toContainText(
     "옷을 고르고 「이대로 입히기」를 누르면 룩북이 돼요",
   );
+
+  // 가입한 뒤에는 「룩북 만들기」 가 룩북 칸의 「새 룩북」 카드와 같은 「새 룩북 만들기」 시트를 연다(UX3 Y12).
+  const subject = `e2e-plus-lookbook-${crypto.randomUUID()}`;
+  const login = await page.request.post(`${API_URL}/v1/dev/login`, { data: { subject } });
+  expect(login.ok()).toBe(true);
+  const { token } = (await login.json()) as { token: string };
+  await page.evaluate(
+    ([who, value]) => {
+      localStorage.setItem("nuno.dev-subject", who);
+      localStorage.setItem("nuno.session-token", value);
+    },
+    [subject, token] as const,
+  );
+  await page.goto("/fitting/coordi");
+  await expect(page.getByRole("button", { name: "옷 목록 크게 올리기" })).toBeVisible();
+  await plusBadge(page).click();
+  await plusMenu(page).getByRole("button", { name: "룩북 만들기" }).click();
+  await expect(page).toHaveURL(/\/fitting\/lookbook/);
+  const sheet = page.getByRole("dialog", { name: "새 룩북 만들기" });
+  await expect(sheet).toBeVisible();
+  await page.screenshot({ path: "docs/plans/evidence/UX3/C1/Y12-3-plus-menu-new-sheet.png" });
+  await sheet.getByLabel("룩북 이름").fill("출근룩");
+  await sheet.getByRole("button", { name: "만들기" }).click();
+  await expect(page.getByRole("alert")).toContainText("「출근룩」 룩북을 만들었어요");
+  await expect(page.getByRole("button", { name: /^출근룩 룩북 보기/ })).toContainText("룩 0개");
 });
 
 test("D30: 「내 코디」 카드의 메뉴 버튼은 그 코디 이름이 제목인 「코디 메뉴」 를 열고, 이름을 바꾸면 카드 이름도 바뀐다", async ({

@@ -17,7 +17,7 @@ function BookIcon({ plus = false }: { plus?: boolean }) {
 }
 
 /**
- * 룩북 이름 시트 하나로 「새 룩북 만들기」 와 「룩북 이름 바꾸기」 를 그린다.
+ * 룩북 이름 시트. 「새 룩북 만들기」 를 그린다.
  * 이름은 12자에서 잘린다. 비어 있으면 확인 버튼이 회색이고 누르면 알림을 띄운다.
  */
 function LookbookNameSheet({
@@ -72,7 +72,7 @@ function LookbookNameSheet({
   );
 }
 
-/** 「새 룩북 만들기」 시트. 책장의 「새 룩북」 카드와 「다른 룩북에 추가」 시트가 함께 쓴다 */
+/** 「새 룩북 만들기」 시트. 책장의 「새 룩북」 카드, 「피팅룸 + 메뉴」 의 「룩북 만들기」, 「룩북에 추가」 시트가 함께 쓴다 */
 export function NewLookbookSheet({
   visible,
   onClose,
@@ -97,34 +97,8 @@ export function NewLookbookSheet({
   );
 }
 
-/** 「룩북 이름 바꾸기」 시트. 책장의 서버 룩북 표지 아래 「이름 바꾸기」 가 연다. 지금 이름이 채워진 채 열린다 */
-export function RenameLookbookSheet({
-  book,
-  onClose,
-  onRename,
-  notify,
-}: {
-  /** 이름을 바꿀 룩북. null 이면 시트가 닫혀 있다 */
-  book: { id: string; title: string } | null;
-  onClose: () => void;
-  onRename: (id: string, title: string) => void;
-  notify: (message: string) => void;
-}) {
-  return (
-    <LookbookNameSheet
-      visible={book !== null}
-      title="룩북 이름 바꾸기"
-      okLabel="바꾸기"
-      initialName={book?.title ?? ""}
-      onClose={onClose}
-      onSubmit={(title) => book && onRename(book.id, title)}
-      notify={notify}
-    />
-  );
-}
-
 /**
- * 「다른 룩북에 추가」 시트. 줄과 단추 상태는 lookbook 도메인 putSheetRows, putSheetState 가 정한다.
+ * 「룩북에 추가」 시트. 줄과 단추 상태는 lookbook 도메인 putSheetRows, putSheetState 가 정한다.
  * 고르기 전 두 단추는 회색이어도 눌린다. 부르는 쪽이 putBlockedMessage 로 알림을 띄운다.
  */
 export function PutLookSheet({
@@ -151,7 +125,7 @@ export function PutLookSheet({
   onClose: () => void;
 }) {
   return (
-    <OverlaySheet visible={visible} title="다른 룩북에 추가" onClose={onClose}>
+    <OverlaySheet visible={visible} title="룩북에 추가" onClose={onClose}>
       <Text style={styles.subtitle} numberOfLines={1}>
         {lookTitle}
       </Text>

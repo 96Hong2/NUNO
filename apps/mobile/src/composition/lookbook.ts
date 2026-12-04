@@ -247,7 +247,7 @@ export interface BookView {
   id: string | null;
   title: string;
   looks: BookLook[];
-  /** 「다른 룩북에 추가」 줄로 쓸 서버 룩북 */
+  /** 「룩북에 추가」 줄로 쓸 서버 룩북 */
   books: LookbookSummary[];
 }
 

@@ -1,186 +1,114 @@
-import type { ReactNode } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import type { BookLook } from "../composition/lookbook";
 import { BookLookImage } from "./book-look-image";
+import { PlusMark } from "./fitting-plus-menu";
+import { STAGE_PINK } from "./stage-config";
 
-/** 표지 천 색. 테마와 상관없이 책 색으로 두고 책 순서대로 돌려 쓴다 */
-const COVER_COLORS = ["#2B2A2E", "#6B4A35", "#2F3D52", "#6A2E3A", "#43513F", "#8A6A4E"];
+const INK = "#171517";
+const MUTED = "#8A8682";
+const SUB = "#5F5C58";
+const NEUTRAL = "#F1EFED";
 
-/** 표지 사진 한 칸: 「모든 룩」 은 룩 그림, 서버 룩북은 서명 주소 사진 */
-export type CoverPicture = { key: string; look: BookLook } | { key: string; url: string };
+/** 표지 사진: 「모든 룩」 은 룩 그림, 서버 룩북은 서명 주소 사진 */
+export type CoverPicture = { look: BookLook } | { url: string };
 
-function Picture({ picture }: { picture: CoverPicture }) {
-  return "look" in picture ? (
-    <BookLookImage look={picture.look} />
-  ) : (
-    <Image source={{ uri: picture.url }} resizeMode="cover" style={styles.fill} />
-  );
-}
-
-/** 사진 1~4장을 칸에 채운다. 한 장이면 칸을 다 채우고, 셋이면 왼쪽 한 장과 오른쪽 두 장이다 */
-function Photos({ pictures }: { pictures: readonly CoverPicture[] }) {
-  const cell = (picture: CoverPicture | undefined) =>
-    picture ? (
-      <View key={picture.key} style={styles.cell}>
-        <Picture picture={picture} />
-      </View>
-    ) : null;
-  const [a, b, c, d] = pictures;
-  if (pictures.length <= 2) return <View style={styles.row}>{[cell(a), cell(b)]}</View>;
-  if (pictures.length === 3) {
-    return (
-      <View style={styles.row}>
-        {cell(a)}
-        <View style={styles.column}>{[cell(b), cell(c)]}</View>
-      </View>
-    );
-  }
-  return (
-    <View style={styles.column}>
-      <View style={styles.row}>{[cell(a), cell(b)]}</View>
-      <View style={styles.row}>{[cell(c), cell(d)]}</View>
-    </View>
-  );
-}
-
-/** 「이름 바꾸기」 앞 연필. 기울인 막대 하나로 그린다 */
-function PencilIcon() {
-  return (
-    <View style={styles.pencilBox} aria-hidden>
-      <View style={styles.pencilBody} />
-    </View>
-  );
-}
+/** 책장 카드에 보이는 태그 수 상한 */
+const CARD_TAGS_MAX = 2;
 
 /**
- * 책장의 책 한 권. 표지 안에 룩 사진, 흰 글자 이름과 「룩 N개」. 비면 「아직 룩이 없어요」.
- * 표지 아래에는 회색 한 줄(note)이나 「이름 바꾸기」 버튼 중 하나를 둔다.
- * 회색 줄은 책 버튼 안, 「이름 바꾸기」 는 책 버튼 밖의 따로 누르는 버튼이다.
+ * 책장의 룩북 카드 한 장. 표지(3:4, 앞 룩 사진 한 장), 이름, 「룩 n개」, 태그 최대 2개다.
+ * 룩이 없으면 표지에 「아직 룩이 없어요」. 태그가 없는 카드도 아래 정보 높이를 같게 둔다.
  */
 export function BookCover({
   title,
   count,
-  pictures,
-  colorIndex,
-  note,
+  picture,
+  tags = [],
   onPress,
-  onRename,
 }: {
   title: string;
   count: number;
-  pictures: readonly CoverPicture[];
-  colorIndex: number;
-  /** 표지 아래 회색 한 줄(「기본 룩북」) */
-  note?: ReactNode;
+  picture: CoverPicture | null;
+  /** # 없이 저장한 태그. 화면에서 # 를 붙인다 */
+  tags?: readonly string[];
   onPress: () => void;
-  /** 있으면 표지 아래 「이름 바꾸기」 버튼을 둔다(서버 룩북만) */
-  onRename?: () => void;
 }) {
   return (
-    <View style={styles.book}>
-      <Pressable role="button" aria-label={`${title} 룩북 보기, 룩 ${count}개`} onPress={onPress}>
-        <View
-          style={[
-            styles.cover,
-            { backgroundColor: COVER_COLORS[colorIndex % COVER_COLORS.length] },
-          ]}
-        >
-          <View style={styles.spine} />
-          <View style={styles.frame}>
-            {pictures.length > 0 ? (
-              <Photos pictures={pictures.slice(0, 4)} />
-            ) : (
-              <View style={styles.emptyFrame}>
-                <Text style={styles.emptyText}>아직 룩이 없어요</Text>
-              </View>
-            )}
+    <Pressable
+      role="button"
+      aria-label={`${title} 룩북 보기, 룩 ${count}개`}
+      onPress={onPress}
+      style={styles.book}
+    >
+      <View style={styles.cover}>
+        {picture === null ? (
+          <View style={styles.emptyCover}>
+            <Text style={styles.emptyText}>아직 룩이 없어요</Text>
           </View>
-          <Text style={styles.title} numberOfLines={1}>
-            {title}
-          </Text>
-          <Text style={styles.count}>룩 {count}개</Text>
-        </View>
-        {note && !onRename ? (
-          <View style={styles.noteRow}>
-            <Text style={styles.note}>{note}</Text>
+        ) : "look" in picture ? (
+          <BookLookImage look={picture.look} />
+        ) : (
+          <Image source={{ uri: picture.url }} resizeMode="cover" style={styles.fill} />
+        )}
+      </View>
+      <View style={styles.info}>
+        <Text style={styles.title} numberOfLines={1}>
+          {title}
+        </Text>
+        <Text style={styles.count}>룩 {count}개</Text>
+        {tags.length > 0 ? (
+          <View style={styles.tags}>
+            {tags.slice(0, CARD_TAGS_MAX).map((tag) => (
+              <View key={tag} style={styles.tag}>
+                <Text style={styles.tagLabel} numberOfLines={1}>
+                  #{tag}
+                </Text>
+              </View>
+            ))}
           </View>
         ) : null}
-      </Pressable>
-      {onRename ? (
-        <Pressable
-          role="button"
-          aria-label={`${title} 이름 바꾸기`}
-          onPress={onRename}
-          style={styles.rename}
-        >
-          <PencilIcon />
-          <Text style={styles.renameLabel}>이름 바꾸기</Text>
-        </Pressable>
-      ) : null}
-    </View>
+      </View>
+    </Pressable>
+  );
+}
+
+/** 책장 끝 「새 룩북」 카드. 연한 면에 + 아이콘과 「새 룩북」 */
+export function NewBookCard({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable role="button" aria-label="새 룩북" onPress={onPress} style={styles.book}>
+      <View style={[styles.cover, styles.newCover]}>
+        <PlusMark color={INK} size={44} stroke={1.75} />
+        <Text style={styles.newTitle}>새 룩북</Text>
+      </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  book: { width: "48%", gap: 4 },
+  book: { width: "48.3%" },
   cover: {
     aspectRatio: 3 / 4,
-    paddingTop: 12,
-    paddingBottom: 12,
-    paddingLeft: 22,
-    paddingRight: 12,
     borderRadius: 10,
     overflow: "hidden",
+    backgroundColor: STAGE_PINK,
   },
-  spine: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 12,
-    borderRightWidth: 1,
-    borderRightColor: "rgba(255,255,255,0.12)",
-    backgroundColor: "rgba(0,0,0,0.22)",
-  },
-  frame: {
-    flex: 1,
-    padding: 3,
-    borderRadius: 4,
-    backgroundColor: "#fff",
-    overflow: "hidden",
-  },
-  row: { flex: 1, flexDirection: "row", gap: 3 },
-  column: { flex: 1, gap: 3 },
-  cell: { flex: 1, overflow: "hidden" },
   fill: { width: "100%", height: "100%" },
-  emptyFrame: {
-    flex: 1,
-    alignItems: "center",
+  emptyCover: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: NEUTRAL },
+  emptyText: { fontSize: 12, color: SUB },
+  // 이름 22 + 룩 수 18 + 태그 36 으로 높이를 고정해 태그가 없는 카드도 같은 줄에서 끝난다
+  info: { height: 84 },
+  title: { marginTop: 8, fontSize: 16, lineHeight: 22, fontWeight: "600", color: INK },
+  count: { marginTop: 2, fontSize: 12, lineHeight: 16, color: MUTED },
+  tags: { flexDirection: "row", gap: 6, marginTop: 8 },
+  tag: {
+    flexShrink: 1,
+    height: 28,
     justifyContent: "center",
-    backgroundColor: "#EFEDEA",
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    backgroundColor: NEUTRAL,
   },
-  emptyText: { fontSize: 12, color: "#5F5C56" },
-  title: { marginTop: 10, color: "#fff", fontSize: 16, fontWeight: "800" },
-  count: { marginTop: 2, color: "#fff", fontSize: 12, opacity: 0.85 },
-  noteRow: { minHeight: 40, marginTop: 4, justifyContent: "center" },
-  note: { fontSize: 12, color: "#5F5C56" },
-  rename: {
-    alignSelf: "flex-start",
-    minHeight: 40,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingRight: 10,
-  },
-  renameLabel: { fontSize: 12, fontWeight: "600", color: "#5F5C56" },
-  pencilBox: { width: 14, height: 14, alignItems: "center", justifyContent: "center" },
-  pencilBody: {
-    width: 4,
-    height: 13,
-    borderWidth: 1.5,
-    borderColor: "#5F5C56",
-    borderBottomLeftRadius: 2,
-    borderBottomRightRadius: 2,
-    transform: [{ rotate: "45deg" }],
-  },
+  tagLabel: { fontSize: 13, fontWeight: "500", color: SUB },
+  newCover: { alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: NEUTRAL },
+  newTitle: { fontSize: 16, lineHeight: 22, fontWeight: "600", color: INK },
 });

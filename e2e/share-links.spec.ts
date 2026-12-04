@@ -60,7 +60,7 @@ const linkCount = (lookId: string) =>
 async function openSavedLook(page: Page, lookId: string) {
   await page.goto(`/lookbook/all?look=${lookId}`);
   await expect(page.getByTestId("lookbook-book")).toBeVisible();
-  await expect(page.getByRole("button", { name: "다른 룩북에 추가" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "룩북에 추가", exact: true })).toBeVisible();
 }
 
 test("룩북 크게 보기의 「공유하기」 를 누르면 안내, 만들기 화면, 확인 시트 없이 링크 하나를 만들어 복사하고 「링크를 복사했어요」 를 띄우며, 링크는 만료 시각이 없다", async ({

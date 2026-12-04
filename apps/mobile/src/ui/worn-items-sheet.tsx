@@ -113,7 +113,7 @@ export function WornItemsSheet(props: WornItemsSheetProps) {
           </View>
         );
       })}
-      <Text style={styles.line}>{state.line}</Text>
+      {state.line ? <Text style={styles.line}>{state.line}</Text> : null}
       <View style={styles.sheetButtons}>
         <Pressable
           role="button"

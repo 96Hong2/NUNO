@@ -37,5 +37,5 @@ export const RESULT_FEEDBACK_REASONS: readonly {
   { reason: "wrong_garment", label: "옷이 다르게 입혀졌어요" },
   { reason: "body_face", label: "몸이나 얼굴이 이상해요" },
   { reason: "inappropriate", label: "불쾌하거나 부적절해요" },
-  { reason: "other", label: "그 밖의 문제" },
+  { reason: "other", label: "기타" },
 ];

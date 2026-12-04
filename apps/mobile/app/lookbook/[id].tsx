@@ -68,9 +68,9 @@ const sheetRowOf = (row: WornRow): WornSheetRow => {
 const wornCountOf = (look: BookLook) =>
   look.kind === "device" ? look.look.items.length : look.look.wornItems.length;
 
-// 룩북 크게 보기: id 는 `all`(「모든 룩」)이나 서버 룩북 ID 다. 룩을 한 장씩 넘겨 보고, 별과 「다른 룩북에 추가」 를 쓴다.
-// 사진이나 오른쪽 아래 「입은 옷 N」 을 누르면 입은 옷 시트가 열린다. 아래 고정 줄은 「전체 보기」(룩북 격자)와 「트윈에 입혀 보기」 다.
-// 기기 견본 룩(온보딩 「첫 코디」)은 별과 「다른 룩북에 추가」 가 없다.
+// 룩북 크게 보기: id 는 `all`(「모든 룩」)이나 서버 룩북 ID 다. 룩을 한 장씩 넘겨 보고, 별과 「룩북에 추가」 를 쓴다.
+// 사진이나 오른쪽 아래 「입은 옷 N벌」 을 누르면 입은 옷 시트가 열린다. 아래 고정 줄은 「목록 보기」(룩북 격자)와 「트윈에 입혀 보기」 다.
+// 기기 견본 룩(온보딩 「첫 코디」)은 별과 「룩북에 추가」 가 없다. 룩이 한 장이면 이전, 다음 화살표를 두지 않는다.
 export default function LookbookBookScreen() {
   const {
     id = "all",
@@ -266,7 +266,7 @@ export default function LookbookBookScreen() {
       notify("룩북을 만들지 못했어요. 잠시 후 다시 시도해 주세요");
       return;
     }
-    // 만든 뒤 「다른 룩북에 추가」 로 돌아와 새 룩북을 골라 둔다. 넣는 것은 사용자가 고른다.
+    // 만든 뒤 「룩북에 추가」 로 돌아와 새 룩북을 골라 둔다. 넣는 것은 사용자가 고른다.
     await reload();
     setPicked(made.id);
     setSheet("put");
@@ -382,7 +382,7 @@ export default function LookbookBookScreen() {
     }
   };
 
-  // 전체 보기에서 연 화면이면 그 격자로 돌아가 쌓인 화면이 늘지 않게 한다.
+  // 목록 보기(격자)에서 연 화면이면 그 격자로 돌아가 쌓인 화면이 늘지 않게 한다.
   const toGrid = () => {
     if (from === "grid" && router.canGoBack()) router.back();
     else router.push({ pathname: "/lookbook-grid/[id]", params: { id } });
@@ -434,7 +434,7 @@ export default function LookbookBookScreen() {
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>아직 룩이 없어요</Text>
             <Text style={styles.muted}>
-              「모든 룩」에서 룩을 크게 본 뒤 「다른 룩북에 추가」를 누르면 여기에 모여요
+              「모든 룩」에서 룩을 크게 본 뒤 「룩북에 추가」를 누르면 여기에 모여요
             </Text>
           </View>
         )
@@ -478,33 +478,37 @@ export default function LookbookBookScreen() {
                 </View>
               </Pressable>
             ) : null}
-            <Pressable
-              role="button"
-              aria-label="이전 룩"
-              onPress={() => step(-1)}
-              style={[styles.arrow, styles.arrowLeft, index === 0 && styles.arrowFaded]}
-            >
-              <Text style={styles.arrowIcon}>‹</Text>
-            </Pressable>
-            <Pressable
-              role="button"
-              aria-label="다음 룩"
-              onPress={() => step(1)}
-              style={[
-                styles.arrow,
-                styles.arrowRight,
-                index === pages.length - 1 && styles.arrowFaded,
-              ]}
-            >
-              <Text style={styles.arrowIcon}>›</Text>
-            </Pressable>
+            {pages.length > 1 ? (
+              <>
+                <Pressable
+                  role="button"
+                  aria-label="이전 룩"
+                  onPress={() => step(-1)}
+                  style={[styles.arrow, styles.arrowLeft, index === 0 && styles.arrowFaded]}
+                >
+                  <Text style={styles.arrowIcon}>‹</Text>
+                </Pressable>
+                <Pressable
+                  role="button"
+                  aria-label="다음 룩"
+                  onPress={() => step(1)}
+                  style={[
+                    styles.arrow,
+                    styles.arrowRight,
+                    index === pages.length - 1 && styles.arrowFaded,
+                  ]}
+                >
+                  <Text style={styles.arrowIcon}>›</Text>
+                </Pressable>
+              </>
+            ) : null}
             <Pressable
               role="button"
               aria-label={`입은 옷 ${wornCountOf(current)}벌 보기`}
               onPress={() => void openWorn(current)}
               style={styles.wornPill}
             >
-              <Text style={styles.wornPillLabel}>입은 옷 {wornCountOf(current)}</Text>
+              <Text style={styles.wornPillLabel}>입은 옷 {wornCountOf(current)}벌</Text>
             </Pressable>
           </View>
           {server ? <Text style={styles.aiNote}>{AI_IMAGE_NOTE}</Text> : null}
@@ -512,7 +516,7 @@ export default function LookbookBookScreen() {
           {server ? (
             <View style={styles.actions}>
               <Pressable role="button" onPress={openPut} style={styles.action}>
-                <Text style={styles.actionLabel}>다른 룩북에 추가</Text>
+                <Text style={styles.actionLabel}>룩북에 추가</Text>
               </Pressable>
               <ShareLinkButton lookId={server.key} variant="chip" />
             </View>
@@ -523,7 +527,7 @@ export default function LookbookBookScreen() {
       {current ? (
         <OverlayFooter row style={styles.bar}>
           <Pressable role="button" onPress={toGrid} style={[styles.barButton, styles.barAll]}>
-            <Text style={styles.barAllLabel}>전체 보기</Text>
+            <Text style={styles.barAllLabel}>목록 보기</Text>
           </Pressable>
           <Pressable
             role="button"

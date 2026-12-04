@@ -18,7 +18,7 @@ describe("룩 카드 저장 시점 글", () => {
 describe("입은 옷 시트", () => {
   it("고른 수와 옷장에 없는 수로 안내 줄과 두 단추가 정해진다", () => {
     expect(wornSheetState(0, 0)).toEqual({
-      line: "옷을 골라 한꺼번에 입혀 보거나 옷장에 담아요",
+      line: null,
       closet: { label: "옷장에 담기", active: false },
       wear: { label: "트윈에 입혀 보기", active: false },
     });

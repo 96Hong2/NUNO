@@ -21,7 +21,7 @@ async function openShelf(page: Page) {
   await page.getByRole("tablist", { name: "피팅룸 칸" }).getByRole("tab", { name: "룩북" }).click();
 }
 
-test("룩 크게 보기의 「전체 보기」 는 그 룩북의 격자를 열고, 칸을 누르면 그 룩이 크게 열리며 다시 누르면 격자로 돌아간다", async ({
+test("룩 크게 보기의 「목록 보기」 는 그 룩북의 격자를 열고, 칸을 누르면 그 룩이 크게 열리며 다시 누르면 격자로 돌아간다", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -35,7 +35,7 @@ test("룩 크게 보기의 「전체 보기」 는 그 룩북의 격자를 열�
   await openShelf(page);
   await page.getByRole("button", { name: /^모든 룩 룩북 보기/ }).click();
   await expect(heading(page, "모든 룩")).toBeVisible();
-  await bookButton(page, "전체 보기").click();
+  await bookButton(page, "목록 보기").click();
 
   await expect(heading(page, "모든 룩 전체 보기")).toBeVisible();
   await expect(grid(page).getByText("룩 3개", { exact: true })).toBeVisible();
@@ -65,11 +65,11 @@ test("룩 크게 보기의 「전체 보기」 는 그 룩북의 격자를 열�
   ).toBeVisible();
   await expect(page.getByTestId("lookbook-book").last().getByText("2 / 3")).toBeVisible();
 
-  // 다시 「전체 보기」 를 누르면 같은 격자로 돌아간다. 격자와 크게 보기 화면이 한 장씩 더 쌓이지 않는다.
+  // 다시 「목록 보기」 를 누르면 같은 격자로 돌아간다. 격자와 크게 보기 화면이 한 장씩 더 쌓이지 않는다.
   await page
     .getByTestId("lookbook-book")
     .last()
-    .getByRole("button", { name: "전체 보기", exact: true })
+    .getByRole("button", { name: "목록 보기", exact: true })
     .click();
   await expect(heading(page, "모든 룩 전체 보기")).toBeVisible();
   await expect(grid(page)).toHaveCount(1);
@@ -85,7 +85,7 @@ test("룩 크게 보기의 「전체 보기」 는 그 룩북의 격자를 열�
   // 룩 일부만 담은 「겨울 여행」 의 격자에는 그 룩북의 룩만 있다.
   await page.getByRole("button", { name: /^겨울 여행 룩북 보기/ }).click();
   await expect(heading(page, "겨울 여행")).toBeVisible();
-  await bookButton(page, "전체 보기").click();
+  await bookButton(page, "목록 보기").click();
   await expect(heading(page, "겨울 여행 전체 보기")).toBeVisible();
   await expect(grid(page).getByText("룩 2개", { exact: true })).toBeVisible();
   await expect(tiles(page)).toHaveCount(2);

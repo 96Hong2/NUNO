@@ -1,19 +1,18 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// 책장 서버 룩북 표지 아래 「이름 바꾸기」. 기대값은 로드맵 T11 DoD(plan_T11 D3)와 와이어프레임 v31 화면 문구에서 가져온다.
+// 룩북 책장 머리 줄과 카드. 기대값은 plan_UX3 Y12, Y13 과 개선 시안 v3 「03 룩북」 after_1_shelf 에서 가져온다.
+// 책장 카드의 이름 바꾸기 진입점은 없앴다. 이름은 룩북 크게 보기에서 바꾼다.
 // 새 시험 계정으로 로그인하고 서버에 빈 룩북 「겨울 여행」 하나를 만든 뒤 시작한다.
 
 const API_URL = `http://localhost:${process.env.NUNO_E2E_API_PORT ?? 8877}`;
 const TOKEN_KEY = "nuno.session-token";
 const SUBJECT_KEY = "nuno.dev-subject";
-const EVIDENCE = "docs/plans/evidence/T11";
+const EVIDENCE = "docs/plans/evidence/UX3/C1";
 
 const toast = (page: Page) => page.getByRole("alert");
 const book = (page: Page, title: string) =>
   page.getByRole("button", { name: new RegExp(`^${title} 룩북 보기`) });
-const renameSheet = (page: Page) => page.getByRole("dialog", { name: "룩북 이름 바꾸기" });
-const shot = (page: Page, name: string) =>
-  page.screenshot({ path: `${EVIDENCE}/${name}.jpg`, type: "jpeg", quality: 80 });
+const shot = (page: Page, name: string) => page.screenshot({ path: `${EVIDENCE}/${name}.png` });
 
 /** 새 시험 계정으로 로그인한 상태로 열고, 서버 룩북 하나를 만든다 */
 async function signInWithBook(page: Page, title: string) {
@@ -42,65 +41,52 @@ async function signInWithBook(page: Page, title: string) {
 async function openShelf(page: Page) {
   await page.getByRole("tab", { name: "피팅룸" }).click();
   await page.getByRole("tablist", { name: "피팅룸 칸" }).getByRole("tab", { name: "룩북" }).click();
-  await expect(page.getByText("내 룩북 1권")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "룩북", exact: true, level: 2 })).toBeVisible();
 }
 
-// 증거 그림을 와이어프레임과 같은 휴대폰 폭으로 남긴다.
-test.use({ viewport: { width: 390, height: 844 } });
+// 증거 그림을 개선 시안과 같은 휴대폰 폭으로 남긴다.
+test.use({ viewport: { width: 402, height: 874 } });
 
-test("D3: 서버 룩북 표지 아래 「이름 바꾸기」 로 이름을 바꾸면 알림, 책장, 룩북 화면 이름이 바로 바뀐다", async ({
+test("Y12, Y13: 책장 머리 줄은 「룩북」 과 돋보기, 카드는 표지와 이름과 룩 수이고 「새 룩북」 으로 만든 룩북이 바로 생긴다", async ({
   page,
 }) => {
   test.setTimeout(90_000);
   await signInWithBook(page, "겨울 여행");
   await openShelf(page);
 
-  // 「모든 룩」 표지 아래는 「기본 룩북」 이고 「이름 바꾸기」 가 없다. 버튼은 서버 룩북 한 권에만 있다.
-  await expect(page.getByRole("button", { name: "모든 룩 이름 바꾸기" })).toHaveCount(0);
-  await expect(page.getByText("기본 룩북", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /이름 바꾸기$/ })).toHaveCount(1);
-  const renameButton = page.getByRole("button", { name: "겨울 여행 이름 바꾸기" });
-  await expect(renameButton).toHaveText("이름 바꾸기");
-  await renameButton.scrollIntoViewIfNeeded();
-  await shot(page, "D3-1-shelf-rename-button");
+  // 「내 룩북 n권」, 「누르면 룩을 크게 봐요」, 「기본 룩북」, 카드의 이름 바꾸기 버튼이 없다.
+  await expect(page.getByText(/내 룩북 \d+권/)).toHaveCount(0);
+  await expect(page.getByText("누르면 룩을 크게 봐요")).toHaveCount(0);
+  await expect(page.getByText("기본 룩북", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /이름 바꾸기/ })).toHaveCount(0);
+  await expect(book(page, "모든 룩")).toContainText("룩 0개");
+  await expect(book(page, "겨울 여행")).toContainText("겨울 여행");
+  await expect(book(page, "겨울 여행")).toContainText("룩 0개");
+  await expect(book(page, "겨울 여행")).toContainText("아직 룩이 없어요");
 
-  // 시트는 지금 이름이 채워진 채 열린다. 입력 칸은 12자에서 더 들어가지 않는다.
-  await renameButton.click();
-  const name = renameSheet(page).getByLabel("룩북 이름");
-  await expect(name).toHaveValue("겨울 여행");
-  await expect(renameSheet(page)).toContainText("12자까지 적을 수 있어요");
-  await name.fill("아주아주긴룩북이름열세글자");
-  await expect(name).toHaveValue("아주아주긴룩북이름열세글");
-  await shot(page, "D3-2-rename-sheet-12-chars");
+  // 두 카드는 같은 줄에 나란히 놓인다.
+  const all = await book(page, "모든 룩").boundingBox();
+  const winter = await book(page, "겨울 여행").boundingBox();
+  expect(all && winter && Math.abs(all.y - winter.y)).toBeLessThan(1);
+  expect(all && winter && winter.x - (all.x + all.width)).toBeGreaterThan(8);
+  const newCard = page.getByRole("button", { name: "새 룩북", exact: true });
+  await expect(newCard).toHaveText("새 룩북");
+  await expect(page.getByText("이름을 정해 만들어요")).toHaveCount(0);
+  await shot(page, "Y13-1-shelf");
 
-  // 비우고 「바꾸기」 를 누르면 시트가 남고 알림만 뜬다.
-  await name.fill("  ");
-  await renameSheet(page).getByRole("button", { name: "바꾸기" }).click();
-  await expect(toast(page)).toContainText("룩북 이름을 입력해 주세요");
-  await expect(renameSheet(page)).toBeVisible();
+  // 「새 룩북」 카드는 이름 시트를 열고, 만든 룩북은 책장에 바로 생긴다.
+  await newCard.click();
+  const sheet = page.getByRole("dialog", { name: "새 룩북 만들기" });
+  await expect(sheet).toBeVisible();
+  await shot(page, "Y12-1-new-sheet");
+  await sheet.getByLabel("룩북 이름").fill("주말 데이트");
+  await sheet.getByRole("button", { name: "만들기" }).click();
+  await expect(toast(page)).toContainText("「주말 데이트」 룩북을 만들었어요");
+  await expect(sheet).toHaveCount(0);
+  await expect(book(page, "주말 데이트")).toContainText("룩 0개");
+  await shot(page, "Y12-2-created-on-shelf");
 
-  await name.fill("출근룩");
-  await renameSheet(page).getByRole("button", { name: "바꾸기" }).click();
-  await expect(toast(page)).toContainText("룩북 이름을 「출근룩」으로 바꿨어요");
-  await expect(renameSheet(page)).toHaveCount(0);
-  await expect(book(page, "출근룩")).toBeVisible();
-  await expect(book(page, "겨울 여행")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "출근룩 이름 바꾸기" })).toBeVisible();
-  await shot(page, "D3-3-renamed-toast-shelf");
-
-  // 그 룩북 화면 머리글도 새 이름이다.
-  await book(page, "출근룩").click();
-  await expect(page.getByRole("heading", { name: "출근룩", exact: true, level: 1 })).toBeVisible();
-  await shot(page, "D3-4-lookbook-screen-title");
-
-  // 앱을 처음부터 다시 열어도 서버에 바뀐 이름이 남아 있다. 받침 없는 이름은 「로」 다.
-  await page.goto("/");
-  await expect(page.getByRole("tab", { name: "홈" })).toBeVisible();
-  await openShelf(page);
-  await page.getByRole("button", { name: "출근룩 이름 바꾸기" }).click();
-  await expect(name).toHaveValue("출근룩");
-  await name.fill("데이트");
-  await renameSheet(page).getByRole("button", { name: "바꾸기" }).click();
-  await expect(toast(page)).toContainText("룩북 이름을 「데이트」로 바꿨어요");
-  await expect(book(page, "데이트")).toBeVisible();
+  // 돋보기는 「검색」 화면을 연다.
+  await page.getByRole("button", { name: "검색", exact: true }).click();
+  await expect(page).toHaveURL(/\/search/);
 });

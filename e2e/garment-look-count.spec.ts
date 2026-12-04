@@ -158,9 +158,18 @@ test("완성 룩을 만들면 무대 단추가 「완성된 룩 보기」 이고
   await page.getByRole("button", { name: /^모든 룩 룩북 보기/ }).click();
   await expect(page.getByRole("heading", { name: "모든 룩" })).toBeVisible();
   const book = page.getByTestId("lookbook-book");
-  await book.getByRole("button", { name: "다음 룩", exact: true }).click();
+  // 룩이 한 장이면 이전, 다음 화살표가 없다(UX3 Y16).
+  await expect(book.getByRole("button", { name: "다음 룩", exact: true })).toHaveCount(0);
+  await expect(book.getByRole("button", { name: "이전 룩", exact: true })).toHaveCount(0);
+  await expect(book.getByRole("button", { name: "입은 옷 1벌 보기", exact: true })).toHaveText(
+    "입은 옷 1벌",
+  );
+  await page.screenshot({ path: "docs/plans/evidence/UX3/C1/Y16-1-single-look-no-arrows.png" });
   await book.getByRole("button", { name: "입은 옷 1벌 보기", exact: true }).click();
   const worn = page.getByRole("dialog", { name: "입은 옷 1개" });
+  // 고르기 전 단추 위 안내 문장이 없다(UX3 Y16).
+  await expect(worn.getByText("옷을 골라 한꺼번에 입혀 보거나 옷장에 담아요")).toHaveCount(0);
+  await page.screenshot({ path: "docs/plans/evidence/UX3/C1/Y16-2-worn-sheet-no-hint.png" });
   await worn.getByRole("checkbox", { name: `${COAT} 고르기` }).click();
   await worn.getByRole("button", { name: "옷장에 담기 1" }).click();
   await expect(toast(page)).toContainText("1벌을 옷장에 담았어요");

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// 룩북 여러 권: 즐겨찾기, 「다른 룩북에 추가」 의 복사와 옮기기. 기대값은 로드맵 T7 DoD(plan_T7 D13~D15)와
+// 룩북 여러 권: 즐겨찾기, 「룩북에 추가」 의 복사와 옮기기. 기대값은 로드맵 T7 DoD(plan_T7 D13~D15)와
 // plan 「리뷰 반영」 15 의 시나리오, 와이어프레임 v26 실측 글자에서 가져온다.
 // 시험 로그인, 동의, 무료 2장, 시험용 골드 1장으로 완성 룩 셋을 만들어 「모든 룩」 에 저장하고 시작한다.
 
@@ -88,10 +88,11 @@ const book = (page: Page, title: string) =>
 /** 룩북 크게 보기의 룩 제목. 뒤에 남은 홈 카드에도 같은 글자가 있어 화면 안에서 찾는다. */
 const lookTitle = (page: Page, title: string) =>
   page.getByTestId("lookbook-book").getByText(title, { exact: true });
-const putSheet = (page: Page) => page.getByRole("dialog", { name: "다른 룩북에 추가" });
+const putSheet = (page: Page) => page.getByRole("dialog", { name: "룩북에 추가", exact: true });
+const putButton = (page: Page) => page.getByRole("button", { name: "룩북에 추가", exact: true });
 const newSheet = (page: Page) => page.getByRole("dialog", { name: "새 룩북 만들기" });
 
-/** 「다른 룩북에 추가」 → 「새 룩북 만들기」 로 룩북을 만든다. 만들면 넣기 시트로 돌아와 새 룩북이 골라져 있다. */
+/** 「룩북에 추가」 → 「새 룩북 만들기」 로 룩북을 만든다. 만들면 넣기 시트로 돌아와 새 룩북이 골라져 있다. */
 async function createFromPutSheet(page: Page, title: string) {
   await putSheet(page).getByRole("button", { name: "새 룩북 만들기" }).click();
   await expect(putSheet(page)).toHaveCount(0);
@@ -121,8 +122,10 @@ test("D13~D15: 별과 「즐겨찾기만」, 새 룩북에 복사해서 추가, 
   await page.getByRole("button", { name: "뒤로" }).click();
 
   await openShelf(page);
-  await expect(page.getByText("내 룩북 0권")).toBeVisible();
-  await expect(page.getByText("누르면 룩을 크게 봐요")).toBeVisible();
+  // 책장 머리 줄은 「룩북」 제목과 돋보기다. 권 수 제목과 안내 문장은 없다(UX3 Y13).
+  await expect(page.getByRole("heading", { name: "룩북", exact: true, level: 2 })).toBeVisible();
+  await expect(page.getByText(/내 룩북 \d+권/)).toHaveCount(0);
+  await expect(page.getByText("누르면 룩을 크게 봐요")).toHaveCount(0);
   await book(page, "모든 룩").click();
 
   // D13: 별을 켜면 알림과 칩 수가 바뀌고, 「즐겨찾기만」 은 별을 켠 룩만 넘겨 본다.
@@ -163,8 +166,19 @@ test("D13~D15: 별과 「즐겨찾기만」, 새 룩북에 복사해서 추가, 
   // 「모든 룩」 에서 연 시트: 「옮기기」 는 늘 회색이고 복사만 된다. 둘째 룩을 새 룩북 「주말 데이트」 에 복사한다.
   await page.getByRole("button", { name: "다음 룩" }).click();
   await expect(lookTitle(page, SECOND)).toBeVisible();
-  await page.getByRole("button", { name: "다른 룩북에 추가" }).click();
+  // 크게 보기 문구: 「입은 옷 n벌」, 「룩북에 추가」, 「목록 보기」(UX3 Y16).
+  await expect(
+    page.getByTestId("lookbook-book").getByText("입은 옷 1벌", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "목록 보기", exact: true })).toBeVisible();
+  // 증거 그림은 개선 시안과 같은 휴대폰 크기로 찍고 원래 크기로 돌린다.
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 402, height: 874 });
+  await page.screenshot({ path: "docs/plans/evidence/UX3/C1/Y16-3-detail-wording.png" });
+  await putButton(page).click();
   await expect(putSheet(page)).toContainText(SECOND);
+  await page.screenshot({ path: "docs/plans/evidence/UX3/C1/Y16-4-put-sheet-title.png" });
+  if (viewport) await page.setViewportSize(viewport);
   await expect(putSheet(page)).toContainText("「모든 룩」에서는 복사해서 추가만 할 수 있어요");
   await createFromPutSheet(page, "주말 데이트");
   // 룩북을 골라도 「모든 룩」 에서는 「옮기기」 가 회색 바탕이다.
@@ -181,12 +195,12 @@ test("D13~D15: 별과 「즐겨찾기만」, 새 룩북에 복사해서 추가, 
   // D14: 셋째 룩으로 「새 룩북 만들기」 「겨울 여행」 → 「복사해서 추가」 → 그 룩이 두 룩북에 다 있다.
   await page.getByRole("button", { name: "이전 룩" }).click();
   await expect(lookTitle(page, THIRD)).toBeVisible();
-  await page.getByRole("button", { name: "다른 룩북에 추가" }).click();
+  await putButton(page).click();
   await expect(putSheet(page).getByRole("radio", { name: "주말 데이트, 룩 1개" })).toBeVisible();
   await createFromPutSheet(page, "겨울 여행");
   await putSheet(page).getByRole("button", { name: "복사해서 추가" }).click();
   await expect(toast(page)).toContainText("「겨울 여행」 룩북에도 추가했어요");
-  await page.getByRole("button", { name: "다른 룩북에 추가" }).click();
+  await putButton(page).click();
   const already = putSheet(page).getByRole("radio", { name: "겨울 여행, 이미 있어요" });
   await already.click();
   await expect(toast(page)).toContainText("이미 「겨울 여행」 룩북에 있어요");
@@ -195,9 +209,7 @@ test("D13~D15: 별과 「즐겨찾기만」, 새 룩북에 복사해서 추가, 
   await expect(page.getByText("1 / 3")).toBeVisible();
   await page.getByRole("button", { name: "뒤로" }).click();
 
-  await expect(page.getByText("내 룩북 2권")).toBeVisible();
   await expect(book(page, "모든 룩")).toContainText("룩 3개");
-  await expect(book(page, "모든 룩")).toContainText("기본 룩북");
   await expect(book(page, "겨울 여행")).toContainText("룩 1개");
   await book(page, "겨울 여행").click();
   await expect(page.getByRole("heading", { name: "겨울 여행" })).toBeVisible();
@@ -209,7 +221,7 @@ test("D13~D15: 별과 「즐겨찾기만」, 새 룩북에 복사해서 추가, 
   await book(page, "주말 데이트").click();
   await expect(page.getByRole("heading", { name: "주말 데이트" })).toBeVisible();
   await expect(lookTitle(page, SECOND)).toBeVisible();
-  await page.getByRole("button", { name: "다른 룩북에 추가" }).click();
+  await putButton(page).click();
   const sheet = putSheet(page);
   await expect(sheet).toContainText(
     "복사해서 추가하면 두 룩북에 모두 남고, 옮기면 「주말 데이트」에서는 사라져요",
@@ -237,7 +249,7 @@ test("D13~D15: 별과 「즐겨찾기만」, 새 룩북에 복사해서 추가, 
   await expect(lookTitle(page, SECOND)).toBeVisible();
 
   // 되돌리지 않고 다시 옮기면 「겨울 여행」 에 두 룩이 있고 「주말 데이트」 는 빈다.
-  await page.getByRole("button", { name: "다른 룩북에 추가" }).click();
+  await putButton(page).click();
   await sheet.getByRole("radio", { name: "겨울 여행, 룩 1개" }).click();
   await moveButton.click();
   await expect(toast(page)).toContainText("「겨울 여행」 룩북으로 옮겼어요");
@@ -267,8 +279,11 @@ test("책장의 「새 룩북」 카드로 빈 룩북을 만들면 「아직 룩
   await saveResult(page);
 
   await openShelf(page);
-  await expect(page.getByText("내 룩북 0권")).toBeVisible();
-  await page.getByRole("button", { name: "새 룩북" }).click();
+  await expect(book(page, "모든 룩")).toContainText("룩 1개");
+  // 「새 룩북」 카드는 연한 면에 + 와 「새 룩북」 뿐이다(UX3 Y12, Y13).
+  await expect(page.getByRole("button", { name: "새 룩북", exact: true })).toHaveText("새 룩북");
+  await expect(page.getByText("이름을 정해 만들어요")).toHaveCount(0);
+  await page.getByRole("button", { name: "새 룩북", exact: true }).click();
   await expect(newSheet(page)).toContainText("12자까지 적을 수 있어요");
   const name = newSheet(page).getByLabel("룩북 이름");
   await expect(name).toHaveAttribute("placeholder", "예: 출근룩, 데이트");
@@ -277,7 +292,6 @@ test("책장의 「새 룩북」 카드로 빈 룩북을 만들면 「아직 룩
   await name.fill("겨울 여행");
   await newSheet(page).getByRole("button", { name: "만들기" }).click();
   await expect(toast(page)).toContainText("「겨울 여행」 룩북을 만들었어요");
-  await expect(page.getByText("내 룩북 1권")).toBeVisible();
   await expect(book(page, "겨울 여행")).toContainText("아직 룩이 없어요");
   await expect(book(page, "겨울 여행")).toContainText("룩 0개");
 });
