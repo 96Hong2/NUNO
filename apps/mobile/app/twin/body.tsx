@@ -38,7 +38,7 @@ import { loadCurrentTwin, loadTwinParams, saveTwinLook } from "../../src/composi
 import { useAppToast } from "../../src/ui/app-toast";
 import { CompareIcon, UndoIcon } from "../../src/ui/line-icon";
 import { OverlayHeader } from "../../src/ui/overlay-screen";
-import { TWIN_ASSETS } from "../../src/ui/twin-assets";
+import { twinAssetsFor } from "../../src/ui/twin-assets";
 import { TwinFigure } from "../../src/ui/twin-figure";
 import { twinFrame } from "../../src/ui/twin-figure-frame";
 import { ValueSlider } from "../../src/ui/value-slider";
@@ -191,7 +191,9 @@ export default function TwinBodyScreen() {
   };
 
   const twin = loaded ? presetTwin(loaded.twinKey) : null;
-  const landmarks = loaded ? (TWIN_ASSETS[loaded.twinKey].landmarks as TwinLandmarks) : null;
+  const landmarks = loaded
+    ? (twinAssetsFor(loaded.twinKey, draft.hair).landmarks as TwinLandmarks)
+    : null;
   // 손잡이 틀은 옮긴 몸 점을 둘러싼다. 늘리면 틀도 함께 커진다.
   const bodyBox = useMemo<Box | null>(() => {
     if (!landmarks || !pose || stage.width === 0) return null;
@@ -306,7 +308,7 @@ export default function TwinBodyScreen() {
                   <View style={styles.chipImageBox}>
                     {loaded ? (
                       <Image
-                        source={TWIN_ASSETS[loaded.twinKey].base}
+                        source={twinAssetsFor(loaded.twinKey, draft.hair).base}
                         style={[styles.chipImage, { transform: [{ scaleX: widen }] }]}
                       />
                     ) : null}

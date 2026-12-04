@@ -1,8 +1,14 @@
-import { drawAsPicture, ImageFormat, loadData, Skia, type SkImage } from "@shopify/react-native-skia";
+import {
+  drawAsPicture,
+  ImageFormat,
+  loadData,
+  Skia,
+  type SkImage,
+} from "@shopify/react-native-skia";
 import type { PresetTwinKey, TwinLandmarks, TwinParams } from "@nuno/twin";
 import { STAGE_PINK } from "./stage-config";
-import { TWIN_ASSETS } from "./twin-assets";
-import { twinFigureLayers, twinMeshPoints } from "./twin-figure-canvas";
+import { twinAssetsFor, twinMakeupLayer } from "./twin-assets";
+import { makeupTexture, twinFigureLayers, twinMeshPoints } from "./twin-figure-canvas";
 import { TWIN_FRONT_JPEG_QUALITY, twinFrontLayout } from "./twin-front-layout";
 
 async function loadImage(source: unknown): Promise<SkImage> {
@@ -17,7 +23,7 @@ interface Disposable {
 }
 
 /**
- * 꾸민 트윈을 화면 밖에서 그려 JPEG 바이트로 낸다. 무대와 같은 그물, 마스크, 분홍 바탕을 쓴다.
+ * 꾸민 트윈을 화면 밖에서 그려 JPEG 바이트로 낸다. 무대와 같은 헤어 칸, 그물, 마스크, 메이크업, 분홍 바탕을 쓴다.
  * 웹에서는 canvaskit.wasm 을 받은 뒤에만 이 파일을 읽는다(twin-front-render.web.tsx).
  *
  * 웹 Skia 객체는 GC 로 풀리지 않아 다 쓴 뒤 dispose 한다. drawAsImage 는 그릴 때마다 WebGL
@@ -27,7 +33,8 @@ export async function drawTwinFront(
   twinKey: PresetTwinKey,
   params: TwinParams,
 ): Promise<Uint8Array> {
-  const assets = TWIN_ASSETS[twinKey];
+  const assets = twinAssetsFor(twinKey, params.hair);
+  const layer = twinMakeupLayer(twinKey, params.makeup);
   const landmarks = assets.landmarks as TwinLandmarks;
   const held: Disposable[] = [];
   const hold = <T extends Disposable>(object: T): T => {
@@ -35,17 +42,27 @@ export async function drawTwinFront(
     return object;
   };
   try {
-    const loaded = await Promise.allSettled([loadImage(assets.base), loadImage(assets.mask)]);
+    const sources = layer ? [assets.base, assets.mask, layer.image] : [assets.base, assets.mask];
+    const loaded = await Promise.allSettled(sources.map(loadImage));
     for (const item of loaded) if (item.status === "fulfilled") hold(item.value);
-    const [photo, mask] = loaded.map((item) => {
+    const [photo, mask, makeupImage] = loaded.map((item) => {
       if (item.status === "rejected") throw item.reason;
       return item.value;
-    }) as [SkImage, SkImage];
+    }) as [SkImage, SkImage, SkImage | undefined];
+    const makeup =
+      layer && makeupImage ? makeupTexture(makeupImage, layer.rect, photo, landmarks.image) : null;
     const layout = twinFrontLayout(landmarks.image);
     const mesh = twinMeshPoints(landmarks, params, layout.rect);
     const picture = hold(
       await drawAsPicture(
-        twinFigureLayers({ photo, mask, mesh, image: landmarks.image, background: STAGE_PINK }),
+        twinFigureLayers({
+          photo,
+          mask,
+          mesh,
+          image: landmarks.image,
+          background: STAGE_PINK,
+          makeup,
+        }),
       ),
     );
     const surface = Skia.Surface.Make(layout.width, layout.height);

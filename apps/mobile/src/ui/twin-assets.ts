@@ -1,4 +1,9 @@
-import type { PresetTwinKey } from "@nuno/twin";
+import {
+  PRESET_DEFAULT_HAIR,
+  type PresetTwinKey,
+  type TwinHair,
+  type TwinMakeup,
+} from "@nuno/twin";
 import type { ImageSourcePropType } from "react-native";
 
 // 설치 파일에 넣는 프리셋 트윈 그림과 점. Metro 는 고정 문자열 require 만 번들에 넣는다.
@@ -56,4 +61,206 @@ export const TWIN_ASSETS: Record<PresetTwinKey, TwinAssets> = {
     landmarks: require("../../assets/twins/noel/landmarks.json"),
   },
 };
+
+/**
+ * 「헤어」 샘플 칸 그림. 그림이 들어온 칸만 적는다. 빠진 칸은 「트윈 꾸미기」 에 「준비 중」 으로 흐리게 보이고 고를 수 없다.
+ * 칸 그림이 들어오면 여기에 한 줄만 더하면 켜진다. 트윈 기본 머리 칸은 적지 않고 TWIN_ASSETS 를 쓴다.
+ */
+export const TWIN_HAIR_ASSETS: {
+  readonly [K in PresetTwinKey]?: Readonly<Partial<Record<TwinHair, TwinAssets>>>;
+} = {
+  yuna: {
+    "side-braid": {
+      base: image(require("../../assets/twins/yuna/hair/side-braid/base.jpg")),
+      outfit: image(require("../../assets/twins/yuna/hair/side-braid/outfit.png")),
+      mask: image(require("../../assets/twins/yuna/hair/side-braid/mask.png")),
+      landmarks: require("../../assets/twins/yuna/hair/side-braid/landmarks.json"),
+    },
+    "wave-bang": {
+      base: image(require("../../assets/twins/yuna/hair/wave-bang/base.jpg")),
+      outfit: image(require("../../assets/twins/yuna/hair/wave-bang/outfit.png")),
+      mask: image(require("../../assets/twins/yuna/hair/wave-bang/mask.png")),
+      landmarks: require("../../assets/twins/yuna/hair/wave-bang/landmarks.json"),
+    },
+    "wine-halfup": {
+      base: image(require("../../assets/twins/yuna/hair/wine-halfup/base.jpg")),
+      outfit: image(require("../../assets/twins/yuna/hair/wine-halfup/outfit.png")),
+      mask: image(require("../../assets/twins/yuna/hair/wine-halfup/mask.png")),
+      landmarks: require("../../assets/twins/yuna/hair/wine-halfup/landmarks.json"),
+    },
+    "hime-bang": {
+      base: image(require("../../assets/twins/yuna/hair/hime-bang/base.jpg")),
+      outfit: image(require("../../assets/twins/yuna/hair/hime-bang/outfit.png")),
+      mask: image(require("../../assets/twins/yuna/hair/hime-bang/mask.png")),
+      landmarks: require("../../assets/twins/yuna/hair/hime-bang/landmarks.json"),
+    },
+    layered: {
+      base: image(require("../../assets/twins/yuna/hair/layered/base.jpg")),
+      outfit: image(require("../../assets/twins/yuna/hair/layered/outfit.png")),
+      mask: image(require("../../assets/twins/yuna/hair/layered/mask.png")),
+      landmarks: require("../../assets/twins/yuna/hair/layered/landmarks.json"),
+    },
+    "ribbon-bun": {
+      base: image(require("../../assets/twins/yuna/hair/ribbon-bun/base.jpg")),
+      outfit: image(require("../../assets/twins/yuna/hair/ribbon-bun/outfit.png")),
+      mask: image(require("../../assets/twins/yuna/hair/ribbon-bun/mask.png")),
+      landmarks: require("../../assets/twins/yuna/hair/ribbon-bun/landmarks.json"),
+    },
+    "messy-bun": {
+      base: image(require("../../assets/twins/yuna/hair/messy-bun/base.jpg")),
+      outfit: image(require("../../assets/twins/yuna/hair/messy-bun/outfit.png")),
+      mask: image(require("../../assets/twins/yuna/hair/messy-bun/mask.png")),
+      landmarks: require("../../assets/twins/yuna/hair/messy-bun/landmarks.json"),
+    },
+  },
+  serin: {
+    "side-braid": {
+      base: image(require("../../assets/twins/serin/hair/side-braid/base.jpg")),
+      outfit: image(require("../../assets/twins/serin/hair/side-braid/outfit.png")),
+      mask: image(require("../../assets/twins/serin/hair/side-braid/mask.png")),
+      landmarks: require("../../assets/twins/serin/hair/side-braid/landmarks.json"),
+    },
+    "wave-bang": {
+      base: image(require("../../assets/twins/serin/hair/wave-bang/base.jpg")),
+      outfit: image(require("../../assets/twins/serin/hair/wave-bang/outfit.png")),
+      mask: image(require("../../assets/twins/serin/hair/wave-bang/mask.png")),
+      landmarks: require("../../assets/twins/serin/hair/wave-bang/landmarks.json"),
+    },
+    "wine-halfup": {
+      base: image(require("../../assets/twins/serin/hair/wine-halfup/base.jpg")),
+      outfit: image(require("../../assets/twins/serin/hair/wine-halfup/outfit.png")),
+      mask: image(require("../../assets/twins/serin/hair/wine-halfup/mask.png")),
+      landmarks: require("../../assets/twins/serin/hair/wine-halfup/landmarks.json"),
+    },
+    "long-seethrough": {
+      base: image(require("../../assets/twins/serin/hair/long-seethrough/base.jpg")),
+      outfit: image(require("../../assets/twins/serin/hair/long-seethrough/outfit.png")),
+      mask: image(require("../../assets/twins/serin/hair/long-seethrough/mask.png")),
+      landmarks: require("../../assets/twins/serin/hair/long-seethrough/landmarks.json"),
+    },
+    layered: {
+      base: image(require("../../assets/twins/serin/hair/layered/base.jpg")),
+      outfit: image(require("../../assets/twins/serin/hair/layered/outfit.png")),
+      mask: image(require("../../assets/twins/serin/hair/layered/mask.png")),
+      landmarks: require("../../assets/twins/serin/hair/layered/landmarks.json"),
+    },
+    "ribbon-bun": {
+      base: image(require("../../assets/twins/serin/hair/ribbon-bun/base.jpg")),
+      outfit: image(require("../../assets/twins/serin/hair/ribbon-bun/outfit.png")),
+      mask: image(require("../../assets/twins/serin/hair/ribbon-bun/mask.png")),
+      landmarks: require("../../assets/twins/serin/hair/ribbon-bun/landmarks.json"),
+    },
+    "messy-bun": {
+      base: image(require("../../assets/twins/serin/hair/messy-bun/base.jpg")),
+      outfit: image(require("../../assets/twins/serin/hair/messy-bun/outfit.png")),
+      mask: image(require("../../assets/twins/serin/hair/messy-bun/mask.png")),
+      landmarks: require("../../assets/twins/serin/hair/messy-bun/landmarks.json"),
+    },
+  },
+};
+
+interface MakeupSheet {
+  /** makeup.json. 덧그림을 놓을 사각(기본 사진 대비 0~1) */
+  rects: unknown;
+  images: Record<TwinMakeup, ImageSourcePropType>;
+}
+
+/** 「메이크업」 샘플 덧그림. 헤어 칸을 바꿔도 얼굴은 같아 트윈마다 한 벌을 쓴다 */
+const TWIN_MAKEUP_ASSETS: Record<PresetTwinKey, MakeupSheet> = {
+  yuna: {
+    rects: require("../../assets/twins/yuna/makeup/makeup.json"),
+    images: {
+      natural: image(require("../../assets/twins/yuna/makeup/natural.png")),
+      "pink-blush": image(require("../../assets/twins/yuna/makeup/pink-blush.png")),
+      "glossy-rose": image(require("../../assets/twins/yuna/makeup/glossy-rose.png")),
+      "wine-mood": image(require("../../assets/twins/yuna/makeup/wine-mood.png")),
+      "purple-point": image(require("../../assets/twins/yuna/makeup/purple-point.png")),
+    },
+  },
+  harin: {
+    rects: require("../../assets/twins/harin/makeup/makeup.json"),
+    images: {
+      natural: image(require("../../assets/twins/harin/makeup/natural.png")),
+      "pink-blush": image(require("../../assets/twins/harin/makeup/pink-blush.png")),
+      "glossy-rose": image(require("../../assets/twins/harin/makeup/glossy-rose.png")),
+      "wine-mood": image(require("../../assets/twins/harin/makeup/wine-mood.png")),
+      "purple-point": image(require("../../assets/twins/harin/makeup/purple-point.png")),
+    },
+  },
+  serin: {
+    rects: require("../../assets/twins/serin/makeup/makeup.json"),
+    images: {
+      natural: image(require("../../assets/twins/serin/makeup/natural.png")),
+      "pink-blush": image(require("../../assets/twins/serin/makeup/pink-blush.png")),
+      "glossy-rose": image(require("../../assets/twins/serin/makeup/glossy-rose.png")),
+      "wine-mood": image(require("../../assets/twins/serin/makeup/wine-mood.png")),
+      "purple-point": image(require("../../assets/twins/serin/makeup/purple-point.png")),
+    },
+  },
+  moa: {
+    rects: require("../../assets/twins/moa/makeup/makeup.json"),
+    images: {
+      natural: image(require("../../assets/twins/moa/makeup/natural.png")),
+      "pink-blush": image(require("../../assets/twins/moa/makeup/pink-blush.png")),
+      "glossy-rose": image(require("../../assets/twins/moa/makeup/glossy-rose.png")),
+      "wine-mood": image(require("../../assets/twins/moa/makeup/wine-mood.png")),
+      "purple-point": image(require("../../assets/twins/moa/makeup/purple-point.png")),
+    },
+  },
+  lulu: {
+    rects: require("../../assets/twins/lulu/makeup/makeup.json"),
+    images: {
+      natural: image(require("../../assets/twins/lulu/makeup/natural.png")),
+      "pink-blush": image(require("../../assets/twins/lulu/makeup/pink-blush.png")),
+      "glossy-rose": image(require("../../assets/twins/lulu/makeup/glossy-rose.png")),
+      "wine-mood": image(require("../../assets/twins/lulu/makeup/wine-mood.png")),
+      "purple-point": image(require("../../assets/twins/lulu/makeup/purple-point.png")),
+    },
+  },
+  noel: {
+    rects: require("../../assets/twins/noel/makeup/makeup.json"),
+    images: {
+      natural: image(require("../../assets/twins/noel/makeup/natural.png")),
+      "pink-blush": image(require("../../assets/twins/noel/makeup/pink-blush.png")),
+      "glossy-rose": image(require("../../assets/twins/noel/makeup/glossy-rose.png")),
+      "wine-mood": image(require("../../assets/twins/noel/makeup/wine-mood.png")),
+      "purple-point": image(require("../../assets/twins/noel/makeup/purple-point.png")),
+    },
+  },
+};
 /* eslint-enable @typescript-eslint/no-require-imports */
+
+/** 그 헤어 칸의 그림이 있는지. 트윈 기본 머리는 늘 있다 */
+export function hasTwinHair(twinKey: PresetTwinKey, hair: TwinHair): boolean {
+  return hair === PRESET_DEFAULT_HAIR[twinKey] || TWIN_HAIR_ASSETS[twinKey]?.[hair] !== undefined;
+}
+
+/** 고른 헤어로 그릴 그림과 점. 고르지 않았거나 칸 그림이 없으면 트윈 기본 그림이다 */
+export function twinAssetsFor(twinKey: PresetTwinKey, hair?: TwinHair): TwinAssets {
+  return (hair && TWIN_HAIR_ASSETS[twinKey]?.[hair]) || TWIN_ASSETS[twinKey];
+}
+
+/** 덧그림을 놓을 사각. 기본 사진 크기 대비 0~1 이고 왼쪽 위가 원점이다 */
+export interface MakeupRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface TwinMakeupLayer {
+  image: ImageSourcePropType;
+  rect: MakeupRect;
+}
+
+/** 고른 메이크업의 덧그림과 사각. 고르지 않았으면 null 이다 */
+export function twinMakeupLayer(
+  twinKey: PresetTwinKey,
+  makeup?: TwinMakeup,
+): TwinMakeupLayer | null {
+  if (!makeup) return null;
+  const sheet = TWIN_MAKEUP_ASSETS[twinKey];
+  const items = (sheet.rects as { items: { key: string; rect: MakeupRect }[] }).items;
+  const rect = items.find((item) => item.key === makeup)?.rect;
+  return rect ? { image: sheet.images[makeup], rect } : null;
+}

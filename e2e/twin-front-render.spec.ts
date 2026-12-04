@@ -307,3 +307,32 @@ test("한 화면에서 정면 사진을 20번 연달아 그려도 무대 그림�
   expect(webglWarnings).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test("UX3 S: 헤어와 메이크업을 고른 정면 사진이 같은 값의 무대와 맞고, 기본 머리 사진과 다르다", async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const errors = watchErrors(page);
+  const dir = "docs/plans/evidence/UX3/S";
+  mkdirSync(dir, { recursive: true });
+  const styled = { faceWidth: 3, eyeSize: 2, hair: "wave-bang", makeup: "glossy-rose" };
+  for (const twin of ["yuna", "serin"] as const) {
+    const plain = await drawFront(page, twin, { faceWidth: 3, eyeSize: 2 });
+    const result = await drawFront(page, twin, styled);
+    const measured = await measure(page, result);
+    writeFileSync(
+      `${dir}/front-compare-${twin}-wave-bang-glossy-rose.jpg`,
+      Buffer.from(measured.composite, "base64"),
+    );
+    expect(measured.photoWidth, `${twin} 사진 폭`).toBe(900);
+    expect(measured.meanDiff, `${twin} 무대와의 차이`).toBeLessThanOrEqual(MAX_MEAN_DIFF);
+    const againstPlain = await measure(page, result, plain);
+    expect(measured.meanDiff, `${twin} 같은 값 무대에 더 가깝다`).toBeLessThan(
+      againstPlain.meanDiff,
+    );
+    expect(sha256(Buffer.from(result.photo, "base64"))).not.toBe(
+      sha256(Buffer.from(plain.photo, "base64")),
+    );
+  }
+  expect(errors).toEqual([]);
+});

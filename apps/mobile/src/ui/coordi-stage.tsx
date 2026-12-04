@@ -12,7 +12,7 @@ import {
 import { lookPhotoOf, type CatalogItem } from "./coordi-catalog";
 import { drawnOnStage, onStageConfigChange, showLandmarks, STAGE_PINK } from "./stage-config";
 import { garmentFrame, slotBox, type Landmarks } from "./stage-layout";
-import { TWIN_ASSETS } from "./twin-assets";
+import { twinAssetsFor } from "./twin-assets";
 import { TwinFigure } from "./twin-figure";
 import { twinFrame } from "./twin-figure-frame";
 
@@ -106,7 +106,7 @@ export function CoordiStage({
   const [, setTick] = useState(0);
   useEffect(() => onStageConfigChange(() => setTick((value) => value + 1)), []);
 
-  const assets = TWIN_ASSETS[twinKey];
+  const assets = twinAssetsFor(twinKey, twinParams?.hair);
   const custom = twinParams !== undefined && !isDefaultTwinParams(twinParams);
   const photo = assets.landmarks as Landmarks;
   // 꾸민 트윈은 TwinFigure 와 같은 자리(아래 끝 맞춤)에 그리므로 옷 자리도 그 자리와 옮긴 몸 점으로 잡는다.

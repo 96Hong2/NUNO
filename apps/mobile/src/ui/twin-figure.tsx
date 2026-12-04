@@ -16,7 +16,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { STAGE_PINK } from "./stage-config";
-import { TWIN_ASSETS } from "./twin-assets";
+import { twinAssetsFor } from "./twin-assets";
 import { twinFrame } from "./twin-figure-frame";
 import { TwinFigureHost } from "./twin-figure-host";
 
@@ -38,6 +38,7 @@ interface TwinFigureProps {
 
 /**
  * 막대 값대로 휜 트윈 그림. 「트윈」 칸, 「트윈 꾸미기」, 체형 편집이 같이 쓴다.
+ * 고른 헤어 칸의 사진으로 그리고, 고른 메이크업을 얼굴에 덧그린다.
  * 캔버스가 그리기 전에는 기본 사진을 그대로 보인다. 접근 이름으로 지금 막대 값을 낸다.
  */
 export function TwinFigure({
@@ -52,7 +53,7 @@ export function TwinFigure({
 }: TwinFigureProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [readyKey, setReadyKey] = useState<PresetTwinKey | null>(null);
-  const assets = TWIN_ASSETS[twinKey];
+  const assets = twinAssetsFor(twinKey, params.hair);
   const landmarks = assets.landmarks as TwinLandmarks;
   const frame = useMemo(
     () =>

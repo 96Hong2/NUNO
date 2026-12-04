@@ -1,4 +1,5 @@
 import {
+  chooseTwinPick,
   DEFAULT_TWIN_PARAMS,
   isPresetTwinKey,
   pickTwinItems,
@@ -8,10 +9,14 @@ import {
   sameTwinParams,
   TWIN_EDIT_PARTS,
   twinEditPart,
+  twinHairOf,
   twinParamValue,
   type PresetTwinKey,
   type TwinEditPartKey,
+  type TwinHair,
+  type TwinMakeup,
   type TwinParams,
+  type TwinPickItem,
 } from "@nuno/twin";
 import { useFocusEffect, useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -22,8 +27,9 @@ import { useAppToast } from "../../src/ui/app-toast";
 import { CompareIcon, UndoIcon } from "../../src/ui/line-icon";
 import { OverlayHeader } from "../../src/ui/overlay-screen";
 import { OverlaySheet } from "../../src/ui/overlay-sheet";
-import { TWIN_ASSETS } from "../../src/ui/twin-assets";
+import { hasTwinHair, TWIN_ASSETS } from "../../src/ui/twin-assets";
 import { TwinFigure } from "../../src/ui/twin-figure";
+import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
 import { ValueSlider } from "../../src/ui/value-slider";
 
 const INK = "#151314";
@@ -33,7 +39,6 @@ const CARD = "#F6F5F3";
 const ACCENT = "#B8233F";
 
 // 아래 탭은 꾸미기 부위 목록 순서다. 「체형」 은 체형 편집 화면을 연다.
-// 「메이크업」, 「헤어」, 「새 트윈」 은 1차 출시에 두지 않는다.
 type EditTab = Exclude<TwinEditPartKey, "body">;
 
 /** 이 화면이 고치는 항목. 「체형」 항목은 체형 편집이 맡는다 */
@@ -45,7 +50,7 @@ const EDIT_ITEMS = TWIN_EDIT_PARTS.filter((part) => part.key !== "body").flatMap
 const TOAST_BOTTOM = 196;
 
 const isEditTab = (value: unknown): value is EditTab =>
-  value === "base" || value === "face" || value === "eyes";
+  TWIN_EDIT_PARTS.some((part) => part.key !== "body" && part.key === value);
 
 interface Loaded {
   twinKey: PresetTwinKey;
@@ -54,6 +59,7 @@ interface Loaded {
 
 /**
  * 「트윈 꾸미기」. 「얼굴형」 의 「얼굴 폭」, 「눈」 의 「눈 크기」 막대로 트윈 얼굴을 다듬는다.
+ * 「헤어」, 「메이크업」 은 샘플 썸네일 하나를 고른다.
  * 「저장」 은 막대 값을 그 트윈의 새 판으로 적는다. 저장하지 않고 나가면 먼저 묻는다.
  * 「기본 모습」 은 지금 트윈만 고를 수 있고, 다른 기본 모습을 누르면 바꿀 수 없다고 알린다.
  */
@@ -93,10 +99,12 @@ export default function TwinEditScreen() {
           ...saved,
           ...pickTwinItems(item, EDIT_ITEMS),
         });
-        setLoaded({ twinKey, saved });
-        setDraft((current) => (opened.current ? keepFace(current) : saved));
-        setHistory((items) => items.map(keepFace));
+        // 갱신 함수는 나중에 돌므로 처음 여는 것인지를 미리 읽어 둔다.
+        const first = !opened.current;
         opened.current = true;
+        setLoaded({ twinKey, saved });
+        setDraft((current) => (first ? saved : keepFace(current)));
+        setHistory((items) => items.map(keepFace));
       })();
       return () => {
         live = false;
@@ -130,6 +138,13 @@ export default function TwinEditScreen() {
     if (!previous) return;
     setHistory((items) => items.slice(0, -1));
     setDraft(previous);
+  };
+  const choose = (key: TwinPickItem["key"], value: string | null) => {
+    if (!loaded) return;
+    const next = chooseTwinPick(loaded.twinKey, draft, key, value);
+    if (sameTwinParams(next, draft)) return;
+    remember();
+    setDraft(next);
   };
   const resetFace = () => {
     const reset = resetTwinItems(draft, EDIT_ITEMS);
@@ -270,6 +285,13 @@ export default function TwinEditScreen() {
                 </View>
               </ScrollView>
             </View>
+          ) : active && active.control === "pick" && loaded ? (
+            <PickRow
+              item={active}
+              twinKey={loaded.twinKey}
+              draft={draft}
+              onPick={(value) => choose(active.key, value)}
+            />
           ) : active && active.control === "slider" ? (
             <View style={styles.itemBox}>
               {partItems.length > 1 ? (
@@ -307,27 +329,30 @@ export default function TwinEditScreen() {
             </View>
           ) : null}
         </View>
-        <View
-          role="tablist"
-          aria-label="꾸미기 항목"
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
           style={[styles.tabs, { paddingBottom: insets.bottom }]}
+          contentContainerStyle={styles.tabsInner}
         >
-          {TWIN_EDIT_PARTS.map(({ key, label }) => {
-            const selected = key === tab;
-            return (
-              <Pressable
-                key={key}
-                role="tab"
-                aria-selected={selected}
-                onPress={() => pickTab(key)}
-                style={styles.tab}
-              >
-                <Text style={[styles.tabLabel, selected && styles.tabLabelOn]}>{label}</Text>
-                <View style={[styles.tabBar, selected && styles.tabBarOn]} />
-              </Pressable>
-            );
-          })}
-        </View>
+          <View role="tablist" aria-label="꾸미기 항목" style={styles.tabsRow}>
+            {TWIN_EDIT_PARTS.map(({ key, label }) => {
+              const selected = key === tab;
+              return (
+                <Pressable
+                  key={key}
+                  role="tab"
+                  aria-selected={selected}
+                  onPress={() => pickTab(key)}
+                  style={styles.tab}
+                >
+                  <Text style={[styles.tabLabel, selected && styles.tabLabelOn]}>{label}</Text>
+                  <View style={[styles.tabBar, selected && styles.tabBarOn]} />
+                </Pressable>
+              );
+            })}
+          </View>
+        </ScrollView>
       </View>
 
       <OverlaySheet
@@ -353,7 +378,76 @@ export default function TwinEditScreen() {
   );
 }
 
+interface PickRowProps {
+  item: TwinPickItem;
+  twinKey: PresetTwinKey;
+  draft: TwinParams;
+  onPick: (value: string | null) => void;
+}
+
+/**
+ * 「헤어」, 「메이크업」 썸네일 가로 목록. 고른 샘플은 체리 테두리다.
+ * 헤어는 칸 그림이 없으면 「준비 중」 으로 흐리게 두고 누를 수 없다. 메이크업은 맨 앞이 「없음」 이다.
+ */
+function PickRow({ item, twinKey, draft, onPick }: PickRowProps) {
+  const hairNow = twinHairOf(twinKey, draft);
+  const current: string | null = item.key === "hair" ? hairNow : (draft.makeup ?? null);
+  const options: { value: string | null; name: string }[] = [
+    ...(item.noneLabel ? [{ value: null, name: item.noneLabel }] : []),
+    ...item.options.map((value) => ({
+      value,
+      name: (item.names as Readonly<Record<string, string>>)[value] ?? value,
+    })),
+  ];
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      <View role="radiogroup" aria-label={item.label} style={styles.presets}>
+        {options.map(({ value, name }) => {
+          const on = value === current;
+          const ready = item.key !== "hair" || hasTwinHair(twinKey, value as TwinHair);
+          return (
+            <Pressable
+              key={value ?? "none"}
+              role="radio"
+              aria-checked={on}
+              aria-disabled={!ready}
+              aria-label={ready ? name : `${name}, 준비 중`}
+              disabled={!ready}
+              onPress={() => onPick(value)}
+              style={styles.preset}
+            >
+              <View style={[styles.thumbRing, on && styles.faceOn, !ready && styles.thumbOff]}>
+                {ready ? (
+                  <TwinStyleThumb
+                    twinKey={twinKey}
+                    hair={item.key === "hair" ? (value as TwinHair) : draft.hair}
+                    makeup={
+                      item.key === "makeup"
+                        ? ((value as TwinMakeup | null) ?? undefined)
+                        : undefined
+                    }
+                    size={THUMB}
+                    zoom={item.key === "hair" ? "head" : "face"}
+                  />
+                ) : (
+                  <View style={styles.thumbWait}>
+                    <Text style={styles.thumbWaitLabel}>준비 중</Text>
+                  </View>
+                )}
+              </View>
+              <Text numberOfLines={1} style={[styles.presetName, !ready && styles.presetNameOff]}>
+                {name}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </ScrollView>
+  );
+}
+
 const FACE = 54;
+const THUMB = 56;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
@@ -446,13 +540,38 @@ const styles = StyleSheet.create({
     marginLeft: -FACE * 1.1,
     marginTop: -FACE * 0.25,
   },
-  presetName: { fontSize: 12, fontWeight: "600", color: INK },
-  tabs: {
-    flexDirection: "row",
-    borderTopWidth: 1,
-    borderTopColor: LINE,
+  presetName: { maxWidth: THUMB + 20, fontSize: 12, fontWeight: "600", color: INK },
+  presetNameOff: { color: SUB },
+  thumbRing: {
+    width: THUMB + 4,
+    height: THUMB + 4,
+    borderRadius: (THUMB + 4) / 2,
+    borderWidth: 2,
+    borderColor: "transparent",
+    overflow: "hidden",
   },
-  tab: { flex: 1, height: 48, alignItems: "center", justifyContent: "center", gap: 6 },
+  thumbOff: { opacity: 0.4 },
+  thumbWait: {
+    width: THUMB,
+    height: THUMB,
+    borderRadius: THUMB / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: CARD,
+  },
+  thumbWaitLabel: { fontSize: 11, fontWeight: "600", color: SUB },
+  tabs: { flexGrow: 0, borderTopWidth: 1, borderTopColor: LINE },
+  tabsInner: { flexGrow: 1 },
+  tabsRow: { flexGrow: 1, flexDirection: "row" },
+  // 탭이 화면 폭에 들어가면 나눠 채우고, 넘치면 가로로 민다.
+  tab: {
+    flexGrow: 1,
+    height: 48,
+    paddingHorizontal: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
   tabBar: { width: 28, height: 2, borderRadius: 1, backgroundColor: "transparent" },
   tabBarOn: { backgroundColor: INK },
   tabLabel: { fontSize: 14, fontWeight: "500", color: SUB },
