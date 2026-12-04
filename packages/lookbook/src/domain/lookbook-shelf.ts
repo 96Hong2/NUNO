@@ -9,6 +9,8 @@ export interface LookbookSummary {
   id: string;
   title: string;
   lookCount: number;
+  /** # 없이 저장한 태그(서버 판 0025). 화면에서 # 를 붙인다 */
+  tags: string[];
 }
 
 /** 「룩북에 추가」 줄 하나. 이미 그 룩이 든 룩북은 고르지 못한다 */

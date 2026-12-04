@@ -163,7 +163,7 @@
 | 기본 제공 옷 상세 | `garment/sample/[key]` | 룩 입은 옷 시트에서 기본 제공 옷 줄을 누르면 열린다. 그림, 이름, 종류와 「옷장에 담기」 또는 「옷장에 있어요」, 「트윈에 입혀 보기」 |
 | 「상품 링크를 복사했어요」 | `copyGarmentLink` | 옷 상세 「공유」 버튼을 누른 뒤 알림. 판매처 링크를 클립보드에 쓴다 |
 | 「이미 가진 옷」 | `moveToCloset` | 기본 제공 옷 상세에서 「옷장에 담기」 한 뒤 알림 버튼. 담은 옷을 「내 옷」 칸으로 옮긴다 |
-| 「검색」 | `search`, `searchDevice` | 피팅룸 「옷장」 머리 줄 돋보기 버튼(접근 이름 「검색」)이 여는 화면. 기기에 있는 자료만 찾고 결과 탭은 「코디 N」, 「상품 N」 둘이다. 맞춤 규칙은 `searchGarments`, `searchOutfits`, `searchLooks` |
+| 「검색」 | `search`, `searchDevice` | 피팅룸 「옷장」, 「룩북」 머리 줄 돋보기 버튼(접근 이름 「검색」)이 여는 화면. 코디와 상품은 기기 자료를, 룩북은 가입했으면 서버 룩북 이름과 태그를 찾는다. 결과 탭은 「코디 N」, 「상품 N」 이고 맞는 룩북이 있으면 「룩북 N」 이 더 생긴다. 맞춤 규칙은 `searchGarments`, `searchOutfits`, `searchLooks`, `searchLookbooks` |
 | 「유사 상품 비교」 | `loadSimilarGarments` | 옷 상세 치수 묶음 아래 텍스트 버튼. 「유사 상품」 시트를 연다 |
 | 「유사 상품」 | `SimilarGarmentsSheet`, `similarGarments`, `SimilarCandidate` | 고른 옷 카드, 같은 분류의 비슷한 옷장 옷과 기본 제공 옷 최대 5개, 「코디에 담기」 가 있는 시트. 없으면 「비슷한 옷이 아직 없어요」 |
 | 「여러 벌 옮기기」, 「N벌 내 옷으로 옮기기」 | `moveToCloset` | 「담은 옷」 칸에서 여러 벌을 골라 「내 옷」 으로 옮긴다. 「되돌리기」 도 같은 함수 |
@@ -207,6 +207,8 @@
 | 서버 완성 룩 | `ServerLook`, `looks` | 서버 `looks` 줄 하나. `lookbook_id` 가 빈 줄은 「모든 룩」 에만 보인다. 같은 결과가 여러 룩북에 줄로 든다 |
 | 기기 저장 룩 | `Look`, `BookLook` 의 `device` | 기기에 저장한 룩(온보딩 「첫 코디」). 별과 「룩북에 추가」 가 없다 |
 | 책장, 「룩북」 섹션 제목 | `loadShelf`, `BookCover` | 피팅룸 「룩북」 칸. 「룩북」 제목 오른쪽 돋보기는 「검색」 화면을 연다. 2열 카드는 표지, 이름, 「룩 n개」, 태그 최대 2개다 |
+| 「룩북 편집」 | `LookbookEditSheet`, `updateLookbook` | 룩북 크게 보기 머리 줄 ⋯(접근 이름 「룩북 편집」)가 여는 시트. 「이름」 칸(n/12), 태그 칩(× 로 삭제), 「태그 추가」 칸, 「추천 태그」, 「저장」. 「모든 룩」 에는 없다 |
+| 룩북 태그 | `lookbooks.tags`, `normalizeLookbookTag`, `shelfTagFilters` | 서버 판 0025. # 없이 저장하고 화면에서 # 를 붙인다. 한 권 10개, 한 개 10자까지(`LOOKBOOK_TAGS_MAX`, `LOOKBOOK_TAG_MAX`). 책장 태그 필터 칩과 「검색」 의 「룩북」 묶음(`searchLookbooks`)이 쓴다 |
 | 「새 룩북」, 「새 룩북 만들기」 | `NewBookCard`, `NewLookbookSheet`, `createLookbook` | 책장 끝 연한 카드, 「피팅룸 + 메뉴」 의 「룩북 만들기」, 「룩북에 추가」 줄이 여는 이름 시트. 「만들기」 로 서버 룩북을 만든다 |
 | 룩북 크게 보기 | `lookbook/[id]` | 룩북 한 권의 룩을 한 장씩 넘겨 본다. id 는 `all` 이나 서버 룩북 ID. 끝 쪽은 `stepPage` |
 | 「입은 옷 N벌」 버튼, 「목록 보기」 | `lookbook/[id]` | 룩북 크게 보기 사진 오른쪽 아래 버튼(입은 옷 시트)과 아래 고정 줄의 격자 열기 버튼. `from=grid` 로 연 화면이면 뒤로 가서 격자로 돌아간다 |

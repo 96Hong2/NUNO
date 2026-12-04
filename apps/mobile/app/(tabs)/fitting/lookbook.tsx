@@ -1,3 +1,4 @@
+import { filterBooksByTag, shelfTagFilters } from "@nuno/lookbook";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
@@ -15,7 +16,8 @@ const TOAST_FROM_TOP = 140;
 const MAKE_LOOK_FIRST = "옷을 고르고 「이대로 입히기」를 누르면 룩북이 돼요";
 
 // 피팅룸 「룩북」: 저장한 룩을 2열 책장으로 보인다. 첫 카드는 「모든 룩」, 그다음 가입한 사용자의 서버 룩북들이다.
-// 머리 줄 돋보기는 「검색」 화면을 연다. 「피팅룸 + 메뉴」 의 「룩북 만들기」 는 이 칸을 new=1 로 열어 같은 시트를 띄운다.
+// 머리 줄 돋보기는 「검색」 화면을 연다. 룩북에 태그가 있으면 그 아래 태그 필터 칩 줄(「전체」, 쓰인 태그들)을 둔다.
+// 「피팅룸 + 메뉴」 의 「룩북 만들기」 는 이 칸을 new=1 로 열어 같은 시트를 띄운다.
 export default function LookbookScreen() {
   const router = useRouter();
   const toast = useAppToast();
@@ -23,6 +25,8 @@ export default function LookbookScreen() {
   const overSheet = { bottom: useWindowDimensions().height - TOAST_FROM_TOP };
   const [shelf, setShelf] = useState<ShelfView | null>(null);
   const [creating, setCreating] = useState(false);
+  /** 고른 태그 필터. null 이면 「전체」 */
+  const [tag, setTag] = useState<string | null>(null);
   // new=1 을 한 번만 처리한다. 라우트 값을 지우는 사이 효과가 다시 돌아도 시트를 두 번 열지 않는다.
   const handledNew = useRef(false);
 
@@ -62,7 +66,10 @@ export default function LookbookScreen() {
       (now) =>
         now && {
           ...now,
-          books: [...now.books, { id: made.id, title: made.title, lookCount: 0, covers: [] }],
+          books: [
+            ...now.books,
+            { id: made.id, title: made.title, lookCount: 0, tags: [], covers: [] },
+          ],
         },
     );
     toast.show(`「${made.title}」 룩북을 만들었어요`);
@@ -71,6 +78,10 @@ export default function LookbookScreen() {
 
   const empty = shelf !== null && shelf.allLooks.length === 0 && shelf.books.length === 0;
   const firstLook = shelf?.allLooks[0];
+  const filters = shelfTagFilters(shelf?.books ?? []);
+  // 고른 태그가 어느 룩북에서도 빠졌으면 「전체」 로 본다
+  const picked = tag !== null && filters.includes(tag) ? tag : null;
+  const books = filterBooksByTag(shelf?.books ?? [], picked);
 
   return (
     <View style={styles.screen}>
@@ -100,29 +111,62 @@ export default function LookbookScreen() {
             </Pressable>
           </View>
         ) : (
-          <View style={styles.shelf}>
-            <BookCover
-              title="모든 룩"
-              count={shelf.allLooks.length}
-              picture={firstLook ? { look: firstLook } : null}
-              onPress={() => router.push({ pathname: "/lookbook/[id]", params: { id: "all" } })}
-            />
-            {shelf.books.map((book) => {
-              const cover = book.covers[0];
-              return (
+          <>
+            {filters.length > 0 ? (
+              <View role="group" aria-label="태그 필터">
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.filters}
+                >
+                  {[null, ...filters].map((item) => {
+                    const on = item === picked;
+                    return (
+                      <Pressable
+                        key={item ?? "전체"}
+                        role="button"
+                        aria-pressed={on}
+                        onPress={() => setTag(item)}
+                        style={[styles.filter, on && styles.filterOn]}
+                      >
+                        <Text style={[styles.filterLabel, on && styles.filterLabelOn]}>
+                          {item === null ? "전체" : `#${item}`}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            ) : null}
+            <View style={styles.shelf}>
+              {picked === null ? (
                 <BookCover
-                  key={book.id}
-                  title={book.title}
-                  count={book.lookCount}
-                  picture={cover ? { url: cover } : null}
-                  onPress={() =>
-                    router.push({ pathname: "/lookbook/[id]", params: { id: book.id } })
-                  }
+                  title="모든 룩"
+                  count={shelf.allLooks.length}
+                  picture={firstLook ? { look: firstLook } : null}
+                  onPress={() => router.push({ pathname: "/lookbook/[id]", params: { id: "all" } })}
                 />
-              );
-            })}
-            {shelf.signedIn ? <NewBookCard onPress={() => setCreating(true)} /> : null}
-          </View>
+              ) : null}
+              {books.map((book) => {
+                const cover = book.covers[0];
+                return (
+                  <BookCover
+                    key={book.id}
+                    title={book.title}
+                    count={book.lookCount}
+                    picture={cover ? { url: cover } : null}
+                    tags={book.tags}
+                    onPress={() =>
+                      router.push({ pathname: "/lookbook/[id]", params: { id: book.id } })
+                    }
+                  />
+                );
+              })}
+              {shelf.signedIn && picked === null ? (
+                <NewBookCard onPress={() => setCreating(true)} />
+              ) : null}
+            </View>
+          </>
         )}
       </ScrollView>
       <NewLookbookSheet
@@ -163,6 +207,17 @@ const styles = StyleSheet.create({
     backgroundColor: COLOR.ink,
   },
   emptyButtonLabel: { color: "#fff", fontSize: 14, fontWeight: "700" },
+  filters: { gap: 8, paddingHorizontal: 16, paddingBottom: 12 },
+  filter: {
+    height: 36,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    backgroundColor: "#F1EFED",
+  },
+  filterOn: { backgroundColor: INK },
+  filterLabel: { fontSize: 14, fontWeight: "500", color: INK },
+  filterLabelOn: { color: "#fff" },
   shelf: {
     flexDirection: "row",
     flexWrap: "wrap",

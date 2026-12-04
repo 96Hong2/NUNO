@@ -1,4 +1,4 @@
-import { listLooks, searchLooks } from "@nuno/lookbook";
+import { listLooks, searchLookbooks, searchLooks } from "@nuno/lookbook";
 import {
   isSampleGarmentKey,
   listSavedOutfits,
@@ -11,12 +11,13 @@ import {
 } from "@nuno/outfit";
 import { searchGarments, type ClosetKey } from "@nuno/wardrobe";
 import { getDeviceDb } from "./device-db";
+import { loadShelfBooks } from "./lookbook";
 import { changeOutfit, wearSamples } from "./outfit";
 import { loadCurrentTwin } from "./twin";
 import { searchGarmentCards } from "./wardrobe";
 
-// 「검색」: 1차 출시는 기기에 있는 자료만 찾는다. 맞춤 규칙은 세 컨텍스트 도메인의 검색 함수가 갖고,
-// 여기서는 각 결과를 「코디」 와 「상품」 묶음으로 이어 붙이기만 한다.
+// 「검색」: 코디와 상품은 기기에 있는 자료만 찾고, 「룩북」 묶음은 가입했으면 서버 룩북 목록을 받아 찾는다.
+// 맞춤 규칙은 세 컨텍스트 도메인의 검색 함수가 갖고, 여기서는 각 결과를 묶음으로 이어 붙이기만 한다.
 
 /** 「코디」 묶음 한 줄. 종류 글은 줄 왼쪽에 보인다 */
 export type SearchOutfitHit =
@@ -29,18 +30,29 @@ export type SearchProductHit =
   | { kind: "closet"; key: string; id: string; name: string; closet: ClosetKey; thumbUri: string }
   | { kind: "sample"; key: string; name: string; sampleKey: SampleGarmentKey };
 
+/** 「룩북」 묶음 한 줄. 누르면 그 룩북 크게 보기가 열린다 */
+export interface SearchLookbookHit {
+  key: string;
+  id: string;
+  title: string;
+  tags: string[];
+  lookCount: number;
+}
+
 export interface SearchResult {
   outfits: SearchOutfitHit[];
   products: SearchProductHit[];
+  lookbooks: SearchLookbookHit[];
 }
 
 export async function searchDevice(query: string): Promise<SearchResult> {
   const { db } = await getDeviceDb();
-  const [twinKey, saved, looks, garments] = await Promise.all([
+  const [twinKey, saved, looks, garments, books] = await Promise.all([
     loadCurrentTwin(),
     listSavedOutfits(db),
     listLooks(db),
     searchGarmentCards(query),
+    loadShelfBooks(),
   ]);
   const savedRows = saved.map((item) => ({ ...item, name: item.title }));
   const recommended = RECOMMENDED_LOOKS[twinKey] ?? [];
@@ -84,7 +96,11 @@ export async function searchDevice(query: string): Promise<SearchResult> {
       sampleKey: sample.sampleKey,
     })),
   ];
-  return { outfits, products };
+  const lookbooks = searchLookbooks(books, query).map((book): SearchLookbookHit => ({
+    ...book,
+    key: `book:${book.id}`,
+  }));
+  return { outfits, products, lookbooks };
 }
 
 /** 「코디」 묶음의 「내 코디」, 추천 코디 줄: 그 코디를 지금 트윈에 입힌다 */

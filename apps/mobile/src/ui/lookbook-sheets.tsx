@@ -1,6 +1,15 @@
-import { LOOKBOOK_TITLE_MAX, type PutSheetRow, type PutSheetState } from "@nuno/lookbook";
+import {
+  addLookbookTag,
+  LOOKBOOK_TITLE_MAX,
+  normalizeLookbookTag,
+  suggestedLookbookTags,
+  titleCounter,
+  type PutSheetRow,
+  type PutSheetState,
+} from "@nuno/lookbook";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { PlusMark } from "./fitting-plus-menu";
 import { CHERRY } from "./garment-card";
 import { OverlaySheet } from "./overlay-sheet";
 
@@ -98,6 +107,149 @@ export function NewLookbookSheet({
 }
 
 /**
+ * 「룩북 편집」 시트. 룩북 크게 보기 머리 줄 ⋯ 가 연다(서버 룩북만). 이름 칸 오른쪽에 글자 수(n/12),
+ * 붙인 태그 칩(× 로 빼기), 「태그 추가」 칸, 「추천 태그」 칩, 「저장」 이다. 태그 규칙은 lookbook 도메인이 정한다.
+ */
+export function LookbookEditSheet({
+  book,
+  onClose,
+  onSave,
+  notify,
+}: {
+  /** 편집할 룩북. null 이면 시트가 닫혀 있다 */
+  book: { title: string; tags: readonly string[] } | null;
+  onClose: () => void;
+  onSave: (title: string, tags: string[]) => void;
+  notify: (message: string) => void;
+}) {
+  const [name, setName] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
+  const [draft, setDraft] = useState("");
+  useEffect(() => {
+    if (!book) return;
+    setName(book.title);
+    setTags([...book.tags]);
+    setDraft("");
+  }, [book]);
+
+  /** 이미 붙인 태그와 같은 글이다. 다시 붙이지 않고 칸만 비운다 */
+  const already = (raw: string) => {
+    const tag = normalizeLookbookTag(raw);
+    return tag !== null && tags.includes(tag);
+  };
+
+  const add = (raw: string) => {
+    const result = addLookbookTag(tags, raw);
+    if (result.error) {
+      notify(result.error);
+      return false;
+    }
+    setTags(result.tags);
+    return true;
+  };
+
+  const save = () => {
+    const trimmed = name.trim();
+    if (trimmed === "") {
+      notify("룩북 이름을 입력해 주세요");
+      return;
+    }
+    // 「태그 추가」 칸에 적어 두고 누르지 않은 태그도 함께 저장한다.
+    let next = tags;
+    if (draft.trim() !== "" && !already(draft)) {
+      const result = addLookbookTag(tags, draft);
+      if (result.error) {
+        notify(result.error);
+        return;
+      }
+      next = result.tags;
+    }
+    onSave(trimmed, next);
+  };
+
+  return (
+    <OverlaySheet visible={book !== null} title="룩북 편집" onClose={onClose} hideClose>
+      <View style={styles.group}>
+        <Text style={styles.label}>이름</Text>
+        <View style={styles.nameField}>
+          <TextInput
+            aria-label="룩북 이름"
+            value={name}
+            onChangeText={setName}
+            maxLength={LOOKBOOK_TITLE_MAX}
+            placeholder="예: 출근룩, 데이트"
+            placeholderTextColor="#A9A6A0"
+            style={styles.nameInput}
+          />
+          <Text style={styles.counter}>{titleCounter(name, LOOKBOOK_TITLE_MAX)}</Text>
+        </View>
+      </View>
+      <View style={styles.group}>
+        <Text style={styles.label}>태그</Text>
+        {tags.length > 0 ? (
+          <View style={styles.chipRow}>
+            {tags.map((tag) => (
+              <Pressable
+                key={tag}
+                role="button"
+                aria-label={`${tag} 태그 삭제`}
+                onPress={() => setTags(tags.filter((item) => item !== tag))}
+                style={styles.tagOn}
+              >
+                <Text style={styles.tagOnLabel}>{tag}</Text>
+                <Text style={styles.tagX}>×</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        <View style={styles.addField}>
+          <PlusMark color="#8A8682" size={20} stroke={1.5} />
+          <TextInput
+            aria-label="태그 추가"
+            value={draft}
+            onChangeText={setDraft}
+            onSubmitEditing={() => {
+              if (already(draft)) {
+                notify("이미 추가한 태그예요");
+                setDraft("");
+                return;
+              }
+              if (add(draft)) setDraft("");
+            }}
+            placeholder="태그 추가"
+            placeholderTextColor="#8A8682"
+            returnKeyType="done"
+            submitBehavior="submit"
+            style={styles.addInput}
+          />
+        </View>
+      </View>
+      {suggestedLookbookTags(tags).length > 0 ? (
+        <View style={styles.group}>
+          <Text style={styles.label}>추천 태그</Text>
+          <View style={styles.chipRow}>
+            {suggestedLookbookTags(tags).map((tag) => (
+              <Pressable
+                key={tag}
+                role="button"
+                aria-label={`추천 태그 ${tag} 추가`}
+                onPress={() => add(tag)}
+                style={styles.suggest}
+              >
+                <Text style={styles.suggestLabel}>#{tag}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : null}
+      <Pressable role="button" onPress={save} style={styles.create}>
+        <Text style={styles.createLabel}>저장</Text>
+      </Pressable>
+    </OverlaySheet>
+  );
+}
+
+/**
  * 「룩북에 추가」 시트. 줄과 단추 상태는 lookbook 도메인 putSheetRows, putSheetState 가 정한다.
  * 고르기 전 두 단추는 회색이어도 눌린다. 부르는 쪽이 putBlockedMessage 로 알림을 띄운다.
  */
@@ -186,6 +338,51 @@ export function PutLookSheet({
 }
 
 const styles = StyleSheet.create({
+  group: { gap: 8 },
+  label: { fontSize: 13, fontWeight: "600", color: SUB },
+  nameField: {
+    height: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: CARD,
+  },
+  nameInput: { flex: 1, minWidth: 0, height: 48, fontSize: 16, color: INK },
+  counter: { fontSize: 12, color: "#8A8682" },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  tagOn: {
+    height: 36,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    backgroundColor: INK,
+  },
+  tagOnLabel: { fontSize: 14, fontWeight: "500", color: "#fff" },
+  tagX: { fontSize: 16, lineHeight: 18, color: "#fff" },
+  addField: {
+    height: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: CARD,
+  },
+  addInput: { flex: 1, minWidth: 0, height: 48, fontSize: 15, color: INK },
+  suggest: {
+    height: 36,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: LINE,
+    backgroundColor: "#fff",
+  },
+  suggestLabel: { fontSize: 14, fontWeight: "500", color: INK },
   field: { gap: 8 },
   input: {
     height: 52,

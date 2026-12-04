@@ -3,6 +3,7 @@ import { requireUser, type AuthEnv } from "../account/require-user.ts";
 import type { SqlClient } from "../db/sql-client.ts";
 import { badRequest, readJsonObject } from "../http/request-body.ts";
 import type { ResultStore } from "../generation/ports.ts";
+import { lookbookTags } from "./tags.ts";
 
 export interface LookbookDeps {
   db: SqlClient;
@@ -109,8 +110,8 @@ export function lookbookRoutes({ db, now, store }: LookbookDeps): Hono<AuthEnv> 
       `SELECT count(DISTINCT l.result_id)::int AS n FROM looks l ${LOOK_JOIN} WHERE l.user_id = $1`,
       [userId],
     );
-    const books = await db.query<{ id: string; title: string; look_count: number }>(
-      `SELECT b.id, b.title, count(r.id)::int AS look_count
+    const books = await db.query<{ id: string; title: string; tags: string[]; look_count: number }>(
+      `SELECT b.id, b.title, b.tags, count(r.id)::int AS look_count
        FROM lookbooks b
        LEFT JOIN looks l ON l.user_id = b.user_id AND l.lookbook_id = b.id
        LEFT JOIN generation_results r ON r.id = l.result_id AND r.user_id = l.user_id
@@ -139,6 +140,7 @@ export function lookbookRoutes({ db, now, store }: LookbookDeps): Hono<AuthEnv> 
         books.map(async (book) => ({
           id: book.id,
           title: book.title,
+          tags: book.tags,
           lookCount: book.look_count,
           covers: await Promise.all((coverKeys.get(book.id) ?? []).map(sign)),
         })),
@@ -150,27 +152,35 @@ export function lookbookRoutes({ db, now, store }: LookbookDeps): Hono<AuthEnv> 
     const title = lookbookTitle(await readJsonObject(c));
     if (title === null) return badRequest(c, "invalid_title");
     const userId = c.get("userId");
-    const [row] = await db.query<{ id: string; title: string }>(
+    const [row] = await db.query<{ id: string; title: string; tags: string[] }>(
       `INSERT INTO lookbooks (user_id, title, sort_order, created_at)
        SELECT $1, $2, coalesce(max(sort_order), 0) + 1, $3 FROM lookbooks WHERE user_id = $1
-       RETURNING id, title`,
+       RETURNING id, title, tags`,
       [userId, title, now()],
     );
     if (!row) throw new Error("룩북 INSERT 가 행을 주지 않았다");
-    return c.json({ id: row.id, title: row.title }, 201);
+    return c.json({ id: row.id, title: row.title, tags: row.tags }, 201);
   });
 
-  // 이름 바꾸기. 「모든 룩」 은 표에 없는 책이라 바꿀 수 없다. 같은 이름은 만들기처럼 막지 않는다.
+  // 「룩북 편집」: 이름과 태그를 바꾼다. 본문에 온 칸만 바꾸고 둘 다 없으면 400 이다.
+  // 「모든 룩」 은 표에 없는 책이라 바꿀 수 없다. 같은 이름은 만들기처럼 막지 않는다.
   routes.patch("/v1/lookbooks/:lookbookId", auth, async (c) => {
-    const title = lookbookTitle(await readJsonObject(c));
-    if (title === null) return badRequest(c, "invalid_title");
+    const body = await readJsonObject(c);
+    const hasTitle = body !== null && "title" in body;
+    const hasTags = body !== null && "tags" in body;
+    if (!hasTitle && !hasTags) return badRequest(c, "invalid_title");
+    const title = hasTitle ? lookbookTitle(body) : null;
+    if (hasTitle && title === null) return badRequest(c, "invalid_title");
+    const tags = hasTags ? lookbookTags(body.tags) : null;
+    if (hasTags && tags === null) return badRequest(c, "invalid_tags");
     const id = c.req.param("lookbookId");
     if (!UUID.test(id)) return notFound(c);
-    const [row] = await db.query<{ id: string; title: string }>(
-      "UPDATE lookbooks SET title = $3 WHERE user_id = $1 AND id = $2 RETURNING id, title",
-      [c.get("userId"), id, title],
+    const [row] = await db.query<{ id: string; title: string; tags: string[] }>(
+      `UPDATE lookbooks SET title = coalesce($3, title), tags = coalesce($4::text[], tags)
+       WHERE user_id = $1 AND id = $2 RETURNING id, title, tags`,
+      [c.get("userId"), id, title, tags],
     );
-    return row ? c.json({ id: row.id, title: row.title }) : notFound(c);
+    return row ? c.json({ id: row.id, title: row.title, tags: row.tags }) : notFound(c);
   });
 
   routes.get("/v1/looks", auth, async (c) => {
