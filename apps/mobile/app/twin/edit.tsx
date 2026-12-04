@@ -23,12 +23,13 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadCurrentTwin, loadTwinParams, saveTwinLook } from "../../src/composition/twin";
-import { useAppToast } from "../../src/ui/app-toast";
+import { useAppToast, useToastFloor } from "../../src/ui/app-toast";
 import { CompareIcon, UndoIcon } from "../../src/ui/line-icon";
 import { OverlayHeader } from "../../src/ui/overlay-screen";
 import { OverlaySheet } from "../../src/ui/overlay-sheet";
-import { hasTwinHair, TWIN_ASSETS } from "../../src/ui/twin-assets";
+import { hasTwinHair, twinAssetsFor } from "../../src/ui/twin-assets";
 import { TwinFigure } from "../../src/ui/twin-figure";
+import { useTwinHairs } from "../../src/ui/use-twin-hairs";
 import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
 import { ValueSlider } from "../../src/ui/value-slider";
 
@@ -64,6 +65,7 @@ interface Loaded {
  * 「기본 모습」 은 지금 트윈만 고를 수 있고, 다른 기본 모습을 누르면 바꿀 수 없다고 알린다.
  */
 export default function TwinEditScreen() {
+  const twinHairs = useTwinHairs();
   const router = useRouter();
   const toast = useAppToast();
   const insets = useSafeAreaInsets();
@@ -81,6 +83,9 @@ export default function TwinEditScreen() {
   const [saving, setSaving] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  // 알림 띠는 아래 썸네일 목록과 탭 위로 띄운다. 높이는 그려진 뒤에 잰다.
+  const [panelHeight, setPanelHeight] = useState(TOAST_BOTTOM);
+  useToastFloor(panelHeight + 12);
   const pendingLeave = useRef<(() => void) | null>(null);
 
   // 화면에 돌아올 때마다 저장한 값을 다시 읽는다. 「체형」 탭이 연 체형 편집에서 저장한 체형 칸을
@@ -187,6 +192,11 @@ export default function TwinEditScreen() {
     () => (comparing ? resetTwinItems(draft, EDIT_ITEMS) : draft),
     [comparing, draft],
   );
+  // 「처음과 비교」 를 누르는 동안에도 꾸미는 중인 헤어와 메이크업 그림을 붙들어 둔다.
+  const hold = useMemo(
+    () => ({ hair: draft.hair, makeup: draft.makeup }),
+    [draft.hair, draft.makeup],
+  );
   const partItems = twinEditPart(tab).items;
   const active = partItems[Math.min(itemIndex[tab] ?? 0, partItems.length - 1)];
 
@@ -226,6 +236,7 @@ export default function TwinEditScreen() {
             twinKey={loaded.twinKey}
             params={shown}
             testID="twin-edit-figure"
+            hold={hold}
             style={StyleSheet.absoluteFill}
           />
         ) : null}
@@ -247,7 +258,10 @@ export default function TwinEditScreen() {
         </Pressable>
       </View>
 
-      <View style={styles.panel}>
+      <View
+        style={styles.panel}
+        onLayout={(event) => setPanelHeight(Math.round(event.nativeEvent.layout.height))}
+      >
         <View style={styles.tools}>
           {tab === "base" ? (
             <View style={styles.like}>
@@ -276,7 +290,10 @@ export default function TwinEditScreen() {
                         style={styles.preset}
                       >
                         <View style={[styles.face, on ? styles.faceOn : styles.faceLocked]}>
-                          <Image source={TWIN_ASSETS[item.key].base} style={styles.faceImage} />
+                          <Image
+                            source={twinAssetsFor(item.key, twinHairs[item.key]).base}
+                            style={styles.faceImage}
+                          />
                         </View>
                         <Text style={styles.presetName}>{item.name}</Text>
                       </Pressable>

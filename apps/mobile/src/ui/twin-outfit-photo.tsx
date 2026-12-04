@@ -30,7 +30,7 @@ export function TwinOutfitPhoto({ twinKey, look, label, style }: TwinOutfitPhoto
   const height = width / aspect;
   const left = (box.width - width) / 2;
   const top = (box.height - height) / 2;
-  const layer = twinMakeupLayer(twinKey, look.makeup);
+  const layer = twinMakeupLayer(twinKey, look.makeup, look.hair);
 
   const onLayout = (event: LayoutChangeEvent) => {
     const next = event.nativeEvent.layout;

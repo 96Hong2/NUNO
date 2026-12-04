@@ -1,7 +1,8 @@
 import { PRESET_TWINS, type PresetTwinKey } from "@nuno/twin";
 import { Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useToastOverSheet } from "./app-toast";
-import { TWIN_ASSETS } from "./twin-assets";
+import { twinAssetsFor } from "./twin-assets";
+import { useTwinHairs } from "./use-twin-hairs";
 
 interface TwinSwitchSheetProps {
   visible: boolean;
@@ -12,6 +13,7 @@ interface TwinSwitchSheetProps {
 
 /** 홈 「트윈 바꾸기」 시트. 프리셋 여섯을 둥근 얼굴로 보이고 지금 트윈에 테두리를 붙인다. */
 export function TwinSwitchSheet({ visible, current, onPick, onClose }: TwinSwitchSheetProps) {
+  const twinHairs = useTwinHairs();
   useToastOverSheet(visible);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -38,7 +40,10 @@ export function TwinSwitchSheet({ visible, current, onPick, onClose }: TwinSwitc
                 style={styles.item}
               >
                 <View style={[styles.face, on && styles.faceOn]}>
-                  <Image source={TWIN_ASSETS[twin.key].base} style={styles.faceImage} />
+                  <Image
+                    source={twinAssetsFor(twin.key, twinHairs[twin.key]).base}
+                    style={styles.faceImage}
+                  />
                 </View>
                 <Text style={styles.name}>{twin.name}</Text>
               </Pressable>

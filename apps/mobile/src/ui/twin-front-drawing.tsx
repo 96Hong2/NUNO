@@ -34,7 +34,7 @@ export async function drawTwinFront(
   params: TwinParams,
 ): Promise<Uint8Array> {
   const assets = twinAssetsFor(twinKey, params.hair);
-  const layer = twinMakeupLayer(twinKey, params.makeup);
+  const layer = twinMakeupLayer(twinKey, params.makeup, params.hair);
   const landmarks = assets.landmarks as TwinLandmarks;
   const held: Disposable[] = [];
   const hold = <T extends Disposable>(object: T): T => {
@@ -50,7 +50,8 @@ export async function drawTwinFront(
       return item.value;
     }) as [SkImage, SkImage, SkImage | undefined];
     const makeup =
-      layer && makeupImage ? makeupTexture(makeupImage, layer.rect, photo, landmarks.image) : null;
+      layer && makeupImage ? makeupTexture(makeupImage, layer, photo, landmarks.image) : null;
+    if (makeup) hold(makeup.image);
     const layout = twinFrontLayout(landmarks.image);
     const mesh = twinMeshPoints(landmarks, params, layout.rect);
     const picture = hold(

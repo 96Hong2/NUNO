@@ -35,7 +35,7 @@ export function TwinStyleThumb({ twinKey, hair, makeup, size, zoom }: TwinStyleT
   const width = height * (landmarks.image.width / landmarks.image.height);
   const left = size / 2 - centerX * width;
   const offsetTop = size / 2 - centerY * height;
-  const layer = twinMakeupLayer(twinKey, makeup);
+  const layer = twinMakeupLayer(twinKey, makeup, hair);
 
   return (
     <View style={[styles.box, { width: size, height: size, borderRadius: size / 2 }]}>

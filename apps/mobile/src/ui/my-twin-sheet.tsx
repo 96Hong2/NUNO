@@ -3,7 +3,8 @@ import { Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useToastOverSheet } from "./app-toast";
 import { withRo } from "./korean-particle";
 import { CloseIcon } from "./line-icon";
-import { TWIN_ASSETS } from "./twin-assets";
+import { twinAssetsFor } from "./twin-assets";
+import { useTwinHairs } from "./use-twin-hairs";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -33,6 +34,7 @@ export function MyTwinSheet({
   onEdit,
   onClose,
 }: MyTwinSheetProps) {
+  const twinHairs = useTwinHairs();
   useToastOverSheet(visible);
   const currentName = presetTwin(current).name;
   return (
@@ -66,7 +68,10 @@ export function MyTwinSheet({
               >
                 <View style={[styles.ring, on && styles.ringOn]}>
                   <View style={styles.face}>
-                    <Image source={TWIN_ASSETS[twin.key].base} style={styles.faceImage} />
+                    <Image
+                      source={twinAssetsFor(twin.key, twinHairs[twin.key]).base}
+                      style={styles.faceImage}
+                    />
                   </View>
                   {rep ? (
                     <View style={styles.star}>

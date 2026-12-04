@@ -3,7 +3,12 @@ import { Tabs, usePathname, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { loadCurrentTwin, loadTwinParams, onTwinChange } from "../../src/composition/twin";
+import {
+  loadCurrentTwin,
+  loadTwinParams,
+  onTwinChange,
+  onTwinLookChange,
+} from "../../src/composition/twin";
 import { useSheetOpen } from "../../src/ui/app-toast";
 import { FittingPlusMenu, PLUS_BADGE_COLOR, PlusMark } from "../../src/ui/fitting-plus-menu";
 import { HomeIcon, PersonIcon } from "../../src/ui/line-icon";
@@ -50,6 +55,10 @@ export default function TabsLayout() {
     void loadFace().then(setFace, () => undefined);
   }, [pathname]);
   useEffect(() => onTwinChange(() => void loadFace().then(setFace, () => undefined)), []);
+  useEffect(
+    () => onTwinLookChange(() => void loadFace().then(setFace, () => undefined)),
+    [],
+  );
   useEffect(() => {
     if (!inFitting) setMenuOpen(false);
   }, [inFitting]);

@@ -34,6 +34,8 @@ interface TwinFigureProps {
   onReady?: () => void;
   /** 개발 화면이 무대 그림을 makeImageSnapshot 으로 뜰 때 쓴다 */
   canvasRef?: RefObject<CanvasRef | null>;
+  /** 지금 그리지 않아도 미리 받아 둘 헤어와 메이크업. 「처음과 비교」 를 오가도 바로 그린다 */
+  hold?: Pick<TwinParams, "hair" | "makeup">;
 }
 
 /**
@@ -50,6 +52,7 @@ export function TwinFigure({
   onPose,
   onReady,
   canvasRef,
+  hold,
 }: TwinFigureProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [readyKey, setReadyKey] = useState<PresetTwinKey | null>(null);
@@ -108,6 +111,7 @@ export function TwinFigure({
             background={background}
             onReady={markReady}
             canvasRef={canvasRef}
+            hold={hold}
           />
         </View>
       ) : null}

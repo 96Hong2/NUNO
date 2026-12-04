@@ -36,6 +36,7 @@ import {
   loadCurrentTwin,
   loadTwinParams,
   onTwinChange,
+  onTwinLookChange,
   switchTwin,
 } from "../../src/composition/twin";
 import {
@@ -176,6 +177,7 @@ export default function HomeScreen() {
   }, [twin]);
   useFocusEffect(loadLook);
   useEffect(() => onTwinChange(loadLook), [loadLook]);
+  useEffect(() => onTwinLookChange(loadLook), [loadLook]);
 
   const pick = async (key: PresetTwinKey) => {
     if (key === twin) {

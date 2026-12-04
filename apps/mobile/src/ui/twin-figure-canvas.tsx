@@ -1,6 +1,7 @@
 import {
   BlendMode,
   Canvas,
+  BlurStyle,
   Fill,
   Group,
   ImageShader,
@@ -16,7 +17,7 @@ import {
 import { warpMesh, type PresetTwinKey, type TwinLandmarks, type TwinParams } from "@nuno/twin";
 import { useEffect, useMemo, useState, type ReactElement, type RefObject } from "react";
 import type { TwinFrame } from "./twin-figure-frame";
-import { twinAssetsFor, twinMakeupLayer, type MakeupRect } from "./twin-assets";
+import { TWIN_ASSETS, twinAssetsFor, twinMakeupLayer, type TwinMakeupLayer } from "./twin-assets";
 
 // 격자 칸 수. 몸은 어깨 곡선이 각지지 않을 만큼만 나누고, 얼굴 둘레는 눈 크기 변형이 걸리도록
 // 48칸을 더 긋는다. 꼭짓점은 6천 개 안팎이다.
@@ -74,25 +75,61 @@ export interface TwinMakeupTexture {
   rect: { x: number; y: number; width: number; height: number };
 }
 
+/** 얼굴 안쪽 다각형 가장자리를 흐리는 폭(사진 픽셀) */
+const MAKEUP_EDGE_BLUR = 4;
+
 /**
- * 덧그림 사각(기본 사진 대비 0~1)을 그물 텍스처 좌표로 바꾼다.
+ * 덧그림을 얼굴 안쪽 다각형으로 잘라 새 그림으로 만들고, 그물 텍스처 좌표의 사각과 함께 돌려준다.
  * 기본 사진은 점 image 크기 사각에 fit="none" 으로 가운데 놓이므로 같은 어긋남을 더한다.
+ * 돌려준 그림은 부른 쪽이 다 쓴 뒤 dispose 한다. 자르지 못하면 null 이다.
  */
 export function makeupTexture(
   makeup: SkImage,
-  rect: MakeupRect,
+  layer: TwinMakeupLayer,
   photo: SkImage,
   image: { width: number; height: number },
-): TwinMakeupTexture {
+): TwinMakeupTexture | null {
+  const width = makeup.width();
+  const height = makeup.height();
+  const rect = {
+    x: layer.rect.x * layer.photo.width,
+    y: layer.rect.y * layer.photo.height,
+    width: layer.rect.width * layer.photo.width,
+    height: layer.rect.height * layer.photo.height,
+  };
+  const scaleX = width / rect.width;
+  const scaleY = height / rect.height;
+  const path = Skia.Path.Polygon(
+    layer.clip.map((point) => vec((point.x - rect.x) * scaleX, (point.y - rect.y) * scaleY)),
+    true,
+  );
+  const surface = Skia.Surface.Make(width, height);
+  if (surface === null) {
+    path.dispose();
+    return null;
+  }
+  // 다각형 밖을 지우되 가장자리를 흐리게 해, 피부 보정 덧그림이 눈썹 줄에서 각진 띠로 보이지 않게 한다.
+  const canvas = surface.getCanvas();
+  canvas.clear(Skia.Color("transparent"));
+  canvas.drawImage(makeup, 0, 0);
+  const edge = Skia.Paint();
+  edge.setBlendMode(BlendMode.DstIn);
+  edge.setMaskFilter(Skia.MaskFilter.MakeBlur(BlurStyle.Normal, MAKEUP_EDGE_BLUR * scaleX, true));
+  canvas.drawPath(path, edge);
+  surface.flush();
+  const clipped = surface.makeImageSnapshot();
+  surface.dispose();
+  edge.dispose();
+  path.dispose();
   const photoW = photo.width();
   const photoH = photo.height();
   return {
-    image: makeup,
+    image: clipped,
     rect: {
-      x: (image.width - photoW) / 2 + rect.x * photoW,
-      y: (image.height - photoH) / 2 + rect.y * photoH,
-      width: rect.width * photoW,
-      height: rect.height * photoH,
+      x: (image.width - photoW) / 2 + (rect.x / layer.photo.width) * photoW,
+      y: (image.height - photoH) / 2 + (rect.y / layer.photo.height) * photoH,
+      width: (rect.width / layer.photo.width) * photoW,
+      height: (rect.height / layer.photo.height) * photoH,
     },
   };
 }
@@ -161,6 +198,8 @@ export function twinFigureLayers({
 export interface TwinFigureCanvasProps {
   twinKey: PresetTwinKey;
   params: TwinParams;
+  /** 지금 그리지 않아도 붙들어 둘 모습. 「트윈 꾸미기」 가 꾸미는 중인 헤어와 메이크업을 넘긴다 */
+  hold?: Pick<TwinParams, "hair" | "makeup">;
   frame: TwinFrame;
   background: string;
   /** 사진과 마스크를 읽어 처음 그린 뒤 한 번 부른다. 트윈이 바뀌면 부르는 쪽이 캔버스를 새로 띄운다 */
@@ -169,73 +208,138 @@ export interface TwinFigureCanvasProps {
   canvasRef?: RefObject<CanvasRef | null>;
 }
 
-/**
- * 그림 하나를 읽는다. 받은 그림이 지금 source 의 것일 때만 돌려준다.
- * 헤어를 빨리 바꿔도 늦게 끝난 앞 그림이 새 칸 자리에 그려지지 않는다.
- */
-function useAssetImage(source: unknown): SkImage | null {
-  const [state, setState] = useState<{ source: unknown; image: SkImage | null }>({
-    source: null,
-    image: null,
-  });
-  useEffect(() => {
-    if (source === null || source === undefined) return;
-    let live = true;
-    void loadData(source as number, (data) => Skia.Image.MakeImageFromEncoded(data)).then(
-      (image) => {
-        if (live) setState({ source, image });
-      },
-    );
-    return () => {
-      live = false;
+interface ImageEntry {
+  image: Promise<SkImage | null>;
+  refs: number;
+}
+
+/** 읽은 그림을 붙든 손잡이. 다 쓰면 release 한다 */
+interface ImageHandle {
+  image: Promise<SkImage | null>;
+  release: () => void;
+}
+
+/** 붙든 곳이 없어진 그림을 푸는 데 기다리는 시간 */
+const DISPOSE_DELAY_MS = 1000;
+
+// 그림 자산 하나를 한 번만 읽어 나눠 쓴다. 붙든 곳이 없어지면 풀어(dispose) 웹 메모리가 쌓이지 않게 한다.
+const images = new Map<unknown, ImageEntry>();
+
+function retainImage(source: unknown): ImageHandle {
+  let entry = images.get(source);
+  if (!entry) {
+    entry = {
+      image: loadData(source as number, (data) => Skia.Image.MakeImageFromEncoded(data)).catch(
+        () => null,
+      ),
+      refs: 0,
     };
-  }, [source]);
-  return state.source === source ? state.image : null;
+    images.set(source, entry);
+  }
+  const held = entry;
+  held.refs += 1;
+  let released = false;
+  return {
+    image: held.image,
+    release: () => {
+      if (released) return;
+      released = true;
+      held.refs -= 1;
+      if (held.refs > 0) return;
+      // 캔버스가 앞 그림으로 한 번 더 그릴 수 있어 조금 기다렸다 푼다. 그사이 다시 붙들면 그대로 둔다.
+      setTimeout(() => {
+        if (held.refs > 0 || images.get(source) !== held) return;
+        images.delete(source);
+        void held.image.then((image) => image?.dispose());
+      }, DISPOSE_DELAY_MS);
+    },
+  };
 }
 
 interface DrawSet {
   photo: SkImage;
   mask: SkImage;
   landmarks: TwinLandmarks;
+  makeup: TwinMakeupTexture | null;
+  release: () => void;
 }
 
 /**
  * 트윈 기본 사진을 그물로 휘어 그린다. 마스크의 밝기를 투명도로 바꿔 인물만 남기고 뒤는 무대색 단색이다.
  * 헤어를 고르면 그 칸의 사진, 마스크, 점으로 그린다. 새 칸 그림을 받는 동안은 앞 칸 그림을 그대로 둔다.
+ * hold 의 헤어와 메이크업, 트윈 기본 그림은 화면에 없어도 붙들어 「처음과 비교」 를 바로 그린다.
  * 웹에서는 canvaskit.wasm 을 받은 뒤에만 이 파일을 읽는다(twin-figure-host.web.tsx).
  */
 export default function TwinFigureCanvas({
   twinKey,
   params,
+  hold,
   frame,
   background,
   onReady,
   canvasRef,
 }: TwinFigureCanvasProps) {
-  const assets = twinAssetsFor(twinKey, params.hair);
-  const photo = useAssetImage(assets.base);
-  const mask = useAssetImage(assets.mask);
-  const layer = twinMakeupLayer(twinKey, params.makeup);
-  const makeupImage = useAssetImage(layer?.image ?? null);
-
-  // 사진과 마스크가 둘 다 지금 칸의 것일 때만 그릴 묶음을 바꾼다. 점도 그때의 칸 점이다.
+  const { hair, makeup: makeupKey } = params;
   const [drawn, setDrawn] = useState<DrawSet | null>(null);
-  const landmarks = assets.landmarks as TwinLandmarks;
+
+  // 그릴 칸의 사진, 마스크, 덧그림을 다 받은 뒤에만 그릴 묶음을 바꾼다. 점도 그때의 칸 점이다.
   useEffect(() => {
-    if (photo !== null && mask !== null) setDrawn({ photo, mask, landmarks });
-  }, [photo, mask, landmarks]);
+    const assets = twinAssetsFor(twinKey, hair);
+    const layer = twinMakeupLayer(twinKey, makeupKey, hair);
+    const handles = [assets.base, assets.mask, ...(layer ? [layer.image] : [])].map(retainImage);
+    let live = true;
+    let owned = false;
+    void Promise.all(handles.map((handle) => handle.image)).then(([photo, mask, makeupImage]) => {
+      if (!live || !photo || !mask) return;
+      const landmarks = assets.landmarks as TwinLandmarks;
+      const makeup =
+        layer && makeupImage ? makeupTexture(makeupImage, layer, photo, landmarks.image) : null;
+      owned = true;
+      setDrawn({
+        photo,
+        mask,
+        landmarks,
+        makeup,
+        release: () => {
+          for (const handle of handles) handle.release();
+          if (makeup) setTimeout(() => makeup.image.dispose(), DISPOSE_DELAY_MS);
+        },
+      });
+    });
+    return () => {
+      live = false;
+      if (!owned) for (const handle of handles) handle.release();
+    };
+  }, [twinKey, hair, makeupKey]);
+
+  // 앞 묶음은 새 묶음이 그려진 뒤나 캔버스가 내려갈 때 푼다.
+  useEffect(() => () => drawn?.release(), [drawn]);
+
+  // 처음 모습과 hold 의 모습 그림을 붙들어 둔다.
+  const holdHair = hold?.hair;
+  const holdMakeup = hold?.makeup;
+  useEffect(() => {
+    const plain = TWIN_ASSETS[twinKey];
+    const held = twinAssetsFor(twinKey, holdHair);
+    const layer = twinMakeupLayer(twinKey, holdMakeup, holdHair);
+    const handles = [
+      plain.base,
+      plain.mask,
+      held.base,
+      held.mask,
+      ...(layer ? [layer.image] : []),
+    ].map(retainImage);
+    return () => {
+      for (const handle of handles) handle.release();
+    };
+  }, [twinKey, holdHair, holdMakeup]);
 
   const mesh = useMemo(
     () => (drawn ? twinMeshPoints(drawn.landmarks, params, frame) : null),
     [drawn, params, frame],
   );
-  const makeup =
-    drawn && layer && makeupImage
-      ? makeupTexture(makeupImage, layer.rect, drawn.photo, drawn.landmarks.image)
-      : null;
 
-  // 고른 메이크업이 있으면 덧그림까지 받은 뒤에 처음 그렸다고 알린다(정면 사진 비교가 무대를 뜨는 때다).
-  const loaded = drawn !== null && (layer === null || makeupImage !== null);
+  const loaded = drawn !== null;
   useEffect(() => {
     if (!loaded) return;
     // 캔버스는 다음 화면 갱신 때 그린다. 두 번 기다려 그린 뒤에 알린다.
@@ -251,7 +355,7 @@ export default function TwinFigureCanvas({
 
   return (
     <Canvas ref={canvasRef} style={{ width: frame.boxWidth, height: frame.boxHeight }}>
-      {/* 그림 두 장을 받기 전에는 아무것도 그리지 않아 아래 기본 사진이 비친다 */}
+      {/* 그림을 받기 전에는 아무것도 그리지 않아 아래 기본 사진이 비친다 */}
       {drawn && mesh
         ? twinFigureLayers({
             photo: drawn.photo,
@@ -259,7 +363,7 @@ export default function TwinFigureCanvas({
             mesh,
             image: drawn.landmarks.image,
             background,
-            makeup,
+            makeup: drawn.makeup,
           })
         : null}
     </Canvas>

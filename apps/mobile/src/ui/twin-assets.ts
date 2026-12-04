@@ -1,7 +1,12 @@
 import {
+  makeupClipPolygon,
+  moveMakeupRect,
   PRESET_DEFAULT_HAIR,
+  type MakeupRect,
+  type PhotoPoint,
   type PresetTwinKey,
   type TwinHair,
+  type TwinLandmarks,
   type TwinMakeup,
 } from "@nuno/twin";
 import type { ImageSourcePropType } from "react-native";
@@ -416,27 +421,42 @@ export function twinAssetsFor(twinKey: PresetTwinKey, hair?: TwinHair): TwinAsse
   return (hair && TWIN_HAIR_ASSETS[twinKey]?.[hair]) || TWIN_ASSETS[twinKey];
 }
 
-/** 덧그림을 놓을 사각. 기본 사진 크기 대비 0~1 이고 왼쪽 위가 원점이다 */
-export interface MakeupRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+/** 덧그림을 자를 눈썹 줄을 내리는 폭(사진 픽셀). 그림이 가장자리를 흐리는 폭의 두 배다 */
+const MAKEUP_BROW_MARGIN = 8;
 
 export interface TwinMakeupLayer {
   image: ImageSourcePropType;
+  /** 고른 헤어 칸 사진의 얼굴 자리로 옮긴 사각(사진 대비 0~1) */
   rect: MakeupRect;
+  /** 덧그림을 그려도 되는 얼굴 안쪽 다각형(사진 픽셀) */
+  clip: PhotoPoint[];
+  /** 덧그림 사각과 다각형이 기준으로 삼은 사진 크기 */
+  photo: { width: number; height: number };
 }
 
-/** 고른 메이크업의 덧그림과 사각. 고르지 않았으면 null 이다 */
+/**
+ * 고른 메이크업의 덧그림, 사각, 얼굴 안쪽 다각형. 고르지 않았으면 null 이다.
+ * 덧그림은 트윈 기본 사진에 맞춰 만들었으므로 헤어 칸 사진의 얼굴 점으로 사각을 옮긴다.
+ */
 export function twinMakeupLayer(
   twinKey: PresetTwinKey,
   makeup?: TwinMakeup,
+  hair?: TwinHair,
 ): TwinMakeupLayer | null {
   if (!makeup) return null;
   const sheet = TWIN_MAKEUP_ASSETS[twinKey];
-  const items = (sheet.rects as { items: { key: string; rect: MakeupRect }[] }).items;
-  const rect = items.find((item) => item.key === makeup)?.rect;
-  return rect ? { image: sheet.images[makeup], rect } : null;
+  const json = sheet.rects as {
+    image: { width: number; height: number };
+    items: { key: string; rect: MakeupRect }[];
+  };
+  const base = json.items.find((item) => item.key === makeup)?.rect;
+  if (!base) return null;
+  const from = TWIN_ASSETS[twinKey].landmarks as TwinLandmarks;
+  const to = twinAssetsFor(twinKey, hair).landmarks as TwinLandmarks;
+  return {
+    image: sheet.images[makeup],
+    rect: from === to ? base : moveMakeupRect(base, from, to, json.image),
+    clip: makeupClipPolygon(to, json.image, MAKEUP_BROW_MARGIN),
+    photo: json.image,
+  };
 }

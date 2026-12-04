@@ -32,7 +32,8 @@ import { OverlaySheet } from "../src/ui/overlay-sheet";
 import { OverlayHeader } from "../src/ui/overlay-screen";
 import { COLOR, RADIUS, SIZE, SPACE, TEXT } from "../src/ui/theme";
 import { useProfile } from "../src/ui/profile-gate";
-import { TWIN_ASSETS } from "../src/ui/twin-assets";
+import { twinAssetsFor } from "../src/ui/twin-assets";
+import { useTwinHairs } from "../src/ui/use-twin-hairs";
 import { useProfileEditor } from "../src/ui/use-profile-editor";
 
 const SUB = "#5F5C56";
@@ -48,6 +49,7 @@ type RetentionLoad = { kind: "loading" } | { kind: "ready"; days: number } | { k
 // 가입 전에는 프로필 카드와 「약관과 사업자 정보」 만 보인다. 값이 없는 약관 줄은 이름만 보이고 눌리지 않는다.
 // 「구매 내역 복원」 은 충전 스위치가 꺼져도 보인다. 이미 결제한 골드를 받는 길이다.
 export default function SettingsScreen() {
+  const twinHairs = useTwinHairs();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useAppToast();
@@ -122,7 +124,7 @@ export default function SettingsScreen() {
         {twin ? (
           <Image
             testID="settings-twin-face-image"
-            source={TWIN_ASSETS[twin].base}
+            source={twinAssetsFor(twin, twinHairs[twin]).base}
             style={styles.profileFaceImage}
           />
         ) : null}
