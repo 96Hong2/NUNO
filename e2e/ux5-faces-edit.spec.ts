@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { saveLooks, signInWithGold } from "./server-looks";
 
 // 기대값은 plan_UX5 V1, V3, V4 에서 가져온다. 온보딩 준비 단계는 트윈 고르기를 건너뛰어 하린이 선다.
 test.use({ viewport: { width: 390, height: 844 } });
@@ -236,7 +237,13 @@ test("V3, V4: 꾸미던 모습이 저장 전에도 체형 화면으로 이어지
   await expect(page).toHaveURL("/twin/body?twin=harin");
   const body = await readyFigure(page, "twin-body-figure");
   await expect(body).toHaveAttribute("aria-label", styled);
+  const bodySave = page.getByRole("button", { name: "저장", exact: true });
+  await expect(bodySave).toHaveCSS("background-color", "rgb(231, 230, 227)");
   await page.screenshot({ path: `${EVIDENCE}/v3-web-body-keeps-edit-draft.png` });
+  // 꺼진 「저장」 을 누르면 「바뀐 것이 없어요」 만 뜨고 저장하지 않아 체형 화면에 남는다.
+  await bodySave.click();
+  await expect(page.getByRole("alert")).toContainText("바뀐 것이 없어요");
+  await expect(page).toHaveURL("/twin/body?twin=harin");
 
   // 체형, 어깨 폭, 키, 늘리기를 모두 바꾼다.
   await page
@@ -279,5 +286,51 @@ test("V3, V4: 꾸미던 모습이 저장 전에도 체형 화면으로 이어지
   await page.getByRole("button", { name: "뒤로" }).and(page.locator(":not([inert] *)")).click();
   await expect(page).toHaveURL(/\/twin\/edit/);
   await expect(edit).toHaveAttribute("aria-label", changed);
+
+  // 꾸미기를 「나가기」 로 저장하지 않고 나가 다시 열면, 체형 저장은 체형 칸만 적어 얼굴 폭 0, 처음 헤어다.
+  const savedOnly = "얼굴 폭 0, 눈 크기 0, 곡선 체형, 어깨 폭 1, 좌우 102%, 위아래 102%, 키 163cm";
+  await page.getByRole("button", { name: "뒤로" }).and(page.locator(":not([inert] *)")).click();
+  await page.getByRole("button", { name: "나가기", exact: true }).click();
+  await expect(page).toHaveURL("/fitting/twin");
+  await page
+    .getByRole("button", { name: "트윈 꾸미기", exact: true })
+    .and(page.locator(":not([inert] *)"))
+    .click();
+  await expect(page).toHaveURL(/\/twin\/edit/);
+  await expect(await readyFigure(page, "twin-edit-figure")).toHaveAttribute(
+    "aria-label",
+    savedOnly,
+  );
+  // 새로고침해 기기 DB 에서 다시 읽어도 같다.
+  await page.reload();
+  await expect(await readyFigure(page, "twin-edit-figure")).toHaveAttribute(
+    "aria-label",
+    savedOnly,
+  );
+  await page.screenshot({ path: `${EVIDENCE}/v3-web-reopen-saved-body-only.png` });
+  expect(errors).toEqual([]);
+});
+
+test("V1: 룩북 「입힐 트윈 선택」 시트의 얼굴 원도 여섯 트윈 모두 같은 크기와 자리로 잘린다", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const errors = watchErrors(page);
+  const token = await signInWithGold(page, 12);
+  await saveLooks(page, token, [
+    { key: "w21", name: "그레이 더블 울 하프코트", category: "outer" },
+  ]);
+  await page.reload();
+  await page.getByRole("tab", { name: "피팅룸" }).click();
+  await fittingCell(page, "룩북").click();
+  await page.getByRole("button", { name: /^모든 룩 룩북 보기/ }).click();
+  await page
+    .getByTestId("lookbook-book")
+    .getByRole("button", { name: "트윈에 입혀 보기", exact: true })
+    .click();
+  const pick = page.getByRole("dialog", { name: "입힐 트윈 선택" });
+  await expect(pick.getByRole("radio")).toHaveCount(6);
+  expectSameCrop(await sixFaces(pick));
+  await page.screenshot({ path: `${EVIDENCE}/v1-web-wear-twin-sheet.png` });
   expect(errors).toEqual([]);
 });

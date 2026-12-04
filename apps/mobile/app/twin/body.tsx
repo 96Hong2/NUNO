@@ -282,7 +282,7 @@ export default function TwinBodyScreen() {
             onChange={change}
           />
         ) : null}
-        {/* 누르고 있는 동안만 처음 체형을 그린다. 손을 떼면 꾸민 모습으로 돌아간다 */}
+        {/* 누르고 있는 동안만 처음 모습을 그린다. 손을 떼면 꾸민 모습으로 돌아간다 */}
         <Pressable
           role="button"
           aria-pressed={comparing}
