@@ -1,6 +1,14 @@
 import { DISPLAY_NAME_MAX, type NicknameCheck } from "@nuno/profile";
 import { useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   cancelSocialSignup,
@@ -81,8 +89,12 @@ export default function NicknameScreen() {
 
   const message = check.kind === "idle" || check.kind === "checking" ? null : MESSAGE[check.kind];
 
+  // 아이폰 자판이 올라와도 「다음」 이 자판 위에 보이게 한다.
   return (
-    <View style={styles.screen}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      style={styles.screen}
+    >
       <View style={styles.body}>
         <OnboardingHead step={1} onBack={back} />
         <Text role="heading" aria-level={1} style={[frameText.title, styles.title]}>
@@ -126,7 +138,7 @@ export default function NicknameScreen() {
           onPress={() => void next()}
         />
       </OnboardingFooter>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
