@@ -12,6 +12,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import { PlusMark } from "./fitting-plus-menu";
 import { CHERRY } from "./garment-card";
 import { OverlaySheet } from "./overlay-sheet";
+import { COLOR, RADIUS, SIZE, SPACE, TEXT } from "./theme";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -247,8 +248,8 @@ export function LookbookEditSheet({
           </View>
         </View>
       ) : null}
-      <Pressable role="button" onPress={save} style={styles.create}>
-        <Text style={styles.createLabel}>저장</Text>
+      <Pressable role="button" onPress={save} style={styles.save}>
+        <Text style={styles.saveLabel}>저장</Text>
       </Pressable>
     </OverlaySheet>
   );
@@ -343,28 +344,28 @@ export function PutLookSheet({
 }
 
 const styles = StyleSheet.create({
-  group: { gap: 8 },
-  label: { fontSize: 13, fontWeight: "600", color: SUB },
+  group: { gap: SPACE.s8 },
+  label: { fontSize: 13, fontWeight: "600", color: COLOR.sub },
   nameField: {
     height: 48,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     paddingHorizontal: 14,
-    borderRadius: 12,
-    backgroundColor: CARD,
+    borderRadius: RADIUS.button,
+    backgroundColor: COLOR.neutral,
   },
-  nameInput: { flex: 1, minWidth: 0, height: 48, fontSize: 16, color: INK },
-  counter: { fontSize: 12, color: "#8A8682" },
+  nameInput: { flex: 1, minWidth: 0, height: 48, fontSize: 16, color: COLOR.ink },
+  counter: { fontSize: 12, color: COLOR.muted },
   chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   tagOn: {
-    height: 36,
+    height: SIZE.chip,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     paddingHorizontal: 14,
-    borderRadius: 18,
-    backgroundColor: INK,
+    borderRadius: SIZE.chip / 2,
+    backgroundColor: COLOR.ink,
   },
   tagOnLabel: { fontSize: 14, fontWeight: "500", color: "#fff" },
   tagX: { fontSize: 16, lineHeight: 18, color: "#fff" },
@@ -374,20 +375,28 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     paddingHorizontal: 12,
-    borderRadius: 12,
-    backgroundColor: CARD,
+    borderRadius: RADIUS.button,
+    backgroundColor: COLOR.neutral,
   },
-  addInput: { flex: 1, minWidth: 0, height: 48, fontSize: 15, color: INK },
+  addInput: { flex: 1, minWidth: 0, height: 48, fontSize: 15, color: COLOR.ink },
   suggest: {
-    height: 36,
+    height: SIZE.chip,
     justifyContent: "center",
     paddingHorizontal: 14,
-    borderRadius: 18,
+    borderRadius: SIZE.chip / 2,
     borderWidth: 1,
-    borderColor: LINE,
-    backgroundColor: "#fff",
+    borderColor: COLOR.line,
+    backgroundColor: COLOR.surface,
   },
-  suggestLabel: { fontSize: 14, fontWeight: "500", color: INK },
+  save: {
+    height: SIZE.button,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: RADIUS.button,
+    backgroundColor: COLOR.ink,
+  },
+  saveLabel: { ...TEXT.button, color: "#fff" },
+  suggestLabel: { fontSize: 14, fontWeight: "500", color: COLOR.ink },
   field: { gap: 8 },
   input: {
     height: 52,
