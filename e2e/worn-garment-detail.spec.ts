@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { API_URL, makeResult, signInWithGold } from "./server-looks";
+import { passSignup } from "./signup";
 
 // 기대값은 로드맵 T11 DoD D5, D6, D7 문장과 plan_T11 「화면 문구」 표(와이어프레임 v31)에서 가져온다.
 test.use({ viewport: { width: 390, height: 844 } });
@@ -20,6 +21,7 @@ const segment = (page: Page, label: "내 옷" | "담은 옷") =>
 /** 빈 기기에서 케이프 코트와 코튼 미니로 「첫 코디」 를 저장하고 처음 둘러보기를 건너뛴다 */
 async function onboardWithFirstLook(page: Page) {
   await page.goto("/");
+  await passSignup(page);
   await page.getByRole("button", { name: "다음" }).click();
   await page.getByRole("radio", { name: "하린" }).click();
   await page.getByRole("button", { name: "하린으로 시작" }).click();
@@ -71,7 +73,9 @@ test.describe("빈 저장소", () => {
     await expect(toast(page)).toContainText(`${CAPE}를 담은 옷에 추가했어요`);
     await expect(toast(page).getByRole("button", { name: "이미 가진 옷" })).toBeVisible();
     await expect(toast(page).getByRole("button", { name: "옷장에서 보기" })).toBeVisible();
-    await expect(detail(page).getByRole("button", { name: "옷장에 있어요", exact: true })).toBeVisible();
+    await expect(
+      detail(page).getByRole("button", { name: "옷장에 있어요", exact: true }),
+    ).toBeVisible();
     await shot(page, "d6-kept-toast");
 
     // 「이미 가진 옷」 은 그 옷을 「내 옷」 칸으로 옮긴다.
@@ -128,7 +132,9 @@ test.describe("빈 저장소", () => {
     await shot(page, "d6-closet-full");
     await full.getByRole("button", { name: "닫기" }).click();
     // 담지 않았으니 버튼은 그대로 「옷장에 담기」 다.
-    await expect(detail(page).getByRole("button", { name: "옷장에 담기", exact: true })).toBeVisible();
+    await expect(
+      detail(page).getByRole("button", { name: "옷장에 담기", exact: true }),
+    ).toBeVisible();
   });
 });
 

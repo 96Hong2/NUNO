@@ -149,7 +149,7 @@ function inLine<T>(task: () => Promise<T>): Promise<T> {
 }
 
 /**
- * 지금 코디와 최근 줄을 트랜잭션 안에서 쓴다. 피팅룸 바꾸기와 온보딩 3단계가 함께 쓴다.
+ * 지금 코디와 최근 줄을 트랜잭션 안에서 쓴다. 피팅룸 바꾸기와 온보딩 옷 고르기 단계가 함께 쓴다.
  * 되돌리기 기록이나 알림의 앞 코디에 그 사이 지운 옷장 옷이 있으면 빼고 쓴다. 쓴 코디를 돌려준다.
  */
 async function writeOutfitTx(tx: SqlExecutor, twinKey: string, wanted: Outfit): Promise<Outfit> {
@@ -322,7 +322,7 @@ export async function wearGarment(id: string): Promise<void> {
 }
 
 /**
- * 온보딩을 끝낸다. 4/4 「완성 룩이에요」 의 룩북 저장 시트에서 부르면(look 이 있으면)
+ * 온보딩을 끝낸다. 온보딩 「완성 룩이에요」 의 룩북 저장 시트에서 부르면(look 이 있으면)
  * 룩 한 장, 지금 코디, 최근 줄, 「내 코디」 빈 첫 칸 「첫 코디」 를 한 트랜잭션에 쓰고 온보딩을 끝낸다.
  * 룩 ID 는 시트를 열 때 정한다. 같은 룩이 이미 있으면(저장 단추 연타) 나머지를 모두 건너뛴다.
  * look 이 없으면(「건너뛰기」) 끝만 적는다. 세 컨텍스트의 쓰기를 트랜잭션 하나로 묶는다.

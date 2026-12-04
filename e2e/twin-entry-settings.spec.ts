@@ -129,7 +129,8 @@ test("D10: 설정 맨 위 프로필 카드는 가입 전후 모두 있고, 카�
 }) => {
   await page.goto("/");
   await openSettings(page);
-  await expect(profileCard(page)).toContainText("이름 정하기");
+  // 준비 저장소는 간편 가입 닉네임 「은홍2」 로 온보딩을 마쳐, 그 닉네임이 프로필 이름이다(UX3 Y27).
+  await expect(profileCard(page)).toContainText("은홍2");
   await expectTwinFaceDrawn(page);
   await expect(page.getByText("비공개 베타 테스트 초대")).toHaveCount(0);
   await imagesLoaded(page);

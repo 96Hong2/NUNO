@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { passSignup } from "./signup";
 
 // T2 의 주 흐름 하나. 기대값은 로드맵 T2 DoD(D1, D6, D7, D11)에서, 처음 둘러보기 글은 와이어프레임 v27 01-5 에서 가져온다.
 // 온보딩을 마친 준비 저장소가 아니라 빈 저장소에서 연다.
@@ -8,6 +9,7 @@ test("빈 저장소에서 생년월일, 세린, 「건너뛰기」 로 홈 무�
   page,
 }) => {
   await page.goto("/");
+  await passSignup(page);
   await expect(page.getByLabel("생년월일")).toHaveValue("2002-03-14");
   await page.getByRole("button", { name: "다음" }).click();
   await page.getByRole("radio", { name: "세린" }).click();
