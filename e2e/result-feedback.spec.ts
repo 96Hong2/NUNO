@@ -70,13 +70,14 @@ test("D1: 완성 룩 결과의 「결과가 이상해요」 는 사진 아래 �
     "옷이 다르게 입혀졌어요",
     "몸이나 얼굴이 이상해요",
     "불쾌하거나 부적절해요",
-    "그 밖의 문제",
+    "기타",
   ]) {
     await expect(sheet.getByRole("radio", { name: label })).toHaveAttribute(
       "aria-checked",
       "false",
     );
   }
+  await page.screenshot({ path: "docs/plans/evidence/UX3/C1/Y16-5-feedback-other-reason.png" });
   const send = sheet.getByRole("button", { name: "보내기" });
   await expect(send).toBeDisabled();
   await page.screenshot({ path: `${EVIDENCE}/d1-sheet-before-choice.png` });
@@ -166,7 +167,7 @@ for (const gone of [
 
     await page.getByRole("button", { name: "결과가 이상해요" }).click();
     const sheet = feedbackSheet(page);
-    await sheet.getByRole("radio", { name: "그 밖의 문제" }).click();
+    await sheet.getByRole("radio", { name: "기타" }).click();
 
     const view = await page.request.get(`${API_URL}/v1/generation-jobs/${jobId}`, {
       headers: { Authorization: `Bearer ${token}` },

@@ -106,7 +106,7 @@ test("무대에 머물러도 「완성된 룩 보기」 가 남고, 알림은 �
   await openAllLooks(page);
   await bookButton(page, "다음 룩").click();
   await expect(page.getByTestId("lookbook-book").getByText(COAT, { exact: true })).toBeVisible();
-  await expect(bookButton(page, "전체 보기")).toBeVisible();
+  await expect(bookButton(page, "목록 보기")).toBeVisible();
   await bookButton(page, "입은 옷 1벌 보기").click();
   const worn = page.getByRole("dialog", { name: "입은 옷 1개" });
   await expect(worn).toContainText(COAT);
@@ -189,7 +189,7 @@ test("무대에 머물러도 「완성된 룩 보기」 가 남고, 알림은 �
   await expect(page.getByRole("button", { name: "하린, 트윈 메뉴 열기" })).toBeVisible();
   await expect(page.getByRole("button", { name: `무대의 ${COAT}` })).toBeVisible();
   await openAllLooks(page);
-  await bookButton(page, "전체 보기").click();
+  await bookButton(page, "목록 보기").click();
   await expect(page.getByRole("heading", { name: "모든 룩 전체 보기", exact: true })).toBeVisible();
   await expect(
     page.getByTestId("lookbook-grid").getByText("룩 2개", { exact: true }),

@@ -1,8 +1,8 @@
 // 룩의 「입은 옷」 시트에서 고른 옷에 따라 달라지는 글자와 단추.
 
 export interface WornSheetState {
-  /** 단추 위 안내 줄 */
-  line: string;
+  /** 단추 위 고른 벌 수 줄. 아무것도 고르지 않으면 줄을 두지 않는다(null) */
+  line: string | null;
   /** 왼쪽 단추. 고른 옷 가운데 옷장에 없는 옷이 있으면 「옷장에 담기 N」 */
   closet: { label: string; active: boolean };
   /** 오른쪽 단추 「트윈에 입혀 보기 N」 */
@@ -16,7 +16,7 @@ export interface WornSheetState {
 export function wornSheetState(picked: number, missing: number): WornSheetState {
   if (picked === 0) {
     return {
-      line: "옷을 골라 한꺼번에 입혀 보거나 옷장에 담아요",
+      line: null,
       closet: { label: "옷장에 담기", active: false },
       wear: { label: "트윈에 입혀 보기", active: false },
     };

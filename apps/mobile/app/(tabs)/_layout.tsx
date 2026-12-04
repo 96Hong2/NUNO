@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef } from "rea
 import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadCurrentTwin, onTwinChange } from "../../src/composition/twin";
-import { useAppToast, useSheetOpen } from "../../src/ui/app-toast";
+import { useSheetOpen } from "../../src/ui/app-toast";
 import { FittingPlusMenu, PLUS_BADGE_COLOR, PlusMark } from "../../src/ui/fitting-plus-menu";
 import { HomeIcon, PersonIcon } from "../../src/ui/line-icon";
 import { TWIN_ASSETS } from "../../src/ui/twin-assets";
@@ -35,7 +35,6 @@ const MENU_ABOVE_BAR = 39;
 export default function TabsLayout() {
   const pathname = usePathname();
   const router = useRouter();
-  const toast = useAppToast();
   const sheetOpen = useSheetOpen();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -72,10 +71,10 @@ export default function TabsLayout() {
     closeMenu();
     router.navigate({ pathname: "/fitting/closet", params: { add: "1" } });
   };
+  // 「룩북 만들기」 는 룩북 칸을 열어 책장의 「새 룩북」 카드와 같은 시트를 띄운다. 가입 전 처리도 룩북 칸이 한다.
   const newLookbook = () => {
     closeMenu();
-    router.navigate("/fitting/coordi");
-    toast.show("옷을 고르고 「이대로 입히기」를 누르면 룩북이 돼요");
+    router.navigate({ pathname: "/fitting/lookbook", params: { new: "1" } });
   };
 
   return (
