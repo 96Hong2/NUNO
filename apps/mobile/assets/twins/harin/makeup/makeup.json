@@ -1,0 +1,54 @@
+{
+ "image": {
+  "width": 900,
+  "height": 1205
+ },
+ "coords": "0~1, 왼쪽 위 원점, base.jpg 기준",
+ "items": [
+  {
+   "key": "natural",
+   "rect": {
+    "x": 0.43889,
+    "y": 0.09876,
+    "width": 0.10667,
+    "height": 0.07386
+   }
+  },
+  {
+   "key": "pink-blush",
+   "rect": {
+    "x": 0.43889,
+    "y": 0.09876,
+    "width": 0.10667,
+    "height": 0.07386
+   }
+  },
+  {
+   "key": "glossy-rose",
+   "rect": {
+    "x": 0.43889,
+    "y": 0.09876,
+    "width": 0.10667,
+    "height": 0.07469
+   }
+  },
+  {
+   "key": "wine-mood",
+   "rect": {
+    "x": 0.43889,
+    "y": 0.09876,
+    "width": 0.10667,
+    "height": 0.07386
+   }
+  },
+  {
+   "key": "purple-point",
+   "rect": {
+    "x": 0.43889,
+    "y": 0.09876,
+    "width": 0.10667,
+    "height": 0.07386
+   }
+  }
+ ]
+}
