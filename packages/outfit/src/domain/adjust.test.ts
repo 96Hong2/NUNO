@@ -8,7 +8,14 @@ import {
   resetPiece,
   sameArrangement,
 } from "./adjust";
-import { layered, slotOf, type OutfitCategory, type OutfitPiece, type OutfitSlot } from "./outfit";
+import {
+  layered,
+  sameRef,
+  slotOf,
+  type OutfitCategory,
+  type OutfitPiece,
+  type OutfitSlot,
+} from "./outfit";
 import { recordRecent } from "./recent";
 
 // 기대값은 plan_UX3 Y9~Y11 과 설계 결정(조정 값은 옷 줄마다, 빈 값이면 처음 모습,
@@ -65,6 +72,26 @@ describe("겹침 순서", () => {
     expect(layerEnds(outfit, tights.ref)).toEqual({ front: false, back: true });
   });
 
+  it("순서를 바꿨다가 기본 순서로 되돌리면 순서 값을 모두 지운다", () => {
+    const back = moveLayer(outfit, coat.ref, "back");
+    const forward = moveLayer(moveLayer(back, coat.ref, "forward"), coat.ref, "forward");
+    expect(ids(layered(forward))).toEqual(["tights", "boots", "coat", "gloves"]);
+    expect(forward.some((item) => item.layer !== undefined)).toBe(false);
+    expect(hasArrangement(forward)).toBe(false);
+  });
+
+  it("무대에 그리지 않는 옷은 겹침 순서를 셀 때 빼고 순서 값도 갖지 않는다", () => {
+    const ring = piece("ring", "acc", "hands");
+    const withRing = [...outfit, ring];
+    const drawn = (item: OutfitPiece) => !sameRef(item.ref, ring.ref);
+    // 그리지 않는 반지를 빼면 장갑이 맨 앞이다.
+    expect(layerEnds(withRing, gloves.ref, drawn)).toEqual({ front: true, back: false });
+    expect(moveLayer(withRing, gloves.ref, "front", drawn)).toBe(withRing);
+    const back = moveLayer(withRing, coat.ref, "back", drawn);
+    expect(back.find((item) => sameRef(item.ref, ring.ref))?.layer).toBeUndefined();
+    expect(ids(layered(back).filter(drawn))).toEqual(["coat", "tights", "boots", "gloves"]);
+  });
+
   it("순서를 정한 코디에 새로 입힌 옷은 기본 겹침 자리에 끼운다", () => {
     const back = moveLayer([coat, boots], coat.ref, "back");
     const withTop = [...back, piece("knit", "top")];
@@ -83,9 +110,13 @@ describe("조정 값", () => {
     expect(hasArrangement(back)).toBe(false);
   });
 
-  it("각도는 -180~180 으로 접는다", () => {
-    const turned = adjustPiece(outfit, coat.ref, { ...NO_ADJUST, rotation: 270 });
-    expect(turned[0]?.adjust?.rotation).toBe(-90);
+  it("각도는 막대 양 끝 -180, 180 을 그대로 두고 그 밖만 한 바퀴씩 접는다", () => {
+    const at = (rotation: number) =>
+      adjustPiece(outfit, coat.ref, { ...NO_ADJUST, rotation })[0]?.adjust?.rotation;
+    expect(at(270)).toBe(-90);
+    expect(at(-270)).toBe(90);
+    expect(at(180)).toBe(180);
+    expect(at(-180)).toBe(-180);
   });
 
   it("「초기화」 는 고른 옷의 자리, 크기, 각도, 반전, 순서를 지운다", () => {

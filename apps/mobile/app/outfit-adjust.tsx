@@ -64,6 +64,7 @@ export default function OutfitAdjustScreen() {
   const [draft, setDraft] = useState<Outfit>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [frame, setFrame] = useState<StageSelection | null>(null);
+  const leaving = useRef(false);
   const stageRef = useRef<ComponentRef<typeof View>>(null);
   const stageOrigin = useRef({ x: 0, y: 0 });
   const measureStage = () =>
@@ -197,12 +198,18 @@ export default function OutfitAdjustScreen() {
   }, []);
 
   if (!loaded) return <View style={styles.screen} />;
-  const ends = current ? layerEnds(draft, current.ref) : { front: true, back: true };
+  // 겹침 순서는 무대에 그리는 옷만으로 센다.
+  const drawn = (piece: OutfitPiece) =>
+    loaded.catalog.has(refKey(piece.ref)) && drawnOnStage(piece);
+  const ends = current ? layerEnds(draft, current.ref, drawn) : { front: true, back: true };
   const move = (where: LayerMove) => {
-    if (current) setDraft((outfit) => moveLayer(outfit, current.ref, where));
+    if (current) setDraft((outfit) => moveLayer(outfit, current.ref, where, drawn));
   };
-  const done = () => {
-    const changed = !sameArrangement(loaded.outfit, draft);
+  // 「완료」, 「취소」 를 이어 눌러도 한 번만 닫는다. 두 번 닫으면 코디 무대까지 닫힌다.
+  const leave = (save: boolean) => {
+    if (leaving.current) return;
+    leaving.current = true;
+    const changed = save && !sameArrangement(loaded.outfit, draft);
     void (
       changed
         ? changeOutfit(draft, { on: loaded.twinKey, twinKey: loaded.twinKey })
@@ -213,13 +220,17 @@ export default function OutfitAdjustScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <Pressable role="button" onPress={() => router.back()} style={styles.headerButton}>
+        <Pressable role="button" onPress={() => leave(false)} style={styles.headerButton}>
           <Text style={styles.cancel}>취소</Text>
         </Pressable>
         <Text role="heading" aria-level={1} style={styles.title}>
           옷 조정
         </Text>
-        <Pressable role="button" onPress={done} style={[styles.headerButton, styles.right]}>
+        <Pressable
+          role="button"
+          onPress={() => leave(true)}
+          style={[styles.headerButton, styles.right]}
+        >
           <Text style={styles.done}>완료</Text>
         </Pressable>
       </View>
@@ -329,7 +340,7 @@ export default function OutfitAdjustScreen() {
         <Pressable
           role="button"
           disabled={!current}
-          onPress={() => current && setDraft((outfit) => resetPiece(outfit, current.ref))}
+          onPress={() => current && setDraft((outfit) => resetPiece(outfit, current.ref, drawn))}
           style={styles.reset}
         >
           <ResetIcon />
@@ -570,7 +581,7 @@ const styles = StyleSheet.create({
     color: INK,
   },
   tools: { flexDirection: "row", marginTop: 8, paddingHorizontal: 8 },
-  tool: { flex: 1, height: 56, alignItems: "center", justifyContent: "center", gap: 4 },
+  tool: { flex: 1, height: 44, alignItems: "center", justifyContent: "center", gap: 2 },
   toolIcon: { width: 22, height: 22 },
   toolLabel: { fontSize: 13, lineHeight: 18, fontWeight: "500" },
   flipLine: { position: "absolute", left: 10.1, top: 1, width: 1.75, height: 20 },

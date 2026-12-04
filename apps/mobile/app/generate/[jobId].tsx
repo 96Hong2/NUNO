@@ -155,7 +155,8 @@ export default function GenerateJobScreen() {
       return;
     }
     if ((await loadCurrentTwin()) !== twinKey) await switchTwin(twinKey);
-    await changeOutfit(pieces, { twinKey });
+    // 무대가 이미 같은 옷이면 그대로 둬 「옷 조정」 값을 지킨다.
+    await changeOutfit((current) => (sameOutfit(current, pieces) ? current : pieces), { twinKey });
     const stage = await loadCoordi();
     toStage(stage.twinKey === twinKey && sameOutfit(stage.outfit, pieces));
   };

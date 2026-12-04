@@ -212,6 +212,11 @@ test("Y10: 겹침 버튼 넷은 무대 겹침 순서를 바로 바꾸고, 「초
   const reset = await box(page.getByRole("img", { name: `무대의 ${COAT}` }));
   expect(Math.round(reset.width)).toBe(Math.round(start.width));
   expect(Math.round(reset.x)).toBe(Math.round(start.x));
+
+  // 순서를 바꿨다가 처음으로 되돌린 코디는 「완료」 뒤에도 추천 코디 착장 사진으로 보인다.
+  await page.getByRole("button", { name: "완료", exact: true }).click();
+  await expect(page).toHaveURL(/\/fitting\/coordi/);
+  await expect(page.getByRole("img", { name: "코디를 입은 트윈 사진" }).first()).toBeVisible();
 });
 
 test("Y11: 「완료」 는 조정을 저장해 새로 열어도, 「내 코디」 로 다시 입혀도 같고, 「취소」 는 조정 전 모습으로 돌아간다", async ({
@@ -239,6 +244,24 @@ test("Y11: 「완료」 는 조정을 저장해 새로 열어도, 「내 코디�
   const reloaded = await box(coatOnStage);
   expect(Math.round(reloaded.width)).toBe(Math.round(saved.width));
   expect(Math.round(reloaded.x)).toBe(Math.round(saved.x));
+  expect(await firstPiece()).toBe(`무대의 ${COAT}`);
+
+  // 다른 추천 코디로 바꾼 뒤 최근 코디 카드로 다시 입혀도 같은 모습이다.
+  await page.getByRole("button", { name: "옷 목록 크게 올리기" }).click();
+  await page.getByRole("button", { name: "추천 코디", exact: true }).click();
+  await page.getByRole("list", { name: "추천 코디" }).getByRole("button").nth(2).click();
+  await expect(coatOnStage).toHaveCount(0);
+  await page.getByRole("button", { name: "최근 입혀 본 코디", exact: true }).click();
+  const recents = page.getByRole("list", { name: "최근 입혀 본 코디" }).getByRole("button");
+  await recents.nth(1).click();
+  await expect(coatOnStage).toBeVisible();
+  // 무대 빈 자리를 짧게 눌러 시트를 기본으로 내린 뒤(무대 크기를 저장 때와 같게) 잰다.
+  const stageBox = await box(page.getByTestId("coordi-stage"));
+  await page.mouse.click(stageBox.x + 30, stageBox.y + 140);
+  await expect(page.getByRole("button", { name: "전체", exact: true })).toHaveCount(0);
+  await expect
+    .poll(async () => Math.round((await box(coatOnStage)).width))
+    .toBe(Math.round(saved.width));
   expect(await firstPiece()).toBe(`무대의 ${COAT}`);
 
   // 「내 코디」 에 담고, 옷을 비운 뒤 다시 입혀도 같은 모습이다.

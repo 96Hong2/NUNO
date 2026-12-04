@@ -1,5 +1,3 @@
-import type { PieceAdjust } from "./adjust";
-
 /** 코디에 든 옷 한 벌이 가리키는 것: 옷장 옷(ID)이나 설치 파일 견본 옷(키). */
 export type GarmentRef = { kind: "garment"; id: string } | { kind: "sample"; key: string };
 
@@ -12,6 +10,19 @@ export type OutfitCategory = "outer" | "top" | "bottom" | "shoes" | "bag" | "acc
  */
 export type OutfitSlot =
   "legwear" | "shoes" | "bottom" | "top" | "outer" | "bag" | "hands" | "neck" | "head";
+
+/**
+ * 「옷 조정」 으로 옮긴 옷 한 벌의 모습. 없으면 처음 모습(무대가 정한 자리, 크기, 각도)이다.
+ * offsetX, offsetY 는 트윈 그림 폭과 높이에 대한 비율로 옮긴 거리다(오른쪽, 아래가 +).
+ * scale 은 처음 크기에 곱하는 배율, rotation 은 시계 방향 각도(도), flipped 는 좌우 반전이다.
+ */
+export interface PieceAdjust {
+  offsetX: number;
+  offsetY: number;
+  scale: number;
+  rotation: number;
+  flipped: boolean;
+}
 
 export interface OutfitPiece {
   ref: GarmentRef;
