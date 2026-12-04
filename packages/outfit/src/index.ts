@@ -1,5 +1,14 @@
 // @nuno/outfit 공개 면. 밖에서 쓰는 이름을 하나씩 적어 내보낸다(export * 금지).
 export {
+  ADJUST_ROTATION,
+  ADJUST_SCALE,
+  adjustPiece,
+  hasArrangement,
+  layerEnds,
+  moveLayer,
+  NO_ADJUST,
+  resetPiece,
+  sameArrangement,
   defaultOutfit,
   EMPTY_HISTORY,
   firstFreeSlot,
@@ -30,6 +39,8 @@ export {
   undo,
 } from "./domain";
 export type {
+  LayerMove,
+  PieceAdjust,
   GarmentRef,
   Outfit,
   OutfitCategory,
@@ -47,6 +58,7 @@ export type {
   SuggestScope,
 } from "./domain";
 export {
+  addOutfitItemAdjust,
   createOutfitTables,
   deleteSavedOutfit,
   listRecentOutfits,

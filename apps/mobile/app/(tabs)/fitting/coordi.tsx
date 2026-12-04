@@ -2,7 +2,7 @@ import {
   isWorn,
   outfitTitle,
   refKey,
-  sameOutfit,
+  sameArrangement,
   samplePiece,
   sameRef,
   suggestInScope,
@@ -453,7 +453,7 @@ export default function CoordiScreen() {
 
   // 안 보이는 옷이 새로 생기면 「코디로 바꿨어요」 대신 그 알림에 「되돌리기」 를 달아 하나로 띄운다.
   const pickOutfit = (next: Outfit, title: string) => {
-    if (sameOutfit(next, outfit)) return;
+    if (sameArrangement(next, outfit)) return;
     const was = new Set(hiddenPieces(outfit, catalogMap).map((piece) => refKey(piece.ref)));
     const hiddenNext = hiddenPieces(next, catalogMap);
     const fresh = hiddenNext.filter((piece) => !was.has(refKey(piece.ref)));
@@ -467,8 +467,15 @@ export default function CoordiScreen() {
     );
   };
 
-  // 옷 조정 화면은 다음 PR 에서 연다.
-  const adjust = () => notify("옷 조정 화면을 준비하고 있어요");
+  // 「옷 조정」 화면. 입은 옷이 무대에 하나도 없으면 열지 않는다.
+  const adjust = () => {
+    if (!outfit.some((piece) => catalogMap.has(refKey(piece.ref)) && drawnOnStage(piece))) {
+      notify("옷을 입힌 뒤 조정할 수 있어요");
+      return;
+    }
+    toast.hide();
+    router.push("/outfit-adjust");
+  };
 
   const save = () =>
     void saveCurrentOutfit().then((result) => {
