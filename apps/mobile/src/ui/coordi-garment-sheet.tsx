@@ -64,6 +64,8 @@ interface GarmentSheetProps {
   onPickOutfit: (outfit: Outfit, title: string) => void;
   /** 옷 목록 위에 끼우는 추천 결과 */
   suggestion?: ReactNode;
+  /** 추천 결과 높이가 정해지면 부른다. 옷 고르기 시트가 추천 칸을 다 보이게 높이를 맞춘다 */
+  onSuggestionHeight?: (height: number) => void;
   /** 옷 목록 ScrollView. 추천 칸을 열 때 맨 위로 올린다 */
   listRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
 }
@@ -375,7 +377,15 @@ export function CoordiGarmentSheet(props: GarmentSheetProps) {
               </View>
             ) : null}
 
-            {props.suggestion}
+            {props.suggestion ? (
+              <View
+                onLayout={(event) =>
+                  props.onSuggestionHeight?.(Math.ceil(event.nativeEvent.layout.height))
+                }
+              >
+                {props.suggestion}
+              </View>
+            ) : null}
 
             {favoriteOnly && shown.length === 0 ? (
               <Text style={styles.empty}>즐겨찾기한 옷 가운데 이 종류가 없어요</Text>

@@ -195,3 +195,124 @@ test("Y7: 무대 왼쪽 위 트윈 얼굴과 「옷 비우기」, 오른쪽 위 
   const toast = await box(alert);
   expect(Math.abs(toast.y + toast.height - (now.y + now.height - 84))).toBeLessThanOrEqual(2);
 });
+
+test("하의를 입히면 칩이 「하의, 입은 옷 있음」 이고 입은 옷이 「옷 추가」 바로 뒤에 오며, 무대 옷을 누르면 벗기고 안내 띠는 없다", async ({
+  page,
+}) => {
+  await openCoordi(page);
+  await page.getByRole("button", { name: "옷 비우기" }).click();
+  await expect(page.getByRole("alert")).toContainText("옷을 모두 비웠어요");
+  await expect(page.getByTestId("stage-piece")).toHaveCount(0);
+  await expect(page.getByTestId("worn-check")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "하의", exact: true }).click();
+  // 첫 칸은 「옷 추가」, 그 뒤가 옷이다. 둘째 옷(셋째 칸)을 입힌다.
+  const cells = garmentList(page).getByRole("button", { name: /^(?!.*상세 보기$)/ });
+  await expect(cells.first()).toHaveAccessibleName("옷장에 옷 추가");
+  await expect(cells.first()).toHaveText("+옷 추가");
+  const second = cells.nth(2);
+  const name = (await second.getAttribute("aria-label")) ?? "";
+  expect(name).not.toBe("");
+  await second.click();
+
+  const chip = page.getByRole("button", { name: "하의, 입은 옷 있음" });
+  await expect(chip).toBeVisible();
+  await expect(chip.getByTestId("worn-check")).toBeVisible();
+  expect(Math.round((await box(chip)).height)).toBe(36);
+  const worn = cells.nth(1);
+  await expect(worn).toHaveAccessibleName(name);
+  await expect(worn).toHaveAttribute("aria-pressed", "true");
+  // 「입은 옷을 누르면 벗을 수 있어요」 안내 띠는 띄우지 않는다(기획자 결정: 설명 문구 줄이기).
+  await expect(page.getByText("입은 옷을 누르면 벗을 수 있어요", { exact: true })).toHaveCount(0);
+
+  // 옷 고르기 상태에서 무대의 옷을 누르면 벗기고 알림이 뜨며, 시트는 접히지 않는다.
+  await page.getByRole("button", { name: "아우터", exact: true }).click();
+  await garmentList(page).getByRole("button").nth(1).click();
+  const pieces = page.getByTestId("stage-piece");
+  await expect(pieces).toHaveCount(2);
+  const outer = page.getByRole("button", { name: /^무대의 / }).last();
+  await outer.click();
+  await expect(pieces).toHaveCount(1);
+  await expect(page.getByRole("alert")).toContainText("아우터를 벗었어요");
+  await expect(page.getByRole("button", { name: "전체", exact: true })).toBeVisible();
+});
+
+test("옷 고르기 상태에서 무대를 끌거나 두 손가락으로 확대하면 접히지 않고, 짧게 누를 때만 기본으로 내려가며 즐겨찾기 거르기가 풀린다", async ({
+  page,
+}) => {
+  await openCoordi(page);
+  await handle(page).click();
+  const all = page.getByRole("button", { name: "전체", exact: true });
+  await expect(all).toBeVisible();
+  await page.getByRole("button", { name: "즐겨찾기", exact: true }).click();
+  await expect(page.getByRole("button", { name: "즐겨찾기", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  // 무대 빈 자리를 끌어도 시트는 그대로다.
+  const stageBox = await box(stage(page));
+  const from = { x: stageBox.x + 30, y: stageBox.y + 140 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y + 30, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  await expect(all).toBeVisible();
+
+  // 오래 눌렀다 떼도 그대로다.
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.waitForTimeout(600);
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  await expect(all).toBeVisible();
+
+  // 짧게 누르면 기본으로 내려가고, 다시 올리면 거르기가 「전체」 로 돌아와 있다.
+  await page.mouse.click(from.x, from.y);
+  await expect(all).toHaveCount(0);
+  await handle(page).click();
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+});
+
+test.describe("터치 화면", () => {
+  test.use({ hasTouch: true });
+
+  test("옷 고르기 상태에서 두 손가락으로 무대를 확대하면 접히지 않고, 기본으로 내리면 확대가 풀린다", async ({
+    page,
+  }) => {
+    await openCoordi(page);
+    await handle(page).click();
+    const all = page.getByRole("button", { name: "전체", exact: true });
+    await expect(all).toBeVisible();
+    const stageBox = await box(stage(page));
+    const mid = { x: stageBox.x + stageBox.width / 2, y: stageBox.y + 120 };
+    const cdp = await page.context().newCDPSession(page);
+    const points = (spread: number) => [
+      { x: mid.x - spread, y: mid.y, id: 0 },
+      { x: mid.x + spread, y: mid.y, id: 1 },
+    ];
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: points(20) });
+    for (let step = 1; step <= 5; step += 1) {
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: points(20 + step * 10),
+      });
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(100);
+    await expect(all).toBeVisible();
+    // 확대한 무대 그림은 1배보다 크다.
+    const figure = page.getByTestId("coordi-stage-box").locator("xpath=..");
+    await expect(figure).not.toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+
+    // 「무대 크게 보기」 대신 손잡이 아래로 끌기로 기본으로 내리면 확대가 처음으로 돌아온다.
+    const grip = await box(handle(page));
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + 120, { steps: 8 });
+    await page.mouse.up();
+    await expect(all).toHaveCount(0);
+    await expect(figure).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+  });
+});
