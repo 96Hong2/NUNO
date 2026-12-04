@@ -4,6 +4,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -98,7 +99,13 @@ export default function NicknameScreen() {
       keyboardVerticalOffset={-insets.bottom}
       style={styles.screen}
     >
-      <View style={styles.body}>
+      {/* 자판이 떠 있어도 「중복 확인」 첫 누름이 자판 내리기에 쓰이지 않게 handled 로 받는다. */}
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.body}
+        keyboardShouldPersistTaps="handled"
+        bounces={false}
+      >
         <OnboardingHead step={1} onBack={back} />
         <Text role="heading" aria-level={1} style={[frameText.title, styles.title]}>
           {"앱에서 쓸 닉네임을\n정해 주세요"}
@@ -133,7 +140,7 @@ export default function NicknameScreen() {
             {message}
           </Text>
         ) : null}
-      </View>
+      </ScrollView>
       <OnboardingFooter>
         <OnboardingButton
           label="다음"
@@ -147,7 +154,8 @@ export default function NicknameScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: FRAME.canvas },
-  body: { flex: 1, paddingHorizontal: FRAME.gutter },
+  scroll: { flex: 1 },
+  body: { paddingHorizontal: FRAME.gutter, paddingBottom: 16 },
   title: { marginTop: 16 },
   subtitle: { marginTop: 8 },
   fieldRow: { marginTop: 24, flexDirection: "row", gap: 8 },
