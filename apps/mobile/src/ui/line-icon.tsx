@@ -108,6 +108,17 @@ export function BodyIcon({ color, testID }: LineIconProps) {
   );
 }
 
+/** 「처음과 비교」 의 반쯤 채운 네모: 왼쪽 반은 처음, 오른쪽 반은 지금 */
+export function CompareIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={styles.box} aria-hidden>
+      <View style={[styles.compareFrame, { borderColor: color }]}>
+        <View style={[styles.compareHalf, { backgroundColor: color }]} />
+      </View>
+    </View>
+  );
+}
+
 /** 「트윈 꾸미기」 머리 줄 「되돌리기」 의 왼쪽으로 꺾인 화살표 */
 export function UndoIcon({ color, testID }: LineIconProps) {
   return (
@@ -130,6 +141,15 @@ export function ShareIcon({ color, testID }: LineIconProps) {
 }
 
 const styles = StyleSheet.create({
+  compareFrame: {
+    margin: 3,
+    width: 18,
+    height: 18,
+    borderWidth: STROKE,
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  compareHalf: { width: "50%", height: "100%" },
   box: { width: SIZE, height: SIZE },
   shareTray: {
     position: "absolute",

@@ -493,7 +493,7 @@ test("D20: 키만 바꾼 트윈은 트윈 사진 요청 없이 판 번호 1 로 
   await fittingCell(page, "트윈").click();
   await expect(page.getByTestId("twin-cell-figure-ready")).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "체형", exact: true }).click();
-  await expect(page).toHaveURL("/twin/body");
+  await expect(page).toHaveURL("/twin/body?twin=harin");
   const taller = page.getByRole("button", { name: "키 늘리기" });
   for (let i = 0; i < 6; i += 1) await taller.click();
   await page.getByRole("button", { name: "저장", exact: true }).click();

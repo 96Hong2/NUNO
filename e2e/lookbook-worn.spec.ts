@@ -116,13 +116,73 @@ test("무대에 머물러도 「완성된 룩 보기」 가 남고, 알림은 �
   await expect(toast(page)).toContainText("1벌을 트윈에 입혔어요");
   await expect(page.getByRole("button", { name: `무대의 ${COAT}` })).toBeVisible();
 
-  // 아래 고정 줄 「트윈에 입혀 보기」 는 룩 전체를 입히고, 「전체 보기」 는 그 룩북의 격자를 연다.
+  // 아래 고정 줄 「트윈에 입혀 보기」 는 「입힐 트윈 선택」 시트를 연다(plan_UX3 Y17, 개선 시안 v3 03).
+  // 다른 트윈을 고르면 그 트윈의 지금 코디에 입히고 코디 무대를 그 트윈으로 연다. 대표 트윈은 그대로다.
   await stripStage(page);
   await openAllLooks(page);
   await bookButton(page, "다음 룩").click();
   await expect(page.getByTestId("lookbook-book").getByText(COAT, { exact: true })).toBeVisible();
+  await expect(page.getByText(/에게 바로 입혀요/)).toHaveCount(0);
   await bookButton(page, "트윈에 입혀 보기").click();
-  await expect(toast(page)).toContainText("트윈에 입혔어요");
+  const pick = page.getByRole("dialog", { name: "입힐 트윈 선택" });
+  await expect(pick.getByRole("radio")).toHaveCount(6);
+  await expect(pick.getByRole("radio", { name: "하린, 대표" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(pick.getByRole("button", { name: "하린에게 입히기" })).toBeVisible();
+  await page.screenshot({ path: "docs/plans/evidence/UX3/D/Y17-wear-twin-sheet.png" });
+  await pick.getByRole("radio", { name: "모아" }).click();
+  await expect(pick.getByRole("radio", { name: "모아" })).toHaveAttribute("aria-checked", "true");
+  await pick.getByRole("button", { name: "모아에게 입히기" }).click();
+  await expect(toast(page)).toContainText("모아에게 입혔어요");
+  await expect(page.getByRole("button", { name: "모아, 트윈 메뉴 열기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: `무대의 ${COAT}` })).toBeVisible();
+  await page.screenshot({ path: "docs/plans/evidence/UX3/D/Y17-stage-moa.png" });
+
+  // 모아 무대의 「내 트윈」 시트: ★ 는 대표 하린, 「코디 중」 은 모아다. 「트윈 꾸미기」 는 모아를 연다.
+  await page.getByRole("button", { name: "모아, 트윈 메뉴 열기" }).click();
+  const twinSheet = page.getByRole("dialog", { name: "내 트윈" });
+  await expect(twinSheet.getByRole("button", { name: "모아, 지금 코디 중인 트윈" })).toBeVisible();
+  await expect(
+    twinSheet.getByRole("button", { name: "하린으로 바꾸기" }).getByText("★"),
+  ).toBeVisible();
+  await expect(
+    twinSheet.getByRole("button", { name: "모아, 지금 코디 중인 트윈" }).getByText("★"),
+  ).toHaveCount(0);
+  await twinSheet.getByRole("button", { name: "트윈 꾸미기" }).click();
+  await expect(page).toHaveURL("/twin/edit?twin=moa");
+  await expect(page.getByRole("heading", { level: 1, name: "모아 꾸미기" })).toBeVisible();
+  // 무대 위로 덮는 화면을 열었다 돌아오면 모아 무대 그대로다.
+  await page.getByRole("button", { name: "뒤로" }).click();
+  await expect(page.getByRole("button", { name: "모아, 트윈 메뉴 열기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: `무대의 ${COAT}` })).toBeVisible();
+
+  // 「오늘 뭐 입지」 는 무대 트윈 모아의 오늘 룩을 모아에게 입힌다.
+  await page.getByRole("button", { name: "내 코디" }).click();
+  await page
+    .getByRole("dialog", { name: "내 코디" })
+    .getByRole("button", { name: /^오늘 뭐 입지, / })
+    .click();
+  await expect(page.getByRole("button", { name: "모아, 트윈 메뉴 열기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: `무대의 ${COAT}` })).toHaveCount(0);
+
+  // 무대를 떠났다 돌아오면 대표 트윈 하린 무대다. 하린 코디는 비운 그대로다.
+  await page.getByRole("tablist", { name: "피팅룸 칸" }).getByRole("tab", { name: "트윈" }).click();
+  await expect(
+    page.getByRole("radiogroup", { name: "트윈 목록" }).getByRole("radio", { name: "하린, 대표" }),
+  ).toBeVisible();
+  await page.getByRole("tablist", { name: "피팅룸 칸" }).getByRole("tab", { name: "코디" }).click();
+  await expect(page.getByRole("button", { name: "하린, 트윈 메뉴 열기" })).toBeVisible();
+  await expect(page.getByTestId("stage-piece")).toHaveCount(0);
+
+  // 고르지 않고 누르면 대표 트윈에 입힌다.
+  await openAllLooks(page);
+  await bookButton(page, "다음 룩").click();
+  await bookButton(page, "트윈에 입혀 보기").click();
+  await pick.getByRole("button", { name: "하린에게 입히기" }).click();
+  await expect(toast(page)).toContainText("하린에게 입혔어요");
+  await expect(page.getByRole("button", { name: "하린, 트윈 메뉴 열기" })).toBeVisible();
   await expect(page.getByRole("button", { name: `무대의 ${COAT}` })).toBeVisible();
   await openAllLooks(page);
   await bookButton(page, "전체 보기").click();

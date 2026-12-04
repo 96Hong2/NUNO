@@ -45,7 +45,7 @@ async function openBody(page: Page): Promise<Locator> {
   await expect(page).toHaveURL("/fitting/twin");
   await readyFigure(page, "twin-cell-figure");
   await page.getByRole("button", { name: "체형", exact: true }).click();
-  await expect(page).toHaveURL("/twin/body");
+  await expect(page).toHaveURL("/twin/body?twin=harin");
   await expect(page.getByRole("heading", { level: 1, name: "하린 체형" })).toBeVisible();
   const figure = await readyFigure(page, "twin-body-figure");
   await expect(figure).toHaveAttribute("aria-label", DEFAULT_LABEL);
@@ -53,7 +53,7 @@ async function openBody(page: Page): Promise<Locator> {
 }
 
 /**
- * 트윈 그림의 몸 자리만 찍는다. 위쪽 「처음」, 「지금」 배지와 오른쪽 아래 「처음과 비교」 버튼이
+ * 트윈 그림의 몸 자리만 찍는다. 위쪽 「처음 모습」 배지와 오른쪽 아래 「처음과 비교」 버튼이
  * 그림 위에 겹쳐 있어, 그 자리를 빼야 버튼 색이 바뀐 것을 트윈이 바뀐 것으로 읽지 않는다.
  */
 async function figureShot(page: Page, figure: Locator): Promise<Buffer> {
@@ -107,7 +107,7 @@ async function dragGrip(page: Page, grip: Locator, dx: number, dy: number) {
   await page.mouse.up();
 }
 
-test("D13: 「체형 고르기」 칩을 누르면 무대 트윈 체형이 바뀌고, 「처음과 비교」 를 누르면 처음 체형 그림이 하나 더 보인다", async ({
+test("D13, Y20: 「체형 고르기」 칩을 누르면 무대 트윈 체형이 바뀌고, 「처음과 비교」 를 누르고 있는 동안만 처음 체형이 보인다", async ({
   page,
 }) => {
   const errors = watchErrors(page);
@@ -144,21 +144,20 @@ test("D13: 「체형 고르기」 칩을 누르면 무대 트윈 체형이 바�
   await expect.poll(async () => (await figureShot(page, figure)).equals(before)).toBe(false);
   await page.screenshot({ path: `${EVIDENCE}/D13-body-curvy.png` });
 
-  // 「처음과 비교」: 처음 체형 그림이 하나 더 그려지고, 「처음」, 「지금」 배지가 붙는다.
-  await expect(page.getByTestId(/^twin-body-original/)).toHaveCount(0);
+  // 「처음과 비교」 를 누르고 있는 동안만 처음 체형과 「처음 모습」 표시가 보이고, 손을 떼면 곡선 체형이다.
   const compare = page.getByRole("button", { name: "처음과 비교" });
-  await compare.click();
+  await compare.hover();
+  await page.mouse.down();
   await expect(compare).toHaveAttribute("aria-pressed", "true");
-  const original = await readyFigure(page, "twin-body-original");
-  await expect(original).toHaveAttribute("aria-label", DEFAULT_LABEL);
-  await expect(figure).toHaveAttribute("aria-label", /곡선 체형/);
-  await expect(page.getByText("처음", { exact: true })).toBeVisible();
-  await expect(page.getByText("지금", { exact: true })).toBeVisible();
+  await expect(figure).toHaveAttribute("aria-label", DEFAULT_LABEL);
+  await expect(page.getByText("처음 모습", { exact: true })).toBeVisible();
+  await expect.poll(async () => (await figureShot(page, figure)).equals(before)).toBe(true);
   await page.screenshot({ path: `${EVIDENCE}/D13-body-compare.png` });
-
-  // 다시 누르면 처음 체형 그림이 사라진다. 칩을 고르는 동안 서버를 부르지 않는다.
-  await compare.click();
-  await expect(page.getByTestId(/^twin-body-original/)).toHaveCount(0);
+  await page.mouse.up();
+  await expect(compare).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("처음 모습", { exact: true })).toHaveCount(0);
+  await expect(figure).toHaveAttribute("aria-label", /곡선 체형/);
+  // 칩을 고르는 동안 서버를 부르지 않는다.
   expect(api.count).toBe(requestsBefore);
 
   // 「되돌리기」 한 번에 칩을 고르기 전으로 돌아간다.
@@ -603,7 +602,7 @@ test("치수로 맞추기: 145~185cm 밖의 키나 숫자가 아닌 글자는 �
     await expect(figure).toHaveAttribute("aria-label", DEFAULT_LABEL);
     await save.click();
     await expect(page.getByRole("alert")).toContainText(guideText);
-    await expect(page).toHaveURL("/twin/body");
+    await expect(page).toHaveURL("/twin/body?twin=harin");
   }
   await page.screenshot({ path: `${EVIDENCE}/M-height-out-of-range.png` });
 
@@ -613,11 +612,11 @@ test("치수로 맞추기: 145~185cm 밖의 키나 숫자가 아닌 글자는 �
   await expect(input).toHaveValue("17");
   await save.click();
   await expect(guide).toBeVisible();
-  await expect(page).toHaveURL("/twin/body");
+  await expect(page).toHaveURL("/twin/body?twin=harin");
   await input.fill("");
   await save.click();
   await expect(guide).toBeVisible();
-  await expect(page).toHaveURL("/twin/body");
+  await expect(page).toHaveURL("/twin/body?twin=harin");
 
   // 저장하지 않고 나가면 「트윈」 칸은 처음 키 그대로다.
   await page.getByRole("button", { name: "뒤로" }).click();

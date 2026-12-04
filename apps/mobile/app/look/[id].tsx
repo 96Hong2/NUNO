@@ -1,6 +1,6 @@
 import { closetSavedMessage, type Look } from "@nuno/lookbook";
 import { SAMPLE_GARMENTS, type SampleGarmentKey } from "@nuno/outfit";
-import { presetTwin, type PresetTwinKey } from "@nuno/twin";
+import { isPresetTwinKey, presetTwin, type PresetTwinKey } from "@nuno/twin";
 import { categoryLabel, type GarmentCategory } from "@nuno/wardrobe";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
@@ -15,6 +15,7 @@ import { useAppToast } from "../../src/ui/app-toast";
 import { useClosetSlotGuard } from "../../src/ui/closet-slot-sheets";
 import { LookImage } from "../../src/ui/look-image";
 import { SAMPLE_GARMENT_IMAGES } from "../../src/ui/sample-assets";
+import { WearTwinSheet } from "../../src/ui/wear-twin-sheet";
 import { WornItemsSheet } from "../../src/ui/worn-items-sheet";
 
 const imageOf = (key: string) => SAMPLE_GARMENT_IMAGES[key as SampleGarmentKey];
@@ -32,6 +33,7 @@ export default function LookScreen() {
   const [inCloset, setInCloset] = useState<Set<string>>(new Set());
   const [twinKey, setTwinKey] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
+  const [twinSheet, setTwinSheet] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -64,12 +66,17 @@ export default function LookScreen() {
   const notify = (message: string, actions?: { label: string; onPress: () => void }[]) =>
     toast.show(message, actions);
 
-  const wear = (keys: readonly string[], message: string) =>
-    void wearSamples(keys).then(() => {
+  const rep: PresetTwinKey =
+    twinKey && isPresetTwinKey(twinKey) ? twinKey : (look.twinKey as PresetTwinKey);
+  // on 을 주면 대표 트윈이 아닌 그 트윈의 지금 코디에 입히고 코디 무대를 그 트윈으로 연다.
+  const wear = (keys: readonly string[], message: string, on?: PresetTwinKey) =>
+    void wearSamples(keys, on).then(() => {
       setSheet(false);
+      setTwinSheet(false);
       setPicked([]);
       if (router.canDismiss()) router.dismissAll();
-      router.navigate("/fitting/coordi");
+      if (on) router.navigate({ pathname: "/fitting/coordi", params: { twin: on } });
+      else router.navigate("/fitting/coordi");
       toast.show(message);
     });
 
@@ -167,23 +174,23 @@ export default function LookScreen() {
         </ScrollView>
       </ScrollView>
       <View style={styles.bar}>
-        <Text style={styles.muted}>
-          대표 트윈 {presetTwin((twinKey ?? look.twinKey) as PresetTwinKey).name}에게 바로 입혀요
-        </Text>
-        <Pressable
-          role="button"
-          onPress={() =>
-            wear(
-              look.items.map((item) => item.sampleKey),
-              "트윈에 입혔어요",
-            )
-          }
-          style={styles.primary}
-        >
+        <Pressable role="button" onPress={() => setTwinSheet(true)} style={styles.primary}>
           <Text style={styles.primaryLabel}>트윈에 입혀 보기</Text>
         </Pressable>
       </View>
 
+      <WearTwinSheet
+        visible={twinSheet}
+        representative={rep}
+        onWear={(key) =>
+          wear(
+            look.items.map((item) => item.sampleKey),
+            `${presetTwin(key).name}에게 입혔어요`,
+            key === rep ? undefined : key,
+          )
+        }
+        onClose={() => setTwinSheet(false)}
+      />
       <WornItemsSheet
         visible={sheet}
         rows={look.items.map((item) => ({

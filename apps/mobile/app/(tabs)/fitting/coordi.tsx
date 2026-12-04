@@ -13,9 +13,9 @@ import {
   type SavedOutfit,
   type SuggestScope,
 } from "@nuno/outfit";
-import { presetTwin, type PresetTwinKey } from "@nuno/twin";
+import { isPresetTwinKey, presetTwin, type PresetTwinKey } from "@nuno/twin";
 import { categoryLabel } from "@nuno/wardrobe";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   Image,
@@ -37,6 +37,7 @@ import {
   overwriteSavedSlot,
   renameSaved,
   saveCurrentOutfit,
+  showTwinOnStage,
   stepOutfit,
   takeOutfitNotice,
   todayLookOf,
@@ -151,8 +152,12 @@ export default function CoordiScreen() {
   const hintTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(hintTimer.current), []);
 
+  // 겹쳐 부른 읽기는 마지막 것만 그린다(무대 트윈이 바뀌는 사이 앞 트윈 상태가 늦게 도착해도 덮지 않게).
+  const loadSeq = useRef(0);
   const load = useCallback(() => {
+    const seq = ++loadSeq.current;
     void Promise.all([loadCoordi(), loadClosetImages("mine")]).then(([next, list]) => {
+      if (seq !== loadSeq.current) return;
       setState(next);
       setGarments(list);
     });
@@ -160,7 +165,32 @@ export default function CoordiScreen() {
 
   // 다른 화면(옷 상세 등)이 위에 떠 있는 동안에도 변경을 듣는다. 지운 옷 그림을 낡은 상태로 다시 그리지 않게 한다.
   useEffect(() => onCoordiChange(load), [load]);
-  useFocusEffect(load);
+  // 룩의 「입힐 트윈 선택」 이 다른 트윈을 고르면 라우트 값 twin 으로 그 트윈 무대를 연다.
+  // 값은 한 번 쓰고 비운다. 다른 탭이나 칸으로 옮기면 대표 트윈 무대로 돌아가고,
+  // 무대 위로 덮는 화면(완성 룩 만들기, 옷 상세 등)을 열었다 돌아오면 그 트윈 무대 그대로다.
+  const navigation = useNavigation();
+  const { twin: twinParam } = useLocalSearchParams<{ twin?: string }>();
+  useEffect(() => {
+    if (!twinParam || !isPresetTwinKey(twinParam)) return;
+    showTwinOnStage(twinParam);
+    router.setParams({ twin: undefined });
+    load();
+  }, [twinParam, router, load]);
+  useFocusEffect(
+    useCallback(() => {
+      load();
+      return () => {
+        // 탭 묶음 (tabs) 를 담은 바깥 스택에서 맨 위가 아직 (tabs) 면 탭이나 칸을 옮긴 것이다.
+        for (let nav = navigation; nav; nav = nav.getParent()) {
+          const state = nav.getState();
+          if (!state?.routes.some((route) => route.name === "(tabs)")) continue;
+          if (state.routes[state.index]?.name === "(tabs)") showTwinOnStage(null);
+          return;
+        }
+        showTwinOnStage(null);
+      };
+    }, [load, navigation]),
+  );
 
   const catalog = useMemo(() => buildCatalog(garments), [garments]);
   const catalogMap = useMemo(() => new Map(catalog.map((item) => [item.key, item])), [catalog]);
@@ -376,9 +406,10 @@ export default function CoordiScreen() {
       } else notify(`내 코디에 저장했어요 ${result.count}/5`);
     });
 
+  // 무대가 대표가 아닌 트윈이면, 무대 트윈을 눌러도 대표로 바꾼다.
   const pickTwin = (key: PresetTwinKey) => {
     setSheet(null);
-    if (key === twinKey) return;
+    if (key === twinKey && key === state.representative) return;
     toast.hide();
     void switchTwin(key).then(load);
   };
@@ -655,7 +686,7 @@ export default function CoordiScreen() {
                   return;
                 }
                 void changeOutfit(menu.outfit, { remember: false })
-                  .then(loadCoordi)
+                  .then(() => loadCoordi())
                   .then((next) => {
                     setState(next);
                     setPendingMake(true);
@@ -674,10 +705,11 @@ export default function CoordiScreen() {
       <MyTwinSheet
         visible={sheet === "twin"}
         current={twinKey}
+        representative={state.representative}
         onPick={pickTwin}
         onEdit={() => {
           setSheet(null);
-          router.push("/twin/edit");
+          router.push({ pathname: "/twin/edit", params: { twin: twinKey } });
         }}
         onClose={() => setSheet(null)}
       />

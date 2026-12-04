@@ -7,6 +7,10 @@ export type {
   BodyShape,
   ParamRange,
   TwinParams,
+  TwinEditItem,
+  TwinEditPart,
+  TwinEditPartKey,
+  NumberKeyOf,
   TwinParamsNumberKey,
 } from "./twin-params";
 export {
@@ -20,9 +24,14 @@ export {
   isBodyPreset,
   isDefaultTwinParams,
   isDefaultTwinPhoto,
+  pickTwinItems,
+  resetTwinItems,
   sameTwinParams,
   STRETCH_STEP,
+  TWIN_EDIT_PARTS,
   TWIN_PARAM_RANGES,
+  twinEditPart,
+  twinParamValue,
   twinPhotoSource,
 } from "./twin-params";
 export { heightScale, parseHeightCm, stageHeightScale } from "./twin-height";

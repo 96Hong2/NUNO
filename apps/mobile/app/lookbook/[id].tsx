@@ -11,6 +11,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AI_IMAGE_NOTE } from "@nuno/generation";
 import { SAMPLE_GARMENTS, type SampleGarmentKey } from "@nuno/outfit";
+import { DEFAULT_PRESET_TWIN, presetTwin, type PresetTwinKey } from "@nuno/twin";
 import { categoryLabel } from "@nuno/wardrobe";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
@@ -27,6 +28,7 @@ import {
   type WornRow,
 } from "../../src/composition/lookbook";
 import { wearLookItems } from "../../src/composition/outfit";
+import { loadCurrentTwin } from "../../src/composition/twin";
 import { useAppToast, type ToastAction } from "../../src/ui/app-toast";
 import { useClosetSlotGuard } from "../../src/ui/closet-slot-sheets";
 import { BookLookImage } from "../../src/ui/book-look-image";
@@ -35,6 +37,7 @@ import { withRo } from "../../src/ui/korean-particle";
 import { NewLookbookSheet, PutLookSheet } from "../../src/ui/lookbook-sheets";
 import { SAMPLE_GARMENT_IMAGES } from "../../src/ui/sample-assets";
 import { ShareLinkButton } from "../../src/ui/share-link-button";
+import { WearTwinSheet } from "../../src/ui/wear-twin-sheet";
 import { WornItemsSheet, type WornSheetRow } from "../../src/ui/worn-items-sheet";
 /** 끝 쪽에서 더 넘기면 쪽 알약 글자가 바뀌어 있는 시간 */
 const EDGE_MS = 1200;
@@ -86,6 +89,8 @@ export default function LookbookBookScreen() {
   const [picked, setPicked] = useState<string | null>(null);
   const [wornRows, setWornRows] = useState<WornRow[]>([]);
   const [wornPicked, setWornPicked] = useState<string[]>([]);
+  // 「입힐 트윈 선택」 시트가 열려 있으면 연 순간의 대표 트윈
+  const [wearRep, setWearRep] = useState<PresetTwinKey | null>(null);
   const [busy, setBusy] = useState(false);
   const edgeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(edgeTimer.current), []);
@@ -274,19 +279,28 @@ export default function LookbookBookScreen() {
     setSheet("worn");
   };
 
-  /** 룩 옷 키의 옷을 지금 코디에 입히고 「코디」 로 간다. 이 휴대폰에서 입힐 옷이 없으면 알리기만 한다 */
-  const wear = async (keys: readonly string[], message: (count: number) => string) => {
+  /**
+   * 룩 옷 키의 옷을 지금 코디에 입히고 「코디」 로 간다. 이 휴대폰에서 입힐 옷이 없으면 알리기만 한다.
+   * on 을 주면 대표 트윈이 아닌 그 트윈의 지금 코디에 입히고 코디 무대를 그 트윈으로 연다.
+   */
+  const wear = async (
+    keys: readonly string[],
+    message: (count: number) => string,
+    on?: PresetTwinKey,
+  ) => {
     if (busy) return;
     setBusy(true);
     try {
-      const count = await wearLookItems(keys);
+      const count = await wearLookItems(keys, on);
       if (count === 0) {
         notify("이 휴대폰에서 입힐 수 있는 옷이 없어요");
         return;
       }
       setSheet(null);
+      setWearRep(null);
       if (router.canDismiss()) router.dismissAll();
-      router.navigate("/fitting/coordi");
+      if (on) router.navigate({ pathname: "/fitting/coordi", params: { twin: on } });
+      else router.navigate("/fitting/coordi");
       toast.show(message(count));
     } catch {
       notify("트윈에 입히지 못했어요. 다시 눌러 주세요");
@@ -295,11 +309,12 @@ export default function LookbookBookScreen() {
     }
   };
 
-  const wearAll = async (look: BookLook) => {
+  const wearAll = async (look: BookLook, twinKey: PresetTwinKey, rep: PresetTwinKey) => {
     const rows = await loadWornRows(look);
     await wear(
       rows.map((row) => row.key),
-      () => "트윈에 입혔어요",
+      () => `${presetTwin(twinKey).name}에게 입혔어요`,
+      twinKey === rep ? undefined : twinKey,
     );
   };
 
@@ -519,7 +534,7 @@ export default function LookbookBookScreen() {
           <Pressable
             role="button"
             disabled={busy}
-            onPress={() => void wearAll(current)}
+            onPress={() => void loadCurrentTwin().then(setWearRep)}
             style={[styles.barButton, styles.barWear]}
           >
             <Text style={styles.barWearLabel}>트윈에 입혀 보기</Text>
@@ -527,6 +542,15 @@ export default function LookbookBookScreen() {
         </View>
       ) : null}
 
+      <WearTwinSheet
+        visible={wearRep !== null && current !== undefined}
+        representative={wearRep ?? DEFAULT_PRESET_TWIN}
+        busy={busy}
+        onWear={(twinKey) => {
+          if (current && wearRep) void wearAll(current, twinKey, wearRep);
+        }}
+        onClose={() => setWearRep(null)}
+      />
       <WornItemsSheet
         visible={sheet === "worn" && current !== undefined}
         rows={wornRows.map(sheetRowOf)}
