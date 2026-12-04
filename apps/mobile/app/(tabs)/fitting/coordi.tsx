@@ -13,9 +13,9 @@ import {
   type SavedOutfit,
   type SuggestScope,
 } from "@nuno/outfit";
-import { presetTwin, type PresetTwinKey } from "@nuno/twin";
+import { isPresetTwinKey, presetTwin, type PresetTwinKey } from "@nuno/twin";
 import { categoryLabel } from "@nuno/wardrobe";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   Image,
@@ -37,6 +37,7 @@ import {
   overwriteSavedSlot,
   renameSaved,
   saveCurrentOutfit,
+  showTwinOnStage,
   stepOutfit,
   takeOutfitNotice,
   todayLookOf,
@@ -151,8 +152,12 @@ export default function CoordiScreen() {
   const hintTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(hintTimer.current), []);
 
+  // 겹쳐 부른 읽기는 마지막 것만 그린다(무대 트윈이 바뀌는 사이 앞 트윈 상태가 늦게 도착해도 덮지 않게).
+  const loadSeq = useRef(0);
   const load = useCallback(() => {
+    const seq = ++loadSeq.current;
     void Promise.all([loadCoordi(), loadClosetImages("mine")]).then(([next, list]) => {
+      if (seq !== loadSeq.current) return;
       setState(next);
       setGarments(list);
     });
@@ -160,7 +165,21 @@ export default function CoordiScreen() {
 
   // 다른 화면(옷 상세 등)이 위에 떠 있는 동안에도 변경을 듣는다. 지운 옷 그림을 낡은 상태로 다시 그리지 않게 한다.
   useEffect(() => onCoordiChange(load), [load]);
-  useFocusEffect(load);
+  // 룩의 「입힐 트윈 선택」 이 다른 트윈을 고르면 라우트 값 twin 으로 그 트윈 무대를 연다.
+  // 값은 한 번 쓰고 비우고, 무대를 떠나면 대표 트윈 무대로 돌아간다.
+  const { twin: twinParam } = useLocalSearchParams<{ twin?: string }>();
+  useEffect(() => {
+    if (!twinParam || !isPresetTwinKey(twinParam)) return;
+    showTwinOnStage(twinParam);
+    router.setParams({ twin: undefined });
+    load();
+  }, [twinParam, router, load]);
+  useFocusEffect(
+    useCallback(() => {
+      load();
+      return () => showTwinOnStage(null);
+    }, [load]),
+  );
 
   const catalog = useMemo(() => buildCatalog(garments), [garments]);
   const catalogMap = useMemo(() => new Map(catalog.map((item) => [item.key, item])), [catalog]);
@@ -655,7 +674,7 @@ export default function CoordiScreen() {
                   return;
                 }
                 void changeOutfit(menu.outfit, { remember: false })
-                  .then(loadCoordi)
+                  .then(() => loadCoordi())
                   .then((next) => {
                     setState(next);
                     setPendingMake(true);

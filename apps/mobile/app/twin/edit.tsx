@@ -1,19 +1,24 @@
 import {
   DEFAULT_TWIN_PARAMS,
+  isPresetTwinKey,
+  pickTwinItems,
   PRESET_TWINS,
   presetTwin,
+  resetTwinItems,
   sameTwinParams,
-  TWIN_PARAM_RANGES,
+  TWIN_EDIT_PARTS,
+  twinEditPart,
   type PresetTwinKey,
+  type TwinEditPartKey,
   type TwinParams,
 } from "@nuno/twin";
 import { useFocusEffect, useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadCurrentTwin, loadTwinParams, saveTwinLook } from "../../src/composition/twin";
 import { useAppToast } from "../../src/ui/app-toast";
-import { BackIcon, UndoIcon } from "../../src/ui/line-icon";
+import { BackIcon, CompareIcon, UndoIcon } from "../../src/ui/line-icon";
 import { OverlaySheet } from "../../src/ui/overlay-sheet";
 import { TWIN_ASSETS } from "../../src/ui/twin-assets";
 import { TwinFigure } from "../../src/ui/twin-figure";
@@ -25,21 +30,20 @@ const LINE = "#E7E6E3";
 const CARD = "#F6F5F3";
 const ACCENT = "#B8233F";
 
-type EditTab = "like" | "shape" | "eye";
+// 아래 탭은 꾸미기 부위 목록 순서다. 「체형」 은 체형 편집 화면을 연다.
+// 「메이크업」, 「헤어」, 「새 트윈」 은 1차 출시에 두지 않는다.
+type EditTab = Exclude<TwinEditPartKey, "body">;
 
-// 아래 탭. 「체형」 은 체형 편집 화면을 연다. 「메이크업」, 「헤어」, 「새 트윈」 은 1차 출시에 두지 않는다.
-const TABS: readonly { key: EditTab | "body"; label: string }[] = [
-  { key: "like", label: "기본 모습" },
-  { key: "shape", label: "얼굴형" },
-  { key: "eye", label: "눈" },
-  { key: "body", label: "체형" },
-];
+/** 이 화면이 고치는 항목. 「체형」 항목은 체형 편집이 맡는다 */
+const EDIT_ITEMS = TWIN_EDIT_PARTS.filter((part) => part.key !== "body").flatMap(
+  (part) => part.items,
+);
 
 /** 알림 띠를 아래 막대와 탭 줄 위로 띄운다 */
 const TOAST_BOTTOM = 196;
 
 const isEditTab = (value: unknown): value is EditTab =>
-  value === "like" || value === "shape" || value === "eye";
+  value === "base" || value === "face" || value === "eyes";
 
 interface Loaded {
   twinKey: PresetTwinKey;
@@ -55,8 +59,13 @@ export default function TwinEditScreen() {
   const router = useRouter();
   const toast = useAppToast();
   const insets = useSafeAreaInsets();
-  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTab] = useState<EditTab>(isEditTab(tabParam) ? tabParam : "shape");
+  const { tab: tabParam, twin: twinParam } = useLocalSearchParams<{
+    tab?: string;
+    twin?: string;
+  }>();
+  const [tab, setTab] = useState<EditTab>(isEditTab(tabParam) ? tabParam : "face");
+  // 부위마다 고른 항목 칸 번호. 항목이 둘 이상인 부위만 칩으로 고른다.
+  const [itemIndex, setItemIndex] = useState<Partial<Record<EditTab, number>>>({});
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [draft, setDraft] = useState<TwinParams>(DEFAULT_TWIN_PARAMS);
   const [history, setHistory] = useState<TwinParams[]>([]);
@@ -73,13 +82,14 @@ export default function TwinEditScreen() {
     useCallback(() => {
       let live = true;
       void (async () => {
-        const twinKey = await loadCurrentTwin();
+        // 꾸밀 트윈은 라우트 값 twin 이다. 없으면 대표 트윈을 꾸민다.
+        const twinKey =
+          twinParam && isPresetTwinKey(twinParam) ? twinParam : await loadCurrentTwin();
         const saved = await loadTwinParams(twinKey);
         if (!live) return;
         const keepFace = (item: TwinParams): TwinParams => ({
           ...saved,
-          faceWidth: item.faceWidth,
-          eyeSize: item.eyeSize,
+          ...pickTwinItems(item, EDIT_ITEMS),
         });
         setLoaded({ twinKey, saved });
         setDraft((current) => (opened.current ? keepFace(current) : saved));
@@ -89,7 +99,7 @@ export default function TwinEditScreen() {
       return () => {
         live = false;
       };
-    }, []),
+    }, [twinParam]),
   );
 
   const dirty = loaded !== null && !sameTwinParams(loaded.saved, draft);
@@ -109,27 +119,21 @@ export default function TwinEditScreen() {
   };
 
   // 바꾸기 전 값을 「되돌리기」 목록에 쌓는다. 막대는 한 번 밀 때 값이 처음 바뀌기 직전에 한 번만 쌓는다.
-  // 값을 바꾸면 「처음과 비교」 를 끈다. 켠 채로 두면 바꾼 값이 무대에 보이지 않는다.
   const remember = () => setHistory((items) => [...items, draft]);
   const change = (patch: Partial<TwinParams>) => {
-    setComparing(false);
     setDraft((current) => ({ ...current, ...patch }));
   };
   const undo = () => {
     const previous = history.at(-1);
     if (!previous) return;
-    setComparing(false);
     setHistory((items) => items.slice(0, -1));
     setDraft(previous);
   };
   const resetFace = () => {
-    if (
-      draft.faceWidth === DEFAULT_TWIN_PARAMS.faceWidth &&
-      draft.eyeSize === DEFAULT_TWIN_PARAMS.eyeSize
-    )
-      return;
+    const reset = resetTwinItems(draft, EDIT_ITEMS);
+    if (sameTwinParams(reset, draft)) return;
     remember();
-    change({ faceWidth: DEFAULT_TWIN_PARAMS.faceWidth, eyeSize: DEFAULT_TWIN_PARAMS.eyeSize });
+    setDraft(reset);
   };
 
   const save = async () => {
@@ -140,7 +144,7 @@ export default function TwinEditScreen() {
     }
     setSaving(true);
     try {
-      await saveTwinLook(loaded.twinKey, { faceWidth: draft.faceWidth, eyeSize: draft.eyeSize });
+      await saveTwinLook(loaded.twinKey, pickTwinItems(draft, EDIT_ITEMS));
       setLoaded({ ...loaded, saved: draft });
       setHistory([]);
       toast.show("트윈을 저장했어요", undefined, { bottom: TOAST_BOTTOM });
@@ -153,13 +157,21 @@ export default function TwinEditScreen() {
     }
   };
 
-  const pickTab = (key: EditTab | "body") => {
-    if (key === "body") router.push("/twin/body");
-    else setTab(key);
+  const pickTab = (key: TwinEditPartKey) => {
+    if (key === "body") {
+      if (loaded) router.push({ pathname: "/twin/body", params: { twin: loaded.twinKey } });
+    } else setTab(key);
   };
 
   const twin = loaded ? presetTwin(loaded.twinKey) : null;
   const siblings = twin ? PRESET_TWINS.filter((item) => item.kind === twin.kind) : [];
+  // 그림에 넘기는 값은 같은 객체를 유지한다(렌더마다 새 값이면 그림이 다시 그려진다).
+  const shown = useMemo(
+    () => (comparing ? resetTwinItems(draft, EDIT_ITEMS) : draft),
+    [comparing, draft],
+  );
+  const partItems = twinEditPart(tab).items;
+  const active = partItems[Math.min(itemIndex[tab] ?? 0, partItems.length - 1)];
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -194,29 +206,32 @@ export default function TwinEditScreen() {
         {loaded ? (
           <TwinFigure
             twinKey={loaded.twinKey}
-            params={comparing ? loaded.saved : draft}
+            params={shown}
             testID="twin-edit-figure"
             style={StyleSheet.absoluteFill}
           />
         ) : null}
         {comparing ? (
           <View style={styles.compareBadge} pointerEvents="none">
-            <Text style={styles.compareBadgeText}>저장한 모습</Text>
+            <Text style={styles.compareBadgeText}>처음 모습</Text>
           </View>
         ) : null}
+        {/* 누르고 있는 동안만 얼굴 항목을 처음 값으로 그린다. 손을 떼면 꾸민 모습으로 돌아간다 */}
         <Pressable
           role="button"
           aria-pressed={comparing}
-          onPress={() => setComparing((value) => !value)}
+          onPressIn={() => setComparing(true)}
+          onPressOut={() => setComparing(false)}
           style={[styles.compare, comparing && styles.compareOn]}
         >
+          <CompareIcon color={comparing ? "#fff" : INK} />
           <Text style={[styles.compareLabel, comparing && styles.compareLabelOn]}>처음과 비교</Text>
         </Pressable>
       </View>
 
       <View style={styles.panel}>
         <View style={styles.tools}>
-          {tab === "like" ? (
+          {tab === "base" ? (
             <View style={styles.like}>
               <View style={styles.likeHead}>
                 <Text style={styles.likeTitle}>기본 모습</Text>
@@ -252,36 +267,49 @@ export default function TwinEditScreen() {
                 </View>
               </ScrollView>
             </View>
-          ) : tab === "shape" ? (
-            <ValueSlider
-              label="얼굴 폭"
-              value={draft.faceWidth}
-              min={TWIN_PARAM_RANGES.faceWidth.min}
-              max={TWIN_PARAM_RANGES.faceWidth.max}
-              lowLabel="갸름하게"
-              highLabel="넓게"
-              onSlideStart={remember}
-              onChange={(faceWidth) => change({ faceWidth })}
-            />
-          ) : (
-            <ValueSlider
-              label="눈 크기"
-              value={draft.eyeSize}
-              min={TWIN_PARAM_RANGES.eyeSize.min}
-              max={TWIN_PARAM_RANGES.eyeSize.max}
-              lowLabel="작게"
-              highLabel="크게"
-              onSlideStart={remember}
-              onChange={(eyeSize) => change({ eyeSize })}
-            />
-          )}
+          ) : active && active.control === "slider" ? (
+            <View style={styles.itemBox}>
+              {partItems.length > 1 ? (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <View role="tablist" aria-label="조절 항목" style={styles.itemChips}>
+                    {partItems.map((entry, index) => {
+                      const on = entry.key === active.key;
+                      return (
+                        <Pressable
+                          key={entry.key}
+                          role="tab"
+                          aria-selected={on}
+                          onPress={() => setItemIndex((current) => ({ ...current, [tab]: index }))}
+                          style={[styles.itemChip, on && styles.itemChipOn]}
+                        >
+                          <Text style={[styles.itemChipLabel, on && styles.itemChipLabelOn]}>
+                            {entry.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </ScrollView>
+              ) : null}
+              <ValueSlider
+                label={active.label}
+                value={draft[active.key] ?? DEFAULT_TWIN_PARAMS[active.key]}
+                min={active.range.min}
+                max={active.range.max}
+                lowLabel={active.lowLabel}
+                highLabel={active.highLabel}
+                onSlideStart={remember}
+                onChange={(value) => change({ [active.key]: value })}
+              />
+            </View>
+          ) : null}
         </View>
         <View
           role="tablist"
           aria-label="꾸미기 항목"
           style={[styles.tabs, { paddingBottom: insets.bottom }]}
         >
-          {TABS.map(({ key, label }) => {
+          {TWIN_EDIT_PARTS.map(({ key, label }) => {
             const selected = key === tab;
             return (
               <Pressable
@@ -289,9 +317,10 @@ export default function TwinEditScreen() {
                 role="tab"
                 aria-selected={selected}
                 onPress={() => pickTab(key)}
-                style={[styles.tab, selected && styles.tabOn]}
+                style={styles.tab}
               >
                 <Text style={[styles.tabLabel, selected && styles.tabLabelOn]}>{label}</Text>
+                <View style={[styles.tabBar, selected && styles.tabBarOn]} />
               </Pressable>
             );
           })}
@@ -364,10 +393,14 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 12,
     bottom: 12,
-    height: 38,
+    height: 44,
+    minWidth: 112,
     paddingHorizontal: 14,
-    borderRadius: 19,
+    borderRadius: 22,
+    flexDirection: "row",
+    alignItems: "center",
     justifyContent: "center",
+    gap: 6,
     backgroundColor: "#fff",
     boxShadow: "0px 1px 6px rgba(0,0,0,0.1)",
   },
@@ -377,6 +410,18 @@ const styles = StyleSheet.create({
   panel: { borderTopWidth: 1, borderTopColor: LINE, backgroundColor: "#fff" },
   tools: { minHeight: 132, justifyContent: "center", paddingHorizontal: 16, paddingVertical: 10 },
   like: { gap: 10 },
+  itemBox: { gap: 6 },
+  itemChips: { flexDirection: "row", gap: 6 },
+  itemChip: {
+    height: 30,
+    paddingHorizontal: 12,
+    borderRadius: 15,
+    justifyContent: "center",
+    backgroundColor: CARD,
+  },
+  itemChipOn: { backgroundColor: INK },
+  itemChipLabel: { fontSize: 13, fontWeight: "600", color: SUB },
+  itemChipLabelOn: { color: "#fff" },
   likeHead: { flexDirection: "row", alignItems: "center" },
   likeTitle: { flex: 1, fontSize: 13, fontWeight: "600", color: SUB },
   resetButton: {
@@ -411,16 +456,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     borderTopWidth: 1,
     borderTopColor: LINE,
-    paddingHorizontal: 6,
   },
-  tab: {
-    height: 46,
-    paddingHorizontal: 10,
-    justifyContent: "center",
-    borderTopWidth: 2,
-    borderTopColor: "transparent",
-  },
-  tabOn: { borderTopColor: INK },
+  tab: { flex: 1, height: 48, alignItems: "center", justifyContent: "center", gap: 6 },
+  tabBar: { width: 28, height: 2, borderRadius: 1, backgroundColor: "transparent" },
+  tabBarOn: { backgroundColor: INK },
   tabLabel: { fontSize: 14, fontWeight: "500", color: SUB },
   tabLabelOn: { fontWeight: "700", color: INK },
   sheetBody: { fontSize: 15, lineHeight: 22, color: SUB },

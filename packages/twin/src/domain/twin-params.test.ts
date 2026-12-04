@@ -4,8 +4,14 @@ import {
   BODY_PRESETS,
   clampTwinParams,
   DEFAULT_TWIN_PARAMS,
+  describeTwinParams,
   isDefaultTwinParams,
+  pickTwinItems,
+  resetTwinItems,
+  sameTwinParams,
+  TWIN_EDIT_PARTS,
   TWIN_PARAM_RANGES,
+  twinEditPart,
   type TwinParamsNumberKey,
 } from "./twin-params";
 
@@ -103,5 +109,48 @@ describe("체형 고르기 칩", () => {
       "탄탄한 체형",
       "여유 있는 체형",
     ]);
+  });
+});
+
+describe("꾸미기 부위와 조절 항목 목록", () => {
+  it("부위는 기본 모습, 얼굴형, 눈, 체형 순서이고 항목은 저장 꼴의 키를 그대로 쓴다", () => {
+    expect(TWIN_EDIT_PARTS.map((part) => part.label)).toEqual(["기본 모습", "얼굴형", "눈", "체형"]);
+    expect(TWIN_EDIT_PARTS.map((part) => part.items.map((item) => item.key))).toEqual([
+      [],
+      ["faceWidth"],
+      ["eyeSize"],
+      ["bodyPreset", "shoulderWidth", "stretchX", "stretchY", "heightCm"],
+    ]);
+  });
+
+  it("목록 구조 전에 저장한 판을 그대로 읽는다", () => {
+    const saved = JSON.parse(
+      '{"faceWidth":3,"eyeSize":-2,"bodyPreset":"slim","shoulderWidth":1,"stretchX":104,"stretchY":98,"heightCm":170}',
+    ) as unknown;
+    expect(clampTwinParams(saved)).toEqual({
+      faceWidth: 3,
+      eyeSize: -2,
+      bodyPreset: "slim",
+      shoulderWidth: 1,
+      stretchX: 104,
+      stretchY: 98,
+      heightCm: 170,
+    });
+  });
+
+  it("접근 이름은 목록 순서로 잇는다", () => {
+    const params = { ...DEFAULT_TWIN_PARAMS, eyeSize: 2, shoulderWidth: 3, stretchX: 104 };
+    expect(describeTwinParams(params)).toBe(
+      "얼굴 폭 0, 눈 크기 2, 처음 체형, 어깨 폭 3, 좌우 104%, 위아래 100%, 키 162cm",
+    );
+  });
+
+  it("고른 부위 항목만 처음 값으로 되돌리고, 비교는 모든 항목을 본다", () => {
+    const params = { ...DEFAULT_TWIN_PARAMS, faceWidth: 4, eyeSize: 2, stretchX: 104 };
+    const reset = resetTwinItems(params, twinEditPart("face").items);
+    expect(reset).toEqual({ ...params, faceWidth: 0 });
+    expect(sameTwinParams(reset, params)).toBe(false);
+    expect(sameTwinParams({ ...reset, faceWidth: 4 }, params)).toBe(true);
+    expect(pickTwinItems(params, twinEditPart("eyes").items)).toEqual({ eyeSize: 2 });
   });
 });

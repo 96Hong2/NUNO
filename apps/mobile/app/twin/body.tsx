@@ -4,10 +4,14 @@ import {
   BODY_PRESETS,
   clampParam,
   DEFAULT_TWIN_PARAMS,
+  isPresetTwinKey,
   parseHeightCm,
   presetTwin,
+  pickTwinItems,
+  resetTwinItems,
   sameTwinParams,
   STRETCH_STEP,
+  twinEditPart,
   TWIN_PARAM_RANGES,
   type BodyPreset,
   type PresetTwinKey,
@@ -15,7 +19,7 @@ import {
   type TwinParams,
   type TwinParamsNumberKey,
 } from "@nuno/twin";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
@@ -32,7 +36,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadCurrentTwin, loadTwinParams, saveTwinLook } from "../../src/composition/twin";
 import { useAppToast } from "../../src/ui/app-toast";
-import { BackIcon, UndoIcon } from "../../src/ui/line-icon";
+import { BackIcon, CompareIcon, UndoIcon } from "../../src/ui/line-icon";
 import { TWIN_ASSETS } from "../../src/ui/twin-assets";
 import { TwinFigure } from "../../src/ui/twin-figure";
 import { twinFrame } from "../../src/ui/twin-figure-frame";
@@ -44,25 +48,16 @@ const LINE = "#E7E6E3";
 const CARD = "#F6F5F3";
 const ACCENT = "#B8233F";
 
-type BodyKey = "bodyPreset" | "shoulderWidth" | "stretchX" | "stretchY" | "heightCm";
 type StretchKey = "stretchX" | "stretchY";
 
-const bodyOf = (params: TwinParams): Pick<TwinParams, BodyKey> => ({
-  bodyPreset: params.bodyPreset,
-  shoulderWidth: params.shoulderWidth,
-  stretchX: params.stretchX,
-  stretchY: params.stretchY,
-  heightCm: params.heightCm,
-});
+/** 이 화면이 고치는 「체형」 부위 항목 */
+const BODY_ITEMS = twinEditPart("body").items;
 
 const HEIGHT_RANGE = TWIN_PARAM_RANGES.heightCm;
 const HEIGHT_GUIDE = `키는 ${HEIGHT_RANGE.min}~${HEIGHT_RANGE.max}cm 사이 숫자로 넣어 주세요`;
 
-/** 「처음과 비교」 의 처음 체형. 얼굴 막대는 지금 값 그대로 두고 체형 칸만 처음 값이다 */
-const originalBody = (params: TwinParams): TwinParams => ({
-  ...params,
-  ...bodyOf(DEFAULT_TWIN_PARAMS),
-});
+/** 「처음과 비교」 의 처음 체형. 얼굴 막대는 지금 값 그대로 두고 체형 항목만 처음 값이다 */
+const originalBody = (params: TwinParams): TwinParams => resetTwinItems(params, BODY_ITEMS);
 
 interface Loaded {
   twinKey: PresetTwinKey;
@@ -86,6 +81,7 @@ export default function TwinBodyScreen() {
   const toast = useAppToast();
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
+  const { twin: twinParam } = useLocalSearchParams<{ twin?: string }>();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [draft, setDraft] = useState<TwinParams>(DEFAULT_TWIN_PARAMS);
   const [history, setHistory] = useState<TwinParams[]>([]);
@@ -104,7 +100,9 @@ export default function TwinBodyScreen() {
   useEffect(() => {
     let live = true;
     void (async () => {
-      const twinKey = await loadCurrentTwin();
+      // 꾸밀 트윈은 라우트 값 twin 이다. 없으면 대표 트윈이다.
+      const twinKey =
+        twinParam && isPresetTwinKey(twinParam) ? twinParam : await loadCurrentTwin();
       const saved = await loadTwinParams(twinKey);
       if (!live) return;
       setLoaded({ twinKey, saved });
@@ -113,24 +111,21 @@ export default function TwinBodyScreen() {
     return () => {
       live = false;
     };
-  }, []);
+  }, [twinParam]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/fitting/twin"));
   const dirty = loaded !== null && !sameTwinParams(loaded.saved, draft);
 
   // 바꾸기 전 값을 「되돌리기」 목록에 쌓는다. 막대와 손잡이는 한 번 밀 때 값이 처음 바뀌기 직전에 한 번만 쌓는다.
-  // 값을 바꾸면 「처음과 비교」 를 끈다.
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const remember = useCallback(() => setHistory((items) => [...items, draftRef.current]), []);
   const change = useCallback((patch: Partial<TwinParams>) => {
-    setComparing(false);
     setDraft((current) => ({ ...current, ...patch }));
   }, []);
   const undo = () => {
     const previous = history.at(-1);
     if (!previous) return;
-    setComparing(false);
     setHeightText(null);
     setHistory((items) => items.slice(0, -1));
     setDraft(previous);
@@ -175,7 +170,7 @@ export default function TwinBodyScreen() {
     }
     setSaving(true);
     try {
-      await saveTwinLook(loaded.twinKey, bodyOf(draft));
+      await saveTwinLook(loaded.twinKey, pickTwinItems(draft, BODY_ITEMS));
       setLoaded({ ...loaded, saved: draft });
       setHistory([]);
       setHeightText(null);
@@ -210,6 +205,9 @@ export default function TwinBodyScreen() {
     const bottom = Math.max(...ys) + 4;
     return { left, top, width: right - left, height: bottom - top };
   }, [landmarks, pose, stage.width, stage.height, draft]);
+
+  // 그림에 넘기는 값은 같은 객체를 유지한다. 매번 새로 만들면 그림이 다시 그려지며 onPose 가 이어 불린다.
+  const shown = useMemo(() => (comparing ? originalBody(draft) : draft), [comparing, draft]);
 
   const stageHeight = Math.min(360, Math.max(260, screenHeight * 0.42));
 
@@ -246,32 +244,16 @@ export default function TwinBodyScreen() {
         {loaded ? (
           <TwinFigure
             twinKey={loaded.twinKey}
-            params={draft}
+            params={shown}
             testID="twin-body-figure"
             style={StyleSheet.absoluteFill}
             onPose={setPose}
           />
         ) : null}
-        {loaded && comparing ? (
-          <>
-            {/* 왼쪽 반에 처음 체형을 흐리게 겹친다(와이어프레임 v31). 두 그림은 같은 자리에 같은 크기로 그린다 */}
-            <View style={styles.compareHalf} pointerEvents="none">
-              <TwinFigure
-                twinKey={loaded.twinKey}
-                params={originalBody(draft)}
-                testID="twin-body-original"
-                background="transparent"
-                style={[styles.compareFigure, { width: stage.width }]}
-              />
-            </View>
-            <View style={styles.compareLine} pointerEvents="none" />
-            <View style={[styles.pill, styles.pillLeft]} pointerEvents="none">
-              <Text style={styles.pillText}>처음</Text>
-            </View>
-            <View style={[styles.pill, styles.pillRight, styles.pillInk]} pointerEvents="none">
-              <Text style={[styles.pillText, styles.pillTextInk]}>지금</Text>
-            </View>
-          </>
+        {comparing ? (
+          <View style={styles.compareBadge} pointerEvents="none">
+            <Text style={styles.compareBadgeText}>처음 모습</Text>
+          </View>
         ) : null}
         <View style={styles.heightPill} pointerEvents="none">
           <Text style={styles.pillText}>키 {draft.heightCm}cm</Text>
@@ -285,12 +267,15 @@ export default function TwinBodyScreen() {
             onChange={change}
           />
         ) : null}
+        {/* 누르고 있는 동안만 처음 체형을 그린다. 손을 떼면 꾸민 모습으로 돌아간다 */}
         <Pressable
           role="button"
           aria-pressed={comparing}
-          onPress={() => setComparing((value) => !value)}
+          onPressIn={() => setComparing(true)}
+          onPressOut={() => setComparing(false)}
           style={[styles.compare, comparing && styles.compareOn]}
         >
+          <CompareIcon color={comparing ? "#fff" : INK} />
           <Text style={[styles.compareLabel, comparing && styles.compareLabelOn]}>처음과 비교</Text>
         </Pressable>
       </View>
@@ -332,7 +317,7 @@ export default function TwinBodyScreen() {
           </View>
         </ScrollView>
 
-        <Text style={styles.section}>세부 조절 (0 은 보통 체형)</Text>
+        <Text style={styles.section}>세부 조절</Text>
         <View style={styles.card}>
           <View style={styles.sliderRow}>
             <Text style={styles.rowName}>어깨 폭</Text>
@@ -633,48 +618,32 @@ const styles = StyleSheet.create({
   saveLabelOff: { color: SUB },
   // 웹에서 손잡이를 끄는 동안 머리 줄 글자가 선택되지 않게 한다.
   stage: { overflow: "hidden", userSelect: "none" },
-  compareHalf: {
+  compareBadge: {
     position: "absolute",
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: "50%",
-    overflow: "hidden",
-    opacity: 0.45,
-  },
-  compareFigure: { position: "absolute", left: 0, top: 0, bottom: 0 },
-  compareLine: {
-    position: "absolute",
-    left: "50%",
-    top: 0,
-    bottom: 0,
-    width: 2,
-    marginLeft: -1,
-    backgroundColor: "rgba(255,255,255,0.6)",
-  },
-  pill: {
-    position: "absolute",
+    alignSelf: "center",
     top: 12,
-    height: 26,
-    paddingHorizontal: 10,
-    borderRadius: 13,
+    height: 28,
+    paddingHorizontal: 12,
+    borderRadius: 14,
     justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.9)",
+    backgroundColor: INK,
   },
-  pillLeft: { left: 12 },
-  pillRight: { right: 12 },
-  pillInk: { backgroundColor: INK },
+  compareBadgeText: { fontSize: 12, fontWeight: "700", color: "#fff" },
   pillText: { fontSize: 12, fontWeight: "700", color: INK },
-  pillTextInk: { color: "#fff" },
   compare: {
     position: "absolute",
     right: 12,
     bottom: 12,
-    height: 36,
-    paddingHorizontal: 12,
-    borderRadius: 12,
+    height: 44,
+    minWidth: 112,
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    flexDirection: "row",
+    alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.9)",
+    gap: 6,
+    backgroundColor: "#fff",
+    boxShadow: "0px 1px 6px rgba(0,0,0,0.1)",
   },
   compareOn: { backgroundColor: INK },
   compareLabel: { fontSize: 13, fontWeight: "700", color: INK },

@@ -15,6 +15,8 @@ const ACCENT = "#B8233F";
 
 /** 손잡이 지름. 막대 양 끝에서 손잡이 반만큼 안쪽이 끝값 자리다 */
 const THUMB = 24;
+/** 값 풍선 너비. 「기본」 두 글자가 들어간다 */
+const BUBBLE = 40;
 
 interface ValueSliderProps {
   /** 막대 이름. 화면 읽기 도구와 e2e 가 이 이름으로 막대를 찾는다 */
@@ -32,6 +34,13 @@ interface ValueSliderProps {
    * 「되돌리기」 가 민 앞 값을 기억할 때 쓴다.
    */
   onSlideStart?: () => void;
+}
+
+/** 손잡이 위 값 글자. 가운데 0 이 있는 막대는 0 을 「기본」, 양수를 「+3」 꼴로 보인다 */
+function bubbleLabel(value: number, centered: boolean): string {
+  if (!centered) return String(value);
+  if (value === 0) return "기본";
+  return value > 0 ? `+${value}` : String(value);
 }
 
 /**
@@ -140,8 +149,11 @@ export function ValueSlider({
         {showZero ? (
           <View pointerEvents="none" style={[styles.zero, { left: zeroLeft - 1 }]} />
         ) : null}
-        <View pointerEvents="none" style={[styles.bubble, { left: thumbLeft + THUMB / 2 - 17 }]}>
-          <Text style={styles.bubbleText}>{value}</Text>
+        <View
+          pointerEvents="none"
+          style={[styles.bubble, { left: thumbLeft + THUMB / 2 - BUBBLE / 2 }]}
+        >
+          <Text style={styles.bubbleText}>{bubbleLabel(value, showZero)}</Text>
         </View>
         <View pointerEvents="none" style={[styles.thumb, { left: thumbLeft }]} />
       </View>
@@ -176,7 +188,7 @@ const styles = StyleSheet.create({
   bubble: {
     position: "absolute",
     top: 0,
-    minWidth: 34,
+    width: BUBBLE,
     height: 22,
     paddingHorizontal: 7,
     borderRadius: 11,

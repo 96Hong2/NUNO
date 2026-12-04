@@ -38,7 +38,7 @@ import { listCloset, readGarment } from "@nuno/wardrobe";
 import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
 import { getDeviceDb } from "./device-db";
-import { loadCurrentTwin, loadTwinParams, twinChanged } from "./twin";
+import { loadCurrentTwin, loadTwinParams, onTwinChange, twinChanged } from "./twin";
 import { recordOutfitSaved, trackUsageWork } from "./usage";
 import { onClosetChange } from "./wardrobe";
 
@@ -98,8 +98,22 @@ export function takeOutfitNotice(): OutfitNotice | null {
 // 옷장이 바뀌면(옷을 지우면 코디에서도 빠진다) 무대도 다시 읽는다.
 onClosetChange(changed);
 
-export async function loadCoordi(): Promise<CoordiState> {
-  const twinKey = await loadCurrentTwin();
+/**
+ * 코디 무대가 대표 트윈 대신 그리는 트윈. 룩에서 「<이름>에게 입히기」 로 연 무대가 라우트 값으로 정하고,
+ * 무대를 떠나면 비운다. 기기에 저장하지 않는다. 대표 트윈이 바뀌면 비운다.
+ */
+let stageTwin: PresetTwinKey | null = null;
+onTwinChange(() => {
+  stageTwin = null;
+});
+
+export function showTwinOnStage(key: PresetTwinKey | null): void {
+  stageTwin = key;
+}
+
+/** 코디 무대 상태. on 을 주면 그 트윈의 것, 없으면 무대 트윈(기본은 대표 트윈)의 것을 읽는다 */
+export async function loadCoordi(on?: PresetTwinKey): Promise<CoordiState> {
+  const twinKey = on ?? stageTwin ?? (await loadCurrentTwin());
   const { db } = await getDeviceDb();
   const [stored, recents, saved, twinParams] = await Promise.all([
     readCurrentOutfit(db, twinKey),
@@ -157,13 +171,14 @@ export type OutfitUpdate = Outfit | ((current: Outfit) => Outfit);
  * update 가 함수면 줄 차례가 왔을 때의 지금 코디로 계산한다.
  * twinKey 를 주면 그 트윈이 지금 트윈일 때만 바꾼다(알림 「되돌리기」 가 다른 트윈에 입히지 않게).
  * 「내 코디」 불러오기와 「오늘 코디」 는 remember: false 로 기록에 쌓지 않는다(와이어프레임과 같다).
+ * on 을 주면 무대 트윈 대신 그 트윈의 지금 코디를 바꾼다. 대표 트윈은 바꾸지 않는다.
  */
 export function changeOutfit(
   update: OutfitUpdate,
-  options: { remember?: boolean; twinKey?: string } = {},
+  options: { remember?: boolean; twinKey?: string; on?: PresetTwinKey } = {},
 ): Promise<Outfit | null> {
   return inLine(async () => {
-    const state = await loadCoordi();
+    const state = await loadCoordi(options.on);
     if (options.twinKey && options.twinKey !== state.twinKey) return null;
     const next = typeof update === "function" ? update(state.outfit) : update;
     if (sameOutfit(state.outfit, next)) return null;
@@ -323,21 +338,31 @@ export async function finishOnboardingOutfit(look: Look | null): Promise<void> {
 /**
  * 룩의 입은 옷 시트 「트윈에 입혀 보기 N」, 룩 크게 보기 「트윈에 입혀 보기」: 고른 견본 옷만 지금 코디 위에 입힌다.
  * 같은 종류는 바뀌고, 고르지 않은 종류는 입던 옷을 그대로 둔다. 되돌리기 기록에 쌓인다.
+ * twinKey 를 주면 그 트윈의 지금 코디에 입힌다(「입힐 트윈 선택」). 대표 트윈은 바꾸지 않는다.
  */
-export function wearSamples(keys: readonly string[]): Promise<Outfit | null> {
-  return changeOutfit((current) =>
-    keys.reduce<Outfit>((outfit, key) => {
-      const piece = samplePiece(key as SampleGarmentKey);
-      return isWorn(outfit, piece.ref) ? outfit : toggleGarment(outfit, piece);
-    }, current),
+export function wearSamples(
+  keys: readonly string[],
+  twinKey?: PresetTwinKey,
+): Promise<Outfit | null> {
+  return changeOutfit(
+    (current) =>
+      keys.reduce<Outfit>((outfit, key) => {
+        const piece = samplePiece(key as SampleGarmentKey);
+        return isWorn(outfit, piece.ref) ? outfit : toggleGarment(outfit, piece);
+      }, current),
+    { on: twinKey },
   );
 }
 
 /**
  * 룩북 크게 보기 「트윈에 입혀 보기」 와 입은 옷 시트: 룩 옷 키(`s:<견본 키>`, `g:<옷 ID>`)의 옷을 지금 코디 위에 입힌다.
  * 옷장 옷은 「내 옷」 칸에 남아 있을 때만 입힌다. 같은 종류는 바뀌고 되돌리기 기록에 쌓인다. 입힌 벌 수를 돌려준다.
+ * twinKey 를 주면 그 트윈의 지금 코디에 입힌다(「입힐 트윈 선택」). 대표 트윈은 바꾸지 않는다.
  */
-export async function wearLookItems(keys: readonly string[]): Promise<number> {
+export async function wearLookItems(
+  keys: readonly string[],
+  twinKey?: PresetTwinKey,
+): Promise<number> {
   const { db } = await getDeviceDb();
   const pieces: OutfitPiece[] = [];
   for (const key of keys) {
@@ -355,11 +380,13 @@ export async function wearLookItems(keys: readonly string[]): Promise<number> {
     }
   }
   if (pieces.length === 0) return 0;
-  await changeOutfit((current) =>
-    pieces.reduce<Outfit>(
-      (outfit, piece) => (isWorn(outfit, piece.ref) ? outfit : toggleGarment(outfit, piece)),
-      current,
-    ),
+  await changeOutfit(
+    (current) =>
+      pieces.reduce<Outfit>(
+        (outfit, piece) => (isWorn(outfit, piece.ref) ? outfit : toggleGarment(outfit, piece)),
+        current,
+      ),
+    { on: twinKey },
   );
   return pieces.length;
 }

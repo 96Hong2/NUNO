@@ -32,7 +32,10 @@ export const BODY_PRESET_SHAPES: Readonly<Record<BodyPreset, BodyShape>> = {
   relaxed: { shoulder: 1.04, waist: 1.12, hip: 1.1 },
 };
 
-/** 트윈 꾸미기와 체형 편집의 막대 값. 기기 표 twin_params 의 params 칸에 JSON 으로 적는다. */
+/**
+ * 트윈 꾸미기와 체형 편집의 막대 값. 기기 표 twin_params 의 params 칸에 JSON 으로 적는다.
+ * 새 조절 항목은 여기에 선택 키(`눈앞트임?: number` 꼴, 기본 0) 하나를 더한다. 이미 적은 판에는 그 키가 없다.
+ */
 export interface TwinParams {
   /** 「얼굴 폭」 막대. 0 이 사진 그대로 */
   faceWidth: number;
@@ -56,20 +59,150 @@ export interface ParamRange {
   max: number;
 }
 
-/** 막대마다 밀 수 있는 끝값. 화면의 막대와 버튼도 이 값으로 끈다. */
-export const TWIN_PARAM_RANGES: Readonly<Record<TwinParamsNumberKey, ParamRange>> = {
-  faceWidth: { min: -5, max: 5 },
-  eyeSize: { min: -5, max: 5 },
-  shoulderWidth: { min: -5, max: 5 },
-  stretchX: { min: 85, max: 115 },
-  stretchY: { min: 90, max: 108 },
-  heightCm: { min: 145, max: 185 },
-};
+/** 꾸미기 부위. 「트윈 꾸미기」 아래 탭 순서다. 「체형」 은 체형 편집 화면이 맡는다 */
+export type TwinEditPartKey = "base" | "face" | "eyes" | "body";
+
+/**
+ * 조절 항목 한 줄. 화면은 control 로 그리는 꼴을 고른다.
+ * slider 는 가운데가 기본인 막대, chips 는 칩 고르기, stepper 는 −, + 버튼, field 는 숫자 칸이다.
+ */
+export type TwinEditItem =
+  | {
+      control: "slider" | "stepper" | "field";
+      key: TwinParamsNumberKey;
+      /** 항목 이름. 막대 접근 이름과 항목 칩 글자다 */
+      label: string;
+      /** 막대 왼쪽, 오른쪽 끝 글자 */
+      lowLabel?: string;
+      highLabel?: string;
+      range: ParamRange;
+      /** 정면 사진을 바꾸면 true. 해시 재료와 기본 사진 판정에 들어간다 */
+      photo: boolean;
+      /** 트윈 그림 접근 이름에 넣는 조각 */
+      describe: (value: number) => string;
+    }
+  | {
+      control: "chips";
+      key: "bodyPreset";
+      label: string;
+      photo: true;
+      describe: (value: BodyPreset) => string;
+    };
+
+export interface TwinEditPart {
+  key: TwinEditPartKey;
+  /** 탭과 부위 버튼 글자 */
+  label: string;
+  items: readonly TwinEditItem[];
+}
+
+/**
+ * 부위별 조절 항목. 새 항목(눈 앞트임, 애교살, 뒷트임, 밑트임, 눈동자 크기 등)은 그 부위 items 에 한 줄을 더하고
+ * 트윈 그림 계산(`twin-warp.ts`)을 하나 더한다. 비교, 접근 이름, 해시 재료, 범위는 이 목록에서 뽑는다.
+ * 항목이 둘 이상인 부위는 「트윈 꾸미기」 막대 위에 항목 칩 줄이 생긴다.
+ */
+export const TWIN_EDIT_PARTS: readonly TwinEditPart[] = [
+  { key: "base", label: "기본 모습", items: [] },
+  {
+    key: "face",
+    label: "얼굴형",
+    items: [
+      {
+        control: "slider",
+        key: "faceWidth",
+        label: "얼굴 폭",
+        lowLabel: "갸름하게",
+        highLabel: "넓게",
+        range: { min: -5, max: 5 },
+        photo: true,
+        describe: (value) => `얼굴 폭 ${value}`,
+      },
+    ],
+  },
+  {
+    key: "eyes",
+    label: "눈",
+    items: [
+      {
+        control: "slider",
+        key: "eyeSize",
+        label: "눈 크기",
+        lowLabel: "작게",
+        highLabel: "크게",
+        range: { min: -5, max: 5 },
+        photo: true,
+        describe: (value) => `눈 크기 ${value}`,
+      },
+    ],
+  },
+  {
+    key: "body",
+    label: "체형",
+    items: [
+      {
+        control: "chips",
+        key: "bodyPreset",
+        label: "체형 고르기",
+        photo: true,
+        describe: (value) => BODY_PRESET_NAMES[value],
+      },
+      {
+        control: "slider",
+        key: "shoulderWidth",
+        label: "어깨 폭",
+        range: { min: -5, max: 5 },
+        photo: true,
+        describe: (value) => `어깨 폭 ${value}`,
+      },
+      {
+        control: "stepper",
+        key: "stretchX",
+        label: "좌우",
+        range: { min: 85, max: 115 },
+        photo: true,
+        describe: (value) => `좌우 ${value}%`,
+      },
+      {
+        control: "stepper",
+        key: "stretchY",
+        label: "위아래",
+        range: { min: 90, max: 108 },
+        photo: true,
+        describe: (value) => `위아래 ${value}%`,
+      },
+      {
+        // 키는 무대 안 크기만 바꾸고 사진은 원본 크기로 그린다.
+        control: "field",
+        key: "heightCm",
+        label: "키",
+        range: { min: 145, max: 185 },
+        photo: false,
+        describe: (value) => `키 ${value}cm`,
+      },
+    ],
+  },
+];
+
+/** 모든 부위의 항목을 탭 순서대로 이은 목록 */
+export const TWIN_EDIT_ITEMS: readonly TwinEditItem[] = TWIN_EDIT_PARTS.flatMap(
+  (part) => part.items,
+);
+
+export function twinEditPart(key: TwinEditPartKey): TwinEditPart {
+  const part = TWIN_EDIT_PARTS.find((item) => item.key === key);
+  if (!part) throw new Error(`꾸미기 부위가 아니다: ${key}`);
+  return part;
+}
+
+/** 막대마다 밀 수 있는 끝값. 화면의 막대와 버튼도 이 값으로 끈다. 목록의 range 에서 뽑는다. */
+export const TWIN_PARAM_RANGES = Object.fromEntries(
+  TWIN_EDIT_ITEMS.flatMap((item) => (item.control === "chips" ? [] : [[item.key, item.range]])),
+) as Readonly<Record<TwinParamsNumberKey, ParamRange>>;
 
 /** 「직접 늘려 맞추기」 의 「−」, 「+」 한 번에 바뀌는 % */
 export const STRETCH_STEP = 2;
 
-/** 프리셋 처음 값. 기기 표에 저장한 판이 없으면 이 값이다. */
+/** 프리셋 처음 값. 기기 표에 저장한 판이 없으면 이 값이다. 여기 없는 선택 키의 처음 값은 0 이다. */
 export const DEFAULT_TWIN_PARAMS: Readonly<TwinParams> = {
   faceWidth: 0,
   eyeSize: 0,
@@ -80,13 +213,19 @@ export const DEFAULT_TWIN_PARAMS: Readonly<TwinParams> = {
   heightCm: 162,
 };
 
+/** 한 항목의 값. 선택 키가 빠진 옛 판은 처음 값으로 읽는다. */
+function valueOf(params: TwinParams, key: keyof TwinParams): number | BodyPreset {
+  return params[key] ?? DEFAULT_TWIN_PARAMS[key] ?? 0;
+}
+
 export function isBodyPreset(value: unknown): value is BodyPreset {
   return typeof value === "string" && (BODY_PRESETS as readonly string[]).includes(value);
 }
 
 /** 한 막대 값을 끝값 안으로 자른다. 숫자가 아니면 처음 값이다. */
 export function clampParam(key: TwinParamsNumberKey, value: unknown): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT_TWIN_PARAMS[key];
+  const fallback = (DEFAULT_TWIN_PARAMS[key] as number | undefined) ?? 0;
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
   const { min, max } = TWIN_PARAM_RANGES[key];
   return Math.min(max, Math.max(min, value));
 }
@@ -97,41 +236,39 @@ export function clampParam(key: TwinParamsNumberKey, value: unknown): number {
  */
 export function clampTwinParams(input: unknown): TwinParams {
   const source = typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
-  return {
-    faceWidth: clampParam("faceWidth", source.faceWidth),
-    eyeSize: clampParam("eyeSize", source.eyeSize),
-    bodyPreset: isBodyPreset(source.bodyPreset) ? source.bodyPreset : DEFAULT_TWIN_PARAMS.bodyPreset,
-    shoulderWidth: clampParam("shoulderWidth", source.shoulderWidth),
-    stretchX: clampParam("stretchX", source.stretchX),
-    stretchY: clampParam("stretchY", source.stretchY),
-    heightCm: clampParam("heightCm", source.heightCm),
-  };
-}
-
-/** 처음 값과 같은지. 「코디」 무대가 착장 사진을 쓸지 꾸민 트윈을 쓸지 고를 때 쓴다. */
-export function isDefaultTwinParams(params: TwinParams): boolean {
-  return (
-    params.faceWidth === DEFAULT_TWIN_PARAMS.faceWidth &&
-    params.eyeSize === DEFAULT_TWIN_PARAMS.eyeSize &&
-    params.bodyPreset === DEFAULT_TWIN_PARAMS.bodyPreset &&
-    params.shoulderWidth === DEFAULT_TWIN_PARAMS.shoulderWidth &&
-    params.stretchX === DEFAULT_TWIN_PARAMS.stretchX &&
-    params.stretchY === DEFAULT_TWIN_PARAMS.stretchY &&
-    params.heightCm === DEFAULT_TWIN_PARAMS.heightCm
-  );
+  const entries = TWIN_EDIT_ITEMS.map((item) => {
+    if (item.control !== "chips") return [item.key, clampParam(item.key, source[item.key])];
+    const value = source[item.key];
+    return [item.key, isBodyPreset(value) ? value : DEFAULT_TWIN_PARAMS.bodyPreset];
+  });
+  return Object.fromEntries(entries) as TwinParams;
 }
 
 /** 두 막대 값이 같은지. 「트윈 꾸미기」 가 저장한 값과 지금 값을 견주어 「저장」 과 나가기 시트를 정한다. */
 export function sameTwinParams(a: TwinParams, b: TwinParams): boolean {
-  return (
-    a.faceWidth === b.faceWidth &&
-    a.eyeSize === b.eyeSize &&
-    a.bodyPreset === b.bodyPreset &&
-    a.shoulderWidth === b.shoulderWidth &&
-    a.stretchX === b.stretchX &&
-    a.stretchY === b.stretchY &&
-    a.heightCm === b.heightCm
-  );
+  return TWIN_EDIT_ITEMS.every((item) => valueOf(a, item.key) === valueOf(b, item.key));
+}
+
+/** 처음 값과 같은지. 「코디」 무대가 착장 사진을 쓸지 꾸민 트윈을 쓸지 고를 때 쓴다. */
+export function isDefaultTwinParams(params: TwinParams): boolean {
+  return sameTwinParams(params, DEFAULT_TWIN_PARAMS);
+}
+
+/** 고른 항목만 처음 값으로 되돌린 값. 「처음과 비교」 와 「기본값으로」 가 쓴다. */
+export function resetTwinItems(
+  params: TwinParams,
+  items: readonly TwinEditItem[],
+): TwinParams {
+  const reset = Object.fromEntries(items.map((item) => [item.key, valueOf(DEFAULT_TWIN_PARAMS, item.key)]));
+  return { ...params, ...reset };
+}
+
+/** 고른 항목의 값만 뽑는다. 화면이 맡은 칸만 저장할 때 쓴다. */
+export function pickTwinItems(
+  params: TwinParams,
+  items: readonly TwinEditItem[],
+): Partial<TwinParams> {
+  return Object.fromEntries(items.map((item) => [item.key, valueOf(params, item.key)]));
 }
 
 /**
@@ -139,40 +276,55 @@ export function sameTwinParams(a: TwinParams, b: TwinParams): boolean {
  * 예: 「얼굴 폭 0, 눈 크기 2, 처음 체형, 어깨 폭 3, 좌우 104%, 위아래 100%, 키 162cm」
  */
 export function describeTwinParams(params: TwinParams): string {
-  return [
-    `얼굴 폭 ${params.faceWidth}`,
-    `눈 크기 ${params.eyeSize}`,
-    BODY_PRESET_NAMES[params.bodyPreset],
-    `어깨 폭 ${params.shoulderWidth}`,
-    `좌우 ${params.stretchX}%`,
-    `위아래 ${params.stretchY}%`,
-    `키 ${params.heightCm}cm`,
-  ].join(", ");
+  return TWIN_EDIT_ITEMS.map((item) =>
+    item.control === "chips"
+      ? item.describe(valueOf(params, item.key) as BodyPreset)
+      : item.describe(valueOf(params, item.key) as number),
+  ).join(", ");
 }
 
 /** 정면 사진 그리기 방식의 판. 같은 꾸민 값이라도 그리는 코드가 바뀌어 사진이 달라지면 올린다. */
 export const TWIN_PHOTO_DRAW_VERSION = 1;
 
-/** 정면 사진에 영향을 주는 막대. 키(`heightCm`)는 무대 안 크기만 바꾸고 사진은 원본 크기로 그려 뺀다. */
-const PHOTO_PARAM_KEYS = [
+/**
+ * 해시 재료에 값이 처음 값이어도 늘 넣는 키. 조절 항목 목록이 생기기 전의 해시 꼴을 지킨다.
+ * 새 항목은 여기 더하지 않는다. 새 항목은 처음 값이 아닐 때만 재료에 들어가 이미 올린 사진의 해시가 그대로다.
+ */
+const ALWAYS_HASHED_KEYS: readonly (keyof TwinParams)[] = [
   "bodyPreset",
   "eyeSize",
   "faceWidth",
   "shoulderWidth",
   "stretchX",
   "stretchY",
-] as const satisfies readonly (keyof TwinParams)[];
+];
 
 /**
- * 꾸민 값 해시의 재료. 프리셋 키, 그리기 판, 사진을 바꾸는 막대 값을 이름 순으로 잇는다.
+ * 꾸민 값 해시의 재료. 프리셋 키, 그리기 판, 사진을 바꾸는 항목 값을 잇는다.
+ * 늘 넣는 키를 이름 순으로 먼저 잇고, 그 밖의 사진 항목은 처음 값이 아닐 때만 이름 순으로 뒤에 붙인다.
  * 예: 「harin|draw1|bodyPreset=original;eyeSize=0;faceWidth=3;shoulderWidth=0;stretchX=100;stretchY=100」
+ * items 는 시험이 가짜 항목을 넣어 볼 때만 준다.
  */
-export function twinPhotoSource(preset: string, params: TwinParams): string {
-  const values = PHOTO_PARAM_KEYS.map((key) => `${key}=${String(params[key])}`).join(";");
+export function twinPhotoSource(
+  preset: string,
+  params: TwinParams,
+  items: readonly TwinEditItem[] = TWIN_EDIT_ITEMS,
+): string {
+  const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const extra = items
+    .filter((item) => item.photo && !ALWAYS_HASHED_KEYS.includes(item.key))
+    .filter((item) => valueOf(params, item.key) !== valueOf(DEFAULT_TWIN_PARAMS, item.key))
+    .map((item) => item.key as string);
+  const keys = [...[...ALWAYS_HASHED_KEYS].sort(byName), ...extra.sort(byName)];
+  const values = keys
+    .map((key) => `${key}=${String(valueOf(params, key as keyof TwinParams))}`)
+    .join(";");
   return `${preset}|draw${TWIN_PHOTO_DRAW_VERSION}|${values}`;
 }
 
-/** 정면 사진이 프리셋 기본 사진과 같은지. `twinPhotoSource` 와 같은 칸만 본다(키만 바꾼 트윈은 기본이다). */
+/** 정면 사진이 프리셋 기본 사진과 같은지. 사진 항목만 본다(키만 바꾼 트윈은 기본이다). */
 export function isDefaultTwinPhoto(params: TwinParams): boolean {
-  return PHOTO_PARAM_KEYS.every((key) => params[key] === DEFAULT_TWIN_PARAMS[key]);
+  return TWIN_EDIT_ITEMS.filter((item) => item.photo).every(
+    (item) => valueOf(params, item.key) === valueOf(DEFAULT_TWIN_PARAMS, item.key),
+  );
 }

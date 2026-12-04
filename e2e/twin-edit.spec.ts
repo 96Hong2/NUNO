@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // 기대값은 로드맵 T9 DoD D10, D11, D12, D32 와 plan_T9 결정 34, 36, 39, 40, 와이어프레임 v31 「트윈」 칸과
-// S49 「트윈 꾸미기」 에서 가져온다. 온보딩 준비 단계는 트윈 고르기를 건너뛰어 하린이 선다.
+// S49 「트윈 꾸미기」, plan_UX3 Y18~Y22 와 개선 시안 v3 04, 05 에서 가져온다.
+// 온보딩 준비 단계는 트윈 고르기를 건너뛰어 하린이 선다.
 test.use({ viewport: { width: 390, height: 844 } });
 
 const EVIDENCE = "docs/plans/evidence/T9";
@@ -52,7 +53,7 @@ async function openTwinCell(page: Page): Promise<Locator> {
 }
 
 /**
- * 트윈 그림의 얼굴과 몸통 자리만 찍는다. 위쪽 「저장한 모습」 배지와 오른쪽 아래 「처음과 비교」 버튼이
+ * 트윈 그림의 얼굴과 몸통 자리만 찍는다. 위쪽 「처음 모습」 배지와 오른쪽 아래 「처음과 비교」 버튼이
  * 그림 위에 겹쳐 있어, 그 자리를 빼야 버튼 색이 바뀐 것을 트윈이 바뀐 것으로 읽지 않는다.
  */
 async function figureShot(page: Page, figure: Locator): Promise<Buffer> {
@@ -84,7 +85,7 @@ async function dragSlider(page: Page, slider: Locator, toRatio: number) {
   await page.mouse.up();
 }
 
-test("D10, D12: 「코디」 에서 옷을 입혀도 「트윈」 칸 트윈은 기본 차림이고, 회색 「대표 트윈이에요」 만 있다", async ({
+test("D10, D12, Y19: 「코디」 에서 옷을 입혀도 「트윈」 칸 트윈은 기본 차림이고, 대표를 보면 흐린 「대표 트윈」 이 있다", async ({
   page,
 }) => {
   const errors = watchErrors(page);
@@ -105,15 +106,13 @@ test("D10, D12: 「코디」 에서 옷을 입혀도 「트윈」 칸 트윈은 
   await expect(page.getByRole("button", { name: "무대의 그레이 더블 울 하프코트" })).toHaveCount(0);
   await expect(page.getByText("하린 162cm", { exact: true })).toBeVisible();
 
-  const rep = page.getByRole("button", { name: "대표 트윈이에요", exact: true });
+  const rep = page.getByRole("button", { name: "대표 트윈", exact: true });
   await expect(rep).toBeVisible();
-  await expect(rep.getByText("대표 트윈이에요")).toHaveCSS("color", "rgb(95, 92, 86)");
-  await expect(page.getByText("대표 트윈으로 정하기")).toHaveCount(0);
+  await expect(rep).toHaveAttribute("aria-disabled", "true");
+  await expect(rep.getByText("대표 트윈")).toHaveCSS("color", "rgb(95, 92, 86)");
+  await expect(page.getByRole("button", { name: "대표로 설정" })).toHaveCount(0);
   await expect(twinEditButton(page)).toBeVisible();
   await page.screenshot({ path: `${EVIDENCE}/D10-twin-cell-after-coordi.png` });
-
-  await rep.click();
-  await expect(page.getByRole("alert")).toContainText("이미 대표 트윈이에요");
   expect(errors).toEqual([]);
 });
 
@@ -128,7 +127,7 @@ test("D11, D32: 「얼굴형」, 「눈」 은 그 탭으로, 「체형」 은 �
   await expect(page.getByRole("button", { name: /새 트윈/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: "얼굴형", exact: true }).click();
-  await expect(page).toHaveURL(/\/twin\/edit\?tab=shape$/);
+  await expect(page).toHaveURL(/\/twin\/edit\?twin=harin&tab=face$/);
   const tabs = page.getByRole("tablist", { name: "꾸미기 항목" });
   await expect(tabs.getByRole("tab")).toHaveText(["기본 모습", "얼굴형", "눈", "체형"]);
   await expect(tabs.getByRole("tab", { name: "얼굴형" })).toHaveAttribute("aria-selected", "true");
@@ -146,7 +145,7 @@ test("D11, D32: 「얼굴형」, 「눈」 은 그 탭으로, 「체형」 은 �
   await page.getByRole("button", { name: "뒤로" }).click();
   await expect(page).toHaveURL("/fitting/twin");
   await page.getByRole("button", { name: "눈", exact: true }).click();
-  await expect(page).toHaveURL(/\/twin\/edit\?tab=eye$/);
+  await expect(page).toHaveURL(/\/twin\/edit\?twin=harin&tab=eyes$/);
   await expect(
     page.getByRole("tablist", { name: "꾸미기 항목" }).getByRole("tab", { name: "눈" }),
   ).toHaveAttribute("aria-selected", "true");
@@ -155,7 +154,7 @@ test("D11, D32: 「얼굴형」, 「눈」 은 그 탭으로, 「체형」 은 �
   await page.getByRole("button", { name: "뒤로" }).click();
   await expect(page).toHaveURL("/fitting/twin");
   await page.getByRole("button", { name: "체형", exact: true }).click();
-  await expect(page).toHaveURL("/twin/body");
+  await expect(page).toHaveURL("/twin/body?twin=harin");
   await expect(page.getByRole("heading", { level: 1, name: "하린 체형" })).toBeVisible();
   await readyFigure(page, "twin-body-figure");
   await page.screenshot({ path: `${EVIDENCE}/D11-twin-body-open.png` });
@@ -169,7 +168,7 @@ test("「트윈 꾸미기」: 「얼굴 폭」 을 밀면 서버 요청 없이 �
   const api = countApi(page);
   const cellBefore = await figureShot(page, await openTwinCell(page));
   await twinEditButton(page).click();
-  await expect(page).toHaveURL("/twin/edit");
+  await expect(page).toHaveURL("/twin/edit?twin=harin");
   await expect(page.getByRole("heading", { level: 1, name: "하린 꾸미기" })).toBeVisible();
   const figure = await readyFigure(page, "twin-edit-figure");
   await expect(figure).toHaveAttribute("aria-label", DEFAULT_LABEL);
@@ -188,35 +187,32 @@ test("「트윈 꾸미기」: 「얼굴 폭」 을 밀면 서버 요청 없이 �
   expect(api.count).toBe(requestsBefore);
   await page.screenshot({ path: `${EVIDENCE}/twin-edit-face-width-5.png` });
 
-  // 「처음과 비교」 를 누르면 저장한 모습으로 그리고, 다시 누르면 고친 모습으로 돌아온다.
+  // 막대 가운데 값은 「기본」, 양수는 「+5」 로 보인다.
+  await expect(slider.getByText("+5", { exact: true })).toBeVisible();
+
+  // 「처음과 비교」 는 누르고 있는 동안만 처음 모습과 「처음 모습」 표시를 보이고, 손을 떼면 꾸민 모습이다.
   const compare = page.getByRole("button", { name: "처음과 비교" });
-  await compare.click();
+  await compare.hover();
+  await page.mouse.down();
   await expect(compare).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("저장한 모습", { exact: true })).toBeVisible();
+  await expect(page.getByText("처음 모습", { exact: true })).toBeVisible();
   await expect(figure).toHaveAttribute("aria-label", DEFAULT_LABEL);
   await expect.poll(async () => (await figureShot(page, figure)).equals(before)).toBe(true);
   await page.screenshot({ path: `${EVIDENCE}/twin-edit-compare.png` });
-  await compare.click();
-  await expect(page.getByText("저장한 모습", { exact: true })).toHaveCount(0);
+  await page.mouse.up();
+  await expect(compare).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("처음 모습", { exact: true })).toHaveCount(0);
   await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 5,/);
 
-  // 비교를 켠 채로 「되돌리기」 를 누르면 비교가 꺼지고, 되돌린 값이 무대에 보인다.
-  // 막대를 한 번 밀었으므로 되돌리기 한 번에 처음 값이다.
-  await compare.click();
-  await expect(compare).toHaveAttribute("aria-pressed", "true");
+  // 막대를 한 번 밀었으므로 되돌리기 한 번에 처음 값이고, 가운데 값은 「기본」 이다.
   const undoButton = page.getByRole("button", { name: "되돌리기" });
   await undoButton.click();
-  await expect(compare).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByText("저장한 모습", { exact: true })).toHaveCount(0);
   await expect(slider).toHaveAttribute("aria-valuenow", "0");
+  await expect(slider.getByText("기본", { exact: true })).toBeVisible();
   await expect(figure).toHaveAttribute("aria-label", DEFAULT_LABEL);
 
-  // 비교를 켠 채로 막대를 밀면 비교가 꺼지고, 민 값이 무대에 보인다.
-  await compare.click();
-  await expect(compare).toHaveAttribute("aria-pressed", "true");
   await slider.focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(compare).toHaveAttribute("aria-pressed", "false");
   await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 -1,/);
 
   // 손잡이를 눌렀다 떼기만 하면 값이 그대로라 「되돌리기」 목록에 쌓이지 않는다.
@@ -247,7 +243,7 @@ test("「트윈 꾸미기」: 「얼굴 폭」 을 밀면 서버 요청 없이 �
   await page.screenshot({ path: `${EVIDENCE}/twin-edit-leave-sheet.png` });
   await leave.getByRole("button", { name: "계속 꾸미기" }).click();
   await expect(leave).toHaveCount(0);
-  await expect(page).toHaveURL("/twin/edit");
+  await expect(page).toHaveURL("/twin/edit?twin=harin");
 
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("트윈을 저장했어요");
@@ -311,5 +307,60 @@ test("「트윈 꾸미기」: 「나가기」 는 바꾼 값을 버리고, 다�
     "aria-label",
     DEFAULT_LABEL,
   );
+  expect(errors).toEqual([]);
+});
+
+test("Y18, Y19: 트윈 칸 얼굴 목록에서 고른 트윈을 보고, 「대표로 설정」 을 눌러야 대표 트윈이 바뀐다", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await openTwinCell(page);
+  const list = page.getByRole("radiogroup", { name: "트윈 목록" });
+  await expect(list.getByRole("radio")).toHaveCount(6);
+  await expect(list.getByRole("radio", { name: "하린, 대표" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(list.getByText("대표", { exact: true })).toHaveCount(1);
+  for (const name of ["얼굴형", "눈", "체형"]) {
+    await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+  }
+  await page.screenshot({ path: "docs/plans/evidence/UX3/D/Y18-twin-cell-rep.png" });
+
+  // 모아를 누르면 무대와 칩이 모아로 바뀌지만 대표는 하린 그대로다.
+  await list.getByRole("radio", { name: "모아" }).click();
+  await expect(list.getByRole("radio", { name: "모아" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("모아 162cm", { exact: true })).toBeVisible();
+  await expect(list.getByRole("radio", { name: "하린, 대표" })).toBeVisible();
+  await readyFigure(page, "twin-cell-figure");
+  const setRep = page.getByRole("button", { name: "대표로 설정" });
+  await expect(setRep).toBeVisible();
+  await page.screenshot({ path: "docs/plans/evidence/UX3/D/Y18-twin-cell-other.png" });
+
+  // 「트윈 꾸미기」 는 보고 있는 모아를 꾸민다.
+  await twinEditButton(page).click();
+  await expect(page).toHaveURL("/twin/edit?twin=moa");
+  await expect(page.getByRole("heading", { level: 1, name: "모아 꾸미기" })).toBeVisible();
+  await page.getByRole("button", { name: "뒤로" }).click();
+  await expect(page.getByText("모아 162cm", { exact: true })).toBeVisible();
+
+  // 코디 무대는 아직 대표 하린이다. 보고 있는 트윈은 화면 상태라 칸을 떠났다 오면 대표 트윈을 본다.
+  await fittingCell(page, "코디").click();
+  await expect(page.getByRole("button", { name: "하린, 트윈 메뉴 열기" })).toBeVisible();
+  await fittingCell(page, "트윈").click();
+  await expect(page.getByText("하린 162cm", { exact: true })).toBeVisible();
+  await list.getByRole("radio", { name: "모아" }).click();
+  await expect(page.getByText("모아 162cm", { exact: true })).toBeVisible();
+
+  await setRep.click();
+  await expect(page.getByRole("alert")).toContainText("모아를 대표 트윈으로 설정했어요");
+  await expect(list.getByRole("radio", { name: "모아, 대표" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "대표 트윈", exact: true })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await page.screenshot({ path: "docs/plans/evidence/UX3/D/Y19-twin-cell-set-rep.png" });
+  await fittingCell(page, "코디").click();
+  await expect(page.getByRole("button", { name: "모아, 트윈 메뉴 열기" })).toBeVisible();
   expect(errors).toEqual([]);
 });
