@@ -1,4 +1,19 @@
 // outfit 도메인: 순수 타입과 함수만 둔다. 시각과 ID 는 인자로 받는다.
+export {
+  ADJUST_OFFSET,
+  ADJUST_ROTATION,
+  ADJUST_SCALE,
+  adjustPiece,
+  hasArrangement,
+  isNoAdjust,
+  layerEnds,
+  moveLayer,
+  NO_ADJUST,
+  resetPiece,
+  sameArrangement,
+  type LayerMove,
+  type PieceAdjust,
+} from "./adjust";
 export { EMPTY_HISTORY, MAX_HISTORY, redo, remember, undo, type OutfitHistory } from "./history";
 export { outfitTitle } from "./naming";
 export {

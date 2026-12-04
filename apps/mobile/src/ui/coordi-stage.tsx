@@ -1,7 +1,14 @@
-import { layered, refKey, type Outfit, type OutfitPiece } from "@nuno/outfit";
+import { layered, NO_ADJUST, refKey, type Outfit, type OutfitPiece } from "@nuno/outfit";
 import { isDefaultTwinParams, type PresetTwinKey, type TwinParams } from "@nuno/twin";
 import { useEffect, useState } from "react";
-import { Image, Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import {
+  Image,
+  Pressable,
+  StyleSheet,
+  View,
+  type GestureResponderHandlers,
+  type LayoutChangeEvent,
+} from "react-native";
 import { lookPhotoOf, type CatalogItem } from "./coordi-catalog";
 import { drawnOnStage, onStageConfigChange, showLandmarks, STAGE_PINK } from "./stage-config";
 import { garmentFrame, slotBox, type Landmarks } from "./stage-layout";
@@ -12,6 +19,21 @@ import { twinFrame } from "./twin-figure-frame";
 export { STAGE_PINK } from "./stage-config";
 
 type Box = { x: number; y: number; width: number; height: number };
+
+/**
+ * 「옷 조정」 이 고른 옷의 무대 위 자리. 무대 상자 안 픽셀 값이다.
+ * photoWidth, photoHeight 는 트윈 그림 크기, centerX, centerY 는 옷 가운데다.
+ */
+export interface StageSelection {
+  photoWidth: number;
+  photoHeight: number;
+  centerX: number;
+  centerY: number;
+}
+
+/** 손잡이 원 지름과 회전 손잡이까지의 거리 */
+const HANDLE = 20;
+const ROTATE_GAP = 28;
 
 /**
  * 그림의 가로 / 세로 비율. known 이 있으면 그 값을 쓰고, 없으면 uri 의 그림 크기를 읽는다.
@@ -53,6 +75,14 @@ interface CoordiStageProps {
    * 옷 그림은 같은 변형을 건 몸 점에 맞춰 놓는다. 「트윈」 칸과 같은 체형으로 보이게 하려고다.
    */
   twinParams?: TwinParams;
+  /** 「옷 조정」: 추천 코디와 같은 조합이어도 착장 사진 대신 옷 그림을 겹친다 */
+  arrange?: boolean;
+  /** 「옷 조정」 에서 고른 옷(refKey). 점선 상자와 손잡이를 그린다 */
+  selected?: string;
+  /** 고른 옷의 자리가 바뀔 때마다 부른다 */
+  onSelection?: (selection: StageSelection) => void;
+  /** 모서리 손잡이와 회전 손잡이의 끌기 */
+  handles?: { corner: GestureResponderHandlers; rotate: GestureResponderHandlers };
 }
 
 /**
@@ -66,6 +96,10 @@ export function CoordiStage({
   onTapPiece,
   thumbnail,
   twinParams,
+  arrange,
+  selected,
+  onSelection,
+  handles,
 }: CoordiStageProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [warped, setWarped] = useState<number[][] | null>(null);
@@ -92,7 +126,7 @@ export function CoordiStage({
     height: box.height * photoHeight,
   });
 
-  const lookPhoto = custom ? null : lookPhotoOf(twinKey, outfit);
+  const lookPhoto = custom || arrange ? null : lookPhotoOf(twinKey, outfit);
   const pieces = lookPhoto
     ? []
     : layered(outfit).filter((piece) => catalog.has(refKey(piece.ref)) && drawnOnStage(piece));
@@ -137,7 +171,11 @@ export function CoordiStage({
                 item={item}
                 landmarks={landmarks}
                 toPx={toPx}
+                photo={{ width: photoWidth, height: photoHeight }}
                 onTap={onTapPiece}
+                selected={selected === item.key}
+                onSelection={onSelection}
+                handles={handles}
               />
             );
           })}
@@ -150,34 +188,99 @@ export function CoordiStage({
   );
 }
 
-/** 무대 위 옷 한 벌. 그림 비율을 안 뒤에 자리를 잡아 보인다. */
+/**
+ * 무대 위 옷 한 벌. 그림 비율을 안 뒤에 자리를 잡아 보인다.
+ * 「옷 조정」 값이 있으면 처음 자리에서 옮기고, 가운데를 축으로 키우고 돌리고, 좌우를 뒤집는다.
+ */
 function StagePiece({
   piece,
   item,
   landmarks,
   toPx,
+  photo,
   onTap,
+  selected,
+  onSelection,
+  handles,
 }: {
   piece: OutfitPiece;
   item: CatalogItem;
   landmarks: Landmarks;
-  toPx: (box: Box) => object;
+  toPx: (box: Box) => { left: number; top: number; width: number; height: number };
+  photo: { width: number; height: number };
   onTap?: (piece: OutfitPiece) => void;
+  selected: boolean;
+  onSelection?: (selection: StageSelection) => void;
+  handles?: { corner: GestureResponderHandlers; rotate: GestureResponderHandlers };
 }) {
   const uri = typeof item.image === "object" && "uri" in item.image ? item.image.uri : undefined;
   const aspect = useImageAspect(uri, item.aspect);
-  const frame = toPx(garmentFrame(piece.category, piece.slot, landmarks, item, aspect ?? null));
+  const base = garmentFrame(piece.category, piece.slot, landmarks, item, aspect ?? null);
+  const adjust = piece.adjust ?? NO_ADJUST;
+  const width = base.width * adjust.scale;
+  const height = base.height * adjust.scale;
+  const cx = base.x + base.width / 2 + adjust.offsetX;
+  const cy = base.y + base.height / 2 + adjust.offsetY;
+  const frame = toPx({ x: cx - width / 2, y: cy - height / 2, width, height });
+  const rotate = { transform: [{ rotate: `${adjust.rotation}deg` }] };
+  const centerX = frame.left + frame.width / 2;
+  const centerY = frame.top + frame.height / 2;
+  // 고른 옷의 자리가 바뀌면 가운데와 그림 크기를 알린다. 손잡이 끌기가 이 가운데를 축으로 쓴다.
+  useEffect(() => {
+    if (!selected || aspect === undefined) return;
+    onSelection?.({ photoWidth: photo.width, photoHeight: photo.height, centerX, centerY });
+  }, [selected, aspect, centerX, centerY, photo.width, photo.height, onSelection]);
+
+  const corners = [
+    { key: "tl", style: { left: -HANDLE / 2, top: -HANDLE / 2 } },
+    { key: "tr", style: { right: -HANDLE / 2, top: -HANDLE / 2 } },
+    { key: "bl", style: { left: -HANDLE / 2, bottom: -HANDLE / 2 } },
+    { key: "br", style: { right: -HANDLE / 2, bottom: -HANDLE / 2 } },
+  ];
   return (
-    <Pressable
-      testID="stage-piece"
-      role={onTap ? "button" : "img"}
-      aria-label={`무대의 ${item.name}`}
-      disabled={!onTap}
-      onPress={() => onTap?.(piece)}
-      style={[styles.abs, frame, aspect === undefined && styles.loading]}
-    >
-      <Image source={item.image} resizeMode="contain" style={styles.fill} />
-    </Pressable>
+    <>
+      <Pressable
+        testID="stage-piece"
+        role={onTap ? "button" : "img"}
+        aria-label={`무대의 ${item.name}`}
+        disabled={!onTap}
+        pointerEvents={onTap ? "auto" : "none"}
+        onPress={() => onTap?.(piece)}
+        style={[styles.abs, frame, rotate, aspect === undefined && styles.loading]}
+      >
+        <Image
+          source={item.image}
+          resizeMode="contain"
+          style={[styles.fill, adjust.flipped && styles.flipped]}
+        />
+      </Pressable>
+      {selected && aspect !== undefined ? (
+        <View
+          testID="adjust-selection"
+          pointerEvents="box-none"
+          style={[styles.abs, frame, rotate, styles.selection]}
+        >
+          {corners.map((corner) => (
+            <View
+              key={corner.key}
+              testID={`adjust-corner-${corner.key}`}
+              aria-label="크기 손잡이"
+              style={[styles.handle, corner.style]}
+              {...handles?.corner}
+            />
+          ))}
+          <View pointerEvents="none" style={styles.rotateStem} />
+          <View
+            testID="adjust-rotate"
+            aria-label="회전 손잡이"
+            style={styles.rotateHandle}
+            {...handles?.rotate}
+          >
+            <View style={styles.rotateMark} />
+          </View>
+        </View>
+      ) : null}
+    </>
   );
 }
 
@@ -228,6 +331,48 @@ const styles = StyleSheet.create({
   abs: { position: "absolute" },
   fill: { width: "100%", height: "100%" },
   loading: { opacity: 0 },
+  flipped: { transform: [{ scaleX: -1 }] },
+  selection: { borderWidth: 1.5, borderStyle: "dashed", borderColor: "#fff" },
+  handle: {
+    position: "absolute",
+    width: HANDLE,
+    height: HANDLE,
+    borderRadius: HANDLE / 2,
+    borderWidth: 2,
+    borderColor: "#B82043",
+    backgroundColor: "#fff",
+  },
+  rotateStem: {
+    position: "absolute",
+    left: "50%",
+    bottom: -ROTATE_GAP + HANDLE / 2,
+    width: 2,
+    marginLeft: -1,
+    height: ROTATE_GAP - HANDLE / 2,
+    backgroundColor: "#fff",
+  },
+  rotateHandle: {
+    position: "absolute",
+    left: "50%",
+    bottom: -ROTATE_GAP - HANDLE / 2,
+    width: HANDLE + 4,
+    height: HANDLE + 4,
+    marginLeft: -(HANDLE + 4) / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: (HANDLE + 4) / 2,
+    borderWidth: 2,
+    borderColor: "#B82043",
+    backgroundColor: "#fff",
+  },
+  rotateMark: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 1.75,
+    borderColor: "#B82043",
+    borderTopColor: "transparent",
+  },
   devBox: { borderWidth: 1, borderColor: "#1E6BFF" },
   devPoint: {
     width: 8,

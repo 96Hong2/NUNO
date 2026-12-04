@@ -43,6 +43,7 @@ const OVERLAY_SCREENS = [
   "notifications",
   "twin/edit",
   "twin/body",
+  "outfit-adjust",
   "search",
   "share-links",
   "l/[token]",

@@ -1,3 +1,5 @@
+import type { PieceAdjust } from "./adjust";
+
 /** 코디에 든 옷 한 벌이 가리키는 것: 옷장 옷(ID)이나 설치 파일 견본 옷(키). */
 export type GarmentRef = { kind: "garment"; id: string } | { kind: "sample"; key: string };
 
@@ -15,6 +17,10 @@ export interface OutfitPiece {
   ref: GarmentRef;
   category: OutfitCategory;
   slot: OutfitSlot;
+  /** 「옷 조정」 으로 바꾼 자리, 크기, 각도, 좌우. 없으면 처음 모습이다 */
+  adjust?: PieceAdjust;
+  /** 「옷 조정」 으로 정한 겹침 순서(0 이 맨 아래). 없으면 기본 겹침 순서로 끼운다 */
+  layer?: number;
 }
 
 /** 지금 입은 옷. 넣은 순서대로다(액세서리 셋 제한이 이 순서를 쓴다). */
@@ -72,9 +78,25 @@ export function toggleGarment(outfit: Outfit, piece: OutfitPiece): Outfit {
   return [...outfit.filter((item) => item !== dropped), piece];
 }
 
-/** 무대에 그릴 순서(아래부터). 같은 자리는 넣은 순서를 지킨다. */
+/**
+ * 무대에 그릴 순서(아래부터). 「옷 조정」 으로 정한 순서가 있는 옷을 먼저 그 순서로 세우고,
+ * 순서가 없는 옷은 기본 겹침 순서로 자기보다 낮거나 같은 자리 옷 바로 위에 끼운다. 같은 자리는 넣은 순서를 지킨다.
+ */
 export function layered(outfit: Outfit): OutfitPiece[] {
-  return [...outfit].sort((a, b) => LAYER[a.slot] - LAYER[b.slot]);
+  const result = outfit
+    .filter((piece) => piece.layer !== undefined)
+    .sort((a, b) => (a.layer ?? 0) - (b.layer ?? 0));
+  const loose = outfit
+    .filter((piece) => piece.layer === undefined)
+    .sort((a, b) => LAYER[a.slot] - LAYER[b.slot]);
+  for (const piece of loose) {
+    let at = 0;
+    result.forEach((other, index) => {
+      if (LAYER[other.slot] <= LAYER[piece.slot]) at = index + 1;
+    });
+    result.splice(at, 0, piece);
+  }
+  return result;
 }
 
 /** 두 코디가 같은 옷으로 이뤄졌는지(순서는 보지 않는다). */

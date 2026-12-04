@@ -28,7 +28,8 @@ export function recordRecent(
   const existing = recents.find(
     (item) => item.twinKey === twinKey && sameOutfit(item.outfit, outfit),
   );
-  if (existing) return [existing, ...recents.filter((item) => item !== existing)];
+  // 같은 조합이 있으면 그 카드를 앞으로 옮기고 지금 조정 값을 담는다.
+  if (existing) return [{ ...existing, outfit }, ...recents.filter((item) => item !== existing)];
   const [front, ...rest] = recents;
   if (front && front.twinKey === twinKey) {
     const { removed, added } = outfitDiff(front.outfit, outfit);

@@ -1,4 +1,5 @@
 import {
+  hasArrangement,
   RECOMMENDED_LOOKS,
   refKey,
   SAMPLE_GARMENTS,
@@ -94,6 +95,8 @@ export function pieceOf(item: CatalogItem): OutfitPiece {
 
 /** 그 트윈이 이 코디를 실제로 입은 사진. 추천 코디와 같은 조합일 때만 있다. */
 export function lookPhotoOf(twinKey: string, outfit: Outfit): ImageSourcePropType | undefined {
+  // 「옷 조정」 으로 옮긴 옷이 있으면 착장 사진 대신 옷 그림을 겹친다.
+  if (hasArrangement(outfit)) return undefined;
   const look = RECOMMENDED_LOOKS[twinKey]?.find((item) =>
     sameOutfit(item.items.map(samplePiece), outfit),
   );
