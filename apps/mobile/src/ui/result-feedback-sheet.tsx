@@ -1,33 +1,43 @@
 import {
+  RESULT_FEEDBACK_NOTE_LABEL,
+  RESULT_FEEDBACK_NOTE_MAX,
+  RESULT_FEEDBACK_NOTE_PLACEHOLDER,
   RESULT_FEEDBACK_REASONS,
   RESULT_FEEDBACK_SEND,
   RESULT_FEEDBACK_TITLE,
+  resultFeedbackNoteCount,
   type ResultFeedbackChoice,
 } from "@nuno/generation";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { OverlaySheet } from "./overlay-sheet";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
 const LINE = "#E7E6E3";
 const RADIO_OFF = "#CFCCD3";
+const PLACEHOLDER = "#A9A6A0";
 
 /**
  * 「어떤 점이 이상한가요?」 시트: 사유 넷 가운데 하나를 고르고 「보내기」 를 누른다.
- * 사유를 고르기 전에는 「보내기」 가 눌리지 않는다.
+ * 사유를 고르기 전에는 「보내기」 가 눌리지 않는다. 「기타」 를 고르면 글 칸이 나온다(글은 적지 않아도 된다).
  */
 export function ResultFeedbackSheet({
   visible,
   reason,
+  note,
   busy,
   onChange,
+  onNoteChange,
   onSend,
   onClose,
 }: {
   visible: boolean;
   reason: ResultFeedbackChoice | null;
+  /** 「기타」 글 칸의 글 */
+  note: string;
   busy: boolean;
   onChange: (reason: ResultFeedbackChoice) => void;
+  onNoteChange: (note: string) => void;
   onSend: () => void;
   onClose: () => void;
 }) {
@@ -52,6 +62,21 @@ export function ResultFeedbackSheet({
           );
         })}
       </View>
+      {reason === "other" ? (
+        <View style={styles.noteField}>
+          <TextInput
+            aria-label={RESULT_FEEDBACK_NOTE_LABEL}
+            value={note}
+            onChangeText={onNoteChange}
+            maxLength={RESULT_FEEDBACK_NOTE_MAX}
+            multiline
+            placeholder={RESULT_FEEDBACK_NOTE_PLACEHOLDER}
+            placeholderTextColor={PLACEHOLDER}
+            style={styles.noteInput}
+          />
+          <Text style={styles.noteCount}>{resultFeedbackNoteCount(note)}</Text>
+        </View>
+      ) : null}
       <Pressable
         role="button"
         disabled={disabled}
@@ -86,6 +111,24 @@ const styles = StyleSheet.create({
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: RADIO_OFF },
   radioOn: { borderWidth: 7, borderColor: INK },
   label: { flex: 1, fontSize: 15, fontWeight: "600", color: INK },
+  // 「기타」 글 칸: 사유 칸과 같은 테두리, 높이 96, 아래 오른쪽 글자 수
+  noteField: {
+    marginTop: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: LINE,
+    borderRadius: 14,
+    backgroundColor: "#fff",
+  },
+  noteInput: {
+    minHeight: 72,
+    fontSize: 15,
+    lineHeight: 21,
+    color: INK,
+    textAlignVertical: "top",
+  },
+  noteCount: { alignSelf: "flex-end", marginTop: 4, fontSize: 12, color: SUB },
   send: {
     alignItems: "center",
     justifyContent: "center",

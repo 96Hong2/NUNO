@@ -43,7 +43,7 @@ async function onboardWithFirstLook(page: Page) {
 async function openWornSheet(page: Page) {
   await page.getByRole("button", { name: "첫 코디 룩 보기" }).click();
   await page.getByRole("button", { name: "첫 코디, 입은 옷 2벌 보기" }).click();
-  const worn = page.getByRole("dialog", { name: "입은 옷 2개" });
+  const worn = page.getByRole("dialog", { name: "입은 옷 2벌" });
   await expect(worn).toBeVisible();
   return worn;
 }
@@ -228,7 +228,7 @@ test("D5: 룩북 크게 보기의 입은 옷 시트에서 옷장 옷은 옷 상�
   await expect(page.getByRole("heading", { name: "모든 룩" })).toBeVisible();
   const book = page.getByTestId("lookbook-book");
   await book.getByRole("button", { name: "입은 옷 2벌 보기", exact: true }).click();
-  const worn = page.getByRole("dialog", { name: "입은 옷 2개" });
+  const worn = page.getByRole("dialog", { name: "입은 옷 2벌" });
   await expect(worn).toBeVisible();
   const knitBox = worn.getByRole("checkbox", { name: `${KNIT} 고르기` });
   const coatBox = worn.getByRole("checkbox", { name: `${COAT.name} 고르기` });

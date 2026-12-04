@@ -51,13 +51,15 @@ const IMAGE_TYPES: Record<string, string> = {
   ".jpeg": "image/jpeg",
 };
 
+// 가짜 공급사 결과: NUNO_FAKE_RESULT_IMAGE 가 있으면 그 그림 한 장, 없으면 요청을 되돌린다
+// (앱이 올린 무대 그림, 없으면 요청한 트윈 사진). 개발 서버에서 결과가 입힌 트윈과 옷으로 보이게 한다.
 const fakeImagePath = env.NUNO_FAKE_RESULT_IMAGE;
 const fakeImage = fakeImagePath
   ? {
       image: new Uint8Array(await readFile(fakeImagePath)),
       mimeType: IMAGE_TYPES[extname(fakeImagePath).toLowerCase()] ?? "image/jpeg",
     }
-  : {};
+  : { mirrorRequest: true };
 
 const db = openPostgres(url);
 const devRoutes = env.NUNO_DEV_ROUTES === "1";
@@ -72,6 +74,7 @@ async function chooseProvider(job: ClaimedJob): Promise<ProviderChoice> {
     provider: createFakeProvider(mode.mode, 0.04, { delayMs: mode.delayMs, ...fakeImage }),
     model: job.providerConfig?.model ?? "fake",
     failCheckOnce: mode.failCheckOnce,
+    wantsStagePreview: !fakeImagePath,
   };
 }
 

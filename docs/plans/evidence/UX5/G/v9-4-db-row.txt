@@ -1,0 +1,6 @@
+$ docker compose exec -T postgres psql -U postgres -d nuno_e2e -c "SELECT reason, note, updated_at FROM result_feedback"
+ reason |            note            |        updated_at        
+--------+----------------------------+--------------------------
+ other  | 가방 끈 색이 무대와 달라요 | 2026-12-04 16:06:13.3+00
+(1 row)
+

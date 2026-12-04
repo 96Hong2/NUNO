@@ -27,6 +27,17 @@ export function manifestUploadIds(manifest: unknown): string[] | null {
   return ids.size > MAX_UPLOADS_PER_JOB ? null : [...ids];
 }
 
+/**
+ * 입력 목록 `stagePreview.uploadId`(앱 시험 빌드가 올린 무대 그림). 꼴이 틀렸거나 없으면 null 이다.
+ * 옷 수 상한(`MAX_UPLOADS_PER_JOB`)에 세지 않는다. 가짜 공급사만 읽는다.
+ */
+export function manifestStagePreviewId(manifest: unknown): string | null {
+  const preview = (manifest as { stagePreview?: unknown } | null)?.stagePreview;
+  if (typeof preview !== "object" || preview === null) return null;
+  const id = (preview as { uploadId?: unknown }).uploadId;
+  return typeof id === "string" && UPLOAD_ID.test(id) ? id.toLowerCase() : null;
+}
+
 export type UploadFormat = { contentType: "image/png" | "image/jpeg"; extension: "png" | "jpg" };
 
 const PNG_HEAD = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];

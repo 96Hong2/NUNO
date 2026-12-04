@@ -117,7 +117,7 @@ test("로그아웃한 뒤 다른 계정으로 로그인하면 앞 계정의 완�
   await page.getByRole("button", { name: /^모든 룩 룩북 보기/ }).click();
   await expect(page.getByRole("heading", { name: "모든 룩", exact: true })).toBeVisible();
   await bookButton(page, "입은 옷 1벌 보기").click();
-  const worn = page.getByRole("dialog", { name: "입은 옷 1개" });
+  const worn = page.getByRole("dialog", { name: "입은 옷 1벌" });
   await worn.getByRole("checkbox", { name: `${COAT} 고르기` }).click();
   await worn.getByRole("button", { name: "옷장에 담기 1" }).click();
   await expect(toast(page)).toContainText("1벌을 옷장에 담았어요");

@@ -148,7 +148,7 @@ export default function LookScreen() {
             {index + 1} / {looks.length}
           </Text>
         </View>
-        <Text style={styles.section}>입은 옷 {look.items.length}개</Text>
+        <Text style={styles.section}>입은 옷 {look.items.length}벌</Text>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}

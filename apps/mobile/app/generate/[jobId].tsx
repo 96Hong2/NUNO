@@ -18,7 +18,7 @@ import {
   type OutfitPiece,
   type SampleGarmentKey,
 } from "@nuno/outfit";
-import { isPresetTwinKey, type PresetTwinKey } from "@nuno/twin";
+import { isPresetTwinKey, type PresetTwinKey, type TwinParams } from "@nuno/twin";
 import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -33,7 +33,7 @@ import {
   type JobView,
 } from "../../src/composition/generation";
 import { changeOutfit, loadCoordi } from "../../src/composition/outfit";
-import { loadCurrentTwin, switchTwin } from "../../src/composition/twin";
+import { loadCurrentTwin, loadTwinParams, switchTwin } from "../../src/composition/twin";
 import { loadClosetImages } from "../../src/composition/wardrobe";
 import { useAppToast } from "../../src/ui/app-toast";
 import { buildCatalog, type CatalogItem } from "../../src/ui/coordi-catalog";
@@ -78,6 +78,7 @@ export default function GenerateJobScreen() {
   const [missing, setMissing] = useState(false);
   const [items, setItems] = useState<ManifestGarment[]>([]);
   const [twinKey, setTwinKey] = useState<string | null>(null);
+  const [twinParams, setTwinParams] = useState<TwinParams | undefined>(undefined);
   const [catalog, setCatalog] = useState<ReadonlyMap<string, CatalogItem>>(new Map());
   const [saveState, setSaveState] = useState<SaveState>("idle");
   /** 저장한 룩 ID. 없을 때 「공유하기」 를 누르면 먼저 저장한다 */
@@ -86,12 +87,15 @@ export default function GenerateJobScreen() {
   const [busy, setBusy] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackReason, setFeedbackReason] = useState<ResultFeedbackChoice | null>(null);
+  const [feedbackNote, setFeedbackNote] = useState("");
   const [feedbackSending, setFeedbackSending] = useState(false);
   const pendingLeave = useRef<(() => void) | null>(null);
   const saved = saveState === "saved";
 
   useEffect(() => {
-    void loadJobItems(jobId).then((loaded) => {
+    void loadJobItems(jobId).then(async (loaded) => {
+      // 만드는 중 그림도 무대처럼 꾸민 트윈으로 그린다. 기본 사진으로 그리면 결과와 다른 트윈처럼 보인다.
+      if (isPresetTwinKey(loaded.twinKey)) setTwinParams(await loadTwinParams(loaded.twinKey));
       setItems(loaded.items);
       setTwinKey(loaded.twinKey);
     });
@@ -205,6 +209,7 @@ export default function GenerateJobScreen() {
 
   const openFeedback = () => {
     setFeedbackReason(null);
+    setFeedbackNote("");
     setFeedbackOpen(true);
   };
 
@@ -214,7 +219,7 @@ export default function GenerateJobScreen() {
   const sendFeedback = async () => {
     if (feedbackSending || !feedbackReason || !job?.resultId) return;
     setFeedbackSending(true);
-    const outcome = await sendResultFeedback(job.resultId, feedbackReason);
+    const outcome = await sendResultFeedback(job.resultId, feedbackReason, feedbackNote);
     setFeedbackSending(false);
     if (outcome === "not_found") {
       setFeedbackOpen(false);
@@ -231,7 +236,13 @@ export default function GenerateJobScreen() {
   };
 
   const preview = twinKey ? (
-    <CoordiStage thumbnail twinKey={twinKey as PresetTwinKey} outfit={pieces} catalog={catalog} />
+    <CoordiStage
+      thumbnail
+      twinKey={twinKey as PresetTwinKey}
+      outfit={pieces}
+      catalog={catalog}
+      twinParams={twinParams}
+    />
   ) : null;
 
   if (missing) {
@@ -403,8 +414,10 @@ export default function GenerateJobScreen() {
       <ResultFeedbackSheet
         visible={feedbackOpen}
         reason={feedbackReason}
+        note={feedbackNote}
         busy={feedbackSending}
         onChange={setFeedbackReason}
+        onNoteChange={setFeedbackNote}
         onSend={() => void sendFeedback()}
         onClose={() => setFeedbackOpen(false)}
       />

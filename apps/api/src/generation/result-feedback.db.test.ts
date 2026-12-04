@@ -236,3 +236,84 @@ describe("「결과가 이상해요」 의견", () => {
     expect(row?.ops).toBe(true);
   });
 });
+
+describe("「기타」 글", () => {
+  const sendNote = (at: Date, token: string, resultId: string, reason: string, note: unknown) =>
+    appAt(at)(`/v1/results/${resultId}/feedback`, token, { reason, note });
+
+  async function noteRow(resultId: string) {
+    const rows = await admin.query<{ reason: string; note: string | null }>(
+      "SELECT reason, note FROM result_feedback WHERE result_id = $1",
+      [resultId],
+    );
+    return rows;
+  }
+
+  it("사유 other 와 함께 보낸 글은 앞뒤 공백을 걷어 의견 줄에 남는다", async () => {
+    const at = nextAt();
+    const { owner, resultId } = await makeResult(at);
+
+    const response = await sendNote(
+      at,
+      owner.token,
+      resultId,
+      "other",
+      "  가방 색이 달라요\n끈도 없어요 ",
+    );
+    expect(response.status).toBe(200);
+    expect(await noteRow(resultId)).toEqual([
+      { reason: "other", note: "가방 색이 달라요\n끈도 없어요" },
+    ]);
+  });
+
+  it("글은 200자까지 받고 201자는 400 이며 앞 줄을 바꾸지 않는다", async () => {
+    const at = nextAt();
+    const { owner, resultId } = await makeResult(at);
+    const longest = "가".repeat(200);
+
+    expect((await sendNote(at, owner.token, resultId, "other", longest)).status).toBe(200);
+    expect((await sendNote(at, owner.token, resultId, "other", "가".repeat(201))).status).toBe(400);
+    expect(await noteRow(resultId)).toEqual([{ reason: "other", note: longest }]);
+  });
+
+  it("빈 글과 공백뿐인 글은 글 없이 남고, 다른 사유로 다시 보내면 글이 지워진다", async () => {
+    const at = nextAt();
+    const { owner, resultId } = await makeResult(at);
+
+    expect((await sendNote(at, owner.token, resultId, "other", "   ")).status).toBe(200);
+    expect(await noteRow(resultId)).toEqual([{ reason: "other", note: null }]);
+
+    expect((await sendNote(at, owner.token, resultId, "other", "얼굴이 달라요")).status).toBe(200);
+    expect((await sendNote(at, owner.token, resultId, "body_face", null)).status).toBe(200);
+    expect(await noteRow(resultId)).toEqual([{ reason: "body_face", note: null }]);
+  });
+
+  it("other 가 아닌 사유에 글을 붙이거나 글이 글자가 아니면 400 이다", async () => {
+    const at = nextAt();
+    const { owner, resultId } = await makeResult(at);
+
+    expect((await sendNote(at, owner.token, resultId, "wrong_garment", "옷이 달라요")).status).toBe(
+      400,
+    );
+    expect((await sendNote(at, owner.token, resultId, "other", 42)).status).toBe(400);
+    expect(await noteRow(resultId)).toEqual([]);
+  });
+
+  it("DB 도 other 가 아닌 줄의 글과 200자를 넘는 글을 막는다", async () => {
+    const at = nextAt();
+    const { owner, resultId } = await makeResult(at);
+    expect((await sendNote(at, owner.token, resultId, "other", "처음 글")).status).toBe(200);
+
+    const wrongReason = await admin
+      .query("UPDATE result_feedback SET reason = 'body_face' WHERE result_id = $1", [resultId])
+      .catch((e: unknown) => e);
+    expect(pgError(wrongReason)).toBe("23514");
+    const tooLong = await admin
+      .query("UPDATE result_feedback SET note = $2 WHERE result_id = $1", [
+        resultId,
+        "가".repeat(201),
+      ])
+      .catch((e: unknown) => e);
+    expect(pgError(tooLong)).toBe("23514");
+  });
+});

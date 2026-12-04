@@ -17,6 +17,7 @@ import {
   nextAfterRejection,
   outfitKeyOf,
   readGenerationRequestByJob,
+  resultFeedbackNote,
   resultFeedbackRoute,
   UNANSWERED_NOTICE,
   updateGenerationStatus,
@@ -29,6 +30,7 @@ import {
   type TwinReferenceLatest,
 } from "@nuno/generation";
 import type { SqlExecutor } from "@nuno/device-db";
+import type { Outfit } from "@nuno/outfit";
 import {
   currentTwinParams,
   isDefaultTwinPhoto,
@@ -44,7 +46,9 @@ import { sha256Hex } from "../adapters/sha256";
 import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
 import { renderTwinFront } from "../ui/twin-front-render";
-import { canUploadTwinReference, forgetSession, sessionToken } from "./account";
+import { renderStagePreview } from "../ui/stage-preview-render";
+import type { CatalogItem } from "../ui/coordi-catalog";
+import { canDevSignIn, canUploadTwinReference, forgetSession, sessionToken } from "./account";
 import { getDeviceDb } from "./device-db";
 import { recordTryOnRequested } from "./usage";
 
@@ -125,20 +129,57 @@ async function uploadGarments(
     const garment = await readGarment(db, garmentId);
     if (!garment) return { ok: false, status: 0, error: "garment_missing" };
     const bytes = await garmentMedia.readForUpload(garment.cutoutPath);
-    const issued = await apiRequest<IssuedUpload>("/v1/uploads", { method: "POST", token });
-    if (!issued.ok) return issued;
-    // 상한을 넘는 그림은 보내지 않는다. 서버도 413 으로 막는다.
-    if (bytes.length > issued.data.maxBytes) {
-      return { ok: false, status: 413, error: "upload_too_large" };
-    }
-    const put = await apiRequest<ConfirmedUpload>(
-      `/v1/uploads/${encodeURIComponent(issued.data.uploadId)}`,
-      { method: "PUT", token, bytes },
-    );
+    const put = await uploadBytes(token, bytes);
     if (!put.ok) return put;
     uploaded.push({ ...item, uploadId: put.data.uploadId, imageHash: put.data.sha256 });
   }
   return { ok: true, items: uploaded };
+}
+
+/** 그림 한 장을 올리기 줄로 발급받아 올린다 */
+async function uploadBytes(
+  token: string,
+  bytes: Uint8Array<ArrayBuffer>,
+): Promise<{ ok: true; data: ConfirmedUpload } | { ok: false; status: number; error: string }> {
+  const issued = await apiRequest<IssuedUpload>("/v1/uploads", { method: "POST", token });
+  if (!issued.ok) return issued;
+  // 상한을 넘는 그림은 보내지 않는다. 서버도 413 으로 막는다.
+  if (bytes.length > issued.data.maxBytes) {
+    return { ok: false, status: 413, error: "upload_too_large" };
+  }
+  return apiRequest<ConfirmedUpload>(`/v1/uploads/${encodeURIComponent(issued.data.uploadId)}`, {
+    method: "PUT",
+    token,
+    bytes,
+  });
+}
+
+/** 접수 때의 무대: 무대 코디와 옷 그림 목록. 시험 빌드가 입힌 모습을 그려 함께 올릴 때 쓴다 */
+export interface StageSnapshot {
+  outfit: Outfit;
+  catalog: ReadonlyMap<string, CatalogItem>;
+}
+
+/**
+ * 시험 빌드(웹 개발 빌드, EXPO_PUBLIC_DEV_SIGN_IN=1 기기 빌드)에서만 무대에서 입힌 모습을 그려 올린다.
+ * 개발 서버 가짜 공급사가 이 그림을 결과로 돌려줘, 결과가 입힌 트윈과 옷으로 보인다. 실제 공급사는 읽지 않는다.
+ * 그리기나 올리기에 실패해도 접수는 막지 않는다(가짜 공급사는 트윈 사진을 돌려준다).
+ */
+async function uploadStagePreview(
+  db: SqlExecutor,
+  token: string,
+  twinKey: string,
+  stage: StageSnapshot | undefined,
+): Promise<GenerationManifest["stagePreview"]> {
+  if (!stage || !canDevSignIn() || !isPresetTwinKey(twinKey)) return undefined;
+  try {
+    const params = await currentTwinParams(db, twinKey);
+    const bytes = await renderStagePreview(twinKey, params, stage.outfit, stage.catalog);
+    const put = await uploadBytes(token, new Uint8Array(bytes));
+    return put.ok ? { uploadId: put.data.uploadId, imageHash: put.data.sha256 } : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function asCall<T>(result: ApiResult<T>): TwinReferenceCall<T> {
@@ -200,6 +241,7 @@ async function prepareManifest(
   token: string,
   twinKey: string,
   items: readonly ManifestGarment[],
+  stage?: StageSnapshot,
 ): Promise<Prepared> {
   const twin = await ensureTwinReference(db, token, twinKey);
   if (!twin.ok) {
@@ -212,8 +254,11 @@ async function prepareManifest(
   } catch {
     uploaded = { ok: false, status: 0, error: "upload_failed" };
   }
-  if (uploaded.ok)
-    return { ok: true, manifest: buildManifest(twinKey, uploaded.items, twin.version) };
+  if (uploaded.ok) {
+    const manifest = buildManifest(twinKey, uploaded.items, twin.version);
+    const stagePreview = await uploadStagePreview(db, token, twinKey, stage);
+    return { ok: true, manifest: stagePreview ? { ...manifest, stagePreview } : manifest };
+  }
   if (uploaded.status === 401) {
     await forgetSession();
     return { ok: false, outcome: { kind: "rejected", next: nextAfterRejection("unauthorized") } };
@@ -237,6 +282,7 @@ export async function submitGeneration(
   twinKey: string,
   items: readonly ManifestGarment[],
   payWith: PaymentKind,
+  stage?: StageSnapshot,
 ): Promise<SubmitOutcome> {
   if (await hasPersonPhoto(items)) return { kind: "hadPerson" };
   const { db } = await getDeviceDb();
@@ -245,7 +291,7 @@ export async function submitGeneration(
   if (!token) return { kind: "rejected", next: nextAfterRejection("unauthorized") };
 
   const outfitKey = outfitKeyOf(buildManifest(twinKey, items));
-  const prepare = () => prepareManifest(db, token, twinKey, items);
+  const prepare = () => prepareManifest(db, token, twinKey, items, stage);
   // 이 접수가 다루는 요청 ID 는 끝날 때까지 작업 감시가 건드리지 않는다(적은 줄을 지우지 않게).
   const mine: string[] = [];
   const hold = (id: string) => {
@@ -383,12 +429,14 @@ export async function leaveJob(jobId: string): Promise<void> {
 
 /**
  * 결과 화면 「결과가 이상해요」 시트의 「보내기」.
+ * 「기타」 는 글 칸에 적은 글을 함께 보낸다.
  * 「불쾌하거나 부적절해요」 는 의견 표 대신 기존 신고 주소에 사유 `other` 로 보낸다. 이미 신고한 결과도 보낸 것으로 본다.
  * 결과가 숨겨졌거나 지워졌으면 서버는 404 다. 다시 보내도 같으므로 not_found 로 따로 돌려준다.
  */
 export async function sendResultFeedback(
   resultId: string,
   choice: ResultFeedbackChoice,
+  note = "",
 ): Promise<"sent" | "not_found" | "failed"> {
   const token = await sessionToken();
   if (!token) return "failed";
@@ -408,7 +456,7 @@ export async function sendResultFeedback(
       : await apiRequest(`/v1/results/${encodeURIComponent(resultId)}/feedback`, {
           method: "POST",
           token,
-          body: { reason: route.reason },
+          body: { reason: route.reason, note: resultFeedbackNote(choice, note) },
         });
   if (result.ok) return "sent";
   if (result.status === 401) await forgetSession();
