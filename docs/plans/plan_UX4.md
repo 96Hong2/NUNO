@@ -1,7 +1,7 @@
 # plan_UX4: 설정 「앱 초기화」
 
 > 로드맵 밖 작업: 기획자가 2026-12-05 「설정에서 앱 초기화 가능하게 해줘. 처음부터 테스트해야할 때도 많으니까」 라고 지시했다.
-> 작성 2026-12-05, 상태: 진행 중
+> 작성 2026-12-05, 상태: 완료(Z5 아이폰 설치는 UX5 와 함께)
 
 ## 목표
 
@@ -38,7 +38,7 @@
 | Z1 | 통과 | 개발 빌드 웹에서 가입 전, 로그인 뒤 모두 「시험 도구」 가 보임(`e2e/app-reset.spec.ts`, `evidence/UX4/z2-confirm-sheet.png`). 출시 빌드는 `canResetApp()` 이 거짓 |
 | Z2 | 통과 | 닫으면 홈 그대로, 「초기화」 버튼 rgb(196, 49, 75) |
 | Z3 | 통과 | 초기화 뒤 「카카오로 시작하기」, 다시 가입하면 생년월일 단계부터, 로그인한 기기는 세션 값이 비워짐(`evidence/UX4/z3-after-reset-signup.png`) |
-| Z4 | 통과(로컬) | `pnpm verify:fast`, e2e app-reset, twin-entry-settings, ux3-frame, account-deletion 17건 통과 |
+| Z4 | 통과 | `pnpm verify:fast`, e2e 관련 18건, PR #120 CI `verify` 통과, squash 머지 c5e03ea |
 | Z5 | 남음 | 머지 뒤 아이폰 설치 |
 
 ## 리뷰 반영
