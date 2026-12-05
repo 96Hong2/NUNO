@@ -59,7 +59,8 @@ function wornItems(raw: unknown): WornItem[] {
 /**
  * 로그인 없이 여는 받는 화면(`/l/:token`), 「AI 생성」 사본 그림, 웹 신고 양식과 앱 안 받는 화면 JSON.
  * 열 때마다 `nuno_view_share_link` 가 닫힘(중지, 신고, 정지, 삭제 신청, 옛 링크의 만료)을 본다.
- * 응답에는 주인, 룩, 결과의 ID 와 누끼 키를 싣지 않는다. 조회 수는 사람이 연 HTML 에서만 오른다.
+ * 응답에는 룩, 결과의 ID 와 누끼 키를 싣지 않는다. 주인 ID 는 앱 안 받는 화면에서 주인 프로필이 열려 있을 때만 싣는다.
+ * 조회 수는 사람이 연 HTML 에서만 오른다.
  */
 export function publicShareRoutes(deps: PublicShareDeps): Hono<AuthEnv> {
   const { db, now, store, publicUrl, appIntroUrl } = deps;
@@ -158,11 +159,17 @@ export function publicShareRoutes(deps: PublicShareDeps): Hono<AuthEnv> {
     const row = await view(token, c.get("userId"), false);
     if (!row) return c.json({ error: "not_found" }, 404, NO_STORE);
     const items = wornItems(row.worn_items);
+    // 만든 사람은 주인 프로필이 보는 사람에게 열려 있을 때만 넣는다(나만 보기, 차단, 스위치 꺼짐, 내 링크면 없다).
+    const [owner] = await db.query<{ user_id: string; nickname: string | null }>(
+      "SELECT user_id, nickname FROM nuno_share_link_owner($1, $2, $3)",
+      [token, c.get("userId"), now()],
+    );
     return c.json(
       {
         title: lookTitle(items),
         imageUrl: `${pageUrl(token)}/image.jpg`,
         wornItems: items,
+        ...(owner ? { owner: { userId: owner.user_id, nickname: owner.nickname } } : {}),
       },
       200,
       NO_STORE,

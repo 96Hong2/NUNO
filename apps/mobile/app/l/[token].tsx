@@ -17,12 +17,17 @@ import {
   Text,
   View,
 } from "react-native";
-import { blockShareLinkOwner, sendShareLinkReport } from "../../src/composition/safety";
+import {
+  blockShareLinkOwner,
+  sendShareLinkReport,
+  UNNAMED_USER,
+} from "../../src/composition/safety";
 import { loadSharedLook, type SharedLookLoad } from "../../src/composition/share";
 import { useAppToast } from "../../src/ui/app-toast";
 import { STAGE_PINK } from "../../src/ui/coordi-stage";
 import { ConfirmSheet } from "../../src/ui/generate-sheets";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
+import { InitialAvatar } from "../../src/ui/initial-avatar";
 import { ReportSheet } from "../../src/ui/report-sheet";
 
 const INK = "#151314";
@@ -37,6 +42,7 @@ type Load = { kind: "loading" } | SharedLookLoad;
 // 룩 그림(서버 사본, 왼쪽 위 인공지능 생성 표시가 그림에 들어 있다), 제목, 입은 옷, 「NUNO 에서 나도 입어 보기」,
 // 「이 콘텐츠 신고하기」 순서다. 신고한 뒤에는 「이 사용자 차단」 이 생긴다. 닫힌 링크는 「이 링크는 볼 수 없어요」 다.
 // 로그인하지 않았으면 링크가 열려 있어도 볼 수 없어, 로그인 안내와 마이로 가는 버튼을 보인다.
+// 주인 프로필이 열려 있으면(2차 출시) 제목 아래 만든 사람 줄 「프로필 보기 ›」 가 그 사람 프로필을 연다.
 export default function SharedLookScreen() {
   const { token } = useLocalSearchParams<{ token: string }>();
   const router = useRouter();
@@ -175,6 +181,17 @@ export default function SharedLookScreen() {
             <Text role="heading" aria-level={1} style={styles.title}>
               {load.look.title}
             </Text>
+            {load.look.owner ? (
+              <ShareOwnerRow
+                name={load.look.owner.nickname ?? UNNAMED_USER}
+                onOpen={() =>
+                  router.push({
+                    pathname: "/user/[userId]",
+                    params: { userId: load.look.owner?.userId ?? "" },
+                  })
+                }
+              />
+            ) : null}
             <View role="list" aria-label="입은 옷" style={styles.worn}>
               {load.look.wornItems.map((item, index) => (
                 <View
@@ -283,4 +300,28 @@ const styles = StyleSheet.create({
     backgroundColor: "#F4F3F1",
   },
   secondaryLabel: { fontSize: 14, fontWeight: "700", color: INK },
+});
+
+/** 받는 화면 제목 아래 만든 사람 줄: 이름 첫 글자 원, 이름, 「프로필 보기 ›」 */
+function ShareOwnerRow({ name, onOpen }: { name: string; onOpen: () => void }) {
+  return (
+    <Pressable
+      role="button"
+      aria-label={`${name} 프로필 보기`}
+      onPress={onOpen}
+      style={ownerStyles.row}
+    >
+      <InitialAvatar name={name} size={32} />
+      <Text style={ownerStyles.name} numberOfLines={1}>
+        {name}
+      </Text>
+      <Text style={ownerStyles.link}>프로필 보기 ›</Text>
+    </Pressable>
+  );
+}
+
+const ownerStyles = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12, paddingVertical: 4 },
+  name: { flex: 1, fontSize: 15, fontWeight: "700", color: INK },
+  link: { fontSize: 13, fontWeight: "600", color: SUB },
 });

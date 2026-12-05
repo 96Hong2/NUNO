@@ -14,7 +14,7 @@ interface BlockRow {
   nickname: string | null;
 }
 
-/** 「설정」 의 「차단 목록」 과 「차단 풀기」, 앱 안 받는 화면의 「이 사용자 차단」. */
+/** 「설정」 의 「차단 목록」 과 「차단 풀기」, 앱 안 받는 화면과 남의 프로필의 「이 사용자 차단」. */
 export function blockRoutes({ db, now }: BlockDeps): Hono<AuthEnv> {
   const routes = new Hono<AuthEnv>();
 
@@ -54,6 +54,23 @@ export function blockRoutes({ db, now }: BlockDeps): Hono<AuthEnv> {
     if (outcome === "not_found") return c.json({ error: "not_found" }, 404);
     if (outcome === "account_inactive") return c.json({ error: "account_inactive" }, 403);
     throw new Error(`nuno_block 가 모르는 값을 주었다: ${outcome}`);
+  });
+
+  // 남의 프로필 「이 사용자 차단」. 열리지 않은 프로필도 차단한다. 없는 사용자는 404, 스위치가 꺼지면 503.
+  routes.post("/v1/users/:userId/block", requireUser(db, now), async (c) => {
+    const target = c.req.param("userId");
+    if (!UUID.test(target)) return c.json({ error: "not_found" }, 404);
+    const [row] = await db.query<{ outcome: string }>(
+      "SELECT nuno_block_user($1, $2, $3) AS outcome",
+      [c.get("userId"), target, now()],
+    );
+    const outcome = row?.outcome;
+    if (outcome === "blocked") return c.json({ blocked: true });
+    if (outcome === "self") return c.json({ error: "self" }, 400);
+    if (outcome === "not_found") return c.json({ error: "not_found" }, 404);
+    if (outcome === "account_inactive") return c.json({ error: "account_inactive" }, 403);
+    if (outcome === "switch_off") return c.json({ error: "switch_off" }, 503);
+    throw new Error(`nuno_block_user 가 모르는 값을 주었다: ${outcome}`);
   });
 
   return routes;

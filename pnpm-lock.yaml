@@ -229,6 +229,9 @@ importers:
       '@hono/node-server':
         specifier: 2.1.8
         version: 2.1.8(hono@4.13.18)
+      '@nuno/profile':
+        specifier: workspace:*
+        version: link:../../packages/profile
       aws4fetch:
         specifier: 1.0.20
         version: 1.0.20
@@ -284,6 +287,9 @@ importers:
       '@nuno/share':
         specifier: workspace:*
         version: link:../../packages/share
+      '@nuno/social':
+        specifier: workspace:*
+        version: link:../../packages/social
       '@nuno/twin':
         specifier: workspace:*
         version: link:../../packages/twin
@@ -426,6 +432,8 @@ importers:
       '@nuno/device-db':
         specifier: workspace:*
         version: link:../device-db
+
+  packages/social: {}
 
   packages/twin:
     dependencies:

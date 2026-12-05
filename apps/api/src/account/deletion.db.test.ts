@@ -1007,6 +1007,11 @@ describe("확정 뒤 보존한 표", () => {
       `INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES ($1, $2, $3), ($2, $1, $3)`,
       [x.userId, stays.userId, at],
     );
+    // 팔로우 두 방향. 차단 트리거가 지운 뒤에 관리자로 넣어 확정이 CASCADE 로 지우는지 본다.
+    await admin.query(
+      `INSERT INTO follows (follower_id, followee_id, created_at) VALUES ($1, $2, $3), ($2, $1, $3)`,
+      [x.userId, stays.userId, at],
+    );
     await admin.query(
       `INSERT INTO purchase_attempts (user_id, product_id, opened_at) VALUES ($1, 'gold_50', $2)`,
       [x.userId, at],
@@ -1031,6 +1036,7 @@ describe("확정 뒤 보존한 표", () => {
       "dev_provider_modes",
       "devices",
       "featured_looks",
+      "follows",
       "generation_jobs",
       "generation_results",
       "gold_accounts",
@@ -1121,6 +1127,8 @@ describe("확정 뒤 보존한 표", () => {
         { fk: "dev_fake_purchases.user_id", action: "c" },
         { fk: "dev_provider_choices.user_id", action: "c" },
         { fk: "events.user_id", action: "c" },
+        { fk: "follows.followee_id", action: "c" },
+        { fk: "follows.follower_id", action: "c" },
         { fk: "market_ownerships.user_id", action: "c" },
         { fk: "purchase_attempts.user_id", action: "c" },
         { fk: "reports.reporter_id", action: "n" },

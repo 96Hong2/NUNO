@@ -1,6 +1,6 @@
 # plan_T18: 남의 프로필, 팔로우, 팔로워 목록, 프로필 링크, 남의 대표 룩 보기와 「트윈에 입혀 보기」
 
-> 작성 2026-12-05, 상태: 계획(리뷰 전)
+> 작성 2026-12-05, 상태: 리뷰 반영, 구현
 
 ## 목표
 
@@ -150,7 +150,7 @@
   - 룩 제목은 입은 옷으로 만든다. 공유 받는 화면의 `lookTitle` 규칙과 같다.
   - 하트 「좋아요」, 옷걸이 「옷장」, 「N명이 입어봤어요」 는 이번에 두지 않는다. 좋아요 표와 입어 본 수 집계는 게시물과 함께 T19 에서 정한다.
   - 머리 줄 오른쪽 「⋯」: 「이 콘텐츠 신고하기」 한 줄. 누르면 앱의 `ReportSheet` 로 그 결과를 `POST /v1/reports` 에 보낸다. 알림은 `reportOutcomeMessage` 를 그대로 쓴다.
-  - 사진이나 「입은 옷 N」 을 누르면 `WornItemsSheet` 를 연다. 줄은 견본 옷(`s:`)이면 그림과 「옷장에 있음」 표시, 주인이 직접 넣은 옷(`direct`)이면 그림 없이 `unavailable` 「직접 등록한 옷이라 입혀 볼 수 없어요」 다. 시트 「옷장에 담기」 는 견본 옷만 담는다(룩북 크게 보기와 같은 `keepSamplesInCloset`). 「트윈에 입혀 보기」 는 고른 견본 옷만 입힌다(C52).
+  - 사진이나 「입은 옷 N」 을 누르면 `WornItemsSheet` 를 연다. 줄은 견본 옷(`s:`)이면 그림을 보이고, 내 옷장에 그 견본 옷이 있을 때만 「옷장에 있음」 이 붙는다. 주인이 직접 넣은 옷(`direct`)이면 그림 없이 `unavailable` 「직접 등록한 옷이라 입혀 볼 수 없어요」 다. 시트 「옷장에 담기」 는 견본 옷만 담는다(룩북 크게 보기와 같은 `keepSamplesInCloset`). 「트윈에 입혀 보기」 는 고른 견본 옷만 입힌다(C52).
 - 결정 11. 「트윈에 입혀 보기」 는 홈 추천 코디 카드와 같은 길을 쓴다.
   - 대표 트윈의 지금 코디 위에 그 룩의 견본 옷을 입힌다(`changeOutfit`, 같은 종류는 바뀐다). 바꾸기 전 코디를 받아 `leaveOutfitNotice({ message, before, twinKey })` 로 넘기고 「코디」 로 간다.
   - 알림은 「<이름>의 룩으로 바꿨어요」 와 「되돌리기」. 직접 등록한 옷을 뺐으면 「<이름>의 룩으로 바꿨어요. 직접 등록한 옷 N벌은 빼고 입혔어요」 다.
@@ -182,11 +182,11 @@
 - [ ] D1 [DB] 판 0032 뒤 `PUT /v1/users/:id/follow` 는 열린 프로필에 201 `followed`, 다시 부르면 200 `already` 이고 줄은 하나다. 자기 자신은 400 `self` 다. 주인이 나만 보기, 빈 값, 정지, 삭제 신청이거나 어느 쪽이든 차단이면 404 `not_found` 이고 줄이 생기지 않는다. `DELETE` 는 닫힌 프로필이어도 내 줄을 지우고 204 다.
 - [ ] D2 [DB] 차단 줄이 생기면(공유 링크 `nuno_block`, 새 `POST /v1/users/:id/block` 모두) 두 사람 사이 팔로우가 두 방향 모두 0건이 되고, 차단을 풀어도 0건이다. 팔로우한 두 계정 가운데 하나를 삭제 확정하면 `follows` 에 그 사용자 줄이 0건이다. `deletion.db.test.ts` 의 외래 키 목록 시험이 새 두 키를 CASCADE 로 확인한다.
 - [ ] D3 [DB] `GET /v1/users/:id/profile` 이 열린 프로필의 닉네임, 소개, 링크, 해시태그, 팔로워 수, 팔로잉 수, `following`, `followsMe` 를 주고, `featured` 는 대표 룩 저장 순서, `lookbooks` 는 전체 공개 룩북의 모든 룩과 일부 공개 룩북의 고른 룩만 준다. 비공개 룩북과 「모든 룩」 줄, 숨긴 결과는 없다. 입은 옷에 `g:` 옷 ID 가 없고 `direct: true` 로 온다. 닫힌 프로필은 404 다.
-- [ ] D4 [DB] `followers`, `following` 목록과 프로필 수는 상대가 active 이고 전체 공개이고 보는 사람과 차단이 없는 줄만 세고 내며, 보는 사람 자신은 늘 낸다. 나만 보기 계정이 팔로우한 사실은 상대 목록과 수에 나오지 않는다. `q` 는 닉네임 부분 일치(대소문자 무시)다.
+- [ ] D4 [DB] `followers`, `following` 목록과 프로필 수, 목록 줄의 「팔로워 N명」 은 상대가 active 이고 전체 공개이고 보는 사람과 차단이 없는 줄만 세고 내며, 보는 사람 자신은 늘 낸다. 나만 보기 계정이 팔로우한 사실은 상대 목록과 수에 나오지 않는다. 100명 이하일 때 수와 목록 줄 수가 같다. `q` 는 닉네임 부분 일치(대소문자 무시)다.
 - [ ] D5 [DB] `PUT /v1/me/public-profile` 은 41자 소개, 6개 링크, `javascript:` 로 시작하거나 꼴이 틀린 링크, 6개 해시태그를 400 `invalid_body` 로 막고, 저장한 값이 남의 프로필 답에 나온다. 계정이 나만 보기로 바뀌면 그 값은 프로필 답 자체가 404 라 보이지 않는다.
 - [ ] D6 [DB] `GET /v1/share-links/:token/view` 답의 `owner` 는 주인 프로필이 열려 있을 때만 `{ userId, nickname }` 이고, 주인이 나만 보기, 빈 값, 보는 사람이 차단, 스위치 꺼짐이면 칸이 없다. 기존 공유 링크 DB 시험은 그대로 통과한다.
 - [ ] D7 [DB] 출시 DB 꼴(`test:db` 의 dev-grants 없는 DB)에서 `nuno_api` 가 `follows` 를 SELECT, INSERT 하면 권한 오류이고, `users.public_bio` UPDATE 도 권한 오류다. 새 함수 가운데 `nuno_api` 에 준 것은 부를 수 있고 `nuno_social_open` 은 권한 오류다.
-- [ ] D8 [명령] 판만 적용한 DB 의 `/v1/feature-switches` 에 `profile_follow` 가 꺼져 있고, 꺼진 동안 이번 주소(프로필, 팔로우, 목록, 차단, 공개 프로필)는 503 `switch_off` 다. `pnpm api:dev` 와 e2e DB 는 켠다.
+- [ ] D8 [명령] 판만 적용한 DB 의 `/v1/feature-switches` 에 `profile_follow` 가 꺼져 있고, 꺼진 동안 이번 주소(프로필, 팔로우, 목록, 프로필 차단, 공개 프로필)는 503 `switch_off` 다. `profile_follow` 가 켜져 있어도 `lookbook_visibility` 가 꺼지면 프로필 주소는 404 다. `pnpm api:dev` 와 e2e DB 는 켠다.
 - [ ] D9 [웹화면] e2e 가 출시 범위를 `first` 로 주거나 `profile_follow` 를 꺼짐으로 주면 앱 안 받는 화면에 만든 사람 줄이 없고, `/user/<ID>` 를 직접 열면 「볼 수 없는 프로필이에요」 다.
 - [ ] D10 [웹화면] 계정 A 가 전체 공개 계정 B(「리아」)의 공유 링크를 열면 제목 아래 「리아」 와 「프로필 보기 ›」 가 보인다. 누르면 머리 줄 「리아」, 이름 첫 글자 원, 「팔로워」 와 「팔로잉」 수, 소개, 해시태그, 링크 줄, 「팔로우」, 「대표 룩」 줄, 「룩북」 탭이 그 순서로 보인다. `docs/plans/evidence/T18/wf/wf-01-profile-c2.png` 와 나란히 놓고 결정 8 의 차이 말고는 같다.
 - [ ] D11 [웹화면] 링크 줄의 `youtube.com/@ria.fit` 을 누르면 `https://youtube.com/@ria.fit` 을 연 새 탭이 생긴다.
@@ -199,9 +199,9 @@
 - [ ] D18 [웹화면] B 프로필 「⋯」 → 「이 사용자 차단」 → 「차단하기」 를 누르면 「차단했어요. 설정의 차단 목록에서 해제할 수 있어요」 가 뜨고 화면이 「볼 수 없는 프로필이에요」 로 바뀐다. 설정 「차단 목록」 에 「리아」 가 있고, 차단을 해제한 뒤 B 프로필은 「팔로우」 다(팔로우가 되살아나지 않음).
 - [ ] D19 [웹화면] 남의 대표 룩 화면 「⋯」 → 「이 콘텐츠 신고하기」 로 사유를 골라 보내면 「신고를 보냈어요. 사람이 확인해요」 가 뜬다. 같은 룩을 다시 보내면 「이미 신고한 게시물이에요」 다.
 - [ ] D20 [웹화면] B 가 「프로필 편집」 에서 소개를 바꾸고 링크 하나를 더해 저장하면, A 가 B 프로필을 새로 열 때 바뀐 소개와 링크가 보인다.
-- [ ] D21 [명령] `packages/social` 단위 시험: 수 글자(999, 1,000, 9,999, 10,000 → 「1만」, 42,000 → 「4.2만」), 쪽 넘기기(끝에서 처음, 처음에서 끝), 팔로우 단추와 수 바꾸기, 입혀 보기 문구(직접 등록 0벌, 1벌, 전부), 입은 옷 나누기. `pnpm verify:fast` 통과.
+- [ ] D21 [명령] `packages/social` 단위 시험: 수 글자(999, 1,000, 9,999, 10,000 → 「1만」, 42,000 → 「4.2만」, 99,950 → 「9.9만」, 소수 첫째 자리 아래는 버림), 쪽 넘기기(끝에서 처음, 처음에서 끝), 팔로우 단추와 수 바꾸기, 입혀 보기 문구(직접 등록 0벌, 1벌, 전부), 입은 옷 나누기. `pnpm verify:fast` 통과.
 - [ ] D22 [iOS] 아이폰 시뮬레이터에서 링크를 누르면 Safari 가 열리고, 남의 대표 룩 사진을 손가락으로 밀면 다음 대표 룩으로 넘어간다.
-- [ ] D23 [명령] 새 `e2e/profile-follow.spec.ts` 와 이웃 e2e(`share-links`, `share-list`, `blocks`, `reports`, `lookbook-visibility`, `lookbook-worn`, `profile-edit`, `home-reco`, `coordi*`, `tabs`, `account-switch`, `account-deletion`, `release-scope` 를 쓰는 시험) 로컬 통과, `pnpm test:db` 전체 통과, PR CI `verify` 통과.
+- [ ] D23 [명령] 새 `e2e/profile-follow.spec.ts` 와 이웃 e2e(`share-links`, `share-list`, `share-web`, `release-attacks`, `release-flow`, `blocks`, `reports`, `lookbook-visibility`, `lookbook-worn`, `profile-edit`, `home-reco`, `coordi*`, `tabs`, `account-switch`, `account-deletion`, `release-scope` 를 쓰는 시험) 로컬 통과, `pnpm test:db` 전체 통과, PR CI `verify` 통과.
 
 ## 바꿀 파일과 새 파일
 
@@ -246,18 +246,88 @@
 - 3. 팔로워 수를 셀 때마다 거른다. 팔로워가 수천 명이 되면 프로필 열기가 느려진다. 그때 집계 칸을 더하는 판을 따로 낸다. 목록은 100명까지만 준다.
 - 4. 내 팔로워 목록을 여는 자리가 없다(와이어프레임 v34 마이에 수가 없다). 기획자에게 마이에 수 줄을 더할지 묻는다. 그전까지 남의 목록에서 내 줄은 마이로 간다.
 - 5. 공개 프로필 값은 기기가 정본이라 두 기기에서 고치면 마지막에 마이를 연 기기 값이 남는다. 지금 프로필 값 전체가 기기 저장이라 생기는 한계다.
-- 6. 와이어프레임과 다른 점(결정 8, 10, 11): `@아이디` 없음, 프로필 원이 첫 글자, 「게시물」 수와 「메시지」, 팬챗, 「샤라웃」, 「프로필 카드 공유」, 탭 넷, 좋아요와 옷장 수, 「N명이 입어봤어요」 없음, 「⋯」 차단과 신고를 더함. PR 본문에 목록으로 적고 기획자 확인을 받는다.
+- 6. 와이어프레임과 다른 점(결정 8, 10, 11): `@아이디` 없음, 프로필 원이 첫 글자, 「게시물」 수와 「메시지」, 팬챗, 「샤라웃」, 「프로필 카드 공유」, 탭 넷, 좋아요와 옷장 수, 「N명이 입어봤어요」 없음, 「직접 등록」 옷은 입혀 볼 수 없음(와이어프레임은 입혀 볼 수 있다), 「⋯」 차단과 신고를 더함. PR 본문에 목록으로 적고 기획자 확인을 받는다.
 - 7. 판 번호. main 은 0031 까지다. 다른 갈래가 0032 를 먼저 머지하면 이 판 번호를 다음 빈 번호로 바꾸고 PR 본문에 적는다.
 - 8. 다른 worktree 와 함께 돌릴 때 위 포트와 `COMPOSE_PROJECT_NAME=nuno-t18`, `COMPOSE_FILE` 의 bridge 파일을 반드시 붙인다. e2e 가 덮어쓴 다른 Task 증거 그림은 `git checkout` 으로 되돌린다.
-- 9. 공개가 잘못 열리면 운영 명령 `ops switch profile_follow off` 로 프로필, 팔로우, 받는 화면 `owner` 가 바로 닫힌다. 룩 자체는 `lookbook_visibility` 로도 닫힌다.
+- 9. 공개가 잘못 열리면 운영 명령 `ops switch profile_follow off` 로 프로필, 팔로우, 받는 화면 `owner` 가 바로 닫힌다. `lookbook_visibility` 를 끄면 룩만이 아니라 남의 프로필 전체가 404 가 된다(`nuno_profile_open` 이 닫힌다).
 
 ## 리뷰 반영
 
-(리뷰 뒤 채운다)
+리뷰 18건을 아래처럼 반영했다. 위 결정과 부딪치면 이 절이 이긴다.
+
+- 리뷰 1(결정 12 바꿈). 마이가 보일 때 공개 프로필 값을 올리는 일을 뺐다. `GET /v1/me/public-profile` 도 만들지 않는다.
+  - 「프로필 편집」 의 「저장」 과 「내 해시태그」 의 「저장」 이 기기 저장에 성공한 뒤에만 `PUT /v1/me/public-profile` 로 소개, 링크, 해시태그를 올린다.
+  - 로그인했고 출시 범위가 `second` 이고 `profile_follow` 가 켜졌을 때만 올린다.
+  - 올리지 못하면 「공개 프로필에 반영하지 못했어요. 다시 저장해 주세요」 를 띄운다. 기기 저장은 그대로 둔다.
+  - 그래서 A 로 쓰던 휴대폰에서 B 로 로그인해 마이를 열어도 B 의 공개 값은 바뀌지 않는다. 새 휴대폰이 서버 값을 비우지도 않는다.
+  - DoD D24 를 더한다. 위험 5 는 「마지막으로 저장한 기기 값이 남는다」 로 읽는다.
+- 리뷰 2(결정 11 바꿈). 대표 룩 화면의 넓은 「트윈에 입혀 보기」 는 와이어프레임 `tryOn` 과 홈 추천 코디처럼 코디 전체를 그 룩의 견본 옷으로 바꾼다.
+  - 바꾼 뒤 「코디」 무대에 「<이름>의 룩으로 바꿨어요」 와 「되돌리기」 를 띄운다. 직접 등록한 옷을 뺐으면 「<이름>의 룩으로 바꿨어요. 직접 등록한 옷 N벌은 빼고 입혔어요」 다.
+  - 그 견본 옷이 이미 그대로 입혀져 있어 `changeOutfit` 이 `null` 이면 홈 추천 코디와 같이 알림 없이 「코디」 로만 간다.
+  - 입은 옷 시트의 「트윈에 입혀 보기」 는 고른 견본 옷만 지금 코디 위에 얹는다(`wearSamples`, C52). 알림은 룩북 크게 보기와 같은 「N벌을 트윈에 입혔어요」 다.
+- 리뷰 3. 프로필 응답에 `isMe` 를 넣는다. 앱은 `isMe` 이면 그 화면을 마이로 바꾼다. `nuno_share_link_owner` 는 보는 사람이 주인이면 행을 주지 않는다. 그래서 내 링크의 받는 화면에는 만든 사람 줄이 없다.
+- 리뷰 4. 서버도 앱과 같은 규칙으로 검사한다.
+  - API 는 Node 가 TypeScript 를 그대로 돌리고, 패키지 공개 면은 확장자 없는 경로라 실행 중에 import 할 수 없다.
+  - 그래서 `apps/api/src/social/public-profile.ts` 에 같은 규칙(소개 40자, 링크 꼴 `LINK_PATTERN`, 링크 5개, 해시태그는 `STYLE_TAGS` 18개 가운데 5개까지)을 둔다.
+  - 단위 시험 `public-profile.test.ts` 가 `@nuno/profile` 의 `STYLE_TAGS`, `BIO_MAX`, `PROFILE_LINKS_MAX`, `isValidProfileLinks`, `normalizeBio` 와 같은 값과 같은 판정을 내는지 본다. 규칙이 갈라지면 이 시험이 깨진다.
+  - 새 의존: `apps/api/package.json` devDependencies 에 `@nuno/profile: workspace:*`. `@nuno/profile` 공개 면에 `isValidProfileLinks`, `normalizeBio` 를 더한다.
+- 리뷰 5. `nuno_follow` 와 트리거 `blocks_drop_follows` 가 두 사용자 쌍 키로 `pg_advisory_xact_lock` 을 건다. 팔로우는 잠근 뒤 차단을 본다. 그래서 동시에 들어와도 차단된 사이에 팔로우 줄이 남지 않는다.
+- 리뷰 6. 목록 줄의 「팔로워 N명」 도 프로필 수와 같은 조건(팔로워가 active 이고 전체 공개, 보는 사람과 차단 없음, 보는 사람 자신은 셈)으로 센다. D4 에 적었다.
+- 리뷰 7. 「이 사용자 신고하기」(소개, 링크, 닉네임 신고)는 이번에 넣지 않는다. 신고 대상 종류를 새로 만드는 일이라 기획자 확인 항목으로 올린다. 룩 신고(D19)와 프로필 차단(D18)은 넣는다.
+- 리뷰 8. 남의 룩 그림은 결과 원본의 서명 주소이고 「AI 생성」 은 화면 배지로만 붙는다. 공유 링크 사본과 다르다. 위험 10 으로 올리고 기획자 확인을 받는다.
+- 리뷰 9. 서명 주소 수명은 `RESULT_URL_TTL_SECONDS` 다. 프로필과 대표 룩 화면은 화면에 다시 들어올 때마다 서버에서 다시 받는다. 룩북에 저장한 결과는 보관 기한(`delete_due_at`)이 없어 `notAfter` 를 넘기지 않는다.
+- 리뷰 10. 프로필 차단은 `apps/api/src/safety/block-routes.ts` 의 `POST /v1/users/:userId/block`, 앱은 `composition/safety.ts` 의 `blockUser` 다. 판 함수 `nuno_block_user` 는 0032 에 둔다. 스위치 `profile_follow` 가 꺼지면 503 이다.
+- 리뷰 11. `wf-08-edit-profile.png` 를 「프로필 편집」 시트(이름, 좋아하는 스타일, 링크, 「링크 추가」, 「저장」)로 다시 찍었다. 증거 폴더를 커밋에 넣는다.
+- 리뷰 12. 결정 10 문장을 고쳤다. 「옷장에 있음」 은 내 옷장에 그 견본 옷이 있을 때만 붙는다.
+- 리뷰 13. 위험 6 에 「직접 등록한 옷은 입혀 볼 수 없음」 을 더했다.
+- 리뷰 14. 위험 9 와 D8 을 고쳤다. `lookbook_visibility` 가 꺼지면 프로필 전체가 404 다.
+- 리뷰 15. `formatFollowCount` 는 만 단위에서 소수 첫째 자리 아래를 버린다(99,950 → 「9.9만」). D4 의 수와 줄 수 비교는 100명 이하로 좁혔다.
+- 리뷰 16. D23 에 `share-web`, `release-attacks`, `release-flow` 를 더했다. 마이에서 요청이 늘지 않으므로(리뷰 1) 마이를 여는 시험은 더하지 않는다. `profile-follow.spec.ts` 는 19세 미만 보호와 차단을 다루어 `e2e/ci-specs.txt` 의 개인정보와 안전 묶음에 넣는다.
+- 리뷰 17. `deletion.db.test.ts` 의 외래 키 목록 기대 배열에 `follows` 두 키(CASCADE)를 직접 더한다. `share-page.db.test.ts` 의 받는 화면 JSON 정확 비교는 주인 프로필이 닫혀 있어(공개 범위 빈 값) `owner` 가 없기 때문에 통과한다. D6 의 「그대로 통과」 는 이 조건에 기댄다.
+- 리뷰 18. `nuno_visible_worn_items(owner, viewer)` 는 공개 줄마다 `look_id`, `result_id`, 다듬은 입은 옷을 낸다. 룩북 룩은 `look_id` 로 붙인다. 대표 룩은 같은 결과의 공개 줄 가운데 가장 먼저 저장한 줄(함수 순서의 첫 줄)을 쓴다.
+
+더한 DoD
+- [ ] D24 [웹화면] 계정 A 로 「프로필 편집」 을 저장한 휴대폰에서 로그아웃하고 계정 B 로 로그인해 마이를 열어도 `PUT /v1/me/public-profile` 요청이 없고, B 프로필의 소개는 바뀌지 않는다. 공개 프로필 올리기가 500 이면 「공개 프로필에 반영하지 못했어요. 다시 저장해 주세요」 가 뜬다.
+
+더한 위험
+- 10. 남의 프로필과 대표 룩 화면의 그림은 결과 원본 서명 주소다. 공유 링크처럼 「AI 생성」 을 그림에 박은 사본이 아니다. 화면 배지만 있어 그림을 저장하면 표시가 빠진다. 기획자 확인 항목이다.
+- 11. 프로필의 소개, 링크, 닉네임을 신고할 길이 없다(리뷰 7). 기획자 확인 항목이다.
 
 ## 구현 중 바뀐 것
+
+- `@nuno/profile` 은 `apps/api/package.json` 의 devDependencies 가 아니라 dependencies 에 넣었다. `check:packages` 가 시험 파일의 import 도 dependencies 로 보기 때문이다. API 실행 코드는 이 패키지를 import 하지 않는다.
+- 앱 API 어댑터 `apiRequest` 의 방법 목록에 `DELETE` 를 더했다(「팔로잉」 을 눌러 끊기).
+- `GET /v1/users/<내 ID>/profile` 은 `{ userId, isMe: true }` 만 준다. 앱은 마이로 옮긴다.
+- 팔로워, 팔로잉 목록도 주인 프로필이 열려 있어야 준다(내 목록도 같다). 내 목록을 여는 화면은 아직 없다(위험 4).
+- 쪽 넘기기는 `packages/social` 의 `stepPage`(끝에서 처음으로 돈다)다. `@nuno/lookbook` 의 `stepPage` 는 끝에서 멈추는 규칙이라 함께 쓰지 않았다.
+- D17 에서 E 가 「전체 공개」 로 바꾸는 단계는 화면 대신 앱과 같은 `PUT /v1/me/visibility` 로 했다. 설정 「공개 범위」 시트는 T17 e2e(D13)가 덮는다.
+- D20 은 같은 브라우저에서 세션만 B 로 바꿔 「프로필 편집」 을 저장했다. D24 는 설정 「로그아웃」 뒤 C 세션으로 바꿔 마이를 열었다.
 
 ## DoD 판정
 
 | 번호 | 판정 | 증거 |
 | --- | --- | --- |
+| D1 | 통과 | `social.db.test.ts` 「D1」. 201, 200, 줄 하나, 400 `self`, 닫힌 여섯 경우 404 와 줄 0건, 닫힌 프로필 끊기 204 |
+| D2 | 통과 | 「D2」 셋: 프로필 차단과 공유 링크 차단 뒤 0건, 풀어도 0건, 동시 팔로우와 차단 두 순서. `deletion.db.test.ts` 확정 뒤 `follows` 0건과 외래 키 목록 CASCADE 둘 |
+| D3 | 통과 | 「D3」. 값, 대표 룩 순서, 일부 공개 고른 줄, 비공개와 「모든 룩」 줄 없음, 숨긴 결과 빠짐, `g:` ID 없음과 `direct: true` |
+| D4 | 통과 | 「D4」. 나만 보기 팔로워와 차단한 계정 빠짐, 보는 사람 자신 있음, 줄의 「팔로워 수」 같은 조건, 수와 줄 수 같음, 대소문자 무시 검색 |
+| D5 | 통과 | 「D5」. 41자, 6개, `javascript:`, `a@evil.com`, 스킴 붙은 링크, 6개와 목록 밖 해시태그가 400. 나만 보기로 바꾸면 404. `public-profile.test.ts` 30건이 앱 규칙과 같은 판정 |
+| D6 | 통과 | 「D6」. 열린 주인만 `owner`, 내 링크, 스위치 꺼짐, 빈 값, 나만 보기, 주인이 차단하면 없음. 기존 `share-page.db.test.ts` 통과(주인 공개 범위가 빈 값이라 `owner` 없음) |
+| D7 | 통과 | `pnpm test:db` 출시 DB 꼴: 「프로필과 팔로우 함수는 부르고 팔로우 표와 공개 프로필 칸은 권한 오류, 스위치 꺼짐: 확인」 |
+| D8 | 통과 | 「D8」. 스위치 꺼짐에 일곱 주소 503, `/v1/feature-switches` 꺼짐, `lookbook_visibility` 꺼짐에 프로필과 팔로우 404. `scripts/e2e-api.mjs` 가 켠다 |
+| D9 | 통과 | `D9-1-first-scope.png`, `D9-2-switch-off.png` |
+| D10 | 통과 | `D10-1-share-owner-row.png`, `D10-2-profile.png` 를 `wf/wf-01-profile-c2.png` 와 비교. 차이는 결정 8(아이디, 사진 원, 게시물 수, 메시지, 팬챗, 샤라웃, 공유, 탭 넷)뿐이다 |
+| D11 | 통과 | e2e 가 새 탭 주소 `https://youtube.com/@ria.fit` 확인 |
+| D12 | 통과 | `D12-1-following.png`, `D12-2-follow-failed.png`, 새로고침 뒤 「팔로잉」 과 수 1 |
+| D13 | 통과 | `D13-1-followers.png`, `D13-2-following.png`, `D13-3-search-empty.png` 를 `wf-05` 와 비교. 줄 꼴(첫 글자 원, 이름, 「팔로워 N명」, 테두리 단추)이 같다 |
+| D14 | 통과 | `D14-1-featured-2.png` 를 `wf-04` 와 비교. 차이는 좋아요, 옷장, 「N명이 입어봤어요」 없음과 「AI 생성」 배지다. `D14-2-worn-sheet.png` 직접 등록 줄 |
+| D15 | 통과 | `D15-1-tried-on.png`(바꾸고 「되돌리기」 로 처음 코디), `D15-2-mixed.png`, `D15-3-direct-only.png`, `D15-4-sheet-one.png` |
+| D16 | 통과 | `D16-1-book-view.png`, `D16-2-photo-view.png` 를 `wf-02`, `wf-03` 과 비교. `D16-3-empty-lookbooks.png` |
+| D17 | 통과 | `D17-1-minor-share.png`, `D17-2-minor-profile.png`, `D17-3-minor-public.png`. 공개 범위 바꾸기는 API(구현 중 바뀐 것) |
+| D18 | 통과 | `D18-1-blocked.png`, `D18-2-block-list.png`, `D18-3-unblocked.png`(「팔로우」) |
+| D19 | 통과 | `D19-reported.png`, 두 번째는 「이미 신고한 게시물이에요」 |
+| D20 | 통과 | `D20-edited-profile.png`, 저장 때 `PUT /v1/me/public-profile` 200 |
+| D21 | 통과 | `packages/social` 단위 시험 7건, `pnpm verify:fast` 통과 |
+| D22 | 확인 못 함 | 이 작업에서는 아이폰 시뮬레이터를 돌리지 못했다. 사람이 시뮬레이터에서 링크와 밀기를 확인해야 한다 |
+| D23 | 통과(PR CI 는 PR 뒤) | `profile-follow` 8건, 이웃 e2e 포함 88건 로컬 통과. `pnpm test:db` 두 DB 각 355건 통과 |
+| D24 | 통과 | `D24-1-switched-my.png`(마이를 열어도 PUT 0건, C 소개 빈 값), `D24-2-upload-failed.png` |
