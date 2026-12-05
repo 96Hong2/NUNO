@@ -1,0 +1,93 @@
+// 실제 생성 공급사 목록. 공급사 설정 줄(provider_configs)의 공급사 이름이 이 목록의 `provider` 와 같다.
+// 값과 모델 ID 의 근거는 docs/plans/plan_T6.md 「실제 공급사 연결」 절이다.
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+export type RealProviderId = "seedream" | "openai" | "fashn" | "gemini";
+
+export interface ProviderCatalogEntry {
+  provider: RealProviderId;
+  /** 설정 「생성 공급사」 시트에 보이는 이름 */
+  label: string;
+  model: string;
+  modelVersion: string;
+  /** 공급사가 자료를 처리하는 나라. 공급사 설정 줄의 `country` 다 */
+  country: string;
+  /** 한 번 부르기의 예약 원가(달러). 공급사 설정 줄의 `price_usd` 이고 하루 예산에서 먼저 뗀다 */
+  priceUsd: number;
+  /** 어댑터가 청구액으로 적는 성공 한 번의 값(달러). FASHN 만 옷 한 벌 값이라 예약 원가와 다르다 */
+  chargeUsd: number;
+  /** 키를 읽는 환경 변수 */
+  keyEnv: string;
+  /** 출시 설정에서 쓸 수 있는지. Gemini 는 18세 미만 이용을 약관이 막아 개발 시험에만 쓴다 */
+  releaseAllowed: boolean;
+}
+
+export const PROVIDER_CATALOG: readonly ProviderCatalogEntry[] = [
+  {
+    provider: "seedream",
+    label: "Seedream 5.5",
+    model: "dola-seedream-5-5-261028",
+    modelVersion: "261028",
+    country: "말레이시아",
+    priceUsd: 0.045,
+    chargeUsd: 0.045,
+    keyEnv: "ARK_API_KEY",
+    releaseAllowed: true,
+  },
+  {
+    provider: "openai",
+    label: "GPT Image 2.6 Sunburst",
+    model: "gpt-image-2.6-sunburst",
+    modelVersion: "2.6",
+    country: "미국",
+    priceUsd: 0.09,
+    chargeUsd: 0.09,
+    keyEnv: "OPENAI_API_KEY",
+    releaseAllowed: true,
+  },
+  {
+    provider: "fashn",
+    label: "FASHN Try-On Max",
+    model: "tryon-max",
+    modelVersion: "fast-1k",
+    country: "미국",
+    // 옷 한 벌에 1크레딧(0.075달러)이다. 예약은 두 벌 몫이고 실제 청구는 벌 수로 적는다
+    priceUsd: 0.15,
+    chargeUsd: 0.075,
+    keyEnv: "FASHN_API_KEY",
+    releaseAllowed: true,
+  },
+  {
+    provider: "gemini",
+    label: "Gemini 3.1 Flash Image",
+    model: "gemini-3.1-flash-image",
+    modelVersion: "3.1",
+    country: "미국",
+    priceUsd: 0.039,
+    chargeUsd: 0.039,
+    keyEnv: "GEMINI_API_KEY",
+    releaseAllowed: false,
+  },
+];
+
+export function catalogEntry(provider: string): ProviderCatalogEntry | null {
+  return PROVIDER_CATALOG.find((entry) => entry.provider === provider) ?? null;
+}
+
+export function providerKey(env: Env, entry: ProviderCatalogEntry): string | null {
+  const value = (env[entry.keyEnv] ?? "").trim();
+  return value.length > 0 ? value : null;
+}
+
+/**
+ * 공급사에 보내는 지시문. 첫 그림이 트윈이고 뒤 그림이 옷이다.
+ * 옷을 한 벌씩 받는 공급사(FASHN)는 지시문을 쓰지 않는다.
+ */
+export const TRY_ON_PROMPT = [
+  "Image 1 is a full-body photo of a person. The other images are clothing items.",
+  "Dress the person from image 1 in every clothing item from the other images.",
+  "Keep the face, hair, body shape, pose and skin tone of the person exactly the same.",
+  "Keep each item's color, pattern, logo and details faithful to its photo.",
+  "Full body visible, plain white background, photorealistic fashion photo.",
+].join(" ");
