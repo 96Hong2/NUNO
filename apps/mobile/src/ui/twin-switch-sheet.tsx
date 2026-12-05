@@ -1,6 +1,7 @@
-import { PRESET_TWINS, type PresetTwinKey } from "@nuno/twin";
+import { PRESET_TWINS, twinHeightText, type PresetTwinKey } from "@nuno/twin";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useToastOverSheet } from "./app-toast";
+import { COLOR } from "./theme";
 import { TwinFace } from "./twin-face";
 
 interface TwinSwitchSheetProps {
@@ -10,6 +11,8 @@ interface TwinSwitchSheetProps {
   onClose: () => void;
   /** 시트 제목. 기본은 홈의 「트윈 바꾸기」 다 */
   title?: string;
+  /** 트윈별 키. 값이 있는 트윈만 이름 아래에 「162cm」 처럼 보인다(2차 출시 홈) */
+  heights?: Partial<Record<PresetTwinKey, number>>;
 }
 
 /** 홈 「트윈 바꾸기」 시트. 프리셋 여섯을 둥근 얼굴로 보이고 지금 트윈에 테두리를 붙인다. */
@@ -19,6 +22,7 @@ export function TwinSwitchSheet({
   onPick,
   onClose,
   title = "트윈 바꾸기",
+  heights,
 }: TwinSwitchSheetProps) {
   useToastOverSheet(visible);
   return (
@@ -36,6 +40,7 @@ export function TwinSwitchSheet({
         <View role="radiogroup" aria-label="트윈" style={styles.grid}>
           {PRESET_TWINS.map((twin) => {
             const on = twin.key === current;
+            const height = heights?.[twin.key];
             return (
               <Pressable
                 key={twin.key}
@@ -49,6 +54,7 @@ export function TwinSwitchSheet({
                   <TwinFace twinKey={twin.key} size={FACE - 4} />
                 </View>
                 <Text style={styles.name}>{twin.name}</Text>
+                {height !== undefined ? <Text style={styles.height}>{twinHeightText(height)}</Text> : null}
               </Pressable>
             );
           })}
@@ -85,4 +91,6 @@ const styles = StyleSheet.create({
   },
   faceOn: { borderColor: "#111" },
   name: { fontSize: 13 },
+  // 이름과 키 사이는 아이템 간격 6 에서 4 를 덜어 2 만 띄운다.
+  height: { marginTop: -4, fontSize: 13, color: COLOR.sub },
 });

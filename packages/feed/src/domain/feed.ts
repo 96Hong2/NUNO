@@ -49,10 +49,13 @@ export const POST_BODY_PLACEHOLDER = "오늘 코디 이야기를 적어 주세�
 export const POST_TAGS_PLACEHOLDER = "#태그 (띄어쓰기로 구분)";
 export const USER_POSTS_EMPTY = "아직 올린 게시물이 없어요";
 
-/** 피드 빈 상태. 와이어프레임에 없는 자리라 업무 화면 말로 썼다 */
+/** 피드 빈 상태 글. 「팔로잉」 은 와이어프레임 「S02 홈」 빈 상태 글이다 */
 export function emptyFeedText(tab: FeedTab): string {
-  return tab === "recommended" ? "아직 올라온 게시물이 없어요" : "팔로우한 사람의 게시물이 여기에 모여요";
+  return tab === "recommended" ? "아직 올라온 게시물이 없어요" : "팔로우한 유저의 글이 아직 없어요";
 }
+
+/** 빈 「팔로잉」 아래 단추. 누르면 탐색 「유저」 칸이 열린다 */
+export const FOLLOWING_EMPTY_ACTION = "유저 찾아보기";
 
 const length = (value: string) => Array.from(value).length;
 

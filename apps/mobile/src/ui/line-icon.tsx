@@ -252,6 +252,16 @@ export function CartIcon({ color, testID }: LineIconProps) {
   );
 }
 
+/** 2차 출시 홈 무대 「마켓」 의 가방: 좁은 손잡이와 아래가 둥근 몸통 */
+export function BagIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={styles.box} aria-hidden>
+      <View style={[styles.toteHandle, { borderColor: color }]} />
+      <View style={[styles.toteBody, { borderColor: color }]} />
+    </View>
+  );
+}
+
 const GEAR_TEETH = [0, 45, 90, 135, 180, 225, 270, 315];
 
 /** 게시물 상세 댓글 수 앞의 말풍선: 둥근 테두리와 왼쪽 아래 꼬리 */
@@ -295,6 +305,29 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
     borderTopLeftRadius: 4,
     borderTopRightRadius: 4,
+  },
+  toteHandle: {
+    position: "absolute",
+    left: 9,
+    top: 3,
+    width: 6,
+    height: 6,
+    borderWidth: STROKE,
+    borderBottomWidth: 0,
+    borderTopLeftRadius: 3,
+    borderTopRightRadius: 3,
+  },
+  toteBody: {
+    position: "absolute",
+    left: 5,
+    top: 8,
+    width: 14,
+    height: 13,
+    borderWidth: STROKE,
+    borderTopLeftRadius: 1.5,
+    borderTopRightRadius: 1.5,
+    borderBottomLeftRadius: 4,
+    borderBottomRightRadius: 4,
   },
   bagBody: {
     position: "absolute",

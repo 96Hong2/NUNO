@@ -351,7 +351,8 @@ test("D9, D10: 「추천」 큰 판, 얼굴 줄, 카드, 「+」, 「팔로잉�
   const lonely = await person(page.request, "새계정", "public");
   await setSession(page, lonely.token);
   await openHomeFeed(page, "팔로잉");
-  await expect(page.getByText("팔로우한 사람의 게시물이 여기에 모여요")).toBeVisible();
+  await expect(page.getByText("팔로우한 유저의 글이 아직 없어요")).toBeVisible();
+  await expect(page.getByRole("button", { name: "유저 찾아보기" })).toBeVisible();
   await shot(page, "D10-3-following-empty");
 });
 

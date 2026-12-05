@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   composeNotes,
+  emptyFeedText,
+  FOLLOWING_EMPTY_ACTION,
   heroNext,
   heroPageLabel,
   parsePostTags,
@@ -91,5 +93,17 @@ describe("composeNotes", () => {
 describe("replyPrefix", () => {
   it("「@이름 」 이다", () => {
     expect(replyPrefix("리아")).toBe("@리아 ");
+  });
+});
+
+// 기대값은 와이어프레임 v34 「S02 홈」 의 빈 「팔로잉」(feedEmpty) 글과 단추 글자다.
+describe("피드 빈 상태 글", () => {
+  it("「팔로잉」 은 팔로우한 유저의 글이 없다고 알리고 「유저 찾아보기」 단추를 둔다", () => {
+    expect(emptyFeedText("following")).toBe("팔로우한 유저의 글이 아직 없어요");
+    expect(FOLLOWING_EMPTY_ACTION).toBe("유저 찾아보기");
+  });
+
+  it("「추천」 빈 상태 글은 그대로다", () => {
+    expect(emptyFeedText("recommended")).toBe("아직 올라온 게시물이 없어요");
   });
 });
