@@ -19,6 +19,7 @@ export {
   PROFILE_VISIBILITY_OPTIONS,
   profileVisibilityLabel,
   DISPLAY_NAME_MAX,
+  NICKNAME_TAKEN,
   isValidBirthDate,
   isValidProfileLinks,
   nextOnboardingStep,

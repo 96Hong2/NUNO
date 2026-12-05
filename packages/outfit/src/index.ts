@@ -18,6 +18,7 @@ export {
   ONBOARDING_SAMPLES,
   outfitTitle,
   RECOMMENDED_LOOKS,
+  RECENT_OUTFITS_EMPTY,
   recordRecent,
   redo,
   refKey,

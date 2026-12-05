@@ -25,6 +25,7 @@ import {
   type ClosetKey,
   type GarmentCategory,
   type GarmentColor,
+  type GarmentFeedSource,
 } from "@nuno/wardrobe";
 import { apiRequest, hasApiServer } from "../adapters/api-client";
 import { assetFileUri } from "../adapters/asset-file";
@@ -103,9 +104,11 @@ export async function countSamplesToKeep(sampleKeys: readonly string[]): Promise
 /**
  * 「옷장에 담기」: 옷장에 없는 견본 옷을 「담은 옷」 칸에 담는다. 담은 수와 이미 있던 수를 돌려준다.
  * 그림은 설치 파일 견본 그림을 옷 폴더에 쓴다. 넣은 길은 sample, 견본 키를 함께 남긴다.
+ * 남의 게시물에서 담으면 그 글쓴이를 피드 출처로 남긴다.
  */
 export async function keepSamplesInCloset(
   picked: readonly SampleToKeep[],
+  feedSource?: GarmentFeedSource,
 ): Promise<{ added: number; already: number; addedIds: string[] }> {
   const { db } = await getDeviceDb();
   const inCloset = new Set(await listClosetSampleKeys(db));
@@ -138,6 +141,8 @@ export async function keepSamplesInCloset(
             method: "sample",
             hadPerson: false,
             sampleKey: item.sampleKey,
+            // 이미 옷장에 있던 견본 옷은 출처를 바꾸지 않는다
+            feedSource,
           },
           nowIso(),
         ),

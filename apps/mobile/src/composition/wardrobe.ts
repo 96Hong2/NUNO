@@ -9,6 +9,7 @@ import {
   forgetStoredOriginal,
   insertGarment,
   listCloset,
+  listGarmentFeedSources,
   listGarmentDraftIds,
   listGarmentDrafts,
   listGarmentIds,
@@ -52,7 +53,7 @@ import { garmentMedia } from "../adapters/garment-media";
 import { pickPhoto, type PickedPhoto } from "../adapters/photo-picker";
 import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
-import { onAccountChange, sessionToken } from "./account";
+import { canUseProfileFollow, onAccountChange, sessionToken } from "./account";
 import { getDeviceDb } from "./device-db";
 import { recordUsage } from "./usage";
 
@@ -93,6 +94,44 @@ export async function loadCloset(closet: ClosetKey): Promise<ClosetView> {
   const { db } = await getDeviceDb();
   const [counts, garments] = await Promise.all([countCloset(db), listCloset(db, closet)]);
   return { counts, garments: await Promise.all(garments.map(withThumb)) };
+}
+
+/** 글쓴이 프로필 하나를 읽는 시간 한도. 넘으면 그 글쓴이의 출처 글을 숨긴다 */
+const FEED_SOURCE_TIMEOUT_MS = 8000;
+
+/**
+ * 「담은 옷」 카드의 「<닉네임> 피드에서」 에 쓸 글쓴이의 지금 닉네임(옷 ID 별).
+ * 담을 때 적어 둔 닉네임은 쓰지 않는다. 글쓴이 프로필을 지금 볼 수 있을 때만 그 프로필의 닉네임을 쓴다.
+ * 그래서 계정 삭제, 비공개 전환, 어느 쪽이든 차단한 사이면 숨고, 닉네임을 바꾸면 새 닉네임이 보인다.
+ * 옷 목록과 따로 늦게 붙인다. 읽지 못한 글쓴이의 옷은 빠진다.
+ */
+export async function loadFeedSourceNicknames(
+  garmentIds: readonly string[],
+): Promise<Record<string, string>> {
+  const { db } = await getDeviceDb();
+  const sources = await listGarmentFeedSources(db, [...garmentIds]);
+  if (sources.size === 0) return {};
+  const token = await sessionToken();
+  if (!token || !(await canUseProfileFollow())) return {};
+  const authors = [...new Set([...sources.values()].map((source) => source.userId))];
+  const current = new Map<string, string>();
+  await Promise.all(
+    authors.map(async (userId) => {
+      const result = await apiRequest<{ isMe: boolean; nickname?: string | null }>(
+        `/v1/users/${encodeURIComponent(userId)}/profile`,
+        { token, timeoutMs: FEED_SOURCE_TIMEOUT_MS },
+      ).catch(() => null);
+      if (result?.ok && !result.data.isMe && result.data.nickname) {
+        current.set(userId, result.data.nickname);
+      }
+    }),
+  );
+  const visible: Record<string, string> = {};
+  for (const [garmentId, source] of sources) {
+    const nickname = current.get(source.userId);
+    if (nickname) visible[garmentId] = nickname;
+  }
+  return visible;
 }
 
 /** 홈 「최근 추가한 옷」 탭: 두 칸을 합쳐 마지막에 추가한 옷부터 12벌 */

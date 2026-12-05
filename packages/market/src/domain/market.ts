@@ -21,6 +21,12 @@ export const MARKET_TITLE = "트윈 마켓";
 export const MARKET_CARD_BODY = "헤어와 메이크업을 골라요";
 export const MARKET_CARD_BUTTON = "둘러보기";
 export const MARKET_TRYING = "입어 보는 중";
+/** 입어 보는 중일 때 무대 단추. 누르면 입기 전 모습을 보이고 글자가 「적용 보기」 가 된다 */
+export const MARKET_COMPARE = "전후 비교";
+export const MARKET_COMPARE_OFF = "적용 보기";
+/** 입어 보는 상품을 모두 벗기는 무대 단추와 그 뒤 알림 */
+export const MARKET_TRY_RESET = "되돌리기";
+export const MARKET_TRY_RESET_DONE = "되돌렸어요";
 export const MARKET_EMPTY_LIST = "판매 중인 상품이 없어요";
 /** 스위치가 꺼진 트윈 마켓. 마켓 화면, 장바구니, 구매 알림이 함께 쓴다 */
 export const MARKET_CLOSED = "트윈 마켓을 지금 이용할 수 없어요";

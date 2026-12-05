@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { signInWithGold } from "./server-looks";
+import { pinReleaseScope } from "./release-scope";
 
 // 기대값은 plan_UX3 의 Y2, Y3, Y24, Y25 와 개선 시안 v3 공통 규칙(머리 줄 44, 칸 줄 44, 행 56, 그룹 모서리 14),
 // 06 마이와 설정 시안에서 가져온다. 웹에는 상단 안전 영역이 없어 머리 줄이 화면 맨 위(0)에서 시작한다.
@@ -58,6 +59,8 @@ test("Y24: 마이 머리 줄은 「마이」 제목 하나와 선 톱니 설정 
 test("Y24, Y25: 가입 뒤 마이에 「내 골드」 카드와 「내 공유 링크」 행이 있고, 설정은 테두리 없는 흰 그룹에 「계정 삭제」 만 빨간 글자다", async ({
   page,
 }) => {
+  // 「비공개 베타 테스트 초대」 줄은 1차 출시 범위에서만 보인다(plan_W4D 결정 8).
+  await pinReleaseScope(page, "first");
   await signInWithGold(page, 24);
   await page.goto("/my");
   await expect(page.getByRole("button", { name: "내 골드 24골드" })).toBeVisible();

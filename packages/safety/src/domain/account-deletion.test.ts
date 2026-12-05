@@ -45,6 +45,28 @@ describe("deletionNoticeRows", () => {
     expect(deletionNoticeRows(1, 30).map((row) => row.label)).toContain("충전한 골드 1");
   });
 
+  it("열린 공유 링크가 있으면 골드 줄 다음, AI 업체 줄 앞에 「공유 링크 N개」 를 둔다", () => {
+    const rows = deletionNoticeRows(1200, 30, 2);
+    expect(rows.map((row) => row.key)).toEqual([
+      "looks",
+      "uploads",
+      "paidGold",
+      "shareLinks",
+      "provider",
+    ]);
+    expect(rows[3]).toEqual({
+      key: "shareLinks",
+      label: "공유 링크 2개",
+      badge: "바로 공유 종료돼요",
+    });
+  });
+
+  it("열린 공유 링크가 0개이거나 읽지 못하면 「공유 링크」 줄이 없다", () => {
+    for (const links of [0, null]) {
+      expect(deletionNoticeRows(1200, 30, links).map((row) => row.key)).not.toContain("shareLinks");
+    }
+  });
+
   it("보관 기간을 모르면 「AI 업체에 보낸 기록」 줄이 없다", () => {
     expect(deletionNoticeRows(50, null).map((row) => row.key)).toEqual([
       "looks",

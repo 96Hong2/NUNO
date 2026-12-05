@@ -168,8 +168,8 @@ test("D24: 삭제가 확정된 뒤 앱을 열어 「그대로 두기」 를 고�
   await fillDevice(page);
 
   await openAccountDeletion(page);
-  // 유상 잔액이 0 이면 「충전한 골드 N」 줄이 없다.
-  await expect(page.getByText(/충전한 골드/)).toHaveCount(0);
+  // 유상 잔액이 0 이면 「충전한 골드 N」 줄이 없다. 뒤에 남은 설정 「구매 내역 복원」 설명에도 같은 낱말이 있어 줄 머리로 찾는다.
+  await expect(page.getByText(/^충전한 골드/)).toHaveCount(0);
   await requestDeletion(page);
   await shot(page, "d24-signed-out-my");
 

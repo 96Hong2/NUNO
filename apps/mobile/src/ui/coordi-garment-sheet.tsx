@@ -1,6 +1,7 @@
 import {
   isWorn,
   outfitTitle,
+  RECENT_OUTFITS_EMPTY,
   RECOMMENDED_LOOKS,
   refKey,
   sameOutfit,
@@ -204,7 +205,7 @@ export function CoordiGarmentSheet(props: GarmentSheetProps) {
   const [gridWidth, setGridWidth] = useState(0);
   const nameOf = (piece: Outfit[number]) => catalogMap.get(refKey(piece.ref))?.shortName ?? "";
   const looks = (RECOMMENDED_LOOKS[twinKey] ?? []).map((look) => look.items.map(samplePiece));
-  const tab = recents.length === 0 ? "reco" : props.tab;
+  const tab = props.tab;
   const strip = tab === "recent" ? recents.map((item) => item.outfit) : looks;
   const peek = snap === "peek";
   const shown = catalog.filter(
@@ -339,18 +340,19 @@ export function CoordiGarmentSheet(props: GarmentSheetProps) {
                   >
                     <Text style={[styles.tab, tab === "reco" && styles.tabOn]}>추천 코디</Text>
                   </Pressable>
-                  {recents.length > 0 ? (
-                    <Pressable
-                      role="button"
-                      aria-pressed={tab === "recent"}
-                      onPress={() => props.onTab("recent")}
-                    >
-                      <Text style={[styles.tab, tab === "recent" && styles.tabOn]}>
-                        최근 입혀 본 코디
-                      </Text>
-                    </Pressable>
-                  ) : null}
+                  <Pressable
+                    role="button"
+                    aria-pressed={tab === "recent"}
+                    onPress={() => props.onTab("recent")}
+                  >
+                    <Text style={[styles.tab, tab === "recent" && styles.tabOn]}>
+                      최근 입혀 본 코디
+                    </Text>
+                  </Pressable>
                 </View>
+                {tab === "recent" && recents.length === 0 ? (
+                  <Text style={styles.stripEmpty}>{RECENT_OUTFITS_EMPTY}</Text>
+                ) : null}
                 <View role="list" aria-label={tab === "recent" ? "최근 입혀 본 코디" : "추천 코디"}>
                   <ScrollView
                     horizontal
@@ -506,6 +508,7 @@ const styles = StyleSheet.create({
   stripThumb: { width: 30, height: 52 },
   stripTitle: { fontSize: 12, lineHeight: 16, color: INK },
   empty: { marginBottom: 8, fontSize: 13, color: SUB },
+  stripEmpty: { paddingVertical: 12, fontSize: 13, color: SUB },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: GAP },
   cellFallback: { width: "22%", aspectRatio: 1 },
   addCell: {

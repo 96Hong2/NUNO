@@ -41,10 +41,11 @@ import { VisibilityChoice } from "../src/ui/lookbook-visibility-sheet";
 import { TwinFace } from "../src/ui/twin-face";
 import { useTestProviderChoice } from "../src/ui/test-provider-sheet";
 import { canChooseTestProvider } from "../src/composition/test-provider";
+import { useReleaseScope } from "../src/ui/use-release-scope";
 
 const SUB = "#5F5C56";
 
-/** 비공개 베타 기간이면 가입 뒤 「계정」 맨 위에 「비공개 베타 테스트 초대」 줄을 보인다. 정식 출시 때 false 로 내린다 */
+/** 비공개 베타 기간이면 가입 뒤 1차 출시 범위의 「계정」 맨 위에 「비공개 베타 테스트 초대」 줄을 보인다. 정식 출시 때 false 로 내린다 */
 const PRIVATE_BETA = true;
 
 type RetentionLoad = { kind: "loading" } | { kind: "ready"; days: number } | { kind: "failed" };
@@ -113,6 +114,8 @@ export default function SettingsScreen() {
 
   const agreed = account?.signedIn ? !consentNeeded(account.consent) : false;
   const showVisibility = account?.lookbookVisibilityOn === true;
+  const { scope } = useReleaseScope();
+  const showBeta = PRIVATE_BETA && scope === "first";
 
   const chooseVisibility = async (value: ProfileVisibility) => {
     if (busy) return;
@@ -300,7 +303,7 @@ export default function SettingsScreen() {
           </View>
           <Text style={styles.section}>계정</Text>
           <View style={styles.card}>
-            {PRIVATE_BETA ? (
+            {showBeta ? (
               <View style={styles.row}>
                 <View style={styles.rowText}>
                   <Text style={styles.rowTitle}>비공개 베타 테스트 초대</Text>
@@ -312,11 +315,19 @@ export default function SettingsScreen() {
             <Pressable
               role="button"
               disabled={restoring}
+              aria-label="구매 내역 복원"
               onPress={restore}
-              style={StyleSheet.flatten([styles.row, PRIVATE_BETA && styles.divider])}
+              style={StyleSheet.flatten([styles.row, showBeta && styles.divider])}
             >
-              <Text style={[styles.rowTitle, styles.rowText]}>구매 내역 복원</Text>
-              {restoring ? <ActivityIndicator color={COLOR.ink} /> : null}
+              <View style={styles.rowText}>
+                <Text style={styles.rowTitle}>구매 내역 복원</Text>
+                <Text style={styles.rowSub}>휴대폰을 바꿨거나 충전한 골드가 안 보일 때 눌러요</Text>
+              </View>
+              {restoring ? (
+                <ActivityIndicator color={COLOR.ink} />
+              ) : (
+                <Text style={styles.chevron}>›</Text>
+              )}
             </Pressable>
             <Pressable
               role="button"

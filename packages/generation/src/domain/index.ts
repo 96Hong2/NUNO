@@ -52,6 +52,7 @@ export {
   CHARGE_CANCELLED,
   CHARGE_CHECKING,
   CHARGE_DELAYED,
+  CHARGE_NOT_PAID,
   CHARGE_SHEET_TITLE,
   CHARGE_START_FAILED,
   CHARGE_SWITCH_OFF,
@@ -91,7 +92,7 @@ export type { ResultFeedbackChoice, ResultFeedbackReason } from "./result-feedba
 export {
   generatedByNote,
   PROVIDER_CHOOSE_FAILED,
-  PROVIDER_CHOSEN,
+  providerChosenMessage,
   providerDisplayName,
   PROVIDER_LOAD_FAILED,
   providerOptionDetail,

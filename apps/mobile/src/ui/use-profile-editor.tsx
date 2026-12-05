@@ -1,4 +1,4 @@
-import type { ProfileDetails, ProfileEdit } from "@nuno/profile";
+import { NICKNAME_TAKEN, type ProfileDetails, type ProfileEdit } from "@nuno/profile";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState, type ReactNode } from "react";
 import { PUBLIC_PROFILE_FAILED } from "@nuno/social";
@@ -51,6 +51,17 @@ export function useProfileEditor(): ProfileEditor {
     linkInput: "",
   });
   const [busy, setBusy] = useState(false);
+  // 닉네임이 겹쳐 저장하지 못했는지. 이름 칸 글자가 바뀌거나 시트를 닫으면 풀린다.
+  const [nameTaken, setNameTaken] = useState(false);
+
+  const changeDraft = (next: ProfileDraft) => {
+    if (next.displayName !== draft.displayName) setNameTaken(false);
+    setDraft(next);
+  };
+  const closeEdit = () => {
+    setNameTaken(false);
+    setSheet(null);
+  };
 
   const openEditAsync = async () => {
     const saved = details ?? (await readDetails());
@@ -61,6 +72,7 @@ export function useProfileEditor(): ProfileEditor {
       profileLinks: [...saved.profileLinks],
       linkInput: "",
     });
+    setNameTaken(false);
     setSheet({ kind: "edit" });
   };
   const openTagsFrom = (from: "page" | "edit") => setSheet({ kind: "tags", from, key: Date.now() });
@@ -70,7 +82,7 @@ export function useProfileEditor(): ProfileEditor {
     setBusy(true);
     try {
       if ((await submitProfileEdit(edit)) === "taken") {
-        toast.show("이미 사용 중인 닉네임이에요");
+        setNameTaken(true);
         setBusy(false);
         return;
       }
@@ -126,10 +138,11 @@ export function useProfileEditor(): ProfileEditor {
         draft={draft}
         styleTags={profile.styleTags}
         busy={busy}
-        onChange={setDraft}
+        nameError={nameTaken ? NICKNAME_TAKEN : null}
+        onChange={changeDraft}
         onPickTags={() => openTagsFrom("edit")}
         onSave={(edit) => void saveEdit(edit)}
-        onClose={() => setSheet(null)}
+        onClose={closeEdit}
       />
       {sheet?.kind === "tags" ? (
         <StyleTagsSheet
