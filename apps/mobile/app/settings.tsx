@@ -27,6 +27,8 @@ import { COLOR, RADIUS, SIZE, SPACE, TEXT } from "../src/ui/theme";
 import { useProfile } from "../src/ui/profile-gate";
 import { useProfileEditor } from "../src/ui/use-profile-editor";
 import { TwinFace } from "../src/ui/twin-face";
+import { useTestProviderChoice } from "../src/ui/test-provider-sheet";
+import { canChooseTestProvider } from "../src/composition/test-provider";
 
 const SUB = "#5F5C56";
 
@@ -59,6 +61,8 @@ export default function SettingsScreen() {
   const editor = useProfileEditor();
   const [twin, setTwin] = useState<PresetTwinKey | null>(null);
 
+  const providerChoice = useTestProviderChoice();
+  const reloadProviders = providerChoice.reload;
   const [blockCount, setBlockCount] = useState<number | null>(null);
   const [openLinks, setOpenLinks] = useState<number | null>(null);
   const reload = useCallback(() => {
@@ -66,7 +70,8 @@ export default function SettingsScreen() {
     loadCurrentTwin().then(setTwin, () => setTwin(null));
     void loadBlocks().then((blocks) => setBlockCount(blocks ? blocks.length : null));
     void loadMyShareLinks().then((links) => setOpenLinks(links ? openLinkCount(links) : null));
-  }, []);
+    if (canChooseTestProvider()) reloadProviders();
+  }, [reloadProviders]);
   useFocusEffect(reload);
   useEffect(() => onAccountChange(reload), [reload]);
 
@@ -102,11 +107,18 @@ export default function SettingsScreen() {
     setSheet(null);
     await refresh();
   };
+  // 「생성 공급사」 는 서버 계정이 있어야 고른다. 가입 전에는 「앱 초기화」 만 보인다.
+  const showProviderRow = account?.signedIn === true && canChooseTestProvider();
   const resetSection = canResetApp() ? (
     <>
       <Text style={styles.section}>시험 도구</Text>
       <View style={styles.card}>
-        <Pressable role="button" onPress={() => setSheet("reset")} style={styles.row}>
+        {showProviderRow ? providerChoice.row : null}
+        <Pressable
+          role="button"
+          onPress={() => setSheet("reset")}
+          style={StyleSheet.flatten([styles.row, showProviderRow && styles.divider])}
+        >
           <Text style={[styles.rowTitle, styles.rowText, styles.danger]}>앱 초기화</Text>
         </Pressable>
       </View>
@@ -347,6 +359,7 @@ export default function SettingsScreen() {
         onClose={() => setSheet(null)}
       />
       {editor.sheets}
+      {providerChoice.sheet}
     </View>
   );
 }

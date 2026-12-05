@@ -1,6 +1,7 @@
 import {
   AI_IMAGE_NOTE,
   closetLabel,
+  generatedByNote,
   isFinishedStatus,
   lookFailureCopy,
   makingCopy,
@@ -33,6 +34,7 @@ import {
   submittedStageOf,
   type JobView,
 } from "../../src/composition/generation";
+import { canChooseTestProvider } from "../../src/composition/test-provider";
 import { changeOutfit, loadCoordi } from "../../src/composition/outfit";
 import { loadCurrentTwin, loadTwinParams, switchTwin } from "../../src/composition/twin";
 import { loadClosetImages } from "../../src/composition/wardrobe";
@@ -271,6 +273,10 @@ export default function GenerateJobScreen() {
     );
   }
   if (!job) return <View style={styles.screen} />;
+  // 시험 빌드에서만 어느 공급사로 만들었는지 사진 아래에 작게 적는다.
+  const providerNote = canChooseTestProvider()
+    ? generatedByNote(job.provider ?? null, job.providerLabel ?? null)
+    : null;
 
   if (!finished) {
     const copy = makingCopy(job.status);
@@ -367,6 +373,7 @@ export default function GenerateJobScreen() {
           ) : null}
         </View>
         <Text style={styles.aiNote}>{AI_IMAGE_NOTE}</Text>
+        {providerNote ? <Text style={styles.aiNote}>{providerNote}</Text> : null}
         {items.length > 0 ? (
           <View aria-label="입은 옷" style={styles.worn}>
             <Text role="heading" aria-level={2} style={styles.wornTitle}>

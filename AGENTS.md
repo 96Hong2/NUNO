@@ -35,6 +35,7 @@
 | 골드 원장, 묶음 | `apps/api/src/gold`(서버 업무 코드 자리, ADR 0002) |
 | 「검색」 맞춤 규칙, 「유사 상품」 점수 | 규칙은 `packages/wardrobe`, `packages/outfit`, `packages/lookbook` 도메인, 잇기는 `apps/mobile/src/composition/search.ts` |
 | 옷장 칸 상한과 「옷장 칸 추가」 | 문구와 자리 검사 `packages/wardrobe`, 주소 `apps/api/src/gold`, 시트 `apps/mobile/src/ui/closet-slot-sheets.tsx` |
+| 실제 생성 공급사 목록과 어댑터, 설정 「생성 공급사」 | 목록 `apps/api/src/generation/provider-catalog.ts`, 어댑터 `apps/api/src/adapters/*-provider.ts`, 열기 `composition/providers.ts`, 시트 `apps/mobile/src/ui/test-provider-sheet.tsx` |
 | 충전, 구매 대조, 웹훅 | `apps/api/src/purchase`. RevenueCat 은 `adapters/revenuecat.ts`, 개발 가짜는 `adapters/fake-purchase-source.ts` |
 | 가입, 동의, 계정 삭제 | `apps/api/src/account`(서버 업무 코드 자리, ADR 0002) |
 | 약관 주소, 운영자 메일, 사업자 정보 빌드 값과 개발 시험 값 | `apps/mobile/src/adapters/legal-info.ts` |

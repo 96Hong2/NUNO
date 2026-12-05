@@ -8,7 +8,10 @@ export const CONSENT_KIND = "generation_transfer";
  */
 export const CONSENT_TEXT_VERSION = 1;
 
-/** 지금 쓰는 공급사 설정 줄. 켜 둔 줄이 없으면 null 이고, 그동안 동의와 접수를 받지 않는다. */
+/**
+ * 그 사용자가 지금 쓰는 공급사 설정 줄. 개발 시험에서 「생성 공급사」 를 골랐으면 그 줄이고(판 28), 아니면 켜 둔 줄 가운데 첫 줄이다.
+ * 줄이 없으면 null 이고, 그동안 동의와 접수를 받지 않는다.
+ */
 export interface CurrentProviderConfig {
   id: string;
   consentTextVersion: number;
@@ -18,14 +21,17 @@ export interface CurrentProviderConfig {
   country: string;
 }
 
-export async function currentProviderConfig(db: SqlClient): Promise<CurrentProviderConfig | null> {
+export async function currentProviderConfig(
+  db: SqlClient,
+  userId: string,
+): Promise<CurrentProviderConfig | null> {
   const [row] = await db.query<{
     id: string;
     consent_text_version: number;
     retention_days: number;
     provider: string;
     country: string;
-  }>("SELECT * FROM nuno_current_provider_config()");
+  }>("SELECT * FROM nuno_user_provider_config($1)", [userId]);
   if (!row) return null;
   return {
     id: row.id,
@@ -52,7 +58,7 @@ export async function consentState(db: SqlClient, userId: string): Promise<Conse
     [userId, CONSENT_KIND],
   );
   const textVersion = row?.text_version ?? null;
-  const currentVersion = (await currentProviderConfig(db))?.consentTextVersion ?? null;
+  const currentVersion = (await currentProviderConfig(db, userId))?.consentTextVersion ?? null;
   return {
     agreed: textVersion !== null && textVersion === currentVersion,
     textVersion,
@@ -69,8 +75,8 @@ export interface ConsentProvider {
 }
 
 /** 동의 화면에 적을 받는 곳과 보관 기간. 지금 쓰는 공급사 설정 줄이다. 켜 둔 줄이 없으면 모두 null 이다. */
-export async function consentProvider(db: SqlClient): Promise<ConsentProvider> {
-  const config = await currentProviderConfig(db);
+export async function consentProvider(db: SqlClient, userId: string): Promise<ConsentProvider> {
+  const config = await currentProviderConfig(db, userId);
   return {
     currentVersion: config?.consentTextVersion ?? null,
     provider: config?.provider ?? null,
