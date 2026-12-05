@@ -219,7 +219,7 @@
 | 책장, 「룩북」 섹션 제목 | `loadShelf`, `BookCover` | 피팅룸 「룩북」 칸. 「룩북」 제목 오른쪽 돋보기는 「검색」 화면을 연다. 2열 카드는 표지, 이름, 「룩 n개」, 태그 최대 2개다 |
 | 「룩북 편집」 | `LookbookEditSheet`, `updateLookbook` | 룩북 크게 보기 머리 줄 ⋯(접근 이름 「룩북 편집」)가 여는 시트. 「이름」 칸(n/12), 태그 칩(× 로 삭제), 「태그 추가」 칸, 「추천 태그」, 「저장」. 「모든 룩」 에는 없다 |
 | 룩북 태그 | `lookbooks.tags`, `normalizeLookbookTag`, `shelfTagFilters` | 서버 판 0025. # 없이 저장하고 화면에서 # 를 붙인다. 한 권 10개, 한 개 10자까지(`LOOKBOOK_TAGS_MAX`, `LOOKBOOK_TAG_MAX`). 책장 태그 필터 칩과 「검색」 의 「룩북」 묶음(`searchLookbooks`)이 쓴다 |
-| 룩북 공개 범위 | `lookbooks.visibility`, `LookbookVisibility` | 서버 판 0029. 「전체 공개」 `public`, 「일부 공개」 `partial`, 「비공개」 `private`. 새 룩북은 비공개다. 「룩북 공개 범위」 스위치 뒤에 있다 |
+| 룩북 공개 범위 | `lookbooks.visibility`, `LookbookVisibility` | 서버 판 0030. 「전체 공개」 `public`, 「일부 공개」 `partial`, 「비공개」 `private`. 새 룩북은 비공개다. 「룩북 공개 범위」 스위치 뒤에 있다 |
 | 공개 범위 알약 | `VisibilityPill` | 책장 표지 아래와 룩북 크게 보기 칩 줄 옆의 「전체 공개」, 「일부 공개」, 「비공개」. 누르면 공개 범위 시트다. 「모든 룩」 에는 없다 |
 | 「「<이름>」 공개 범위」 시트 | `LookbookVisibilitySheet`, `useVisibilitySheet` | 선택지 셋. 「일부 공개」 는 룩 칸, 「공개할 룩 N / M」, 「전체 선택」, 고정 버튼 「고른 N개 공개하기」 로 저장한다 |
 | 「이 룩 비공개」, 「이 룩 공개 중」 | `looks.is_public`, `setLookPublic` | 일부 공개 룩북 크게 보기의 칩. 그 줄을 공개하거나 감춘다 |

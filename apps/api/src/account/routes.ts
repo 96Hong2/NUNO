@@ -30,7 +30,7 @@ export interface AccountDeps {
 const SOCIAL_TOKEN_MAX = 4096;
 
 const PLATFORMS = new Set(["ios", "android"]);
-/** 계정 공개 범위. 판 29 의 `users.profile_visibility` CHECK 와 같다. */
+/** 계정 공개 범위. 판 30 의 `users.profile_visibility` CHECK 와 같다. */
 const PROFILE_VISIBILITIES = new Set(["public", "only_me"]);
 
 /** 로그인, 로그아웃, 내 정보, 동의, 푸시 기기, 계정 삭제 신청 주소. */

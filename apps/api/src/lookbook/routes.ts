@@ -287,7 +287,7 @@ export function lookbookRoutes({ db, now, store }: LookbookDeps): Hono<AuthEnv> 
     if (!look || typeof target !== "string" || !(await ownBook(userId, target))) {
       return notFound(c);
     }
-    // 줄 옮기기, 공개 끄기, 대표 룩 빼기는 판 29 의 함수가 한 트랜잭션으로 한다.
+    // 줄 옮기기, 공개 끄기, 대표 룩 빼기는 판 30 의 함수가 한 트랜잭션으로 한다.
     let row: MoveRow | undefined;
     try {
       [row] = await db.query<MoveRow>("SELECT * FROM nuno_move_look($1, $2, $3)", [

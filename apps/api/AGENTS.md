@@ -111,7 +111,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 
 ## 룩북 공개 범위와 대표 룩
 
-- 판 29 가 `lookbooks.visibility`, `looks.is_public`, `users.profile_visibility`, `featured_looks` 를 더했다. 스위치는 `lookbook_visibility`.
+- 판 30 가 `lookbooks.visibility`, `looks.is_public`, `users.profile_visibility`, `featured_looks` 를 더했다. 스위치는 `lookbook_visibility`.
 - 공개 범위, 「이 룩 비공개」, 「공개하기」, 옮기기, 대표 룩 저장은 SECURITY DEFINER 함수로만 한다. 함수가 대표 룩 빼기를 함께 한다.
 - `lookbooks`, `looks` 의 INSERT, UPDATE 권한은 칸 단위다. 두 표에 칸을 더하고 API 가 써야 하면 그 판에 칸 GRANT 를 넣는다.
 - 룩이 남에게 보이는 조건은 `nuno_look_row_public` 한 곳이다. 남에게 보일 룩은 `nuno_visible_lookbook_looks`,

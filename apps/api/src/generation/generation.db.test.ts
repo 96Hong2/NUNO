@@ -614,7 +614,7 @@ describe("결과 저장과 남의 것", () => {
       "INSERT INTO lookbooks (user_id, title, created_at) VALUES ($1, '겨울 여행', $2) RETURNING id",
       [b.userId, NOW],
     );
-    // nuno_api 는 lookbook_id 를 직접 바꾸지 못한다(판 29, 옮기기는 nuno_move_look). 키 오류는 관리자로 본다.
+    // nuno_api 는 lookbook_id 를 직접 바꾸지 못한다(판 30, 옮기기는 nuno_move_look). 키 오류는 관리자로 본다.
     const move = await admin
       .query("UPDATE looks SET lookbook_id = $1 WHERE id = $2", [bBook?.id, lookId])
       .catch((caught: unknown) => caught);

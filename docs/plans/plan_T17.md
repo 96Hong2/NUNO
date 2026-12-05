@@ -30,7 +30,7 @@
 - 계정 삭제 확정 함수(판 0014)는 `looks`, `lookbooks`, `generation_results` 를 지운 뒤 `users` 를 지운다. 결과를 가리키는 새 표는 결과 FK 에 `ON DELETE CASCADE` 를 걸면 삭제 함수를 고치지 않아도 된다.
 - 차단(판 0008)은 `blocks(blocker_id, blocked_id)` 이고 표 권한이 없다. 사용자 상태는 `users.status`(active, suspended, deletion_pending)다.
 - 기능 스위치: 판에서 `false` 로 넣고, `scripts/e2e-api.mjs` 가 개발 DB(api:dev, api:rds)와 e2e DB 에서 켠다. 앱은 `composition/account.ts` 의 `loadSwitches` 로 `/v1/feature-switches` 를 읽는다.
-- 판 번호: main 은 0027 까지다. 이 Task 는 0029 를 쓴다(0028 은 다른 Task 몫).
+- 판 번호: main 은 0029 까지다. 이 Task 는 0030 을 쓴다.
 - 앱 책장 `app/(tabs)/fitting/lookbook.tsx` 는 「모든 룩」 표지, 서버 룩북 표지(`BookCover`), 태그 필터 칩 줄이다. 무대 자리는 없다.
 - 룩북 크게 보기 `app/lookbook/[id].tsx`(737줄) 사진 아래 줄은 「룩북에 추가」 와 공유 링크 칩이다. 머리 줄 ⋯ 는 「룩북 편집」 이다.
 - 설정 `app/settings.tsx` 「개인정보와 안전」 묶음은 「완성 룩 만들기 동의」, 「사진 보관 안내」, 「내 공유 링크」, 「차단 목록」, 「개인정보 처리방침」 이다.
@@ -40,7 +40,7 @@
 
 ## 결정
 
-- 결정 1. 공개 범위는 서버에 둔다. 판 0029 가 칸 셋과 표 하나를 더한다.
+- 결정 1. 공개 범위는 서버에 둔다. 판 0030 가 칸 셋과 표 하나를 더한다.
   - `lookbooks.visibility text NOT NULL DEFAULT 'private' CHECK IN ('public', 'partial', 'private')`. 이미 있는 룩북도 비공개가 된다.
   - `looks.is_public boolean NOT NULL DEFAULT false`. 「일부 공개」 룩북에서 고른 줄이다. 룩북 범위가 일부 공개가 아니게 되면 그 룩북 줄의 `is_public` 을 모두 끈다. 그래서 일부 공개가 아닌 룩북에는 켜진 줄이 없다.
   - `users.profile_visibility text NULL CHECK IN ('public', 'only_me')`. 빈 값은 아직 정하지 않은 상태이고, 남에게 보일 룩을 고를 때 「나만 보기」 로 본다.
@@ -59,7 +59,7 @@
   - `nuno_move_look(user, look, target)`: 「옮기기」. 줄의 룩북을 바꾸고 `is_public` 을 끄고(옮긴 룩은 고른 룩북의 범위를 따른다), 공개가 아니게 된 대표 룩을 뺀다. 한 트랜잭션이다. 옮기기 전 그 줄이 켜져 있었는지(`was_public`)와 뺀 수를 돌려준다.
   - 대표 룩 빼기는 함수들 안의 내부 함수 `nuno_prune_featured_looks(user)` 하나가 한다. `nuno_api` 에는 주지 않는다.
   - `nuno_user_visibility(user)`, `nuno_set_user_visibility(user, visibility)`, `nuno_init_user_visibility(user, visibility)`. 마지막은 빈 값일 때만 쓴다. 다른 기기에서 사용자가 고른 값을 이 기기의 기본값 정하기가 덮지 않게 하려고 따로 둔다.
-- 결정 5. 판 0029 는 새 칸을 API 가 직접 쓰지 못하게 표 권한을 칸 단위로 다시 준다.
+- 결정 5. 판 0030 는 새 칸을 API 가 직접 쓰지 못하게 표 권한을 칸 단위로 다시 준다.
   - `lookbooks`: INSERT, UPDATE 를 거두고 `INSERT (id, user_id, title, sort_order, created_at, tags)`, `UPDATE (title, tags, sort_order)` 만 준다. SELECT, DELETE 는 표 단위 그대로다.
   - `looks`: INSERT, UPDATE 를 거두고 `INSERT (id, user_id, lookbook_id, result_id, is_favorite, worn_items, saved_at, twin_version)`, `UPDATE (is_favorite)` 만 준다. 옮기기는 `nuno_move_look` 으로 한다. `twin_version`(판 0022)은 복사 라우트가 넣는다.
   - 부작용: 앞으로 `lookbooks` 나 `looks` 에 칸을 더하는 판은 표 단위 권한을 받지 못한다. API 가 그 칸을 써야 하면 그 판에 칸 GRANT 를 직접 넣는다. 판 주석에 적어 둔다.
@@ -119,7 +119,7 @@
 
 ## DoD
 
-- [x] D1 [DB] 판 0029 뒤 이미 있던 룩북과 새로 만든 룩북은 `visibility = 'private'` 다. `PUT /v1/lookbooks/:id/visibility` 로 전체 공개, 일부 공개(고른 줄), 비공개를 저장하고, 남의 룩북은 404, 일부 공개에 고른 줄이 없으면 400 `no_looks_picked`, 다른 룩북 줄을 보내면 400 `invalid_look` 이다. 일부 공개를 다시 저장하면 이번에 고른 줄만 켜진다. 일부 공개(A, B)를 비공개나 전체 공개로 바꾸면 그 룩북 줄의 `is_public` 이 모두 꺼지고, 그 뒤 C 하나를 `publish` 하면 C 만 공개된다.
+- [x] D1 [DB] 판 0030 뒤 이미 있던 룩북과 새로 만든 룩북은 `visibility = 'private'` 다. `PUT /v1/lookbooks/:id/visibility` 로 전체 공개, 일부 공개(고른 줄), 비공개를 저장하고, 남의 룩북은 404, 일부 공개에 고른 줄이 없으면 400 `no_looks_picked`, 다른 룩북 줄을 보내면 400 `invalid_look` 이다. 일부 공개를 다시 저장하면 이번에 고른 줄만 켜진다. 일부 공개(A, B)를 비공개나 전체 공개로 바꾸면 그 룩북 줄의 `is_public` 이 모두 꺼지고, 그 뒤 C 하나를 `publish` 하면 C 만 공개된다.
 - [x] D2 [DB] `nuno_visible_lookbook_looks` 는 전체 공개 룩북의 모든 룩, 일부 공개 룩북의 고른 룩만 내고, 비공개 룩북, 「모든 룩」 줄, 숨기거나 지운 결과는 내지 않는다. 주인 계정 범위가 「나만 보기」 이거나 빈 값, 주인 상태가 active 가 아님, 어느 쪽이든 차단, 스위치 꺼짐 가운데 하나면 빈 결과다. 로그인 안 한 보는 사람(빈 값)도 같은 규칙이다.
 - [x] D3 [DB] `PUT /v1/featured-looks` 는 순서대로 저장하고 `nuno_visible_featured_looks` 가 그 순서로 낸다. 4개는 400 `too_many_featured`, 같은 결과 두 번은 400 `duplicate_look`, 공개가 아닌 결과나 남의 결과는 409 `look_not_public` 이다. 대표 룩이 든 룩북을 비공개로 바꾸면 그 대표 룩이 빠지고 답의 `unfeatured` 가 뺀 수다. 비공개 룩북으로 옮기기, 「이 룩 비공개」 끄기도 같다. 다른 공개 룩북에도 든 결과는 빠지지 않는다. 신고나 삭제 신청으로 숨긴 결과는 `GET /v1/featured-looks` 와 `nuno_visible_featured_looks` 에서 빠지고, 숨김이 풀리면 다시 나온다. 대표 룩을 저장한 계정을 삭제 확정하면 `featured_looks` 행이 0건이다.
 - [x] D4 [DB] `POST /v1/looks/:lookId/publish` 는 비공개 룩북 줄을 일부 공개와 그 줄 하나로 바꾸고, 「모든 룩」 줄만 있는 결과는 409 `not_in_lookbook` 이다. `PUT /v1/me/visibility` 와 `GET /v1/me/visibility` 의 `visibility` 가 맞고, `POST /v1/me/visibility/initial` 은 빈 값일 때만 쓴다.
@@ -140,7 +140,7 @@
 
 ## 바꿀 파일과 새 파일
 
-- 서버(T17-1): 새 판 `apps/api/db/migrations/0029_lookbook_visibility.sql`, `apps/api/src/lookbook/routes.ts`(책장과 룩 칸, 옮기기와 복사), 새 `apps/api/src/lookbook/visibility-routes.ts`(공개 범위, 대표 룩 주소), `apps/api/src/account/routes.ts`(계정 범위 읽기, 바꾸기, 첫 값 주소), `apps/api/src/app.ts`(꽂기), 새 DB 시험 `apps/api/src/lookbook/visibility.db.test.ts`(2040년), `scripts/test-db.mjs`(출시 DB 꼴 권한 확인 줄), `scripts/e2e-api.mjs`(스위치 켜기), `apps/api/AGENTS.md`(해 배정, 주소).
+- 서버(T17-1): 새 판 `apps/api/db/migrations/0030_lookbook_visibility.sql`, `apps/api/src/lookbook/routes.ts`(책장과 룩 칸, 옮기기와 복사), 새 `apps/api/src/lookbook/visibility-routes.ts`(공개 범위, 대표 룩 주소), `apps/api/src/account/routes.ts`(계정 범위 읽기, 바꾸기, 첫 값 주소), `apps/api/src/app.ts`(꽂기), 새 DB 시험 `apps/api/src/lookbook/visibility.db.test.ts`(2040년), `scripts/test-db.mjs`(출시 DB 꼴 권한 확인 줄), `scripts/e2e-api.mjs`(스위치 켜기), `apps/api/AGENTS.md`(해 배정, 주소).
 - 앱 공개 범위(T17-2): `packages/lookbook/src/domain/`(새 `lookbook-visibility.ts`와 시험), `packages/lookbook/src/index.ts`, `packages/profile/src/domain/`(새 `profile-visibility.ts`와 시험), `packages/profile/src/index.ts`, `apps/mobile/src/composition/lookbook.ts`, `account.ts`, `app/(tabs)/fitting/lookbook.tsx`, `src/ui/book-cover.tsx`(알약), 새 `src/ui/lookbook-visibility-sheet.tsx`, `app/lookbook/[id].tsx`(알약, 「이 룩 비공개」 칩), `src/ui/lookbook-sheets.tsx`(옮기기 안내), `app/settings.tsx`(줄과 시트), `GLOSSARY.md`.
 - 앱 대표 룩(T17-3): 새 `src/ui/featured-look-stage.tsx`, 새 `src/ui/featured-look-picker-sheet.tsx`, `app/(tabs)/fitting/lookbook.tsx`(무대), `app/lookbook/[id].tsx`(「대표 룩에 추가」 칩), `composition/lookbook.ts`, `packages/lookbook` 도메인(고르기 토글), `GLOSSARY.md`.
 - e2e: 새 `e2e/lookbook-visibility.spec.ts`, `e2e/server-looks.ts`(룩 준비 도우미에 공개 범위 준비 더하기). 증거 `docs/plans/evidence/T17/`.
@@ -149,7 +149,7 @@ GLOSSARY 에 먼저 더할 이름: 「공개 범위」(룩북) `lookbooks.visibi
 
 ## subtask 순서
 
-- T17-1 서버: 판 0029, 함수, 칸 단위 권한, 주소, 남에게 보일 룩 함수, DB 시험, 스위치 (D1~D6). 판과 시험만으로 300줄을 넘을 수 있다. 판, 라우트, 시험이 한 묶음이라 나누지 않고 PR 본문에 까닭을 쓴다.
+- T17-1 서버: 판 0030, 함수, 칸 단위 권한, 주소, 남에게 보일 룩 함수, DB 시험, 스위치 (D1~D6). 판과 시험만으로 300줄을 넘을 수 있다. 판, 라우트, 시험이 한 묶음이라 나누지 않고 PR 본문에 까닭을 쓴다.
 - T17-2 앱 공개 범위: 책장 알약, 공개 범위 시트, 크게 보기 알약과 「이 룩 비공개」 칩, 설정 「공개 범위」, 19세 미만 첫 값 (D7, D8, D9, D13, D14 일부).
 - T17-3 앱 대표 룩: 무대, 「대표 룩 고르기」, 「대표 룩에 추가」 칩, 「공개하기」, 해제 알림 (D10, D11, D12, D14 나머지).
 - 마감: e2e 전부, 시뮬레이터 확인, 판정 (D15, D16).
@@ -170,7 +170,7 @@ GLOSSARY 에 먼저 더할 이름: 「공개 범위」(룩북) `lookbooks.visibi
 ## 위험과 되돌리는 법
 
 - 칸 단위 권한으로 바꾸면 빠뜨린 칸을 쓰는 기존 코드가 권한 오류를 낸다. 판 적용 뒤 기존 룩북 DB 시험과 `lookbook*.spec.ts` 를 모두 돌린다. 판 함수(판 0003, 0006, 0012, 0022 의 `INSERT INTO looks`)는 SECURITY DEFINER 라 영향이 없는지 시험으로 본다.
-- 판 0029 는 기존 룩북을 모두 비공개로 둔다. 출시 전이라 공개였던 룩북이 없다.
+- 판 0030 는 기존 룩북을 모두 비공개로 둔다. 출시 전이라 공개였던 룩북이 없다.
 - 공개 범위가 잘못 열리면 운영 명령 `ops switch lookbook_visibility off` 로 남에게 보일 룩 함수가 바로 빈 결과를 낸다.
 - 등급 Task 전까지 상한이 3 으로 고정이다. 와이어프레임 예시 「3 / 5」 와 다르다.
 - T16 의 출시 범위 스위치와 잇는 일은 머지 뒤 메인 세션이 한다. 그전까지 `lookbook_visibility` 하나로 켜고 끈다.
@@ -219,7 +219,7 @@ GLOSSARY 에 먼저 더할 이름: 「공개 범위」(룩북) `lookbooks.visibi
 | D3 | 통과 | `visibility.db.test.ts` 「대표 룩」 넷, `deletion.db.test.ts` D17 에 대표 룩 줄을 더해 확정 뒤 0건 |
 | D4 | 통과 | `visibility.db.test.ts` 「공개하기와 계정 공개 범위」 셋 |
 | D5 | 통과 | `test:db` 출시 DB 꼴 줄 「공개 범위 함수는 부르고 공개 범위 칸과 대표 룩 표는 권한 오류: 확인」, `visibility.db.test.ts` D5, 기존 룩북 DB 시험 통과 |
-| D6 | 통과 | `visibility.db.test.ts` D6(꺼짐에 503 `switch_off` 다섯 주소), 판 0029 가 `false` 로 넣고 `scripts/e2e-api.mjs` 가 켠다 |
+| D6 | 통과 | `visibility.db.test.ts` D6(꺼짐에 503 `switch_off` 다섯 주소), 판 0030 가 `false` 로 넣고 `scripts/e2e-api.mjs` 가 켠다 |
 | D7 | 통과 | `docs/plans/evidence/T17/D7-1-shelf-off.png`, `D7-2-book-off.png`, `D7-3-settings-off.png` |
 | D8a | 통과 | `docs/plans/evidence/T17/D8a-1-new-book-private.png`, `D8a-2-sheet.png` |
 | D8 | 통과 | `docs/plans/evidence/T17/D8-1-public.png` ~ `D8-6-after-reload.png`(회색 버튼, 2 / 3, 실패 알림, 다시 열기, 새로고침) |

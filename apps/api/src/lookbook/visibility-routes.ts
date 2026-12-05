@@ -39,7 +39,7 @@ const uuidList = (value: unknown): string[] | null =>
     ? (value as string[])
     : null;
 
-/** 룩북 공개 범위, 「이 룩 비공개」 칩, 「공개하기」, 대표 룩. 쓰기는 판 29 의 함수로만 한다. */
+/** 룩북 공개 범위, 「이 룩 비공개」 칩, 「공개하기」, 대표 룩. 쓰기는 판 30 의 함수로만 한다. */
 export function visibilityRoutes({ db, now, store }: VisibilityDeps): Hono<AuthEnv> {
   const routes = new Hono<AuthEnv>();
   const auth = requireUser(db, now);
