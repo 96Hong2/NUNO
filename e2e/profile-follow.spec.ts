@@ -370,12 +370,14 @@ test("D10~D13, D16: 받는 화면에서 프로필로 가고, 팔로우, 링크, 
   await page.getByRole("textbox", { name: "이름 검색" }).fill("");
   await following.getByRole("button", { name: `${c.name} 프로필 보기` }).click();
   await expect(profileHeading(page, c.name)).toBeVisible();
-  // D16 일부: 공개 룩이 없는 계정의 「룩북」 탭
+  // D16 일부: 공개 룩이 없는 계정의 「룩북」 탭. 피드가 켜진 e2e DB 는 「전체」 탭이 먼저 켜져 있다(T19).
+  await page.getByRole("tab", { name: "룩북" }).click();
   await expect(page.getByText("아직 공개한 룩북이 없어요")).toBeVisible();
   await shot(page, "D16-3-empty-lookbooks");
 
   // D16: B 의 「룩북」 탭. 일부 공개 룩북은 고른 룩 수만큼이고 비공개 룩북은 없다.
   await openProfile(page, b.userId, b.name);
+  await page.getByRole("tab", { name: "룩북" }).click();
   await expect(page.getByRole("radio", { name: "룩북 형태로 보기" })).toHaveAttribute("aria-checked", "true");
   const cards = page.getByTestId("profile-book-card");
   await expect(cards).toHaveCount(2);

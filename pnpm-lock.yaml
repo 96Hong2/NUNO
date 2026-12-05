@@ -229,6 +229,9 @@ importers:
       '@hono/node-server':
         specifier: 2.1.8
         version: 2.1.8(hono@4.13.18)
+      '@nuno/feed':
+        specifier: workspace:*
+        version: link:../../packages/feed
       '@nuno/profile':
         specifier: workspace:*
         version: link:../../packages/profile
@@ -263,6 +266,9 @@ importers:
       '@nuno/device-db':
         specifier: workspace:*
         version: link:../../packages/device-db
+      '@nuno/feed':
+        specifier: workspace:*
+        version: link:../../packages/feed
       '@nuno/generation':
         specifier: workspace:*
         version: link:../../packages/generation
@@ -379,6 +385,12 @@ importers:
   packages/clock: {}
 
   packages/device-db: {}
+
+  packages/feed:
+    dependencies:
+      '@nuno/clock':
+        specifier: workspace:*
+        version: link:../clock
 
   packages/generation:
     dependencies:

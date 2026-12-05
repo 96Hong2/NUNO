@@ -1,0 +1,451 @@
+import {
+  commentCountLabel,
+  hashtagLine,
+  POST_DELETED,
+  POST_HIDDEN,
+  postDateLabel,
+  postWornSectionTitle,
+  postWornSheetTitle,
+  UNVIEWABLE_POST,
+  wornInfoLabel,
+} from "@nuno/feed";
+import { EMPTY_REPORT_DRAFT, reportOutcomeMessage, type ReportDraft } from "@nuno/safety";
+import { FOLLOW_FAILED, TRY_ON_DIRECT_ONLY } from "@nuno/social";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { deletePost, hidePost, loadPost, tryOnPost, type PostDetail } from "../../src/composition/feed";
+import { blockUser, sendFeedReport } from "../../src/composition/safety";
+import { setFollowing } from "../../src/composition/social";
+import { toastAboveFooter, useAppToast } from "../../src/ui/app-toast";
+import { CommentSheet } from "../../src/ui/comment-sheet";
+import { FollowButton } from "../../src/ui/follow-button";
+import { ConfirmSheet } from "../../src/ui/generate-sheets";
+import { InitialAvatar } from "../../src/ui/initial-avatar";
+import { CommentIcon } from "../../src/ui/line-icon";
+import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
+import { OverlaySheet } from "../../src/ui/overlay-sheet";
+import { usePublicWornSheet } from "../../src/ui/public-worn-sheet";
+import { ReportSheet } from "../../src/ui/report-sheet";
+import { COLOR, SPACE } from "../../src/ui/theme";
+
+type State = { kind: "loading" } | { kind: "ready" } | { kind: "closed" } | { kind: "failed" };
+
+// 게시물 상세(2차 출시). 머리 줄 「게시물」 과 「더 보기」, 작성자 줄(원, 이름, 날짜, 「팔로우」), 사진(「AI 생성」,
+// 「옷 정보 N」), 댓글 수 줄, 제목, 본문과 「더 보기」, 해시태그, 「댓글 N」, 아래 고정 「트윈에 입혀 보기」 차례다.
+// 닫힌 게시물, 없는 게시물, 1차 출시 범위, 스위치 꺼짐은 모두 「볼 수 없는 게시물이에요」 다.
+export default function PostDetailScreen() {
+  const { postId } = useLocalSearchParams<{ postId: string }>();
+  const router = useRouter();
+  const toast = useAppToast();
+  const insets = useSafeAreaInsets();
+  const width = useWindowDimensions().width;
+  const worn = usePublicWornSheet();
+  const [state, setState] = useState<State>({ kind: "loading" });
+  const [post, setPost] = useState<PostDetail | null>(null);
+  const [following, setFollowingState] = useState(false);
+  const [followBusy, setFollowBusy] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [blockOpen, setBlockOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [draft, setDraft] = useState<ReportDraft>(EMPTY_REPORT_DRAFT);
+  const [busy, setBusy] = useState(false);
+  const [trying, setTrying] = useState(false);
+  const toastOffset = { bottom: toastAboveFooter(insets.bottom) };
+
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      void loadPost(postId).then((next) => {
+        if (!live) return;
+        if (next.kind === "ready") {
+          setPost(next.post);
+          setFollowingState(next.post.author.following);
+          setState({ kind: "ready" });
+        } else setState(next);
+      });
+      return () => {
+        live = false;
+      };
+    }, [postId]),
+  );
+
+  const close = () => (router.canGoBack() ? router.back() : router.replace("/home"));
+  const goHome = () => {
+    if (router.canDismiss()) router.dismissAll();
+    router.navigate("/home");
+  };
+  const openAuthor = (userId: string, isMe: boolean) =>
+    isMe ? router.navigate("/my") : router.push({ pathname: "/user/[userId]", params: { userId } });
+
+  const pressFollow = async () => {
+    if (!post || followBusy) return;
+    const next = !following;
+    setFollowingState(next);
+    setFollowBusy(true);
+    const ok = await setFollowing(post.author.userId, next);
+    setFollowBusy(false);
+    if (!ok) {
+      setFollowingState(!next);
+      toast.show(FOLLOW_FAILED, undefined, toastOffset);
+    }
+  };
+
+  const openWorn = () => {
+    if (!post) return;
+    worn.open(post.wornItems, { title: postWornSheetTitle, section: postWornSectionTitle, pickAll: true });
+  };
+
+  const tryOn = async () => {
+    if (!post || trying) return;
+    setTrying(true);
+    try {
+      const outcome = await tryOnPost(post);
+      if (outcome === "direct_only") {
+        toast.show(TRY_ON_DIRECT_ONLY, undefined, toastOffset);
+        return;
+      }
+      if (router.canDismiss()) router.dismissAll();
+      router.navigate("/fitting/coordi");
+    } catch {
+      toast.show("트윈에 입히지 못했어요. 다시 눌러 주세요", undefined, toastOffset);
+    } finally {
+      setTrying(false);
+    }
+  };
+
+  const sendReport = async () => {
+    if (!post || busy) return;
+    setBusy(true);
+    const outcome = await sendFeedReport("post", post.postId, draft);
+    setBusy(false);
+    toast.show(reportOutcomeMessage(outcome), undefined, toastOffset);
+    if (outcome === "failed") return;
+    setReportOpen(false);
+    // 바로 숨기는 사유였으면 이제 열리지 않는다.
+    const again = await loadPost(post.postId);
+    if (again.kind === "closed") setState({ kind: "closed" });
+  };
+
+  const hide = async () => {
+    if (!post) return;
+    setMenuOpen(false);
+    if (!(await hidePost(post.postId))) {
+      toast.show("게시물을 숨기지 못했어요. 다시 시도해 주세요", undefined, toastOffset);
+      return;
+    }
+    toast.show(POST_HIDDEN);
+    close();
+  };
+
+  const remove = async () => {
+    if (!post || busy) return;
+    setBusy(true);
+    const ok = await deletePost(post.postId);
+    setBusy(false);
+    setDeleteOpen(false);
+    if (!ok) {
+      toast.show("게시물을 삭제하지 못했어요. 다시 시도해 주세요", undefined, toastOffset);
+      return;
+    }
+    toast.show(POST_DELETED);
+    close();
+  };
+
+  const block = async () => {
+    if (!post || busy) return;
+    setBusy(true);
+    const outcome = await blockUser(post.author.userId);
+    setBusy(false);
+    if (outcome === "failed") {
+      toast.show("차단하지 못했어요. 잠시 후 다시 시도해 주세요", undefined, toastOffset);
+      return;
+    }
+    setBlockOpen(false);
+    toast.show("차단했어요. 설정의 차단 목록에서 해제할 수 있어요");
+    close();
+  };
+
+  const photoHeight = Math.round((width * 4) / 3);
+  const longBody = (post?.body.length ?? 0) > 60 || (post?.body.split("\n").length ?? 0) > 2;
+
+  return (
+    <View style={styles.screen}>
+      <OverlayHeader
+        title="게시물"
+        onBack={close}
+        right={
+          post && state.kind === "ready" ? (
+            <Pressable role="button" aria-label="더 보기" onPress={() => setMenuOpen(true)} style={styles.more}>
+              <Text style={styles.moreGlyph}>⋯</Text>
+            </Pressable>
+          ) : null
+        }
+      />
+      {state.kind === "loading" ? (
+        <View style={styles.center}>
+          <ActivityIndicator aria-label="게시물을 불러오는 중" color={COLOR.ink} />
+        </View>
+      ) : null}
+      {state.kind === "failed" ? (
+        <View style={styles.center}>
+          <Text style={styles.deadTitle}>게시물을 불러오지 못했어요</Text>
+        </View>
+      ) : null}
+      {state.kind === "closed" ? (
+        <View style={styles.center}>
+          <Text role="heading" aria-level={2} style={styles.deadTitle}>
+            {UNVIEWABLE_POST}
+          </Text>
+          <Pressable role="button" onPress={goHome} style={styles.secondary}>
+            <Text style={styles.secondaryLabel}>NUNO 둘러보기</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {post && state.kind === "ready" ? (
+        <>
+          <ScrollView testID="post-detail" contentContainerStyle={styles.body}>
+            <View style={styles.author}>
+              <Pressable
+                role="button"
+                aria-label={`${post.author.name} 프로필 보기`}
+                onPress={() => openAuthor(post.author.userId, post.author.isMe)}
+                style={styles.authorMain}
+              >
+                <InitialAvatar name={post.author.name} size={40} />
+                <View>
+                  <Text style={styles.authorName}>{post.author.name}</Text>
+                  <Text style={styles.date}>
+                    {postDateLabel(new Date(post.createdAt))}
+                    {post.sponsored ? <Text style={styles.sponsored}> 협찬</Text> : null}
+                  </Text>
+                </View>
+              </Pressable>
+              {post.author.isMe ? null : (
+                <FollowButton
+                  following={following}
+                  variant="outline"
+                  busy={followBusy}
+                  onPress={() => void pressFollow()}
+                />
+              )}
+            </View>
+            <View style={{ width, height: photoHeight }}>
+              <Pressable role="button" aria-label="이 사진의 옷 보기" onPress={openWorn} style={styles.fill}>
+                <Image source={{ uri: post.imageUrl }} resizeMode="cover" style={styles.fill} />
+              </Pressable>
+              <View style={styles.aiBadge} pointerEvents="none">
+                <Text style={styles.aiLabel}>AI 생성</Text>
+              </View>
+              <Pressable
+                role="button"
+                aria-label={`${wornInfoLabel(post.wornItems.length)} 보기`}
+                onPress={openWorn}
+                style={styles.wornPill}
+              >
+                <Text style={styles.wornLabel}>{wornInfoLabel(post.wornItems.length)}</Text>
+              </Pressable>
+            </View>
+            <View style={styles.counts}>
+              <Pressable
+                role="button"
+                aria-label={`댓글 ${post.commentCount}개 보기`}
+                onPress={() => setCommentsOpen(true)}
+                style={styles.countButton}
+              >
+                <CommentIcon color={COLOR.ink} />
+                <Text style={styles.countValue}>{post.commentCount}</Text>
+              </Pressable>
+            </View>
+            <Text role="heading" aria-level={2} style={styles.title}>
+              {post.title}
+            </Text>
+            {post.body ? (
+              <View style={styles.bodyRow}>
+                <Text style={styles.bodyText} numberOfLines={expanded ? undefined : 2}>
+                  {post.body}
+                </Text>
+                {longBody ? (
+                  <Pressable role="button" onPress={() => setExpanded((now) => !now)}>
+                    <Text style={styles.moreText}>{expanded ? "접기" : "더 보기"}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
+            {post.tags.length > 0 ? <Text style={styles.tags}>{hashtagLine(post.tags)}</Text> : null}
+            <Pressable role="button" onPress={() => setCommentsOpen(true)} style={styles.commentLink}>
+              <Text style={styles.commentLinkLabel}>{commentCountLabel(post.commentCount)}</Text>
+            </Pressable>
+          </ScrollView>
+          <OverlayFooter style={styles.footer}>
+            <Pressable role="button" disabled={trying} onPress={() => void tryOn()} style={styles.primary}>
+              <Text style={styles.primaryLabel}>트윈에 입혀 보기</Text>
+            </Pressable>
+          </OverlayFooter>
+        </>
+      ) : null}
+      <OverlaySheet visible={menuOpen} title="더 보기" onClose={() => setMenuOpen(false)}>
+        {post?.author.isMe ? (
+          <Pressable
+            role="button"
+            onPress={() => {
+              setMenuOpen(false);
+              setDeleteOpen(true);
+            }}
+            style={styles.menuRow}
+          >
+            <Text style={[styles.menuLabel, styles.danger]}>게시물 삭제</Text>
+          </Pressable>
+        ) : (
+          <>
+            <Pressable
+              role="button"
+              onPress={() => {
+                setMenuOpen(false);
+                setDraft(EMPTY_REPORT_DRAFT);
+                setReportOpen(true);
+              }}
+              style={styles.menuRow}
+            >
+              <Text style={styles.menuLabel}>이 게시물 신고하기</Text>
+            </Pressable>
+            <Pressable role="button" onPress={() => void hide()} style={styles.menuRow}>
+              <Text style={styles.menuLabel}>이 게시물 숨기기</Text>
+            </Pressable>
+            <Pressable
+              role="button"
+              onPress={() => {
+                setMenuOpen(false);
+                setBlockOpen(true);
+              }}
+              style={styles.menuRow}
+            >
+              <Text style={[styles.menuLabel, styles.danger]}>이 사용자 차단</Text>
+            </Pressable>
+          </>
+        )}
+      </OverlaySheet>
+      <ConfirmSheet
+        visible={deleteOpen}
+        title="게시물을 삭제할까요?"
+        body="댓글도 함께 지워져요. 룩북의 룩은 그대로 남아요"
+        action="삭제"
+        danger
+        busy={busy}
+        onConfirm={() => void remove()}
+        onClose={() => setDeleteOpen(false)}
+      />
+      <ConfirmSheet
+        visible={blockOpen}
+        title="이 사용자를 차단할까요?"
+        body="서로의 게시물이 보이지 않아요"
+        action="차단하기"
+        busy={busy}
+        onConfirm={() => void block()}
+        onClose={() => setBlockOpen(false)}
+      />
+      <ReportSheet
+        visible={reportOpen}
+        draft={draft}
+        busy={busy}
+        onChange={setDraft}
+        onSend={() => void sendReport()}
+        onClose={() => setReportOpen(false)}
+      />
+      {post ? (
+        <CommentSheet
+          visible={commentsOpen}
+          postId={post.postId}
+          myPost={post.author.isMe}
+          count={post.commentCount}
+          onCount={(count) => setPost((current) => (current ? { ...current, commentCount: count } : current))}
+          onAuthor={(comment) => {
+            setCommentsOpen(false);
+            openAuthor(comment.author.userId, comment.isMine);
+          }}
+          onClose={() => setCommentsOpen(false)}
+        />
+      ) : null}
+      {worn.sheet}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: COLOR.canvas },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, padding: 24 },
+  deadTitle: { fontSize: 18, fontWeight: "700", color: COLOR.ink, textAlign: "center" },
+  secondary: {
+    marginTop: 8,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: COLOR.neutral,
+  },
+  secondaryLabel: { fontSize: 14, fontWeight: "700", color: COLOR.ink },
+  more: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  moreGlyph: { fontSize: 22, color: COLOR.ink, fontWeight: "700" },
+  body: { paddingBottom: 24 },
+  author: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: SPACE.gutter,
+    paddingVertical: 10,
+  },
+  authorMain: { flexDirection: "row", alignItems: "center", gap: 10 },
+  authorName: { fontSize: 15, fontWeight: "700", color: COLOR.ink },
+  date: { fontSize: 13, color: COLOR.sub },
+  sponsored: { fontSize: 13, color: COLOR.sub, fontWeight: "700" },
+  fill: { width: "100%", height: "100%", backgroundColor: COLOR.stage },
+  aiBadge: {
+    position: "absolute",
+    top: 12,
+    left: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+    backgroundColor: "rgba(21,19,20,0.6)",
+  },
+  aiLabel: { color: "#fff", fontSize: 11, fontWeight: "700" },
+  wornPill: {
+    position: "absolute",
+    left: 12,
+    bottom: 12,
+    paddingHorizontal: 14,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: "center",
+    backgroundColor: "#fff",
+  },
+  wornLabel: { fontSize: 14, fontWeight: "700", color: COLOR.ink },
+  counts: { flexDirection: "row", gap: 16, paddingHorizontal: SPACE.gutter, paddingTop: 12 },
+  countButton: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 32 },
+  countValue: { fontSize: 15, fontWeight: "600", color: COLOR.ink },
+  title: { marginTop: 8, paddingHorizontal: SPACE.gutter, fontSize: 17, fontWeight: "700", color: COLOR.ink },
+  bodyRow: { marginTop: 6, paddingHorizontal: SPACE.gutter, gap: 2 },
+  bodyText: { fontSize: 15, lineHeight: 22, color: COLOR.ink },
+  moreText: { fontSize: 14, color: COLOR.muted, alignSelf: "flex-end" },
+  tags: { marginTop: 8, paddingHorizontal: SPACE.gutter, fontSize: 14, color: COLOR.sub },
+  commentLink: { marginTop: 10, paddingHorizontal: SPACE.gutter, paddingVertical: 4, alignSelf: "flex-start" },
+  commentLinkLabel: { fontSize: 14, color: COLOR.sub },
+  footer: { backgroundColor: COLOR.canvas },
+  primary: { height: 52, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: COLOR.ink },
+  primaryLabel: { color: "#fff", fontSize: 16, fontWeight: "700" },
+  menuRow: { paddingVertical: 14 },
+  menuLabel: { fontSize: 16, fontWeight: "600", color: COLOR.ink },
+  danger: { color: COLOR.danger },
+});

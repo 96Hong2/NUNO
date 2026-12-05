@@ -1,0 +1,284 @@
+import {
+  postTryOnMessage,
+  type FeedTab,
+  type PostVisibility,
+} from "@nuno/feed";
+import { tryOnMessage, type PublicWornItem } from "@nuno/social";
+import { apiRequest } from "../adapters/api-client";
+import { canUseFeed, forgetSession, lastReadFeedOn, loadAccountVisibility, sessionToken } from "./account";
+import { loadShelf } from "./lookbook";
+import { UNNAMED_USER } from "./safety";
+import { tryOnPublicLook, type TryOnOutcome } from "./social";
+
+// 홈 피드, 얼굴 줄, 게시물 올리기, 게시물 상세, 댓글, 남의 프로필 게시물.
+// 모두 2차 출시 범위이고 로그인했고 서버 피드 스위치가 켜졌을 때만 서버를 부른다.
+
+export { canUseFeed, lastReadFeedOn };
+
+/** 피드 카드 한 장. T20 탐색, T21 찜, T23 챌린지가 같은 꼴을 쓴다. 그림은 결과 서명 주소다 */
+export interface PostCard {
+  postId: string;
+  author: { userId: string; name: string; following: boolean; isMe: boolean };
+  imageUrl: string;
+  title: string;
+  createdAt: string;
+  commentCount: number;
+  sponsored: boolean;
+}
+
+export interface PostDetail extends PostCard {
+  body: string;
+  tags: string[];
+  visibility: PostVisibility;
+  wornItems: PublicWornItem[];
+}
+
+interface CardBody extends Omit<PostCard, "author"> {
+  author: { userId: string; nickname: string | null; following: boolean; isMe: boolean };
+}
+
+const cardOf = (body: CardBody): PostCard => ({
+  ...body,
+  author: {
+    userId: body.author.userId,
+    name: body.author.nickname ?? UNNAMED_USER,
+    following: body.author.following,
+    isMe: body.author.isMe,
+  },
+});
+
+/** 피드를 부를 수 있으면 세션 토큰, 아니면 null */
+async function feedToken(): Promise<string | null> {
+  const token = await sessionToken();
+  if (!token || !(await canUseFeed())) return null;
+  return token;
+}
+
+async function signedOutOn401(status: number): Promise<void> {
+  if (status === 401) await forgetSession();
+}
+
+export interface FeedPage {
+  posts: PostCard[];
+  nextCursor: string | null;
+}
+
+/** 「추천」, 「팔로잉」 한 쪽. 닫혔거나 읽지 못하면 null */
+export async function loadFeed(tab: FeedTab, cursor: string | null): Promise<FeedPage | null> {
+  const token = await feedToken();
+  if (!token) return null;
+  const query = `tab=${tab}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+  const result = await apiRequest<{ posts: CardBody[]; nextCursor: string | null }>(`/v1/feed?${query}`, {
+    token,
+  });
+  if (!result.ok) {
+    await signedOutOn401(result.status);
+    return null;
+  }
+  return { posts: result.data.posts.map(cardOf), nextCursor: result.data.nextCursor };
+}
+
+/** 얼굴 줄 한 칸: 팔로우한 사람의 가장 최근 게시물 */
+export interface FeedStory {
+  postId: string;
+  author: { userId: string; name: string };
+  imageUrl: string;
+}
+
+export async function loadStories(): Promise<FeedStory[]> {
+  const token = await feedToken();
+  if (!token) return [];
+  const result = await apiRequest<{
+    stories: { postId: string; author: { userId: string; nickname: string | null }; imageUrl: string }[];
+  }>("/v1/feed/stories", { token });
+  if (!result.ok) {
+    await signedOutOn401(result.status);
+    return [];
+  }
+  return result.data.stories.map((story) => ({
+    postId: story.postId,
+    author: { userId: story.author.userId, name: story.author.nickname ?? UNNAMED_USER },
+    imageUrl: story.imageUrl,
+  }));
+}
+
+export type PostLoad =
+  | { kind: "ready"; post: PostDetail }
+  | { kind: "closed" }
+  | { kind: "failed" };
+
+/** 게시물 상세. 1차 출시 범위, 스위치 꺼짐, 로그인 전, 닫힌 게시물, 없는 게시물은 모두 closed 다 */
+export async function loadPost(postId: string): Promise<PostLoad> {
+  const token = await feedToken();
+  if (!token) return { kind: "closed" };
+  const result = await apiRequest<CardBody & Omit<PostDetail, keyof PostCard>>(
+    `/v1/posts/${encodeURIComponent(postId)}`,
+    { token },
+  );
+  if (result.ok) {
+    const { body, tags, visibility, wornItems, ...card } = result.data;
+    return { kind: "ready", post: { ...cardOf(card), body, tags, visibility, wornItems } };
+  }
+  await signedOutOn401(result.status);
+  if (result.status === 404 || result.status === 503 || result.status === 401) return { kind: "closed" };
+  return { kind: "failed" };
+}
+
+/** 「사진 고르기」 한 칸: 룩북에 저장한 서버 완성 룩. 같은 결과는 한 칸이다 */
+export interface ComposeLook {
+  lookId: string;
+  resultId: string;
+  imageUrl: string;
+  /** 그 결과가 어느 룩북에서든 남에게 보인다 */
+  resultPublic: boolean;
+}
+
+export interface ComposeSource {
+  looks: ComposeLook[];
+  /** 계정 공개 범위가 「전체 공개」 다 */
+  accountPublic: boolean;
+}
+
+/** 「게시물 올리기」 를 열 때 읽는 값. 피드가 닫혔으면 null */
+export async function loadComposeSource(): Promise<ComposeSource | null> {
+  if (!(await feedToken())) return null;
+  const [shelf, visibility] = await Promise.all([loadShelf(), loadAccountVisibility()]);
+  const seen = new Set<string>();
+  const looks: ComposeLook[] = [];
+  for (const book of shelf.allLooks) {
+    if (book.kind !== "server" || seen.has(book.look.resultId)) continue;
+    seen.add(book.look.resultId);
+    looks.push({
+      lookId: book.look.lookId,
+      resultId: book.look.resultId,
+      imageUrl: book.look.imageUrl,
+      resultPublic: book.look.resultPublic,
+    });
+  }
+  return { looks, accountPublic: visibility === "public" };
+}
+
+export interface PostDraft {
+  lookId: string;
+  body: string;
+  tags: string[];
+  sponsored: boolean;
+  visibility: PostVisibility;
+  /** 「올리기」 를 다시 눌러도 같은 값이다. 서버가 같은 요청을 한 줄로 받는다 */
+  clientRequestId: string;
+}
+
+export type CreatePostOutcome = "created" | "too_many" | "closed" | "failed";
+
+export async function createPost(draft: PostDraft): Promise<CreatePostOutcome> {
+  const token = await feedToken();
+  if (!token) return "closed";
+  const result = await apiRequest<{ postId: string }>("/v1/posts", { method: "POST", token, body: draft });
+  if (result.ok) return "created";
+  await signedOutOn401(result.status);
+  if (result.status === 429) return "too_many";
+  if (result.status === 503) return "closed";
+  return "failed";
+}
+
+/** 「게시물 삭제」, 「이 게시물 숨기기」. 서버가 받으면 true 다 */
+export async function deletePost(postId: string): Promise<boolean> {
+  return postAction(`/v1/posts/${encodeURIComponent(postId)}`, "DELETE");
+}
+export async function hidePost(postId: string): Promise<boolean> {
+  return postAction(`/v1/posts/${encodeURIComponent(postId)}/hide`, "POST");
+}
+export async function deleteComment(commentId: string): Promise<boolean> {
+  return postAction(`/v1/comments/${encodeURIComponent(commentId)}`, "DELETE");
+}
+export async function hideComment(commentId: string): Promise<boolean> {
+  return postAction(`/v1/comments/${encodeURIComponent(commentId)}/hide`, "POST");
+}
+
+async function postAction(path: string, method: "POST" | "DELETE"): Promise<boolean> {
+  const token = await feedToken();
+  if (!token) return false;
+  const result = await apiRequest(path, { method, token });
+  if (!result.ok) await signedOutOn401(result.status);
+  return result.ok;
+}
+
+export interface PostComment {
+  commentId: string;
+  author: { userId: string; name: string };
+  body: string;
+  createdAt: string;
+  isPostAuthor: boolean;
+  isMine: boolean;
+}
+
+/** 댓글 목록. 닫혔거나 읽지 못하면 null */
+export async function loadComments(postId: string): Promise<PostComment[] | null> {
+  const token = await feedToken();
+  if (!token) return null;
+  const result = await apiRequest<{
+    comments: (Omit<PostComment, "author"> & { author: { userId: string; nickname: string | null } })[];
+  }>(`/v1/posts/${encodeURIComponent(postId)}/comments`, { token });
+  if (!result.ok) {
+    await signedOutOn401(result.status);
+    return null;
+  }
+  return result.data.comments.map((row) => ({
+    ...row,
+    author: { userId: row.author.userId, name: row.author.nickname ?? UNNAMED_USER },
+  }));
+}
+
+export type AddCommentOutcome = "sent" | "private" | "failed";
+
+export async function addComment(postId: string, body: string): Promise<AddCommentOutcome> {
+  const token = await feedToken();
+  if (!token) return "failed";
+  const result = await apiRequest(`/v1/posts/${encodeURIComponent(postId)}/comments`, {
+    method: "POST",
+    token,
+    body: { body },
+  });
+  if (result.ok) return "sent";
+  await signedOutOn401(result.status);
+  if (result.error === "account_private") return "private";
+  return "failed";
+}
+
+/** 지금 계정이 남의 게시물에 댓글을 달 수 있는지(「전체 공개」). 읽지 못하면 true 로 두고 서버가 막는다 */
+export async function canCommentOnOthers(): Promise<boolean> {
+  const visibility = await loadAccountVisibility();
+  return visibility === undefined || visibility === "public";
+}
+
+/** 남의 프로필 「전체」 탭의 게시물 한 칸 */
+export interface UserPostThumb {
+  postId: string;
+  imageUrl: string;
+  title: string;
+}
+
+/** 남의 프로필 「게시물」 수와 「전체」 탭. 피드가 닫혔거나 읽지 못하면 null */
+export async function loadUserPosts(userId: string): Promise<{ count: number; posts: UserPostThumb[] } | null> {
+  const token = await feedToken();
+  if (!token) return null;
+  const result = await apiRequest<{ count: number; posts: UserPostThumb[] }>(
+    `/v1/users/${encodeURIComponent(userId)}/posts`,
+    { token },
+  );
+  if (!result.ok) {
+    await signedOutOn401(result.status);
+    return null;
+  }
+  return { count: result.data.count, posts: result.data.posts };
+}
+
+/**
+ * 게시물 상세의 넓은 「트윈에 입혀 보기」. 남의 게시물은 「<이름>의 룩으로 바꿨어요」,
+ * 내 게시물은 「<제목> 코디로 바꿨어요」 를 「코디」 무대에 남긴다.
+ */
+export function tryOnPost(post: PostDetail): Promise<TryOnOutcome> {
+  return tryOnPublicLook(post.author.name, post.wornItems, (directCount) =>
+    post.author.isMe ? postTryOnMessage(post.title, directCount) : tryOnMessage(post.author.name, directCount),
+  );
+}

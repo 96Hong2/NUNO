@@ -9,7 +9,7 @@ export {
   SEEN_URL_MAX,
   showsSeenUrl,
 } from "./domain";
-export type { ReportDraft, ReportOutcome, ReportReason, ReportReasonOption } from "./domain";
+export type { ReportDraft, ReportOutcome, ReportReason, ReportReasonOption, ReportTarget } from "./domain";
 export {
   DELETION_GRACE_DAYS,
   DELETION_NOTE,

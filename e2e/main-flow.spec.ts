@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { passSignup } from "./signup";
+import { pinReleaseScope } from "./release-scope";
 
 // 「옷장 판」 의 주 흐름. 기대값은 로드맵 T5 DoD(plan_T5 D1~D4, D11)에서 가져온다.
 // 빈 저장소에서 연다. 견본 옷은 설치 파일 그림, 내 옷은 e2e/fixtures/garments 견본 사진이다.
@@ -10,6 +11,8 @@ const FIXTURES = "e2e/fixtures/garments";
 test("생년월일, 하린, 입고 싶은 옷, 「첫 코디」 룩북 저장, 옷 넣기, 입혀 보기, 「내 코디」 저장까지 이어진다", async ({
   page,
 }) => {
+  // 2차 출시 범위에서는 로그인한 홈 시트가 「추천」, 「팔로잉」 피드다(T19). 1차 출시 홈 시트를 보려고 범위를 고정한다.
+  await pinReleaseScope(page, "first");
   await page.goto("/");
   await passSignup(page);
   await page.getByRole("button", { name: "다음" }).click();

@@ -244,6 +244,22 @@
 | 프로필 「룩북」 탭 | `ProfileLookbooks` | 남의 프로필 탭 줄. 칩 「룩북 형태로 보기」 와 「사진으로 보기」, 룩북 카드마다 「1 / N」, 「앞 룩」, 「다음 룩」, 「입은 옷 N」. 비면 「아직 공개한 룩북이 없어요」 |
 | 「<이름>의 대표 룩」 | `FeaturedLookViewer`, `user/[userId]/featured` | 남의 대표 룩만 넘겨 보는 화면. 작성자 줄 「대표 룩 N / M」, 사진의 「입은 옷 N」, 점 표시, 「이전 대표 룩」, 「다음 대표 룩」, 아래 고정 「트윈에 입혀 보기」 |
 | 「트윈에 입혀 보기」(남의 대표 룩) | `tryOnPublicLook`, `tryOnMessage` | 코디 전체를 그 룩의 견본 옷으로 바꾸고 「코디」 무대에 「<이름>의 룩으로 바꿨어요」 와 「되돌리기」 를 띄운다. 주인이 직접 등록한 옷은 빼고 입힌다 |
+| 홈 피드 시트 | `HomeFeedSheet`, `canUseFeed` | 2차 출시 홈 시트. 로그인했고 홈 피드 스위치가 켜졌으면 「최근 저장한 룩」, 「최근 추가한 옷」 대신 「추천」, 「팔로잉」 탭이다. 큰 판, 얼굴 줄, 2열 카드 차례다 |
+| 「추천」, 「팔로잉」 | `recommended`, `following`, `FEED_TABS` | 「추천」 은 나에게 열린 게시물 모두(내 것 포함), 「팔로잉」 은 내가 팔로우한 사람과 내 게시물만이다. 둘 다 최근 순이다 |
+| 큰 판 | `FeedHero` | 피드 탭 앞 다섯 게시물. 오른쪽 위 「2/5」, 왼쪽 아래 제목과 작성자 이름. 4초마다 넘어가고 손으로 밀면 6초 멈춘다 |
+| 얼굴 줄, 「내 룩북」 | `FeedStoryRow`, `FeedMineMenu` | 맨 앞 「내 룩북」(대표 트윈 얼굴과 「+」)을 누르면 「게시물 올리기」, 「룩북 만들기」 메뉴다. 뒤로 팔로우한 사람마다 가장 최근 게시물 원이 최근 순이다 |
+| 피드 카드 | `FeedCard`, `PostCard` | 사진(3:4, 「AI 생성」), 작성자 이름 첫 글자 원과 이름, 제목. 하트와 북마크 자리는 비워 둔다 |
+| 게시물 | `post`, `posts` | 서버 판 0034. 룩북에 저장한 완성 룩 한 장과 글, 태그, 「협찬이에요」, 공개 범위. 제목은 글의 첫 문장이고 없으면 「오늘의 코디」 다 |
+| 게시물 상세 | `PostDetailScreen`, `post/[postId]` | 머리 줄 「게시물」 과 「더 보기」, 작성자 줄, 사진(「옷 정보 N」), 댓글 수, 제목, 본문, 해시태그, 「댓글 N」, 아래 고정 「트윈에 입혀 보기」 |
+| 게시물 올리기 | `PostComposeScreen`, `post/new` | 단계 둘. 「사진 고르기」 에서 룩북의 완성 룩 한 장을 고르고 「글 쓰기」 에서 「올리기」 를 누른다 |
+| 「협찬이에요」 | `sponsored` | 「글 쓰기」 켜고 끄기. 켠 게시물은 상세 날짜 옆에 「협찬」 이 붙는다 |
+| 게시물 공개 범위 | `postVisibility` (`public`, `followers`, `only_me`) | 「글 쓰기」 칩 「전체 공개」, 「팔로워만」, 「나만 보기」. 계정이 「전체 공개」 가 아니면 칩과 상관없이 남에게 보이지 않는다 |
+| 댓글 시트 | `CommentSheet`, `post_comments` | 제목 「댓글 N」, 최근 순 줄, 「답글」, 「신고」, 내 댓글 「삭제」, 내 게시물의 남의 댓글 「숨기기」, 입력 칸 「댓글 달기」 와 「보내기」 |
+| 「이 사진의 옷 N」, 「게시자가 등록한 옷 N」 | `postWornSheetTitle`, `postWornSectionTitle` | 게시물 입은 옷 시트의 제목과 구역 제목. 고를 수 있는 옷이 모두 골라진 채 열린다 |
+| 「이 게시물 신고하기」, 「이 게시물 숨기기」 | `sendFeedReport`, `hidden_posts` | 남의 게시물 「더 보기」 메뉴. 숨기기는 내 피드에서만 뺀다 |
+| 「게시물 삭제」 | `deletePost` | 내 게시물 「더 보기」 메뉴. 확인 시트 「게시물을 삭제할까요?」 뒤 지운다. 룩북의 룩은 남는다 |
+| 「볼 수 없는 게시물이에요」, 「지금은 게시물을 올릴 수 없어요」 | `UNVIEWABLE_POST`, `POST_COMPOSE_CLOSED` | 닫힌 게시물과 피드가 닫힌 범위에서 상세와 게시물 올리기가 띄우는 글 |
+| 프로필 「게시물」 수, 「전체」 탭 | `loadUserPosts` | 남의 프로필 수 칸과 탭 줄 맨 앞. 그 사람의 열린 게시물을 3열 사진으로 보인다. 비면 「아직 올린 게시물이 없어요」 |
 | 만든 사람 줄 | `ShareOwnerRow` | 앱 안 받는 화면 제목 아래. 이름 첫 글자 원, 이름, 「프로필 보기 ›」. 주인 프로필이 열려 있을 때만 보인다 |
 | 「볼 수 없는 프로필이에요」 | `UNVIEWABLE_PROFILE` | 닫힌 프로필, 없는 사용자, 1차 출시 범위, 스위치 꺼짐에서 남의 프로필 화면이 띄우는 글. 「NUNO 둘러보기」 가 홈으로 간다 |
 | 공개 프로필 값 | `public_bio`, `public_links`, `public_style_tags`, `uploadPublicProfile` | 서버 판 0032. 기기 「프로필 편집」 소개, 링크, 해시태그의 사본이고 남의 프로필에만 보인다. 「프로필 편집」, 「내 해시태그」 를 저장할 때만 올린다 |
@@ -377,7 +393,7 @@
 | 「내 공유 링크」 | `share-links`, `loadMyShareLinks`, `MyShareLink` | 「설정」 「개인정보와 안전」 의 줄과 화면. 줄 부제는 「링크 N개 열려 있어요」 다. 카드마다 룩 그림, 제목, 입은 옷(한 줄에 하나씩, 넷을 넘으면 다음 줄 「…」, `shareWornLines`), 「M월 D일 생성」, 「조회 N회」, 「링크 복사」, 「공유 중지」 가 있다. 만료일은 없다 |
 | 「공유 중지」, 「공유 종료」 | `revokeShareLink`, `revokeMyShareLink` | 공유 링크를 확인 시트 없이 바로 닫는다. 카드가 흐려지고 「공유 종료」 배지와 「M월 D일 생성, M월 D일 공유 중지」 가 보이며 알림 「공유를 중지했어요」 가 뜬다 |
 | 「만료됨」 | `ShareCardState` `expired` | 판 24 전에 만들어 이미 만료된 옛 링크의 「내 공유 링크」 카드 배지. 「링크 복사」 와 「공유 중지」 는 숨긴다 |
-| 기능 스위치 | `featureSwitch` | 서버에서 기능을 켜고 끈다. 「이대로 입히기」 `generate_look`, 골드 충전 `charge_gold`, 공유 링크 만들기 `create_share_link`, 공유 링크 열람 `view_share_link`, 트윈 사진 올리기 `twin_reference_upload`, 룩북 공개 범위 `lookbook_visibility`, 트윈 마켓 `twin_market`, 프로필 팔로우 `profile_follow` 여덟이다 |
+| 기능 스위치 | `featureSwitch` | 서버에서 기능을 켜고 끈다. 「이대로 입히기」 `generate_look`, 골드 충전 `charge_gold`, 공유 링크 만들기 `create_share_link`, 공유 링크 열람 `view_share_link`, 트윈 사진 올리기 `twin_reference_upload`, 룩북 공개 범위 `lookbook_visibility`, 트윈 마켓 `twin_market`, 프로필 팔로우 `profile_follow`, 홈 피드와 게시물 `feed_posts` 아홉이다 |
 | 운영 명령 | `ops switch` | 운영자가 관리 계정으로 기능 스위치를 바꾸는 명령. 바꾼 기록은 `moderation_events` 에 남는다 |
 | 사용 이벤트 | `UsageEvent`, `recordUsage`, 기기 `device_events`, 서버 `events` | 화면에 보이지 않는 사용 기록 여덟. 기기 표에 먼저 적고 세션이 있을 때 `POST /v1/events` 로 올린다. 가입 전에는 서버로 보내지 않는다 |
 | 사용 이벤트 이름 | `birth_date_entered`, `twin_chosen`, `garment_added`, `garment_add_abandoned`, `outfit_saved`, `first_outfit_saved`, `try_on_requested`, `app_opened` | 생년월일 입력 완료, 트윈 선택, 옷 추가 완료, 옷 추가 중단, 코디 저장, 첫 코디 저장, 「이대로 입히기」 요청, 앱 열기 |

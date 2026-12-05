@@ -46,6 +46,23 @@ export async function sendResultReport(
   return reportOutcomeOf(result.ok, result.ok ? null : result.error);
 }
 
+/** 게시물과 댓글 「신고」. 대상이 닫혔으면 서버가 404 이고 실패로 본다. 가입 전이면 보내지 않는다 */
+export async function sendFeedReport(
+  targetKind: "post" | "comment",
+  targetId: string,
+  draft: ReportDraft,
+): Promise<ReportOutcome> {
+  const token = await sessionToken();
+  if (!token) return "failed";
+  const result = await apiRequest("/v1/reports", {
+    method: "POST",
+    token,
+    body: { targetKind, targetId, ...reportPayload(draft) },
+  });
+  if (!result.ok && result.status === 401) await forgetSession();
+  return reportOutcomeOf(result.ok, result.ok ? null : result.error);
+}
+
 /**
  * 앱 안 받는 화면의 「이 콘텐츠 신고하기」. 토큰이 가리키는 완성 룩을 신고한다.
  * 서버는 링크가 닫혔으면 신고를 받지 않고 404 다. 다시 보내도 같으므로 closed 로 따로 돌려준다.

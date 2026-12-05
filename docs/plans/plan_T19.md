@@ -1,6 +1,6 @@
 # plan_T19: 홈 피드(추천, 팔로잉), 게시물 올리기와 게시물 상세, 댓글, 게시물 입은 옷 「옷장에 담기」
 
-> 작성 2026-12-05, 상태: 계획(리뷰 전)
+> 작성 2026-12-05, 상태: 구현 끝, PR 대기
 
 ## 목표
 
@@ -19,7 +19,7 @@
 - 홈 화면은 T24(홈 화면 룩, 머지 대기)와 겹친다. 와이어프레임 v34 가 홈 무대와 피드를 어떻게 두는지 보고, 1차 출시 홈은 그대로 둔다.
 - T18 이 「피드에서 더한다」 고 적은 길(게시물 글쓴이를 누르면 프로필)을 잇는다.
 - T20 탐색, T21 찜 하트, T23 챌린지가 게시물 표와 피드 카드를 다시 쓴다. 카드 부품과 게시물 조회 함수를 다시 쓸 수 있게 둔다.
-- 서버 판 0034, 기기 판 19, DB 시험 해 2046.
+- 서버 판 0034, DB 시험 해 2046. 기기 판은 쓰지 않는다(리뷰 반영 3, 19).
 - 남의 글과 댓글이 보이는 화면은 차단(T8), 공개 범위(T17), 신고(T11), 19세 미만 보호(T18 결정)를 따른다. 신고와 숨김 길을 반드시 둔다.
 
 상위 지시(로드맵 T15~T23 절): 「일단 로드맵에서 다음 작업들 해줘. 지금 홈 피팅룸 마이밖에 없는데, 다른 중요 기능들 추가해줘. 키가 반드시 필요한 기능 외에 기능들 얼른 만들어줘.」
@@ -58,7 +58,7 @@
 - 신고 시트는 `src/ui/report-sheet.tsx` 의 `ReportSheet`, 보내기는 `composition/safety.ts` 의 `sendResultReport`(`targetKind: "generation_result"`)다. 알림 글은 `reportOutcomeMessage`.
 - 프로필 화면(`app/user/[userId]/index.tsx`)은 탭이 「룩북」 하나다. T18 이 「게시물」 수와 「전체」, 「사진」 탭을 T19 에 넘겼다(plan_T18 결정 8).
 - 서버 룩 목록은 `composition/lookbook.ts` 의 `loadShelf().allLooks` 에서 `kind: "server"` 인 것이다. 각 줄에 서버 `lookId` 가 있다. `kind: "device"` 견본 룩은 서버 사진이 없다.
-- 기기 판은 18 까지다. 순서는 `apps/mobile/src/composition/migrations.ts` 한 곳이다.
+- main 의 기기 판은 17 까지이고 18 은 T24 갈래가 쓴다. 이 Task 는 기기 판을 더하지 않는다.
 - e2e 도우미: `e2e/server-looks.ts` 의 `signInWithGold`, `makeResult`, `keepResult`, `saveLooks`, `lookbookWith`, `e2e/release-scope.ts` 의 `pinReleaseScope`, `e2e/social-accounts.ts`.
 
 ## 와이어프레임 v34 화면 구성과 문구
@@ -164,7 +164,7 @@
   - 모든 함수는 `REVOKE EXECUTE ... FROM PUBLIC` 뒤 쓰는 것만 `nuno_api` 에 준다. `nuno_post_visible`, `nuno_feed_on` 은 주지 않는다.
 - 결정 5. 주소(`apps/api/src/feed/`, ADR 0002). 모두 로그인 필요, 스위치 꺼짐은 503 `switch_off`.
   - `GET /v1/feed?tab=recommended|following&cursor=` → `{ posts: [PostCard], nextCursor }`. `PostCard` 는 `{ postId, author: { userId, nickname, following, isMe }, imageUrl, title, createdAt, commentCount, sponsored }` 다. T20, T21, T23 이 같은 카드 꼴을 쓴다.
-  - `POST /v1/posts` 본문 `{ lookId, body, tags, sponsored, visibility, clientRequestId }` → 201 `{ postId }`, 같은 요청 다시 보내기는 200. 꼴이 틀리면 400 `invalid_body`, 내 룩이 아니면 404, 상한이면 429 `too_many`, 계정 상태면 409 `account_inactive`.
+  - `POST /v1/posts` 본문 `{ lookId, body, tags, sponsored, visibility, clientRequestId }` → 201 `{ postId }`, 같은 요청 다시 보내기는 200. 꼴이 틀리면 400 `invalid_body`, 내 룩이 아니면 404, 상한이면 429 `too_many`, 계정 상태면 403 `account_inactive`.
   - `GET /v1/posts/:postId` → `PostCard` 에 `{ body, tags, visibility, wornItems }`. `DELETE /v1/posts/:postId` → 204. `POST /v1/posts/:postId/hide` → 204.
   - `GET /v1/posts/:postId/comments` → `{ comments: [{ commentId, author: { userId, nickname }, body, createdAt, isPostAuthor, isMine }] }`. `POST /v1/posts/:postId/comments` `{ body }` → 201 `{ commentId }`, 403 `account_private`, 429 `too_many`.
   - `DELETE /v1/comments/:commentId` → 204. `POST /v1/comments/:commentId/hide` → 204.
@@ -275,7 +275,7 @@
 
 ## DoD
 
-- [ ] D1 [DB] 판 0034 뒤 `POST /v1/posts` 는 내 서버 룩이면 201 과 게시물 ID 이고, 같은 `clientRequestId` 로 다시 보내면 200 과 같은 ID 이며 줄은 하나다. 남의 룩, 없는 룩, 결과를 숨기거나 지운 룩은 404 다. 본문 301자, 태그 6개, 21자 태그, 목록 밖 공개 범위는 400 `invalid_body` 다. 정지나 삭제 신청 계정은 409, 그날 21번째 게시물은 429 `too_many` 다. 게시물 입은 옷에 `g:` 옷 ID 가 없고 `direct: true` 로 온다. 제목은 글의 첫 문장이고 글이 없으면 「오늘의 코디」 다.
+- [ ] D1 [DB] 판 0034 뒤 `POST /v1/posts` 는 내 서버 룩이면 201 과 게시물 ID 이고, 같은 `clientRequestId` 로 다시 보내면 200 과 같은 ID 이며 줄은 하나다. 남의 룩, 없는 룩, 결과를 숨기거나 지운 룩은 404 다. 본문 301자, 태그 6개, 21자 태그, 목록 밖 공개 범위는 400 `invalid_body` 다. 정지나 삭제 신청 계정은 403 `account_inactive`, 그날 21번째 게시물은 429 `too_many` 다. 게시물 입은 옷에 `g:` 옷 ID 가 없고 `direct: true` 로 온다. 제목은 글의 첫 문장이고 글이 없으면 「오늘의 코디」 다.
 - [ ] D2 [DB] `GET /v1/feed?tab=recommended` 는 보는 사람에게 열린 게시물(전체 공개, 내가 팔로우한 사람의 팔로워만, 내 게시물)을 최근 순으로 주고, 커서로 받은 다음 쪽과 겹치지 않는다. 남의 나만 보기 게시물, 팔로우하지 않은 사람의 팔로워만 게시물, 작성자 계정이 나만 보기, 빈 값, 정지, 삭제 신청인 게시물, 어느 쪽이든 차단한 사이, 신고로 숨긴 게시물, 결과를 숨긴 게시물, 내가 숨긴 게시물은 없다. `tab=following` 은 그 가운데 내가 팔로우한 사람과 내 게시물만이다. 같은 조건에서 `GET /v1/posts/:id` 는 404 다.
 - [ ] D3 [DB] 열린 게시물에 댓글을 달면 201 이고, 빈 글과 301자는 400, 나만 보기 계정은 403 `account_private`(내 게시물 제외), 닫힌 게시물은 404, 그날 201번째는 429 다. 목록은 최근 순이고 숨긴 댓글, 차단 사이의 댓글, 작성자가 나만 보기로 바꾼 댓글이 없다. 피드와 상세의 댓글 수는 목록 줄 수와 같다. 내 댓글 삭제는 204, 남의 댓글 삭제는 404, 내 게시물 댓글 숨기기는 204, 남의 게시물 댓글 숨기기는 404 다.
 - [ ] D4 [DB] `POST /v1/reports` 의 `targetKind: post` 와 `comment` 는 201 이고 다시 보내면 409 다. 신고자에게 보이지 않는 게시물과 댓글은 404 이고 줄이 생기지 않는다. `child_safety` 나 `sexual` 로 게시물을 신고하면 그 게시물, 결과, 공유 링크가 함께 닫히고 다른 계정 피드에서도 빠진다. 댓글은 그 댓글만 빠진다. 기존 결과 신고 DB 시험은 그대로 통과한다.
@@ -326,7 +326,7 @@
 
 ## 화면 테스트 시나리오
 
-- 준비: 이 worktree 포트로 e2e 서버를 띄운다. `COMPOSE_PROJECT_NAME=nuno-t19`, `NUNO_E2E_PORT=8821`, `NUNO_E2E_API_PORT=9521`, `NUNO_DB_PORT=546211`, `NUNO_TEST_DB_PORT=546212`, `NUNO_TEST_RESTORE_PORT=546213`, `NUNO_TEST_S3_PORT=391211`, `COMPOSE_FILE` 에 bridge 파일을 붙인다. 포트가 이미 쓰이면 다른 빈 포트를 고른다. 개발 서버 포트 8787, 54329, 8090 은 쓰지 않는다.
+- 준비: 이 worktree 포트로 e2e 서버를 띄운다. `COMPOSE_PROJECT_NAME=nuno-t19`, `NUNO_E2E_PORT=8821`, `NUNO_E2E_API_PORT=9521`, `NUNO_DB_PORT=54571`, `NUNO_TEST_DB_PORT=54572`, `NUNO_TEST_RESTORE_PORT=54573`, `NUNO_TEST_S3_PORT=39571`, `COMPOSE_FILE` 에 bridge 파일을 붙인다. 포트가 이미 쓰이면 다른 빈 포트를 고른다. 개발 서버 포트 8787, 54329, 8090 은 쓰지 않는다.
 - 시험 계정
   - B(「리아」, 성인, 전체 공개): 가짜 공급사로 완성 룩 셋. 게시물 셋: 전체 공개(견본 옷만), 전체 공개(직접 등록 옷이 섞임, 「협찬이에요」 켬), 팔로워만.
   - C(성인, 전체 공개, 게시물 없음).
@@ -364,13 +364,77 @@
 
 ## 리뷰 반영
 
-리뷰 전이다.
+리뷰 20건을 모두 받아들였다. 위 결정과 다르면 이 절이 앞선다.
+
+- 1. e2e DB 는 `feed_posts` 를 켠다. 1차 출시 홈 시트를 보는 시험 넷(`home-recent-looks`, `home-reco`, `account-switch`, `lookbook.spec.ts`)은 `pinReleaseScope(page, "first")` 로 1차 출시 범위를 고정한다. 이 넷이 2차 출시 화면에 기대는 단계가 있으면 그 단계만 범위를 바꾼다.
+- 2. 로그인하지 않은 사용자의 홈은 2차 출시 범위에서도 1차 출시 탭(「최근 저장한 룩」, 「최근 추가한 옷」)이다. `canUseFeed()` 는 로그인 세션이 있을 때만 참이다. D8 에 넣었다.
+- 3. 기기 판을 쓰지 않는다. 얼굴 줄의 본 원 기록(`feed_seen_posts`)을 빼서(19) 기기 표가 필요 없다. T24 와 기기 판 번호를 다투지 않는다.
+- 4. 판 0034 가 `nuno_escalate_next_report` 를 바꾼다. 24시간 밀린 신고의 대상이 게시물이나 댓글이면 `feed_posts` 를 끄고, 결과면 지금처럼 `create_share_link` 를 끈다. 함수가 끈 스위치 키(`switch_key`)를 돌려주고, worker 알림 문구가 그 스위치 이름을 쓴다. 바로 숨김 운영자 알림 문구도 대상별로 「게시물을 숨겼어요」, 「댓글을 숨겼어요」 로 나눈다. D4 에 넣었다.
+- 5. 계정 상태 오류는 저장소 관례대로 403 `account_inactive` 다. D1 을 고쳤다.
+- 6. 시험 포트는 `NUNO_DB_PORT=54571`, `NUNO_TEST_DB_PORT=54572`, `NUNO_TEST_RESTORE_PORT=54573`, `NUNO_TEST_S3_PORT=39571` 다. 다섯 자리 빈 포트다.
+- 7. `tryOnPublicLook` 이 알림 문구를 만드는 함수를 셋째 인자로 받는다. 없으면 지금처럼 `tryOnMessage(ownerName, …)` 다. 게시물 상세는 남의 게시물이면 `tryOnMessage(작성자 이름, …)`, 내 게시물이면 `postTryOnMessage(제목, …)` 을 넘긴다. `composition/social.ts` 를 바꿀 파일에 더했다.
+- 8. 와이어프레임 v34 2차 마이(`pf.my14.quick`)에는 「내 트윈」, 「찜」, 「게시물 저장」 바로가기가 있다. 위험 5 와 버린 안의 「자리가 없다」 는 틀렸다. 「게시물 저장」 은 북마크 동작과 함께 뒤 Task(T21 찜 묶음)로 미루고 기획자 확인 항목으로 둔다. 와이어프레임에는 내 프로필 화면(`pf.me`)이 따로 있다. 내 이름을 누르면 마이로 가는 것은 와이어프레임과 다른 점으로 위험 6 목록에 넣는다.
+- 9. 얼굴 줄 「내 룩북」 은 와이어프레임처럼 대표 트윈 얼굴(`TwinFace`)에 「+」 를 붙인다. 시트를 올렸을 때 머리글이 대표 트윈 얼굴, 이름, 지금 코디 이름으로 바뀌는 지금 홈 동작은 2차 출시 피드에서도 그대로 둔다.
+- 10. 얼굴 줄은 새 함수 `nuno_feed_stories(viewer, limit)` 와 주소 `GET /v1/feed/stories` 로 받는다. 내가 팔로우한 사람마다 나에게 열린 가장 최근 게시물 하나를, 그 게시물이 최근인 순으로 `FEED_STORIES_LIMIT`(30명)까지 준다. 피드 첫 쪽과 따로라 최근 게시물이 첫 쪽 밖에 있는 사람도 빠지지 않는다.
+- 11. 본 원 기록을 두지 않으므로 계정이 섞이지 않는다(19).
+- 12. `nuno_feed_on()` 은 `feed_posts`, `profile_follow`, `lookbook_visibility` 셋이 모두 켜졌을 때 참이다. 피드에 게시물이 보이면 작성자 프로필도 열린다. D7 을 넓혔다.
+- 13. 바로 숨기는 사유로 게시물을 신고하면 그 결과의 `hidden_reason` 이 `report` 가 되어, 작성자는 그 결과로 공유 링크를 새로 만들 수 없다(`report_blocked`). 결과 신고와 같은 동작이다. 결정 4 에 적고 DB 시험(D4)으로 본다.
+- 14. `reportOutcomeMessage(outcome, target)` 가 대상을 받는다. 댓글을 다시 신고하면 「이미 신고한 댓글이에요」 다. 대상을 주지 않으면 지금 문구 그대로다.
+- 15. `nuno_create_post` 의 확인 순서는 자기 행 잠금, 계정 상태, 같은 `client_request_id`, 스위치, 내 룩, 하루 상한이다. 같은 요청 다시 보내기는 상한과 스위치보다 먼저 앞 게시물을 돌려준다. D1 에 「그날 20번째 게시물 요청을 다시 보내면 200」 을 넣었다.
+- 16. D22 이웃 e2e 를 파일 이름으로 적는다(아래 D22 고친 문장).
+- 17. 1차 출시 범위나 스위치 꺼짐에서 `/post/new` 를 직접 열면 「지금은 게시물을 올릴 수 없어요」 와 「홈으로」 다. `/post/<ID>` 는 「볼 수 없는 게시물이에요」 그대로다. D8 을 고쳤다.
+- 18. 홈 첫 화면은 이 앱 실행에서 마지막으로 읽은 피드 열림 값(`lastReadFeedOn`)으로 그린다. 한 번도 읽지 못했으면 읽을 때까지 시트 탭을 그리지 않는다. 그래서 1차 출시 탭이 보였다가 바뀌지 않는다. D9 에 「앱을 새로 고친 뒤 홈 시트에 1차 출시 탭이 한 번도 보이지 않는다」 를 넣었다.
+- 19. 얼굴 줄은 최근 순 회색 테두리 원으로만 둔다. 안 본 원 체리 테두리와 그 순서는 뒤로 미루고 와이어프레임과 다른 점 목록에 넣는다. D10 의 테두리 판정을 뺐다.
+- 20. 내 댓글 「삭제」 는 확인 시트 「댓글을 삭제할까요?」, 「삭제」 를 거친다. 게시물 삭제와 같은 꼴이다.
+
+고친 DoD 문장(위 DoD 보다 앞선다)
+- D1 끝에 더함: 그날 20건을 올린 뒤 20번째와 같은 `clientRequestId` 로 다시 보내면 200 과 같은 ID 다.
+- D4 끝에 더함: 바로 숨긴 게시물 작성자가 그 결과로 공유 링크를 만들면 거절된다. 24시간 밀린 게시물이나 댓글 신고는 `feed_posts` 를 끄고 `create_share_link` 는 그대로 둔다. 밀린 결과 신고는 지금처럼 `create_share_link` 를 끈다.
+- D7: 꺼진 동안 피드, 얼굴 줄, 게시물, 댓글, 프로필 게시물 주소와 게시물, 댓글 신고는 503 이다. `feed_posts` 가 켜져 있어도 `profile_follow` 나 `lookbook_visibility` 가 꺼지면 503 이다.
+- D8: e2e 가 출시 범위를 `first` 로 주거나, `feed_posts` 를 꺼짐으로 주거나, 로그인하지 않았으면 홈 시트 탭은 「최근 저장한 룩」, 「최근 추가한 옷」 그대로다. `/post/<ID>` 를 직접 열면 「볼 수 없는 게시물이에요」, `/post/new` 를 직접 열면 「지금은 게시물을 올릴 수 없어요」 다.
+- D9 끝에 더함: 「내 룩북」 원은 대표 트윈 얼굴과 「+」 다. 홈을 새로 고친 뒤 시트 탭에 「최근 저장한 룩」 이 한 번도 보이지 않는다.
+- D10: 「팔로잉」 을 누르면 팔로우한 B 의 게시물과 내 게시물만 보이고, 팔로우한 사람이 없는 계정은 「팔로우한 사람의 게시물이 여기에 모여요」 다. 얼굴 줄에 B 원이 있고 누르면 B 의 최근 게시물이 열린다. 끝까지 내리면 다음 쪽 카드가 붙는다(게시물 21건 이상).
+- D15 에 더함: 내 댓글 「삭제」 는 「댓글을 삭제할까요?」 확인 시트에서 「삭제」 를 눌러야 지워진다. 댓글을 다시 신고하면 「이미 신고한 댓글이에요」 다.
+- D22: 새 `e2e/feed-posts.spec.ts` 와 이웃 e2e 로컬 통과. 이웃은 `home-recent-looks`, `home-reco`, `account-switch`, `lookbook`, `tabs`, `profile-follow`, `lookbook-visibility`, `lookbook-worn`, `worn-garment-detail`, `garment-look-count`, `make-look-v27`, `twin-market`, `reports`, `blocks`, `account-deletion`, `release-flow`, `release-attacks`, `closet-slots`, `notifications`, 그리고 `release-scope` 도우미를 쓰는 시험이다. `pnpm test:db` 전체 통과, `pnpm verify:fast` 통과.
 
 ## 구현 중 바뀐 것
 
-아직 없다.
+- 「이 게시물 숨기기」 는 내 두 피드와 얼굴 줄에서만 뺀다. 링크나 프로필로 열면 상세는 열린다. D2 의 상세 404 목록에서 내가 숨긴 게시물을 뺐다.
+- 정지와 삭제 신청 계정은 세션 단계(`requireUser`)가 먼저 401 로 막는다. 그래서 D1 의 403 `account_inactive` 는 주소로 닿지 않고, `nuno_create_post` 가 두 상태에 `account_inactive` 를 내는지 DB 시험이 `nuno_api` 로 바로 본다.
+- 남의 프로필 게시물 수는 따로 세는 함수 없이 `nuno_user_posts` 가 줄마다 전체 수(`total`)를 준다.
+- 게시물 상세 사진은 사진 단추와 「옷 정보 N」 단추를 형제로 둔다. 웹에서 단추 안에 단추를 넣으면 React 가 경고 창을 띄워 화면을 가린다.
+- 상세 댓글 수 앞 말풍선은 글자 기호 대신 선 아이콘 `CommentIcon`(`line-icon.tsx`)이다.
+- e2e 의 A 계정은 가입 흐름처럼 계정 공개 범위를 「전체 공개」 로 올린다. 공개 범위가 빈 계정은 남의 게시물에 댓글을 달지 못한다(결정 3).
+- `profile-follow` e2e 는 남의 프로필에서 「룩북」 탭을 눌러 룩북을 본다. 피드가 켜진 e2e DB 에서는 「전체」 탭이 먼저 켜진다(결정 13).
+- 1차 출시 홈 시트를 보는 e2e 아홉(`home-recent-looks`, `home-reco`, `account-switch`, `lookbook`, `main-flow`, `tour-replay`, `garment-look-count`, `worn-garment-detail`, `ux1` 의 둘)은 출시 범위를 `first` 로 고정했다. 가입 흐름을 거친 계정도 로그인 상태라 2차 출시 범위에서는 홈이 피드다(리뷰 반영 1).
+- 「내 룩북」 메뉴 시트 제목은 「내 룩북」 이다. 와이어프레임은 제목 없는 두 줄 메뉴다.
+- 큰 판 사진에도 「AI 생성」 배지를 붙였다. 와이어프레임 큰 판에는 없지만 남의 결과 사진은 모두 배지를 단다(T18 위험 10).
+- 기기 판은 쓰지 않았다(리뷰 반영 3).
+- 와이어프레임 v34 2차 마이 화면(`wf-16`)은 다시 찍지 않았다. 「게시물 저장」 바로가기는 이번 범위가 아니라 문장만 고쳤다(리뷰 반영 8).
 
 ## DoD 판정
 
 | 번호 | 판정 | 증거 |
 | --- | --- | --- |
+| D1 | 통과 | `feed.db.test.ts` 「게시물 올리기」 여섯 시험. 정지와 삭제 신청은 세션 단계 401 이고 함수의 `account_inactive` 를 `nuno_api` 로 확인했다(구현 중 바뀐 것) |
+| D2 | 통과 | `feed.db.test.ts` 「피드와 게시물 열림」 셋(열림 조건, 커서 다음 쪽, 얼굴 줄) |
+| D3 | 통과 | `feed.db.test.ts` 「댓글」 넷 |
+| D4 | 통과 | `feed.db.test.ts` 「게시물과 댓글 신고」 넷(바로 숨김 뒤 `report_blocked`, 밀린 게시물 신고가 `feed_posts` 만 끔), 기존 `reports.db.test.ts` 통과 |
+| D5 | 통과 | `feed.db.test.ts` 「숨김, 삭제, 계정 삭제」 셋, `deletion.db.test.ts` 외래 키 목록 시험 |
+| D6 | 통과 | `pnpm test:db` 출시 DB 꼴 줄 「피드와 게시물 함수는 부르고 … 권한 오류, 스위치 꺼짐: 확인」, `feed.db.test.ts` 「권한」 |
+| D7 | 통과 | `feed.db.test.ts` 「스위치」 둘(세 스위치 각각 꺼짐에 열세 주소 503), `scripts/e2e-api.mjs` 가 켬 |
+| D8 | 통과 | `e2e/feed-posts.spec.ts` D8, `D8-0-signed-out.png`, `D8-1-first-scope-home.png`, `D8-2-first-scope-post.png`, `D8-3-first-scope-compose.png`, `D8-4-switch-off.png` |
+| D9 | 통과 | `feed-posts` D9, `D9-1-recommended.png` 를 `wf/wf-02-home-feed-rec.png` 와 비교. 탭 둘, 큰 판 「1/5」 → 「2/5」, 「내 룩북」 트윈 얼굴과 「+」, 얼굴 줄, 2열 카드, 「+」 원이 같다. 새로 고친 뒤 1차 탭이 그려지지 않음을 MutationObserver 로 확인. 차이는 결정 6, 7, 16 과 큰 판 「AI 생성」 배지 |
+| D10 | 통과 | `feed-posts` D10, `D10-1-following.png`(`wf-04` 와 비교), `D10-2-next-page.png`(22장), `D10-3-following-empty.png` |
+| D11 | 통과 | `feed-posts` D11, `D11-0-no-looks.png`, `D11-1-pick.png`(`wf-09` 비교, 칸이 3:4), `D11-2-write.png`(`wf-13` 비교, 안내 두 줄 더함), `D11-3-posted.png` |
+| D12 | 통과 | `feed-posts` D12, `D12-1-detail-sponsored.png`, `D12-2-detail.png` 를 `wf-05` 와 비교. 하트, 옷걸이, 북마크, 공유, 「N명이 입어봤어요」 가 없는 것은 결정 16 |
+| D13 | 통과 | `feed-posts` D13, `D13-1-worn-sheet.png` 를 `wf-08` 과 비교(미리보기, 「비슷한 옷」, 「찜 N」 없음은 결정 10), `D13-2-closet-wanted.png` |
+| D14 | 통과 | `feed-posts` D14, `D14-1-tried-on.png`, `D14-2-direct-only.png` |
+| D15 | 통과 | `feed-posts` D15, `D15-0-empty.png`, `D15-1-sent.png` 를 `wf-07` 과 비교(「고정」, 댓글 하트, 내 얼굴 원 없음은 결정 11), `D15-2-hidden.png` |
+| D16 | 통과 | `feed-posts` D16, `D16-1-reported.png`, `D16-2-hidden-by-report.png`, `D16-3-blocked.png` |
+| D17 | 통과 | `feed-posts` D17, `D17-1-deleted.png`, `D17-2-lookbook-kept.png` |
+| D18 | 통과 | `feed-posts` D18, `D18-1-minor-compose.png`, `D18-2-minor-comment.png`, `D18-3-minor-closed.png`, `D18-4-followers-open.png` |
+| D19 | 통과 | `feed-posts` D19, `D19-1-profile-posts.png` 를 `evidence/T18/wf/wf-01-profile-c2.png` 와 비교, `D19-2-empty.png` |
+| D20 | 통과 | `packages/feed/src/domain/feed.test.ts` 열넷, `apps/api/src/feed/post-input.test.ts` 여섯, `pnpm verify:fast` 통과(시험 파일 81, 506건) |
+| D21 | 확인 못 함 | 아이폰 시뮬레이터 빌드를 돌리지 않았다. 큰 판 밀기와 댓글 입력 칸 자판은 웹에서만 봤다 |
+| D22 | 일부 통과 | 로컬 e2e: 새 `feed-posts` 9건과 이웃, 그리고 나머지 시험 파일 전부를 세 묶음으로 돌려 모두 통과(1차 홈을 보는 시험 9개는 출시 범위 `first` 로 고정). `pnpm test:db` 전체 통과(40 파일 383건, 복원본도 같음). PR CI 는 판 0033 이 main 에 없어 「판 번호가 이어지지 않는다」 로 실패할 것으로 본다 |

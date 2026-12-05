@@ -1,0 +1,184 @@
+import { emptyFeedText, HERO_SIZE, type FeedTab } from "@nuno/feed";
+import type { PresetTwinKey, TwinParams } from "@nuno/twin";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { loadFeed, loadStories, type FeedStory, type PostCard } from "../composition/feed";
+import { FeedCard } from "./feed-card";
+import { FeedHero } from "./feed-hero";
+import { FeedStoryRow } from "./feed-story-row";
+import { OverlaySheet } from "./overlay-sheet";
+import { COLOR } from "./theme";
+
+const SIDE = 16;
+const GAP = 12;
+
+interface TabState {
+  posts: PostCard[];
+  nextCursor: string | null;
+  loaded: boolean;
+  failed: boolean;
+}
+
+const EMPTY: TabState = { posts: [], nextCursor: null, loaded: false, failed: false };
+
+/**
+ * 2차 출시 홈 시트의 「추천」, 「팔로잉」 내용. 큰 판, 얼굴 줄, 2열 카드 차례다.
+ * 화면이 보일 때마다 첫 쪽을 다시 읽고(그림 주소 기한), endSignal 이 바뀌면 다음 쪽을 붙인다.
+ */
+export function HomeFeedSheet({
+  tab,
+  width,
+  twinKey,
+  hair,
+  endSignal,
+  reloadSignal,
+  onMine,
+}: {
+  tab: FeedTab;
+  width: number;
+  twinKey: PresetTwinKey | null;
+  hair?: TwinParams["hair"];
+  /** 홈 스크롤이 끝에 닿을 때마다 바뀐다 */
+  endSignal: number;
+  /** 게시물을 올리고 돌아왔을 때처럼 첫 쪽을 다시 읽어야 할 때 바뀐다 */
+  reloadSignal: number;
+  onMine: () => void;
+}) {
+  const router = useRouter();
+  const [tabs, setTabs] = useState<Record<FeedTab, TabState>>({ recommended: EMPTY, following: EMPTY });
+  const [stories, setStories] = useState<FeedStory[]>([]);
+  const loadingMore = useRef(false);
+
+  const loadFirst = useCallback((which: FeedTab) => {
+    void loadFeed(which, null).then((page) =>
+      setTabs((current) => ({
+        ...current,
+        [which]: page
+          ? { posts: page.posts, nextCursor: page.nextCursor, loaded: true, failed: false }
+          : { ...current[which], loaded: true, failed: true },
+      })),
+    );
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadFirst(tab);
+      void loadStories().then(setStories);
+    }, [tab, loadFirst]),
+  );
+
+  useEffect(() => {
+    if (reloadSignal > 0) loadFirst(tab);
+    // 탭이 바뀔 때는 위 화면 보임 효과가 읽는다.
+  }, [reloadSignal]);
+
+  useEffect(() => {
+    const state = tabs[tab];
+    if (endSignal === 0 || !state.nextCursor || loadingMore.current) return;
+    loadingMore.current = true;
+    const cursor = state.nextCursor;
+    void loadFeed(tab, cursor)
+      .then((page) => {
+        if (!page) return;
+        setTabs((current) => {
+          const now = current[tab];
+          // 그사이 첫 쪽을 다시 읽었으면 붙이지 않는다.
+          if (now.nextCursor !== cursor) return current;
+          const known = new Set(now.posts.map((post) => post.postId));
+          return {
+            ...current,
+            [tab]: {
+              ...now,
+              posts: [...now.posts, ...page.posts.filter((post) => !known.has(post.postId))],
+              nextCursor: page.nextCursor,
+            },
+          };
+        });
+      })
+      .finally(() => {
+        loadingMore.current = false;
+      });
+    // 끝에 닿은 신호에만 반응한다.
+  }, [endSignal]);
+
+  const state = tabs[tab];
+  const open = (postId: string) => router.push({ pathname: "/post/[postId]", params: { postId } });
+  const openAuthor = (post: PostCard) =>
+    post.author.isMe
+      ? router.navigate("/my")
+      : router.push({ pathname: "/user/[userId]", params: { userId: post.author.userId } });
+  const cardWidth = Math.max(0, (width - SIDE * 2 - GAP) / 2);
+
+  return (
+    <View testID={`home-feed-${tab}`}>
+      <FeedHero posts={state.posts.slice(0, HERO_SIZE)} width={width} onOpen={(post) => open(post.postId)} />
+      <FeedStoryRow
+        twinKey={twinKey}
+        hair={hair}
+        stories={stories}
+        onMine={onMine}
+        onOpen={(story) => open(story.postId)}
+      />
+      {state.loaded && state.failed && state.posts.length === 0 ? (
+        <Text style={styles.empty}>목록을 불러오지 못했어요</Text>
+      ) : null}
+      {state.loaded && !state.failed && state.posts.length === 0 ? (
+        <View style={styles.emptyBox}>
+          <Text style={styles.empty}>{emptyFeedText(tab)}</Text>
+          {tab === "recommended" ? (
+            <Pressable role="button" onPress={() => router.push("/post/new")} style={styles.emptyButton}>
+              <Text style={styles.emptyButtonLabel}>게시물 올리기</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      <View style={styles.grid}>
+        {state.posts.map((post) => (
+          <FeedCard
+            key={post.postId}
+            post={post}
+            width={cardWidth}
+            onOpen={() => open(post.postId)}
+            onAuthor={() => openAuthor(post)}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** 「내 룩북」 을 누르면 여는 두 줄 메뉴. 「룩북 만들기」 는 피팅룸 「코디」 로 간다 */
+export function FeedMineMenu({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const router = useRouter();
+  const go = (path: "/post/new" | "/fitting/coordi") => {
+    onClose();
+    if (path === "/post/new") router.push(path);
+    else router.navigate(path);
+  };
+  return (
+    <OverlaySheet visible={visible} title="내 룩북" onClose={onClose}>
+      <Pressable role="button" onPress={() => go("/post/new")} style={styles.menuRow}>
+        <Text style={styles.menuLabel}>게시물 올리기</Text>
+      </Pressable>
+      <Pressable role="button" onPress={() => go("/fitting/coordi")} style={styles.menuRow}>
+        <Text style={styles.menuLabel}>룩북 만들기</Text>
+      </Pressable>
+    </OverlaySheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: { paddingHorizontal: SIDE, flexDirection: "row", flexWrap: "wrap", columnGap: GAP, rowGap: 20 },
+  emptyBox: { alignItems: "center", gap: 12, paddingVertical: 24 },
+  empty: { fontSize: 14, color: COLOR.sub, textAlign: "center", paddingHorizontal: SIDE, paddingVertical: 12 },
+  emptyButton: {
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: COLOR.ink,
+  },
+  emptyButtonLabel: { fontSize: 14, fontWeight: "700", color: "#fff" },
+  menuRow: { paddingVertical: 14 },
+  menuLabel: { fontSize: 16, fontWeight: "600", color: COLOR.ink },
+});

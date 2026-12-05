@@ -10,6 +10,7 @@
     "@expo/metro-runtime": "~58.0.17",
     "@nuno/clock": "workspace:*",
     "@nuno/device-db": "workspace:*",
+    "@nuno/feed": "workspace:*",
     "@nuno/generation": "workspace:*",
     "@nuno/ids": "workspace:*",
     "@nuno/lookbook": "workspace:*",

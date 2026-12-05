@@ -120,6 +120,8 @@ interface Switches {
   lookbookVisibilityOn: boolean;
   /** 남의 프로필과 팔로우(2차 출시). 꺼져 있으면 받는 화면 만든 사람 줄과 남의 프로필을 닫는다 */
   profileFollowOn: boolean;
+  /** 홈 피드와 게시물(2차 출시). 서버 판 34 와 같이 feed_posts 와 프로필이 열리는 두 스위치가 모두 켜져야 한다 */
+  feedPostsOn: boolean;
   /** 출시 범위 스위치 release_scope_2. 켜져 있으면 2차 출시 화면을 보인다. 못 읽으면 마지막으로 읽은 값이다 */
   releaseScope: ReleaseScope;
   /** 스위치 목록을 받지 못했다. 이때 출시 범위 밖의 값은 모두 거짓이다 */
@@ -162,6 +164,7 @@ async function loadSwitches(): Promise<Switches> {
     twinMarketOn: on("twin_market"),
     lookbookVisibilityOn: on("lookbook_visibility"),
     profileFollowOn: on("profile_follow"),
+    feedPostsOn: on("feed_posts") && on("profile_follow") && on("lookbook_visibility"),
     releaseScope: lastReleaseScope ?? "first",
     switchesUnread: !result.ok,
   };
@@ -221,6 +224,33 @@ export async function canUseProfileFollow(): Promise<boolean> {
   if (!hasApiServer()) return false;
   const switches = await loadSwitches();
   return switches.releaseScope === "second" && switches.profileFollowOn;
+}
+
+/**
+ * 이 앱 실행에서 마지막으로 판정한 홈 피드 열림. 홈 첫 화면이 이 값으로 시트 탭을 그려 1차 출시 탭이 깜빡이지 않게 한다.
+ * 아직 판정하지 않았으면 null 이다.
+ */
+let lastFeedOn: boolean | null = null;
+
+/**
+ * 홈 「추천」, 「팔로잉」 피드와 게시물을 보일지. 로그인했고, 2차 출시 범위이고, 피드 스위치가 켜져 있어야 한다.
+ * 로그인하지 않은 사용자의 홈은 2차 출시 범위에서도 1차 출시 탭이다.
+ */
+export async function canUseFeed(): Promise<boolean> {
+  if (!hasApiServer() || !(await sessionToken())) {
+    lastFeedOn = false;
+    return false;
+  }
+  const switches = await loadSwitches();
+  // 스위치를 읽지 못했으면 앞서 판정한 값을 그대로 둔다(잠깐 끊긴 망에 탭이 바뀌지 않게).
+  if (switches.switchesUnread && lastFeedOn !== null) return lastFeedOn;
+  lastFeedOn = switches.releaseScope === "second" && switches.feedPostsOn;
+  return lastFeedOn;
+}
+
+/** 이 앱 실행에서 마지막으로 판정한 홈 피드 열림. 아직 판정하지 않았으면 null */
+export function lastReadFeedOn(): boolean | null {
+  return lastFeedOn;
 }
 
 /** 계정 공개 범위. 빈 값은 아직 정하지 않은 상태이고 남에게는 「나만 보기」 로 보인다 */

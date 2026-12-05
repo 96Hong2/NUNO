@@ -17,6 +17,8 @@ import {
   Text,
   View,
 } from "react-native";
+import { USER_POSTS_EMPTY } from "@nuno/feed";
+import { loadUserPosts, type UserPostThumb } from "../../../src/composition/feed";
 import { blockUser } from "../../../src/composition/safety";
 import { loadUserProfile, setFollowing, type UserProfileLoad } from "../../../src/composition/social";
 import { useAppToast } from "../../../src/ui/app-toast";
@@ -33,7 +35,8 @@ import { COLOR, SPACE } from "../../../src/ui/theme";
 type Load = { kind: "loading" } | UserProfileLoad;
 
 // 남의 프로필(2차 출시). 머리 줄 이름과 「더 보기」, 이름 첫 글자 원, 「팔로워」 와 「팔로잉」 수, 소개, 해시태그,
-// 링크 줄, 「팔로우」, 「대표 룩」 줄, 「룩북」 탭 차례다. 화면에 들어올 때마다 서버에서 다시 읽는다(그림 주소 기한).
+// 링크 줄, 「팔로우」, 「대표 룩」 줄, 「전체」(게시물)와 「룩북」 탭 차례다. 피드가 닫혔으면 「게시물」 수와 「전체」 탭이 없다.
+// 화면에 들어올 때마다 서버에서 다시 읽는다(그림 주소 기한).
 // 닫힌 프로필, 없는 사용자, 1차 출시 범위, 스위치 꺼짐은 모두 「볼 수 없는 프로필이에요」 다.
 export default function UserProfileScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
@@ -46,6 +49,9 @@ export default function UserProfileScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
   const [blocking, setBlocking] = useState(false);
+  // 피드가 열렸으면 「게시물」 수와 「전체」 탭을 더한다. 닫혔으면 null 이고 지금처럼 「룩북」 탭만이다.
+  const [posts, setPosts] = useState<{ count: number; posts: UserPostThumb[] } | null>(null);
+  const [tab, setTab] = useState<"all" | "lookbook">("all");
 
   useFocusEffect(
     useCallback(() => {
@@ -59,6 +65,9 @@ export default function UserProfileScreen() {
         setLoad(next);
         if (next.kind === "ready") {
           setFollow({ following: next.profile.following, followerCount: next.profile.followerCount });
+          void loadUserPosts(userId).then((loaded) => {
+            if (live) setPosts(loaded);
+          });
         }
       });
       return () => {
@@ -153,6 +162,12 @@ export default function UserProfileScreen() {
           <View style={styles.top}>
             <InitialAvatar name={profile.name} size={84} />
             <View style={styles.counts}>
+              {posts ? (
+                <View aria-label={`게시물 ${formatFollowCount(posts.count)}`} style={styles.count}>
+                  <Text style={styles.countValue}>{formatFollowCount(posts.count)}</Text>
+                  <Text style={styles.countLabel}>게시물</Text>
+                </View>
+              ) : null}
               <Pressable
                 role="button"
                 aria-label={`팔로워 ${formatFollowCount(follow.followerCount)}`}
@@ -235,12 +250,56 @@ export default function UserProfileScreen() {
               </View>
             </View>
           ) : null}
-          <View role="tablist" style={styles.tabs}>
-            <View role="tab" aria-selected style={styles.tabOn}>
-              <Text style={styles.tabLabel}>룩북</Text>
+          {posts ? (
+            <View role="tablist" style={styles.tabs}>
+              {(
+                [
+                  ["all", "전체"],
+                  ["lookbook", "룩북"],
+                ] as const
+              ).map(([key, label]) => (
+                <Pressable
+                  key={key}
+                  role="tab"
+                  aria-selected={tab === key}
+                  onPress={() => setTab(key)}
+                  style={tab === key ? styles.tabOn : styles.tabOff}
+                >
+                  <Text style={[styles.tabLabel, tab !== key && styles.tabLabelOff]}>{label}</Text>
+                </Pressable>
+              ))}
             </View>
-          </View>
-          <ProfileLookbooks lookbooks={profile.lookbooks} onWorn={(look) => worn.open(look.wornItems)} />
+          ) : (
+            <View role="tablist" style={styles.tabs}>
+              <View role="tab" aria-selected style={styles.tabOn}>
+                <Text style={styles.tabLabel}>룩북</Text>
+              </View>
+            </View>
+          )}
+          {posts && tab === "all" ? (
+            posts.posts.length === 0 ? (
+              <Text style={styles.postsEmpty}>{USER_POSTS_EMPTY}</Text>
+            ) : (
+              <View testID="user-posts" style={styles.postGrid}>
+                {posts.posts.map((post) => (
+                  <Pressable
+                    key={post.postId}
+                    role="button"
+                    aria-label={`${post.title} 게시물 보기`}
+                    onPress={() => router.push({ pathname: "/post/[postId]", params: { postId: post.postId } })}
+                    style={styles.postCell}
+                  >
+                    <Image source={{ uri: post.imageUrl }} resizeMode="cover" style={styles.fill} />
+                    <View style={styles.aiBadge} pointerEvents="none">
+                      <Text style={styles.aiLabel}>AI 생성</Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+            )
+          ) : (
+            <ProfileLookbooks lookbooks={profile.lookbooks} onWorn={(look) => worn.open(look.wornItems)} />
+          )}
         </ScrollView>
       ) : null}
       <OverlaySheet visible={menuOpen} title="더 보기" onClose={() => setMenuOpen(false)}>
@@ -347,7 +406,12 @@ const styles = StyleSheet.create({
     borderBottomColor: COLOR.ink,
     marginBottom: -1,
   },
+  tabOff: { flex: 1, alignItems: "center", paddingVertical: 12 },
   tabLabel: { fontSize: 15, fontWeight: "700", color: COLOR.ink },
+  tabLabelOff: { color: COLOR.sub, fontWeight: "500" },
+  postsEmpty: { paddingVertical: 32, textAlign: "center", fontSize: 14, color: COLOR.sub },
+  postGrid: { flexDirection: "row", flexWrap: "wrap", gap: 2, marginTop: 2 },
+  postCell: { width: "33%", flexGrow: 1, maxWidth: "33.33%", aspectRatio: 3 / 4, backgroundColor: COLOR.stage },
   menuRow: { paddingVertical: 14 },
   menuLabel: { fontSize: 16, fontWeight: "600", color: COLOR.danger },
 });

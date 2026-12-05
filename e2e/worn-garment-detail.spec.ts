@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { API_URL, makeResult, signInWithGold } from "./server-looks";
 import { passSignup } from "./signup";
+import { pinReleaseScope } from "./release-scope";
 
 // 기대값은 로드맵 T11 DoD D5, D6, D7 문장과 plan_T11 「화면 문구」 표(와이어프레임 v31)에서 가져온다.
 test.use({ viewport: { width: 390, height: 844 } });
@@ -50,6 +51,11 @@ async function openWornSheet(page: Page) {
 
 test.describe("빈 저장소", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
+
+  // 2차 출시 범위에서는 로그인한 홈 시트가 「추천」, 「팔로잉」 피드다(T19). 1차 출시 홈 시트를 보려고 범위를 고정한다.
+  test.beforeEach(async ({ page }) => {
+    await pinReleaseScope(page, "first");
+  });
 
   test("D5, D6: 입은 옷 시트의 옷 줄로 기본 제공 옷 상세를 열고 「옷장에 담기」 와 알림 버튼 둘을 쓴다", async ({
     page,

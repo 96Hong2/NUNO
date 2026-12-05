@@ -194,10 +194,12 @@ export type TryOnOutcome = "changed" | "same" | "direct_only";
  * 남의 대표 룩 넓은 「트윈에 입혀 보기」: 대표 트윈의 코디 전체를 그 룩의 견본 옷으로 바꾸고,
  * 「코디」 무대가 띄울 알림과 「되돌리기」 를 남긴다. 직접 등록한 옷은 내 휴대폰에 없어 뺀다.
  * 견본 옷이 이미 그대로 입혀져 있으면 same 이고 알림을 남기지 않는다(홈 추천 코디와 같다).
+ * 알림 문구는 messageOf 가 정한다. 없으면 「<이름>의 룩으로 바꿨어요」 다(게시물 상세는 내 게시물에 제목을 쓴다).
  */
 export async function tryOnPublicLook(
   ownerName: string,
   items: readonly PublicWornItem[],
+  messageOf: (directCount: number) => string = (directCount) => tryOnMessage(ownerName, directCount),
 ): Promise<TryOnOutcome> {
   const { sampleKeys, directCount } = splitWornItems(items);
   const keys = sampleKeys.filter(isSampleGarmentKey);
@@ -210,7 +212,7 @@ export async function tryOnPublicLook(
     { on: twinKey },
   );
   if (!before) return "same";
-  leaveOutfitNotice({ message: tryOnMessage(ownerName, directCount), before, twinKey });
+  leaveOutfitNotice({ message: messageOf(directCount), before, twinKey });
   return "changed";
 }
 

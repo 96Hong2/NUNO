@@ -85,6 +85,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 - 숨긴 결과(`generation_results.hidden_at`)는 룩북, 룩 상세, 작업 조회, 알림 목록에서 빠지고 저장과 복사가 404 다.
   결과를 읽는 조회를 더할 때는 같은 조건을 건다. 주인의 신고와 이미 신고함 판정에는 숨긴 결과도 있는 것으로 본다.
 - 결과 ID 신고(`nuno_submit_report`)는 신고자가 주인이 아니면 열린 공개 룩일 때만 받고, 아니면 404 다.
+  게시물과 댓글 신고(`target_kind` `post`, `comment`, 판 34)는 신고자에게 열린 대상만 받는다. 밀리면 `feed_posts` 를 끈다.
   공유 링크 신고는 링크 열기 판정 뒤 `nuno_record_result_report` 로 넣는다. 남의 결과 ID 를 내보내는 주소는 이 판정에 기댄다.
 - 실제 공급사는 `generation/provider-catalog.ts` 목록과 `adapters/<공급사>-provider.ts` 다. 여는 곳은 `composition/providers.ts` 하나다.
   worker 는 작업의 공급사 설정 줄 이름으로 고른다(`fake` 는 가짜). 키가 없거나 출시 설정에서 막은 공급사(Gemini)는 부르지 않고 provider_error 다.
@@ -105,6 +106,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   2차 출시 배정: T16 2039, T17 룩북 공개 범위(`lookbook/visibility.db.test.ts`) 2040, T22 2041.
   시험 공급사 고르기(`generation/provider-choice.db.test.ts`)는 2042년이다.
   T18 프로필과 팔로우(`social/social.db.test.ts`)는 2044년이다. 2043년은 비워 둔다.
+  T19 피드와 게시물(`feed/feed.db.test.ts`)은 2046년이다.
   T16 배정: 2039년. 출시 범위 스위치 시험은 시각을 쓰지 않아 `db/api-db.db.test.ts` 에 더했다.
   기본 제공 옷 입력(`generation/sample-garment.db.test.ts`)은 2043년이다.
   사용 이벤트(`usage/events.db.test.ts`)는 2019 다. 확정 단계를 부르므로 다른 시험의 삭제 대기 사용자보다 이른 해를 쓴다.
@@ -222,3 +224,12 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 - 팔로우와 차단은 두 사용자 쌍 키 advisory 잠금(`nuno_follow_pair_lock`)으로 한 줄로 선다. 차단을 만드는 길을 더하면 `blocks` 트리거가 팔로우를 지운다.
 - 공개 프로필 값의 꼴 검사는 `social/public-profile.ts` 다. 앱 `@nuno/profile` 규칙과 같은지 `public-profile.test.ts` 가 본다.
 - 남의 룩 입은 옷은 `nuno_visible_worn_items` 로만 낸다. 주인이 직접 넣은 옷(`g:`)의 ID 는 내보내지 않는다.
+
+## 피드와 게시물
+
+- 판 34 가 `posts`, `post_comments`, `hidden_posts`, 신고 대상 둘, 스위치 `feed_posts` 를 더했다. 주소는 `feed/feed-routes.ts`.
+- 게시물이 남에게 열리는 조건은 `nuno_post_visible` 한 곳이다. 피드, 얼굴 줄, 프로필 게시물은 `nuno_post_open` 을 줄마다 건다.
+- 피드 스위치는 `feed_posts`, `profile_follow`, `lookbook_visibility` 가 모두 켜져야 열린다(`nuno_feed_on`, API `feedOn`).
+- 댓글 수는 목록과 같은 조건(`nuno_comment_row_visible`)으로 센다. 나만 보기 계정은 남의 게시물에 댓글을 달지 못한다.
+- 게시물 입은 옷은 `nuno_public_worn_items` 로 다듬은 사본이다. 주인이 직접 넣은 옷의 ID 는 남지 않는다.
+- 글과 태그 검사, 제목 만들기는 `feed/post-input.ts` 다. 앱 `@nuno/feed` 와 같은지 `post-input.test.ts` 가 본다.

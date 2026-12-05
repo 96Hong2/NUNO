@@ -8,6 +8,7 @@ import {
 } from "@nuno/outfit";
 import { DEFAULT_PRESET_TWIN, presetTwin, type PresetTwinKey, type TwinParams } from "@nuno/twin";
 import { categoryLabel, type GarmentMethod } from "@nuno/wardrobe";
+import { FEED_TABS, type FeedTab } from "@nuno/feed";
 import { Tabs, useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
@@ -28,6 +29,7 @@ import {
   wearTodayLook,
 } from "../../src/composition/outfit";
 import { onAccountChange } from "../../src/composition/account";
+import { canUseFeed, lastReadFeedOn } from "../../src/composition/feed";
 import { loadRecentLooks, type BookLook } from "../../src/composition/lookbook";
 import { hasUnreadNotifications } from "../../src/composition/notifications";
 import { completeTour } from "../../src/composition/profile";
@@ -48,6 +50,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AddGarmentSheet } from "../../src/ui/add-garment-sheet";
 import { buildCatalog } from "../../src/ui/coordi-catalog";
 import { FirstTour } from "../../src/ui/first-tour";
+import { FeedMineMenu, HomeFeedSheet } from "../../src/ui/home-feed-sheet";
 import { HomeRecoStrip } from "../../src/ui/home-reco-strip";
 import { BellIcon } from "../../src/ui/line-icon";
 import { LookCard } from "../../src/ui/look-card";
@@ -72,6 +75,7 @@ const SURFACE = "#F6F5F3";
 // 「최근 저장한 룩」 은 기기 견본 룩과 서버 완성 룩을 최근 저장 순으로 보인다. 완성 룩은 「모든 룩」 크게 보기로 연다.
 // 칸이 비면 빈 안내 대신 추천 코디 줄을 보인다.
 // 칸은 role tab 이 아니라 단추다. 하단 탭 셋만 tab 으로 센다.
+// 2차 출시 범위에서 로그인했고 피드 스위치가 켜졌으면 두 칸 대신 「추천」, 「팔로잉」 피드다(HomeFeedSheet).
 const CELLS = [
   { key: "recentLooks", label: "최근 저장한 룩" },
   { key: "recentGarments", label: "최근 추가한 옷" },
@@ -91,7 +95,7 @@ const GARMENT_GAP = 8;
 export default function HomeScreen() {
   const { profile, refresh } = useProfile();
   // 설정 「사용법 다시 보기」 로 왔으면 「첫 코디를 룩북에 저장했어요」 장 없이 안내 첫 장부터 연다.
-  const { tour } = useLocalSearchParams<{ tour?: string }>();
+  const { tour, feedTop } = useLocalSearchParams<{ tour?: string; feedTop?: string }>();
   // 처음 둘러보기는 홈이 보일 때만 띄운다. 다른 탭으로 가면 그 탭 위에 남지 않는다.
   const focused = useIsFocused();
   const toast = useAppToast();
@@ -105,6 +109,14 @@ export default function HomeScreen() {
   const [switching, setSwitching] = useState(false);
   const [adding, setAdding] = useState(false);
   const [cell, setCell] = useState<CellKey>("recentLooks");
+  // 홈 피드를 보일지. 이 앱 실행에서 아직 판정하지 않았으면 null 이고, 그동안 시트 탭을 그리지 않는다.
+  const [feedOn, setFeedOn] = useState<boolean | null>(lastReadFeedOn);
+  const [feedTab, setFeedTab] = useState<FeedTab>("recommended");
+  const [feedEnd, setFeedEnd] = useState(0);
+  const [feedReload, setFeedReload] = useState(0);
+  const [mineMenu, setMineMenu] = useState(false);
+  const contentHeight = useRef(0);
+  const nearEnd = useRef(false);
   // 두 칸 목록은 읽기 전 null 이다. 다 읽고 0건일 때만 추천 코디 줄을 보인다.
   const [recent, setRecent] = useState<ClosetView | null>(null);
   const [looks, setLooks] = useState<BookLook[] | null>(null);
@@ -161,6 +173,22 @@ export default function HomeScreen() {
     }, [loadOutfitName]),
   );
 
+  const loadFeedOn = useCallback(() => {
+    canUseFeed().then(setFeedOn, () => setFeedOn((current) => current ?? false));
+  }, []);
+  useFocusEffect(loadFeedOn);
+  useEffect(() => onAccountChange(loadFeedOn), [loadFeedOn]);
+
+  // 게시물을 올리고 돌아오면 「추천」 을 맨 위부터 다시 읽는다.
+  useEffect(() => {
+    if (!feedTop) return;
+    setFeedTab("recommended");
+    setFeedReload((n) => n + 1);
+    if (sheetY !== null) scroll.current?.scrollTo({ y: sheetY, animated: false });
+    router.setParams({ feedTop: undefined });
+    // sheetY 는 이 효과가 처음 돌 때의 값이면 된다.
+  }, [feedTop]);
+
   const loadUnread = useCallback(() => {
     hasUnreadNotifications().then(setUnread, () => setUnread(false));
   }, []);
@@ -203,6 +231,11 @@ export default function HomeScreen() {
     if (sheetY !== null) scroll.current?.scrollTo({ y: sheetY, animated: true });
   };
 
+  const openFeedTab = (key: FeedTab) => {
+    setFeedTab(key);
+    if (sheetY !== null) scroll.current?.scrollTo({ y: sheetY, animated: true });
+  };
+
   const openCoordi = () => router.navigate("/fitting/coordi");
 
   // 추천 코디 카드는 코디 탭 「추천 코디」 카드와 같이 그 코디를 입힌다.
@@ -239,7 +272,21 @@ export default function HomeScreen() {
   );
 
   let content: ReactNode;
-  if (!cellLoaded) {
+  if (feedOn === null) {
+    content = null;
+  } else if (feedOn) {
+    content = (
+      <HomeFeedSheet
+        tab={feedTab}
+        width={sheetWidth}
+        twinKey={twin}
+        hair={look.hair}
+        endSignal={feedEnd}
+        reloadSignal={feedReload}
+        onMine={() => setMineMenu(true)}
+      />
+    );
+  } else if (!cellLoaded) {
     content = failed[cell] ? <Text style={styles.loadFailed}>목록을 불러오지 못했어요</Text> : null;
   } else if (cellEmpty) {
     content = twin ? (
@@ -355,9 +402,16 @@ export default function HomeScreen() {
         ref={scroll}
         scrollEventThrottle={16}
         onLayout={(event) => setViewHeight(event.nativeEvent.layout.height)}
+        onContentSizeChange={(_, height) => {
+          contentHeight.current = height;
+        }}
         onScroll={(event) => {
           const y = event.nativeEvent.contentOffset.y;
           setRaised(sheetY !== null && y >= sheetY - 8);
+          // 피드는 끝에서 400 안쪽에 닿을 때마다 다음 쪽을 붙인다.
+          const atEnd = y + viewHeight >= contentHeight.current - 400;
+          if (feedOn && atEnd && !nearEnd.current) setFeedEnd((n) => n + 1);
+          nearEnd.current = atEnd;
         }}
       >
         <View style={styles.stage}>
@@ -404,13 +458,31 @@ export default function HomeScreen() {
         </View>
 
         <View
-          style={[styles.sheet, !cellEmpty && styles.sheetWithList, { minHeight: viewHeight }]}
+          style={[styles.sheet, (feedOn || !cellEmpty) && styles.sheetWithList, { minHeight: viewHeight }]}
           onLayout={(event) => {
             setSheetY(event.nativeEvent.layout.y);
             setSheetWidth(event.nativeEvent.layout.width);
           }}
         >
           <View style={styles.grip} />
+          {feedOn === true ? (
+            <View style={styles.cells}>
+              {FEED_TABS.map((item) => (
+                <Pressable
+                  key={item.key}
+                  role="button"
+                  aria-pressed={feedTab === item.key}
+                  onPress={() => openFeedTab(item.key)}
+                  style={StyleSheet.flatten([styles.cell, feedTab === item.key && styles.cellOn])}
+                >
+                  <Text style={[styles.cellLabel, feedTab === item.key && styles.cellLabelOn]}>
+                    {item.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          {feedOn === false ? (
           <View style={styles.cells}>
             {CELLS.map((item) => (
               <Pressable
@@ -426,12 +498,24 @@ export default function HomeScreen() {
               </Pressable>
             ))}
           </View>
+          ) : null}
           {content}
         </View>
       </ScrollView>
 
+      {/* 2차 출시 피드에서는 검은 원 「+」 가 게시물 올리기를 연다. */}
+      {raised && feedOn === true ? (
+        <Pressable
+          role="button"
+          aria-label="게시물 올리기"
+          onPress={() => router.push("/post/new")}
+          style={styles.floatingPlus}
+        >
+          <Text style={styles.floatingPlusGlyph}>+</Text>
+        </Pressable>
+      ) : null}
       {/* 시트를 올렸을 때만 보인다. 칸이 비면 머리 줄 글자 단추가 같은 일을 하므로 숨긴다. */}
-      {raised && cellLoaded && !cellEmpty ? (
+      {raised && feedOn === false && cellLoaded && !cellEmpty ? (
         <Pressable
           role="button"
           onPress={cell === "recentLooks" ? openCoordi : () => setAdding(true)}
@@ -443,6 +527,7 @@ export default function HomeScreen() {
         </Pressable>
       ) : null}
 
+      <FeedMineMenu visible={mineMenu} onClose={() => setMineMenu(false)} />
       <TwinSwitchSheet
         visible={switching}
         current={twin ?? DEFAULT_PRESET_TWIN}
@@ -741,4 +826,17 @@ const styles = StyleSheet.create({
     backgroundColor: INK,
   },
   floatingLabel: { fontSize: 15, fontWeight: "600", color: "#fff" },
+  floatingPlus: {
+    position: "absolute",
+    right: 16,
+    bottom: 16,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: INK,
+    boxShadow: "0px 4px 12px rgba(21,19,20,0.2)",
+  },
+  floatingPlusGlyph: { fontSize: 28, lineHeight: 30, fontWeight: "400", color: "#fff" },
 });

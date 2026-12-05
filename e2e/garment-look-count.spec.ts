@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { passSignup } from "./signup";
+import { pinReleaseScope } from "./release-scope";
 
 // plan_W27 기획 확인 답 12, 15, 17번. 기대값은 기획자가 정한 결정에서 가져온다.
 // 12: 옷장에 넣은 기본 제공 옷은 그 옷이 든 룩(기기 견본 룩, 서버 완성 룩)도 「룩 N개에 썼어요」 에 센다.
@@ -39,6 +40,11 @@ async function moveWantedToMine(page: Page, name: string) {
 
 test.describe("빈 저장소", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
+
+  // 2차 출시 범위에서는 로그인한 홈 시트가 「추천」, 「팔로잉」 피드다(T19). 1차 출시 홈 시트를 보려고 범위를 고정한다.
+  test.beforeEach(async ({ page }) => {
+    await pinReleaseScope(page, "first");
+  });
 
   test("온보딩 첫 코디의 기본 제공 옷을 옷장에 담아 내 옷으로 옮기면 그 카드에 「룩 1개에 썼어요」 가 보인다", async ({
     page,

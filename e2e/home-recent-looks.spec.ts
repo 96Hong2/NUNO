@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { saveLooks, signInWithGold } from "./server-looks";
+import { pinReleaseScope } from "./release-scope";
 
 // 홈 「최근 저장한 룩」. 기대값은 로드맵 DoD 문장: 저장한 룩이 9개면 최신 8개만 2열로 보인다.
 // 룩 아홉은 API 로 만들어 저장하고, 판정은 홈 화면에서 한다.
@@ -19,6 +20,8 @@ const WEARS = [
 test("저장한 룩이 9개면 홈 「최근 저장한 룩」 에 최신 8개만 2열로 보인다", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
+  // 2차 출시 범위에서는 로그인한 홈 시트가 「추천」, 「팔로잉」 피드다(T19). 1차 출시 홈 시트를 보려고 범위를 고정한다.
+  await pinReleaseScope(page, "first");
   const token = await signInWithGold(page, 4 * WEARS.length);
   await saveLooks(page, token, WEARS);
   await page.reload();
