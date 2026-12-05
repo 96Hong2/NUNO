@@ -278,7 +278,8 @@ test("D10, D11, D12: 대표 룩 무대, 「대표 룩 고르기」, 「공개하
   await picker.getByRole("button", { name: "선택 완료" }).click();
   await expect(picker).toHaveCount(0);
   await expect(stage.getByText("대표 룩 3 / 3")).toBeVisible();
-  await expect(stage.getByText("AI 생성").first()).toBeVisible();
+  await expect(stage.getByText("AI로 만든 이미지", { exact: true })).toBeVisible();
+  await expect(stage.getByText("AI 생성")).toHaveCount(0);
   await expect(stage.getByLabel("1번째 대표 룩")).toBeVisible();
   await shot(page, "D10-3-stage-three");
   // 옆으로 넘기면 점 표시가 따라온다.

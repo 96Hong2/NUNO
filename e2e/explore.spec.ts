@@ -256,6 +256,8 @@ test("D8, D9: 탐색 「추천」 첫 화면, 탭 줄 붙기, 카드와 트윈 �
   await expect(cards.nth(0)).toHaveAttribute("data-testid", "feed-card");
   await expect(cards.nth(1)).toHaveAttribute("data-testid", "feed-card");
   await expect(cards.nth(2).getByText("트윈 룩", { exact: true })).toBeVisible();
+  // 탐색 카드에는 사진 위 「AI 생성」 딱지가 없다(UX8).
+  await expect(board.getByText("AI 생성")).toHaveCount(0);
   await shot(page, "D8-1-explore-rec");
 
   // 아래로 내리면 탭 줄이 검색창 아래에 붙는다.

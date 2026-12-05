@@ -84,9 +84,6 @@ export function FeedHero({
           </Pressable>
         ))}
       </ScrollView>
-      <View style={styles.aiBadge} pointerEvents="none">
-        <Text style={styles.aiLabel}>AI 생성</Text>
-      </View>
       <View style={styles.page} pointerEvents="none">
         <Text testID="feed-hero-page" style={styles.pageLabel}>
           {heroPageLabel(index, count)}
@@ -108,16 +105,6 @@ export function FeedHero({
 
 const styles = StyleSheet.create({
   fill: { width: "100%", height: "100%", backgroundColor: COLOR.stage },
-  aiBadge: {
-    position: "absolute",
-    top: 14,
-    left: 16,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-    backgroundColor: "rgba(21,19,20,0.6)",
-  },
-  aiLabel: { color: "#fff", fontSize: 11, fontWeight: "700" },
   page: {
     position: "absolute",
     top: 14,

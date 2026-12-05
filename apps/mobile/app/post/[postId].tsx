@@ -9,6 +9,7 @@ import {
   UNVIEWABLE_POST,
   wornInfoLabel,
 } from "@nuno/feed";
+import { AI_IMAGE_NOTE } from "@nuno/generation";
 import { EMPTY_REPORT_DRAFT, reportOutcomeMessage, type ReportDraft } from "@nuno/safety";
 import { FOLLOW_FAILED, TRY_ON_DIRECT_ONLY } from "@nuno/social";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -55,8 +56,8 @@ const BODY_LINE_HEIGHT = 22;
 
 type State = { kind: "loading" } | { kind: "ready" } | { kind: "closed" } | { kind: "failed" };
 
-// 게시물 상세(2차 출시). 머리 줄 「게시물」 과 「더 보기」, 작성자 줄(원, 이름, 날짜, 「팔로우」), 사진(「AI 생성」,
-// 「옷 정보 N」, 오른쪽 아래 흰 원 하트), 하트와 댓글 수 줄, 제목, 본문과 「더 보기」, 해시태그, 「댓글 N」,
+// 게시물 상세(2차 출시). 머리 줄 「게시물」 과 「더 보기」, 작성자 줄(원, 이름, 날짜, 「팔로우」), 사진(「옷 정보 N」,
+// 오른쪽 아래 흰 원 하트)과 사진 아래 「AI로 만든 이미지」, 하트와 댓글 수 줄, 제목, 본문과 「더 보기」, 해시태그, 「댓글 N」,
 // 아래 고정 「트윈에 입혀 보기」 차례다. 두 하트는 같은 좋아요다. 사진을 한 번 누르면 이 사진의 옷 시트,
 // 두 번 누르면 좋아요(켜기만)와 가운데 하트다.
 // 닫힌 게시물, 없는 게시물, 1차 출시 범위, 스위치 꺼짐은 모두 「볼 수 없는 게시물이에요」 다.
@@ -302,9 +303,6 @@ export default function PostDetailScreen() {
                   />
                 </View>
               </View>
-              <View style={styles.aiBadge} pointerEvents="none">
-                <Text style={styles.aiLabel}>AI 생성</Text>
-              </View>
               <Pressable
                 role="button"
                 aria-label={`${wornInfoLabel(post.wornItems.length)} 보기`}
@@ -314,6 +312,7 @@ export default function PostDetailScreen() {
                 <Text style={styles.wornLabel}>{wornInfoLabel(post.wornItems.length)}</Text>
               </Pressable>
             </View>
+            <Text style={styles.aiNote}>{AI_IMAGE_NOTE}</Text>
             <View style={styles.counts}>
               <LikeButton
                 liked={like.state.liked}
@@ -461,6 +460,7 @@ export default function PostDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  aiNote: { marginTop: 6, paddingHorizontal: SPACE.gutter, fontSize: 11, color: COLOR.sub },
   screen: { flex: 1, backgroundColor: COLOR.canvas },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, padding: 24 },
   deadTitle: { fontSize: 18, fontWeight: "700", color: COLOR.ink, textAlign: "center" },
@@ -487,16 +487,6 @@ const styles = StyleSheet.create({
   date: { fontSize: 13, color: COLOR.sub },
   sponsored: { fontSize: 13, color: COLOR.sub, fontWeight: "700" },
   fill: { width: "100%", height: "100%", backgroundColor: COLOR.stage },
-  aiBadge: {
-    position: "absolute",
-    top: 12,
-    left: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-    backgroundColor: "rgba(21,19,20,0.6)",
-  },
-  aiLabel: { color: "#fff", fontSize: 11, fontWeight: "700" },
   wornPill: {
     position: "absolute",
     left: 12,
