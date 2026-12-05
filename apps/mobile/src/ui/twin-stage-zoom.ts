@@ -153,3 +153,35 @@ export function faceStageView(
   };
   return { zoom, pan: clampStagePan(pan, zoom, bounds) };
 }
+
+/**
+ * 키나 「위아래」 가 바뀌어 그림 자리가 달라져도, 무대 가운데에 있던 사진 속 자리를 그대로 무대 가운데에 둔다.
+ * 배율은 그대로 두고 옮김만 새 그림 자리에 맞춰 다시 묶는다.
+ */
+export function followStageFrame(
+  view: StageView,
+  previous: TwinFrame,
+  next: TwinFrame,
+  bounds: StageBounds,
+): StageView {
+  if (view.zoom <= STAGE_ZOOM.min || previous.width <= 0 || previous.height <= 0) {
+    return { zoom: view.zoom, pan: clampStagePan(view.pan, view.zoom, bounds) };
+  }
+  const axis = (
+    pan: number,
+    box: number,
+    start: number,
+    size: number,
+    nextStart: number,
+    nextSize: number,
+  ) => {
+    const middle = box / 2;
+    const share = (middle - pan / view.zoom - start) / size;
+    return (middle - (nextStart + share * nextSize)) * view.zoom;
+  };
+  const pan = {
+    x: axis(view.pan.x, next.boxWidth, previous.left, previous.width, next.left, next.width),
+    y: axis(view.pan.y, next.boxHeight, previous.top, previous.height, next.top, next.height),
+  };
+  return { zoom: view.zoom, pan: clampStagePan(pan, view.zoom, bounds) };
+}

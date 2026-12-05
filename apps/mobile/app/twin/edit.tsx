@@ -26,7 +26,7 @@ import {
   usePreventRemove,
   useRouter,
 } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   PanResponder,
   Pressable,
@@ -50,6 +50,7 @@ import { twinFrame } from "../../src/ui/twin-figure-frame";
 import {
   clampStagePan,
   faceStageView,
+  followStageFrame,
   STAGE_ZOOM,
   stepStageZoom,
   twinStageBounds,
@@ -264,6 +265,25 @@ export default function TwinEditScreen() {
   boundsRef.current = bounds;
   const viewRef = useRef(view);
   viewRef.current = view;
+
+  // 키나 「위아래」 가 바뀌어 그림 자리가 달라지면(체형 편집에서 저장, 「처음과 비교」), 무대 가운데에 있던
+  // 자리를 그대로 두고 옮김을 새 자리에 맞춰 다시 묶는다. 무대 크기가 바뀐 경우는 아래 맞추기가 맡는다.
+  const lastFrame = useRef(frame);
+  useLayoutEffect(() => {
+    const previous = lastFrame.current;
+    lastFrame.current = frame;
+    if (!previous || !frame || !bounds) return;
+    if (previous.boxWidth !== frame.boxWidth || previous.boxHeight !== frame.boxHeight) return;
+    if (
+      previous.left === frame.left &&
+      previous.top === frame.top &&
+      previous.width === frame.width &&
+      previous.height === frame.height
+    ) {
+      return;
+    }
+    setView((current) => followStageFrame(current, previous, frame, bounds));
+  }, [frame, bounds]);
 
   // 「얼굴형」, 「눈」, 「메이크업」 을 고르면 얼굴을 크게 맞추고, 다른 탭은 전신으로 돌아온다.
   // 탭을 바꾸거나 무대 크기가 바뀔 때만 맞추고, 헤어를 바꿔도 손으로 옮긴 자리는 그대로 둔다.

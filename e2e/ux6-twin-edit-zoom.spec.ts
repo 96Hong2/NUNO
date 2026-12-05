@@ -271,3 +271,51 @@ test("W6: 확대한 무대에서도 막대 조절, 「처음과 비교」, 「�
   await page.screenshot({ path: `${EVIDENCE}/W6-web-zoomed-saved.png` });
   expect(errors).toEqual([]);
 });
+
+/** 무대 가운데가 트윈 몸 사각 안 어디에 있는지(사각 대비 0~1). 그림 자리가 바뀌어도 같으면 보던 자리가 그대로다 */
+async function stageMiddleInSubject(page: Page) {
+  const stage = await box(page.getByTestId("twin-edit-zoom").locator("xpath=../.."));
+  const photo = await box(page.getByTestId("twin-edit-subject"));
+  return {
+    x: (stage.x + stage.width / 2 - photo.x) / photo.width,
+    y: (stage.y + stage.height / 2 - photo.y) / photo.height,
+  };
+}
+
+test("W5, W6: 키를 바꿔 저장하고 돌아와도, 키가 다른 트윈에서 「처음과 비교」 를 눌러도 확대해 보던 얼굴 자리가 그대로다", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await openEdit(page);
+  await expect.poll(async () => (await stageView(page)).zoom).toBeGreaterThan(2);
+  const zoomed = await stageView(page);
+  const before = await stageMiddleInSubject(page);
+
+  // 「체형」 탭이 연 체형 편집에서 키를 145cm 로 저장하고 꾸미기로 돌아온다.
+  await editTab(page, "체형").click();
+  await expect(page.getByTestId("twin-body-figure-ready")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("textbox", { name: "키", exact: true }).fill("145");
+  await expect(page.getByText("키 145cm", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  const figure = page.getByTestId("twin-edit-figure-ready");
+  await expect(figure).toHaveAttribute("aria-label", /키 145cm$/);
+  expect((await stageView(page)).zoom).toBeCloseTo(zoomed.zoom, 4);
+  const shorter = await stageMiddleInSubject(page);
+  expect(Math.abs(shorter.x - before.x)).toBeLessThan(0.01);
+  expect(Math.abs(shorter.y - before.y)).toBeLessThan(0.01);
+
+  // 「처음과 비교」 를 누르는 동안 키가 162cm 로 돌아가도 보던 얼굴 자리가 그대로다.
+  const compare = page.getByRole("button", { name: "처음과 비교" });
+  await compare.hover();
+  await page.mouse.down();
+  await expect(figure).toHaveAttribute("aria-label", /키 162cm$/);
+  const comparing = await stageMiddleInSubject(page);
+  expect(Math.abs(comparing.x - before.x)).toBeLessThan(0.01);
+  expect(Math.abs(comparing.y - before.y)).toBeLessThan(0.01);
+  await page.screenshot({ path: `${EVIDENCE}/W6-web-zoomed-compare-height-145.png` });
+  await page.mouse.up();
+  await expect(figure).toHaveAttribute("aria-label", /키 145cm$/);
+  const released = await stageMiddleInSubject(page);
+  expect(Math.abs(released.y - before.y)).toBeLessThan(0.01);
+  expect(errors).toEqual([]);
+});
