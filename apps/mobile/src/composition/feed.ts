@@ -229,6 +229,8 @@ export interface PostComment {
   body: string;
   createdAt: string;
   isPostAuthor: boolean;
+  /** 게시물 작성자가 이 남의 댓글에 좋아요를 눌렀는지 */
+  authorLiked: boolean;
   isMine: boolean;
   likeCount: number;
   liked: boolean;
@@ -264,6 +266,24 @@ export async function loadComments(postId: string, cursor: string | null = null)
       author: { userId: row.author.userId, name: row.author.nickname ?? UNNAMED_USER },
     })),
   };
+}
+
+/**
+ * 룩북 크게 보기 「게시물 보기」: 그 완성 룩 결과로 올린 내 게시물 가운데 가장 최근 것의 ID.
+ * 1차 출시 범위, 로그인 전, 피드 스위치 꺼짐에는 요청하지 않고 null 이다. 읽지 못해도 null 이다.
+ */
+export async function findMyPostForResult(resultId: string): Promise<string | null> {
+  const token = await feedToken();
+  if (!token) return null;
+  const result = await apiRequest<{ postId: string | null }>(
+    `/v1/me/posts/by-result/${encodeURIComponent(resultId)}`,
+    { token },
+  );
+  if (!result.ok) {
+    await signedOutOn401(result.status);
+    return null;
+  }
+  return result.data.postId;
 }
 
 export type AddCommentOutcome = "sent" | "private" | "failed";

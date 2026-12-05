@@ -45,6 +45,7 @@ import {
   type BookView,
   type WornRow,
 } from "../../src/composition/lookbook";
+import { findMyPostForResult } from "../../src/composition/feed";
 import { wearLookItems } from "../../src/composition/outfit";
 import { loadCurrentTwin } from "../../src/composition/twin";
 import { useAppToast, type ToastAction } from "../../src/ui/app-toast";
@@ -158,6 +159,29 @@ export default function LookbookBookScreen() {
       setSheet("worn");
     });
   }, [openWornOnLoad, startKey, view]);
+
+  // 「게시물 보기」: 지금 보는 서버 룩의 결과로 올린 내 게시물. 룩을 넘기거나 화면에 돌아올 때 다시 묻는다.
+  // 늦게 온 앞 룩의 답이 지금 룩에 붙지 않게 결과 ID 와 함께 둔다.
+  const viewResultId = (() => {
+    if (view === null || view === "missing") return null;
+    const list = bookPages(view.looks, favoritesOnly);
+    const at = list.findIndex((item) => item.key === currentKey);
+    const look = list[at < 0 ? 0 : at];
+    return look?.kind === "server" ? look.look.resultId : null;
+  })();
+  const [myPost, setMyPost] = useState<{ resultId: string; postId: string } | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!viewResultId) return;
+      let live = true;
+      void findMyPostForResult(viewResultId).then((postId) => {
+        if (live) setMyPost(postId ? { resultId: viewResultId, postId } : null);
+      });
+      return () => {
+        live = false;
+      };
+    }, [viewResultId]),
+  );
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/fitting/lookbook"));
   if (view === null) return <View style={styles.screen} />;
@@ -761,6 +785,15 @@ export default function LookbookBookScreen() {
                     >
                       {server.look.isPublic ? "이 룩 공개 중" : "이 룩 비공개"}
                     </Text>
+                  </Pressable>
+                ) : null}
+                {myPost && myPost.resultId === server.look.resultId ? (
+                  <Pressable
+                    role="button"
+                    onPress={() => router.push({ pathname: "/post/[postId]", params: { postId: myPost.postId } })}
+                    style={styles.action}
+                  >
+                    <Text style={styles.actionLabel}>게시물 보기</Text>
                   </Pressable>
                 ) : null}
               </>

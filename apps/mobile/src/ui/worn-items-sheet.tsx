@@ -56,6 +56,8 @@ interface WornItemsSheetProps {
   onClose: () => void;
   /** 옷 줄(체크 상자 밖)을 누르면 그 옷 상세를 연다. 고를 수 없는 줄은 누르지 않는다 */
   onOpen?: (key: string) => void;
+  /** 열 수 있는 옷 줄 끝에 「›」 를 둔다 */
+  showOpenMark?: boolean;
   /** 시트 제목. 없으면 「입은 옷 N벌」 */
   title?: string;
   /** 옷 줄 위 구역 제목. 게시물의 「게시자가 등록한 옷 N」 */
@@ -173,6 +175,11 @@ export function WornItemsSheet(props: WornItemsSheetProps) {
                   return status ? <Text style={styles.inCloset}>{status}</Text> : null;
                 })()}
               </View>
+              {opens && props.showOpenMark ? (
+                <Text aria-hidden style={styles.openMark}>
+                  ›
+                </Text>
+              ) : null}
             </Pressable>
           </View>
         );
@@ -239,6 +246,7 @@ const styles = StyleSheet.create({
   rowBody: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
   rowPhoto: { width: 52, height: 52, padding: 4, borderRadius: 8, backgroundColor: "#F4F3F1" },
   rowText: { flex: 1, gap: 2 },
+  openMark: { fontSize: 22, lineHeight: 24, color: "#9A968F", paddingHorizontal: 4 },
   inCloset: { fontSize: 12, fontWeight: "700", color: CHERRY },
   line: { fontSize: 13, color: "#5F5C56" },
   section: { fontSize: 14, fontWeight: "700", color: "#151314" },

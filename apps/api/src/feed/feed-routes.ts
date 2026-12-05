@@ -179,6 +179,7 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
       created_at: Date;
       cursor_at: string;
       is_post_author: boolean;
+      author_liked: boolean;
     }>("SELECT * FROM nuno_post_comments($1, $2, $3::timestamptz, $4, $5)", [
       postId,
       viewer,
@@ -199,6 +200,7 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
           body: row.body,
           createdAt: new Date(row.created_at).toISOString(),
           isPostAuthor: row.is_post_author,
+          authorLiked: row.author_liked,
           isMine: row.author_id === viewer,
         })),
       ),
@@ -242,6 +244,17 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
       now(),
     ]);
     return row?.done ? c.body(null, 204) : notFound(c);
+  });
+
+  // 룩북 크게 보기 「게시물 보기」. 그 결과로 올린 내 게시물 가운데 가장 최근 것이고, 없으면 null 이다.
+  routes.get("/v1/me/posts/by-result/:resultId", auth, switchOn, async (c) => {
+    const resultId = c.req.param("resultId");
+    if (!UUID.test(resultId)) return notFound(c);
+    const [row] = await db.query<{ post_id: string | null }>("SELECT nuno_my_result_post($1, $2) AS post_id", [
+      c.get("userId"),
+      resultId,
+    ]);
+    return c.json({ postId: row?.post_id ?? null });
   });
 
   routes.get("/v1/users/:userId/posts", auth, switchOn, async (c) => {

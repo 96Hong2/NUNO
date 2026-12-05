@@ -312,27 +312,42 @@ describe("탐색 「코디」 와 검색 「코디」", () => {
 });
 
 describe("탐색 「추천」", () => {
-  it("D2: 남의 열린 게시물을 인기 순으로, 열린 프로필의 공개 룩을 결과마다 한 번 준다. 쪽이 겹치지 않는다", async () => {
+  it("D2: 남의 열린 게시물을 좋아요 순으로, 열린 프로필의 공개 룩을 결과마다 한 번 준다. 쪽이 겹치지 않는다", async () => {
     const viewer = await newUser("추천보는이");
     const author = await newUser("추천작가");
-    const fans = [await newUser("댓글1"), await newUser("댓글2"), await newUser("댓글3")];
+    const fans = [await newUser("좋아요1"), await newUser("좋아요2"), await newUser("좋아요3")];
+    const like = async (who: User, postId: string) =>
+      expect((await call(`/v1/posts/${postId}/like`, who.token, { method: "PUT" })).status).toBe(201);
+    const later = () => {
+      clock = new Date(clock.getTime() + 60_000);
+    };
 
     clock = new Date(clock.getTime() - 40 * 24 * 3_600_000);
     const old = await newPost(author, { body: "40일 전 게시물" });
     clock = new Date(clock.getTime() + 40 * 24 * 3_600_000);
-    await comment(fans[0] as User, old.postId);
-    await comment(fans[1] as User, old.postId);
-    await comment(fans[2] as User, old.postId);
-    const quiet = await newPost(author, { body: "댓글 없음" });
-    const selfTalk = await newPost(author, { body: "작성자 혼자 댓글" });
-    for (let index = 0; index < 4; index += 1) await comment(author, selfTalk.postId, `혼잣말 ${index}`);
-    const oneFan = await newPost(author, { body: "한 사람이 여러 번" });
-    for (let index = 0; index < 3; index += 1) await comment(fans[0] as User, oneFan.postId, `또 ${index}`);
-    const twoFans = await newPost(author, { body: "두 사람" });
-    await comment(fans[0] as User, twoFans.postId);
-    await comment(fans[1] as User, twoFans.postId);
+    for (const fan of fans) await like(fan, old.postId);
+    later();
+    const oneLike = await newPost(author, { body: "좋아요 하나" });
+    await like(fans[0] as User, oneLike.postId);
+    later();
+    // 댓글은 순서에 들지 않는다. 셋이 댓글을 달아도 좋아요가 없으면 좋아요 하나보다 뒤다.
+    const commented = await newPost(author, { body: "댓글만 셋" });
+    for (const fan of fans) await comment(fan, commented.postId);
+    later();
+    // 셋 가운데 한 사람이 정지되면 활성 좋아요는 둘이다. 같은 둘이면 최근 게시물이 앞이다.
+    const withSuspended = await newPost(author, { body: "정지 계정 좋아요 섞임" });
+    const suspendedFan = await newUser("정지될사람");
+    for (const who of [fans[0] as User, fans[1] as User, suspendedFan]) await like(who, withSuspended.postId);
+    later();
+    const twoLikes = await newPost(author, { body: "좋아요 둘" });
+    await like(fans[1] as User, twoLikes.postId);
+    await like(fans[2] as User, twoLikes.postId);
+    later();
+    const selfLike = await newPost(author, { body: "작성자만 좋아요" });
+    await like(author, selfLike.postId);
+    await admin.query("UPDATE users SET status = 'suspended' WHERE id = $1", [suspendedFan.userId]);
     const mine = await newPost(viewer, { body: "내 게시물" });
-    for (const fan of fans) await comment(fan, mine.postId);
+    for (const fan of fans) await like(fan, mine.postId);
 
     // 공개 룩: 같은 결과를 두 공개 룩북에 넣어도 한 번만 나온다. 비공개 룩북, 내 룩, 나만 보기 계정의 룩은 없다.
     const shared = await publicLook(author);
@@ -351,13 +366,14 @@ describe("탐색 「추천」", () => {
     const posts = pages.flatMap((page) => page.posts.map((post) => post.postId));
     expect(new Set(posts).size).toBe(posts.length);
     expect(posts).not.toContain(mine.postId);
-    // 30일 안 게시물은 작성자를 뺀 서로 다른 댓글 단 사람 수 순, 같으면 최근 순이다. 30일보다 오래된 게시물은 그 뒤다.
-    const ours = [old, quiet, selfTalk, oneFan, twoFans].map((post) => post.postId);
+    // 30일 안 게시물은 활성 계정 좋아요 수 순, 같으면 최근 순이다. 30일보다 오래된 게시물은 그 뒤다.
+    const ours = [old, oneLike, commented, withSuspended, twoLikes, selfLike].map((post) => post.postId);
     expect(posts.filter((id) => ours.includes(id))).toEqual([
-      twoFans.postId,
-      oneFan.postId,
-      selfTalk.postId,
-      quiet.postId,
+      twoLikes.postId,
+      withSuspended.postId,
+      selfLike.postId,
+      oneLike.postId,
+      commented.postId,
       old.postId,
     ]);
 

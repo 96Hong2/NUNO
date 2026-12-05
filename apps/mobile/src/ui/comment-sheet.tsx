@@ -32,11 +32,14 @@ import {
   setCommentLiked,
   type PostComment,
 } from "../composition/feed";
+import { loadProfile } from "../composition/profile";
 import { sendFeedReport } from "../composition/safety";
 import { useAppToast } from "./app-toast";
+import { CHERRY } from "./garment-card";
 import { ConfirmSheet } from "./generate-sheets";
 import { InitialAvatar } from "./initial-avatar";
 import { LikeButton } from "./like-button";
+import { HeartIcon } from "./line-icon";
 import { OverlaySheet } from "./overlay-sheet";
 import { ReportSheet } from "./report-sheet";
 import { COLOR } from "./theme";
@@ -63,11 +66,14 @@ function CommentLike({ comment }: { comment: PostComment }) {
  * 댓글 시트(화면 70% 높이). 제목 「댓글 N」, 최근 순 줄, 아래 입력 칸 「댓글 달기」 와 「보내기」.
  * 줄마다 하트와 좋아요 수, 「답글」(입력 칸을 「@이름 」 으로 채운다)과 「신고」, 내 댓글은 「삭제」(확인 시트를 거친다),
  * 내 게시물에 달린 남의 댓글은 「숨기기」 가 붙는다. 계정이 「전체 공개」 가 아니면 남의 게시물에는 입력 칸 대신 안내다.
+ * 게시물 작성자가 좋아요를 누른 남의 댓글은 이름 줄 끝에 작성자 첫 글자 원, 작성자 이름, 작은 하트가 붙는다.
+ * 입력 칸 왼쪽에는 내 이름 첫 글자 원이 있다.
  */
 export function CommentSheet({
   visible,
   postId,
   myPost,
+  postAuthorName,
   count,
   onCount,
   onAuthor,
@@ -76,6 +82,8 @@ export function CommentSheet({
   visible: boolean;
   postId: string;
   myPost: boolean;
+  /** 게시물 작성자 이름. 작성자 좋아요 표시에 쓴다 */
+  postAuthorName: string;
   /** 목록을 읽기 전 제목에 쓰는 댓글 수 */
   count: number;
   /** 목록을 다시 읽어 받은 보이는 댓글 총수 */
@@ -97,6 +105,7 @@ export function CommentSheet({
   const [reporting, setReporting] = useState<PostComment | null>(null);
   const [draft, setDraft] = useState<ReportDraft>(EMPTY_REPORT_DRAFT);
   const input = useRef<TextInputInstance>(null);
+  const [myName, setMyName] = useState("");
 
   // 첫 쪽을 다시 읽는다. 읽지 못하면 보이던 줄은 그대로 두고, 아직 줄이 없으면 읽기 실패를 보인다.
   const reload = async () => {
@@ -141,6 +150,10 @@ export function CommentSheet({
     setText("");
     void reload();
     void canCommentOnOthers().then(setCanWrite);
+    // 기기 프로필을 못 읽으면 원은 「?」 로 둔다.
+    void loadProfile()
+      .then((profile) => setMyName(profile.displayName ?? ""))
+      .catch(() => setMyName(""));
     // 시트를 열 때마다 다시 읽는다.
   }, [visible, postId]);
 
@@ -234,6 +247,20 @@ export function CommentSheet({
                     <Text style={styles.name}>{comment.author.name}</Text>
                   </Pressable>
                   {comment.isPostAuthor ? <Text style={styles.authorMark}>작성자</Text> : null}
+                  {comment.authorLiked ? (
+                    <View
+                      testID="comment-author-liked"
+                      role="img"
+                      aria-label={`${postAuthorName}님이 좋아한 댓글`}
+                      style={styles.authorLiked}
+                    >
+                      <InitialAvatar name={postAuthorName} size={14} />
+                      <Text style={styles.authorLikedName} numberOfLines={1}>
+                        {postAuthorName}
+                      </Text>
+                      <HeartIcon color={CHERRY} filled size={10} />
+                    </View>
+                  ) : null}
                 </View>
                 <Text style={styles.body}>{comment.body}</Text>
                 <View style={styles.actions}>
@@ -275,6 +302,9 @@ export function CommentSheet({
         </ScrollView>
         {writable ? (
           <View style={styles.inputRow}>
+            <View testID="comment-my-avatar">
+              <InitialAvatar name={myName} size={28} />
+            </View>
             <TextInput
               ref={input}
               value={text}
@@ -337,6 +367,8 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: COLOR.neutral,
   },
+  authorLiked: { flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 1 },
+  authorLikedName: { fontSize: 12, color: COLOR.sub, flexShrink: 1 },
   body: { fontSize: 15, lineHeight: 21, color: COLOR.ink },
   actions: { flexDirection: "row", alignItems: "center", gap: 16, marginTop: 2 },
   action: { fontSize: 13, color: COLOR.sub, paddingVertical: 2 },

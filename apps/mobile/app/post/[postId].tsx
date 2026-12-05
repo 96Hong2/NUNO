@@ -450,6 +450,7 @@ export default function PostDetailScreen() {
           visible={commentsOpen}
           postId={post.postId}
           myPost={post.author.isMe}
+          postAuthorName={post.author.name}
           count={post.commentCount}
           onCount={(count) => setPost((current) => (current ? { ...current, commentCount: count } : current))}
           onAuthor={(comment) => {
