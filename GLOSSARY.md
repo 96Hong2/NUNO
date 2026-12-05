@@ -368,7 +368,7 @@
 | 「내 공유 링크」 | `share-links`, `loadMyShareLinks`, `MyShareLink` | 「설정」 「개인정보와 안전」 의 줄과 화면. 줄 부제는 「링크 N개 열려 있어요」 다. 카드마다 룩 그림, 제목, 입은 옷(한 줄에 하나씩, 넷을 넘으면 다음 줄 「…」, `shareWornLines`), 「M월 D일 생성」, 「조회 N회」, 「링크 복사」, 「공유 중지」 가 있다. 만료일은 없다 |
 | 「공유 중지」, 「공유 종료」 | `revokeShareLink`, `revokeMyShareLink` | 공유 링크를 확인 시트 없이 바로 닫는다. 카드가 흐려지고 「공유 종료」 배지와 「M월 D일 생성, M월 D일 공유 중지」 가 보이며 알림 「공유를 중지했어요」 가 뜬다 |
 | 「만료됨」 | `ShareCardState` `expired` | 판 24 전에 만들어 이미 만료된 옛 링크의 「내 공유 링크」 카드 배지. 「링크 복사」 와 「공유 중지」 는 숨긴다 |
-| 기능 스위치 | `featureSwitch` | 서버에서 기능을 켜고 끈다. 「이대로 입히기」 `generate_look`, 골드 충전 `charge_gold`, 공유 링크 만들기 `create_share_link`, 공유 링크 열람 `view_share_link`, 트윈 사진 올리기 `twin_reference_upload`, 룩북 공개 범위 `lookbook_visibility` 여섯이다 |
+| 기능 스위치 | `featureSwitch` | 서버에서 기능을 켜고 끈다. 「이대로 입히기」 `generate_look`, 골드 충전 `charge_gold`, 공유 링크 만들기 `create_share_link`, 공유 링크 열람 `view_share_link`, 트윈 사진 올리기 `twin_reference_upload`, 룩북 공개 범위 `lookbook_visibility`, 트윈 마켓 `twin_market` 일곱이다 |
 | 운영 명령 | `ops switch` | 운영자가 관리 계정으로 기능 스위치를 바꾸는 명령. 바꾼 기록은 `moderation_events` 에 남는다 |
 | 사용 이벤트 | `UsageEvent`, `recordUsage`, 기기 `device_events`, 서버 `events` | 화면에 보이지 않는 사용 기록 여덟. 기기 표에 먼저 적고 세션이 있을 때 `POST /v1/events` 로 올린다. 가입 전에는 서버로 보내지 않는다 |
 | 사용 이벤트 이름 | `birth_date_entered`, `twin_chosen`, `garment_added`, `garment_add_abandoned`, `outfit_saved`, `first_outfit_saved`, `try_on_requested`, `app_opened` | 생년월일 입력 완료, 트윈 선택, 옷 추가 완료, 옷 추가 중단, 코디 저장, 첫 코디 저장, 「이대로 입히기」 요청, 앱 열기 |
