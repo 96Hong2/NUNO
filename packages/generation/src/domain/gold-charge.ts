@@ -20,6 +20,8 @@ const DAY_MS = 86_400_000;
 export const CHARGE_SHEET_TITLE = "얼마나 충전할까요?";
 export const CHARGE_CHECKING = "결제를 확인하고 있어요";
 export const CHARGE_CANCELLED = "결제가 취소됐어요. 골드는 그대로예요";
+/** 충전 시트를 결제 없이 「닫기」 로 닫은 때 */
+export const CHARGE_NOT_PAID = "결제하지 않았어요";
 export const CHARGE_DELAYED = "골드 확인이 늦어지고 있어요";
 export const CHARGE_SWITCH_OFF = "지금은 골드를 충전할 수 없어요. 잠시 후 다시 시도해 주세요";
 export const CHARGE_START_FAILED = "결제를 시작하지 못했어요. 잠시 후 다시 시도해 주세요";

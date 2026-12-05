@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 // 설정 「시험 도구」 의 「생성 공급사」 와 완성 룩 화면의 공급사 표시(시험 빌드).
 // e2e 서버에는 공급사 키가 없다. 실제 공급사 줄은 「API 키 미등록」 으로 보이고 눌리지 않으며, 가짜 공급사만 고를 수 있다.
-// 기대값은 plan_T6 「실제 공급사 연결」 의 완료 기준 문장이다.
+// 기대값은 plan_T6 「실제 공급사 연결」 의 완료 기준 문장과 와이어프레임 v34 「생성 공급사」 시트 문구(plan_W4D 결정 9)다.
 test.use({ viewport: { width: 390, height: 844 } });
 
 const sheet = (page: Page) => page.getByRole("dialog", { name: "생성 공급사" });
@@ -25,11 +25,11 @@ test("P1, P2: 「생성 공급사」 시트는 공급사마다 한 장 값과 �
   await page.getByRole("tab", { name: "마이" }).click();
   await page.getByRole("button", { name: "설정" }).click();
   const row = page.getByRole("button", { name: /^생성 공급사/ });
-  await expect(row).toContainText("가짜 공급사");
+  await expect(row).toContainText("개발 서버 가짜 공급사");
   await row.click();
 
-  await expect(sheet(page)).toContainText("고른 공급사는 다음 「이대로 입히기」부터 써요");
-  const fake = sheet(page).getByRole("radio", { name: "가짜 공급사" });
+  await expect(sheet(page)).toContainText("「이대로 입히기」 로 완성 룩을 만들 AI 업체를 골라요");
+  const fake = sheet(page).getByRole("radio", { name: "개발 서버 가짜 공급사" });
   await expect(fake).toHaveAttribute("aria-checked", "true");
 
   const seedream = sheet(page).getByRole("radio", { name: "BytePlus Seedream" });
@@ -51,12 +51,14 @@ test("P1, P2: 「생성 공급사」 시트는 공급사마다 한 장 값과 �
   await expect(fake).toHaveAttribute("aria-checked", "true");
 
   await fake.click();
-  await expect(page.getByText("생성 공급사를 바꿨어요")).toBeVisible();
+  await expect(page.getByText("다음 완성 룩부터 개발 서버 가짜 공급사로 만들어요")).toBeVisible();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(row).toContainText("가짜 공급사");
+  await expect(row).toContainText("개발 서버 가짜 공급사");
 });
 
-test("P3: 시험 빌드의 완성 룩 사진 아래에 생성 공급사가 작게 보인다", async ({ page }) => {
+test("P3: 가짜 공급사로 만든 완성 룩 사진 아래에는 「AI로 만든 이미지」 한 줄만 있고 생성 공급사 줄과 「AI 생성」 딱지가 없다", async ({
+  page,
+}) => {
   await page.goto("/");
   await page.getByRole("tab", { name: "피팅룸" }).click();
   await page.getByRole("button", { name: "이대로 입히기" }).click();
@@ -73,5 +75,6 @@ test("P3: 시험 빌드의 완성 룩 사진 아래에 생성 공급사가 작�
   await expect(page.getByText("AI로 만든 이미지", { exact: true })).toBeVisible({
     timeout: 20_000,
   });
-  await expect(page.getByText("생성 공급사: 가짜 공급사", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^생성 공급사:/)).toHaveCount(0);
+  await expect(page.getByText("AI 생성", { exact: true })).toHaveCount(0);
 });

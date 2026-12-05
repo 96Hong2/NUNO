@@ -11,6 +11,7 @@ export {
   closetSlotsLabel,
   isClosetKey,
   saveButtonLabel,
+  wantedSellerLabel,
   type ClosetKey,
   type ClosetSlotOfferRow,
   type ClosetSlotOfferView,

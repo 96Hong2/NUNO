@@ -2,6 +2,7 @@ import {
   CHARGE_CANCELLED,
   CHARGE_CHECKING,
   CHARGE_DELAYED,
+  CHARGE_NOT_PAID,
   CHARGE_SHEET_TITLE,
   CHARGE_START_FAILED,
   CHARGE_SWITCH_OFF,
@@ -190,9 +191,10 @@ export function useGoldCharge(): GoldCharge {
 
   // 결제 시도 기록, 결제 창, 대조, 시험 로그인이 진행 중이면 닫지 않는다.
   // 닫힌 뒤 돌아온 결과가 「시험 결제」 나 충전 시트를 다시 열어 돌아갈 자리를 잃지 않게 한다.
+  // 충전 시트를 결제 없이 닫으면 알리고, 가입 시트를 닫을 때는 알리지 않는다.
   const close = () => {
     if (busyRef.current) return;
-    end({ kind: "closed" }, null);
+    end({ kind: "closed" }, step?.kind === "pick" ? CHARGE_NOT_PAID : null);
   };
 
   const sheets = (

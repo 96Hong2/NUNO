@@ -46,6 +46,7 @@ export {
   placeOnBody,
   referenceBox,
   saveButtonLabel,
+  wantedSellerLabel,
   scalePercent,
   searchGarments,
   SEASONS,
@@ -90,6 +91,7 @@ export type {
 export {
   countCloset,
   addGarmentAccessorySpot,
+  addGarmentFeedSource,
   addGarmentSampleKey,
   createGarmentDraftTable,
   createGarmentTables,
@@ -101,6 +103,7 @@ export {
   listClosetSampleGarments,
   listGarmentDraftIds,
   listGarmentDrafts,
+  listGarmentFeedSources,
   listGarmentIds,
   listClosetSampleKeys,
   listGarmentsWithPerson,
@@ -116,6 +119,7 @@ export {
 export type {
   ClosetCounts,
   GarmentDraftRow,
+  GarmentFeedSource,
   GarmentFit,
   GarmentMedia,
   PreparedPhoto,

@@ -38,7 +38,7 @@ export {
   type OutfitSlot,
   type PieceAdjust,
 } from "./outfit";
-export { MAX_RECENT, recordRecent, type RecentOutfit } from "./recent";
+export { MAX_RECENT, RECENT_OUTFITS_EMPTY, recordRecent, type RecentOutfit } from "./recent";
 export { searchOutfits } from "./outfit-search";
 export { firstFreeSlot, SAVED_SLOTS, savedOutfitTitle } from "./saved";
 export {

@@ -4,6 +4,7 @@ import { createTwinChoiceTable, createTwinParamsTable } from "@nuno/twin";
 import { createHomeLookTable, createLookTables } from "@nuno/lookbook";
 import {
   addGarmentAccessorySpot,
+  addGarmentFeedSource,
   addGarmentSampleKey,
   createGarmentDraftTable,
   createGarmentTables,
@@ -43,6 +44,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 17, ...createMarketCartTable },
   { version: 18, ...createHomeLookTable },
   { version: 19, ...createExploreRecentSearchTable },
+  { version: 20, ...addGarmentFeedSource },
 ];
 
 export const VERSION_TABLE = "schema_migrations";

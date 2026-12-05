@@ -5,11 +5,15 @@ import {
   cartTotal,
   MARKET_BUY,
   MARKET_CLOSED,
+  MARKET_COMPARE,
+  MARKET_COMPARE_OFF,
   MARKET_EMPTY_LIST,
   MARKET_LOAD_FAILED,
   MARKET_TABS,
   MARKET_TITLE,
   MARKET_TRYING,
+  MARKET_TRY_RESET,
+  MARKET_TRY_RESET_DONE,
   marketCardButton,
   type MarketItem,
   type MarketItemKind,
@@ -84,6 +88,8 @@ export default function TwinMarketScreen() {
   const [wishes, setWishes] = useState<Set<string> | null>(null);
   const wishing = useRef(false);
   const [trying, setTrying] = useState<Trying>({});
+  // 「전후 비교」 를 눌러 입어 보기 전 모습을 보는 중인지
+  const [comparing, setComparing] = useState(false);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -158,14 +164,29 @@ export default function TwinMarketScreen() {
     setPicking(false);
     // 다른 트윈의 기본 머리가 입어 보던 헤어일 수 있어 입어 보기를 비운다.
     setTrying({});
+    setComparing(false);
     void show(key);
   };
 
-  const toggleTry = (item: MarketItem) =>
+  const toggleTry = (item: MarketItem) => {
+    setComparing(false);
     setTrying((current) => ({
       ...current,
       [item.kind]: current[item.kind] === item.id ? undefined : item.id,
     }));
+  };
+
+  const pickTab = (key: MarketItemKind) => {
+    setComparing(false);
+    setTab(key);
+  };
+
+  // 장바구니와 찜은 그대로 두고 입어 보는 상품만 모두 벗긴다
+  const resetTry = () => {
+    setComparing(false);
+    setTrying({});
+    toast.show(MARKET_TRY_RESET_DONE);
+  };
 
   const toggleCart = async (item: MarketItem, inCart: boolean) => {
     if (busy) return;
@@ -199,23 +220,26 @@ export default function TwinMarketScreen() {
     const id = trying[kind];
     return id ? byId.get(id)?.code : undefined;
   };
+  const hasTry = Object.values(trying).some((id) => id !== undefined);
   const stageParams: TwinParams | null = viewing
-    ? (() => {
-        const hairCode = codeOf("hair");
-        const makeupCode = codeOf("makeup");
-        const tryingDefault =
-          hairCode !== undefined &&
-          isDefaultItem({ kind: "hair", code: hairCode }, viewing.twinKey);
-        return {
-          ...viewing.params,
-          hair: hairCode
-            ? tryingDefault
-              ? undefined
-              : (hairCode as TwinHair)
-            : viewing.params.hair,
-          makeup: makeupCode ? (makeupCode as TwinMakeup) : viewing.params.makeup,
-        };
-      })()
+    ? comparing || !hasTry
+      ? viewing.params
+      : (() => {
+          const hairCode = codeOf("hair");
+          const makeupCode = codeOf("makeup");
+          const tryingDefault =
+            hairCode !== undefined &&
+            isDefaultItem({ kind: "hair", code: hairCode }, viewing.twinKey);
+          return {
+            ...viewing.params,
+            hair: hairCode
+              ? tryingDefault
+                ? undefined
+                : (hairCode as TwinHair)
+              : viewing.params.hair,
+            makeup: makeupCode ? (makeupCode as TwinMakeup) : viewing.params.makeup,
+          };
+        })()
     : null;
   const sum = cartTotal(market?.cart ?? [], items);
   const shown = items.filter((item) => item.kind === tab);
@@ -263,6 +287,23 @@ export default function TwinMarketScreen() {
               <Text style={styles.twinChipLabel}>{`${presetTwin(viewing.twinKey).name} ▾`}</Text>
             </Pressable>
           ) : null}
+          {viewing && hasTry ? (
+            <View style={styles.stageActions}>
+              <Pressable
+                role="button"
+                aria-pressed={comparing}
+                onPress={() => setComparing((on) => !on)}
+                style={styles.stagePill}
+              >
+                <Text style={styles.stagePillLabel}>
+                  {comparing ? MARKET_COMPARE_OFF : MARKET_COMPARE}
+                </Text>
+              </Pressable>
+              <Pressable role="button" onPress={resetTry} style={styles.stagePill}>
+                <Text style={styles.stagePillLabel}>{MARKET_TRY_RESET}</Text>
+              </Pressable>
+            </View>
+          ) : null}
         </View>
         <View role="tablist" style={[styles.chips, load.kind === "closed" && styles.hidden]}>
           {MARKET_TABS.map(({ key, label }) => {
@@ -272,7 +313,7 @@ export default function TwinMarketScreen() {
                 key={key}
                 role="tab"
                 aria-selected={on}
-                onPress={() => setTab(key)}
+                onPress={() => pickTab(key)}
                 style={[styles.chip, on && styles.chipOn]}
               >
                 <Text style={[styles.chipLabel, on && styles.chipLabelOn]}>{label}</Text>
@@ -438,6 +479,14 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(252,252,252,0.92)",
   },
   twinChipLabel: { fontSize: 15, fontWeight: "700", color: INK },
+  stageActions: { position: "absolute", right: 12, bottom: 12, flexDirection: "row", gap: 6 },
+  stagePill: {
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    backgroundColor: "rgba(252,252,252,0.92)",
+  },
+  stagePillLabel: { fontSize: 13, fontWeight: "600", color: INK },
   chips: { flexDirection: "row", gap: 8, marginTop: 16, paddingHorizontal: 16 },
   chip: {
     height: 34,

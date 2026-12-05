@@ -139,7 +139,12 @@ export default function PostDetailScreen() {
 
   const openWorn = () => {
     if (!post) return;
-    worn.open(post.wornItems, { title: postWornSheetTitle, section: postWornSectionTitle, pickAll: true });
+    worn.open(post.wornItems, {
+      title: postWornSheetTitle,
+      section: postWornSectionTitle,
+      pickAll: true,
+      fromFeed: post.author.isMe ? undefined : { userId: post.author.userId, nickname: post.author.name },
+    });
   };
   const pressPhoto = useDoubleTap(openWorn, () => {
     like.likeByDoubleTap();

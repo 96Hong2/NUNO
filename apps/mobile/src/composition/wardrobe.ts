@@ -9,6 +9,7 @@ import {
   forgetStoredOriginal,
   insertGarment,
   listCloset,
+  listGarmentFeedSources,
   listGarmentDraftIds,
   listGarmentDrafts,
   listGarmentIds,
@@ -54,6 +55,7 @@ import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
 import { onAccountChange, sessionToken } from "./account";
 import { getDeviceDb } from "./device-db";
+import { loadBlocks } from "./safety";
 import { recordUsage } from "./usage";
 
 /** 옷 카드가 그릴 그림 주소를 붙인 옷 */
@@ -87,12 +89,37 @@ async function withThumb(garment: Garment): Promise<GarmentCard> {
 export interface ClosetView {
   counts: ClosetCounts;
   garments: GarmentCard[];
+  /**
+   * 「담은 옷」 칸에서 남의 게시물로 담은 옷의 담은 때 닉네임(옷 ID 별).
+   * 차단한 사용자의 옷은 빠지고, 차단 목록을 읽지 못하면 비어 있다.
+   */
+  feedNicknames?: Record<string, string>;
 }
 
 export async function loadCloset(closet: ClosetKey): Promise<ClosetView> {
   const { db } = await getDeviceDb();
   const [counts, garments] = await Promise.all([countCloset(db), listCloset(db, closet)]);
-  return { counts, garments: await Promise.all(garments.map(withThumb)) };
+  const cards = await Promise.all(garments.map(withThumb));
+  if (closet !== "wanted") return { counts, garments: cards };
+  return { counts, garments: cards, feedNicknames: await visibleFeedNicknames(garments) };
+}
+
+/** 피드 출처 닉네임 가운데 차단하지 않은 사용자의 것만. 차단 목록을 읽지 못하면 모두 숨긴다 */
+async function visibleFeedNicknames(garments: readonly Garment[]): Promise<Record<string, string>> {
+  const { db } = await getDeviceDb();
+  const sources = await listGarmentFeedSources(
+    db,
+    garments.map((garment) => garment.id),
+  );
+  if (sources.size === 0) return {};
+  const blocks = await loadBlocks().catch(() => null);
+  if (!blocks) return {};
+  const blocked = new Set(blocks.map((block) => block.userId));
+  const visible: Record<string, string> = {};
+  for (const [garmentId, source] of sources) {
+    if (!blocked.has(source.userId)) visible[garmentId] = source.nickname;
+  }
+  return visible;
 }
 
 /** 홈 「최근 추가한 옷」 탭: 두 칸을 합쳐 마지막에 추가한 옷부터 12벌 */

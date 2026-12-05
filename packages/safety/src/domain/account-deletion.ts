@@ -6,7 +6,7 @@ export const DELETION_NOTE =
   "법으로 보관해야 하는 결제와 환불 기록만 5년 동안 따로 보관해요. 삭제는 7일 뒤 끝나고, 그 전에 다시 로그인하면 취소돼요.";
 
 export interface DeletionNoticeRow {
-  key: "looks" | "uploads" | "paidGold" | "provider";
+  key: "looks" | "uploads" | "paidGold" | "shareLinks" | "provider";
   label: string;
   badge: string;
 }
@@ -18,6 +18,7 @@ export interface DeletionNoticeRow {
 export function deletionNoticeRows(
   paidBalance: number | null,
   retentionDays: number | null,
+  openShareLinks: number | null = null,
 ): DeletionNoticeRow[] {
   const rows: DeletionNoticeRow[] = [
     { key: "looks", label: "완성 룩과 룩북", badge: "모두 삭제" },
@@ -28,6 +29,14 @@ export function deletionNoticeRows(
       key: "paidGold",
       label: `충전한 골드 ${paidBalance.toLocaleString("ko-KR")}`,
       badge: "환불 신청 가능",
+    });
+  }
+  // 서버가 삭제 신청 때 그 사용자의 열린 공유 링크를 닫는다
+  if (openShareLinks !== null && openShareLinks > 0) {
+    rows.push({
+      key: "shareLinks",
+      label: `공유 링크 ${openShareLinks}개`,
+      badge: "바로 공유 종료돼요",
     });
   }
   if (retentionDays !== null) {

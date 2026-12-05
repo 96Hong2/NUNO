@@ -36,6 +36,8 @@ export interface PublicWornSheetOptions {
   title?: (count: number) => string;
   section?: (count: number) => string;
   pickAll?: boolean;
+  /** 남의 게시물에서 열었으면 그 글쓴이. 「옷장에 담기」 로 담은 옷의 「<닉네임> 피드에서」 가 된다 */
+  fromFeed?: { userId: string; nickname: string };
 }
 
 export function usePublicWornSheet(): {
@@ -79,6 +81,7 @@ export function usePublicWornSheet(): {
             image: SAMPLE_GARMENT_IMAGES[sampleKey],
           };
         }),
+        options.fromFeed,
       );
       setPicked([]);
       setRows(await loadPublicWornRows(items.current));

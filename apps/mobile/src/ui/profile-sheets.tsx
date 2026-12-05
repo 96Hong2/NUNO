@@ -42,6 +42,7 @@ export function ProfileEditSheet({
   draft,
   styleTags,
   busy,
+  nameError = null,
   onChange,
   onPickTags,
   onSave,
@@ -51,6 +52,8 @@ export function ProfileEditSheet({
   draft: ProfileDraft;
   styleTags: readonly string[];
   busy: boolean;
+  /** 이름 칸 아래 빨간 글. 있으면 칸 테두리도 빨강이다 */
+  nameError?: string | null;
   onChange: (draft: ProfileDraft) => void;
   onPickTags: () => void;
   onSave: (edit: ProfileEdit) => void;
@@ -103,8 +106,14 @@ export function ProfileEditSheet({
             onChangeText={(displayName) => onChange({ ...draft, displayName })}
             placeholder={`${DISPLAY_NAME_MAX}자까지 쓸 수 있어요`}
             placeholderTextColor={PLACEHOLDER}
-            style={styles.input}
+            aria-invalid={nameError ? true : undefined}
+            style={[styles.input, nameError ? styles.inputError : null]}
           />
+          {nameError ? (
+            <Text role="alert" style={styles.fieldError}>
+              {nameError}
+            </Text>
+          ) : null}
         </View>
 
         <View style={styles.field}>
@@ -246,6 +255,9 @@ export function StyleTagsSheet({
   );
 }
 
+/** 입력 오류 빨강. 와이어프레임 닉네임 겹침 표시와 같다 */
+const DANGER = "#B42318";
+
 const styles = StyleSheet.create({
   scroll: { flexShrink: 1 },
   body: { gap: 18, paddingBottom: 4 },
@@ -266,6 +278,8 @@ const styles = StyleSheet.create({
     borderColor: LINE,
     color: INK,
   },
+  inputError: { borderColor: DANGER, borderWidth: 1.5 },
+  fieldError: { fontSize: 13, color: DANGER, marginTop: -2 },
   bio: { minHeight: 72, textAlignVertical: "top" },
   linkRow: {
     flexDirection: "row",

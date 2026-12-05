@@ -1,3 +1,5 @@
+import { linkHost } from "./garment";
+
 /** 옷장 두 칸. `mine` 은 「내 옷」(가진 옷), `wanted` 는 「담은 옷」(사고 싶은 옷)이다. */
 export type ClosetKey = "mine" | "wanted";
 
@@ -76,4 +78,18 @@ export function isClosetKey(value: unknown): value is ClosetKey {
 /** 「이 옷을 가지고 있나요?」 답에 따라 바뀌는 마지막 단추 글자. */
 export function saveButtonLabel(closet: ClosetKey): string {
   return `${CLOSET_LABELS[closet]}에 담기`;
+}
+
+/**
+ * 「담은 옷」 카드 판매처 자리 글. 남의 게시물에서 담은 옷이면 「<닉네임> 피드에서」 가 브랜드보다 먼저다.
+ * 그다음 브랜드, 링크 주소 순이고 모두 없으면 null 이다.
+ */
+export function wantedSellerLabel(source: {
+  brand: string | null;
+  linkUrl: string | null;
+  feedNickname: string | null;
+}): string | null {
+  if (source.feedNickname) return `${source.feedNickname} 피드에서`;
+  if (source.brand) return source.brand;
+  return source.linkUrl ? linkHost(source.linkUrl) : null;
 }

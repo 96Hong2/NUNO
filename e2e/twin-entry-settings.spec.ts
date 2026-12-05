@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { pinReleaseScope } from "./release-scope";
 
 // 기대값은 로드맵 T11 DoD D8, D9, D10 과 와이어프레임 v31 홈 무대, 「내 트윈」 시트, 설정 화면에서 가져온다.
 // 온보딩 준비 단계는 트윈 고르기를 건너뛰어 하린이 선다.
@@ -124,9 +125,11 @@ test("D9: 「코디」 칸 트윈 얼굴이 「내 트윈」 시트를 열고, �
   await expect(editHeading(page, "유나")).toBeVisible();
 });
 
-test("D10: 설정 맨 위 프로필 카드는 가입 전후 모두 있고, 카드로 바꾼 이름이 카드와 마이에 보이며, 가입 뒤에만 「비공개 베타 테스트 초대」 줄이 있다", async ({
+test("D10: 설정 맨 위 프로필 카드는 가입 전후 모두 있고, 카드로 바꾼 이름이 카드와 마이에 보이며, 1차 출시 범위에서 가입 뒤에만 「비공개 베타 테스트 초대」 줄이 있다", async ({
   page,
 }) => {
+  // 「비공개 베타 테스트 초대」 줄은 1차 출시 범위에서만 보인다(plan_W4D 결정 8).
+  await pinReleaseScope(page, "first");
   await page.goto("/");
   await openSettings(page);
   // 준비 저장소는 간편 가입 닉네임 「은홍2」 로 온보딩을 마쳐, 그 닉네임이 프로필 이름이다(UX3 Y27).

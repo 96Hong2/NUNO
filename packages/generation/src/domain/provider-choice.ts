@@ -16,18 +16,22 @@ export interface TestProviderOption {
 }
 
 export const PROVIDER_ROW_TITLE = "생성 공급사";
-export const PROVIDER_SHEET_NOTE = "고른 공급사는 다음 「이대로 입히기」부터 써요";
+export const PROVIDER_SHEET_NOTE = "「이대로 입히기」 로 완성 룩을 만들 AI 업체를 골라요";
 export const PROVIDER_LOAD_FAILED = "공급사 목록을 불러오지 못했어요";
-export const PROVIDER_CHOSEN = "생성 공급사를 바꿨어요";
 export const PROVIDER_CHOOSE_FAILED = "생성 공급사를 바꾸지 못했어요";
 
 /** 달러를 원으로 어림할 때 쓰는 환율. 공급사 비교 노트와 같은 값이다 */
 const WON_PER_USD = 1400;
 
-/** 화면에 보이는 공급사 이름. 개발 서버의 가짜 공급사는 「가짜 공급사」 다 */
+/** 화면에 보이는 공급사 이름. 가짜 공급사는 개발 서버에만 있다 */
 export function providerDisplayName(provider: string, label: string | null): string {
-  if (provider === "fake") return "가짜 공급사";
+  if (provider === "fake") return "개발 서버 가짜 공급사";
   return label ?? provider;
+}
+
+/** 공급사를 고른 뒤 알림. 공급사 이름이 라틴 글자라 받침을 가리지 않고 「로」 로 쓴다 */
+export function providerChosenMessage(name: string): string {
+  return `다음 완성 룩부터 ${name}로 만들어요`;
 }
 
 /** 「생성 공급사」 줄 오른쪽 글자: 고른 공급사 이름 */
@@ -58,8 +62,8 @@ export function providerSelectable(option: TestProviderOption): boolean {
   return option.availability === "ready";
 }
 
-/** 완성 룩 사진 아래 작은 글자(시험 빌드만) */
+/** 완성 룩 사진 아래 작은 글자(시험 빌드만). 가짜 공급사 결과에는 줄이 없다 */
 export function generatedByNote(provider: string | null, label: string | null): string | null {
-  if (!provider) return null;
+  if (!provider || provider === "fake") return null;
   return `생성 공급사: ${providerDisplayName(provider, label)}`;
 }

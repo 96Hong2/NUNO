@@ -5,13 +5,13 @@ import {
   filterGarments,
   GARMENT_CATEGORIES,
   isClosetKey,
-  linkHost,
   lookUseLabel,
   NO_CLOSET_FILTER,
   type ClosetFilter,
   type ClosetKey,
   type GarmentFilter,
   type GarmentMethod,
+  wantedSellerLabel,
 } from "@nuno/wardrobe";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
@@ -33,6 +33,7 @@ import { AddGarmentSheet } from "../../../src/ui/add-garment-sheet";
 import { useAppToast } from "../../../src/ui/app-toast";
 import { ClosetFilterButton, ClosetFilterSheet } from "../../../src/ui/closet-filter-sheet";
 import { GarmentCard } from "../../../src/ui/garment-card";
+import { useReleaseScope } from "../../../src/ui/use-release-scope";
 import { useStartGarment } from "../../../src/ui/use-start-garment";
 
 const INK = "#151314";
@@ -88,6 +89,9 @@ export default function ClosetScreen() {
   const toast = useAppToast();
   const closet: ClosetKey = isClosetKey(params.closet) ? params.closet : "mine";
   const [view, setView] = useState<ClosetView | null>(null);
+  // 「<닉네임> 피드에서」 는 게시물이 있는 2차 출시 범위에서만 그린다
+  const { scope } = useReleaseScope();
+  const feedNicknames = scope === "second" ? (view?.feedNicknames ?? {}) : {};
   const [lookCounts, setLookCounts] = useState<Record<string, number> | null>(null);
   const [lookCountsFailed, setLookCountsFailed] = useState(false);
   const [chipBy, setChipBy] = useState<Record<ClosetKey, GarmentFilter>>({
@@ -357,7 +361,11 @@ export default function ClosetScreen() {
                       priceKrw={closet === "wanted" ? garment.priceKrw : null}
                       seller={
                         closet === "wanted"
-                          ? (garment.brand ?? (garment.linkUrl ? linkHost(garment.linkUrl) : null))
+                          ? wantedSellerLabel({
+                              brand: garment.brand,
+                              linkUrl: garment.linkUrl,
+                              feedNickname: feedNicknames[garment.id] ?? null,
+                            })
                           : null
                       }
                       wanted={false}

@@ -72,12 +72,32 @@ export const addGarmentAccessorySpot: Omit<Migration, "version"> = {
   },
 };
 
+/**
+ * 넣은 길 표에 피드 출처 칸 둘을 더하는 옮기기 단계. 남의 게시물에서 담은 옷이면 글쓴이 ID 와 담은 때의 닉네임을 적는다.
+ * 이 판 전에 넣은 옷은 빈 값으로 남는다.
+ */
+export const addGarmentFeedSource: Omit<Migration, "version"> = {
+  name: "add-garment-feed-source",
+  async up(tx) {
+    await tx.exec("ALTER TABLE garment_sources ADD COLUMN feed_user_id TEXT");
+    await tx.exec("ALTER TABLE garment_sources ADD COLUMN feed_nickname TEXT");
+  },
+};
+
+/** 남의 게시물에서 담은 옷의 출처. 닉네임은 담은 때의 값이다 */
+export interface GarmentFeedSource {
+  userId: string;
+  nickname: string;
+}
+
 /** 옷 넣기 마지막 단추가 넘기는 값. id 는 사진을 고를 때 정해져 담기를 연타해도 같다. */
 export interface NewGarment extends Omit<Garment, "isFavorite" | "createdAt" | "updatedAt"> {
   method: GarmentMethod;
   hadPerson: boolean;
   /** 견본 옷을 담았으면 그 견본 키 */
   sampleKey?: string;
+  /** 남의 게시물에서 담았으면 그 글쓴이 */
+  feedSource?: GarmentFeedSource;
 }
 
 interface GarmentRow {
@@ -194,7 +214,32 @@ export async function insertGarment(
       garment.id,
     ]);
   }
+  // 피드 출처 칸은 판 20(addGarmentFeedSource)에서 생겼다. 남의 게시물에서 담을 때만 쓴다.
+  if (garment.feedSource) {
+    await db.run(
+      "UPDATE garment_sources SET feed_user_id = ?, feed_nickname = ? WHERE garment_id = ?",
+      [garment.feedSource.userId, garment.feedSource.nickname, garment.id],
+    );
+  }
   return true;
+}
+
+/** 옷 ID 별 피드 출처. 출처가 없는 옷은 결과에 없다 */
+export async function listGarmentFeedSources(
+  db: SqlExecutor,
+  ids: readonly string[],
+): Promise<Map<string, GarmentFeedSource>> {
+  const sources = new Map<string, GarmentFeedSource>();
+  if (ids.length === 0) return sources;
+  const rows = await db.all<{ garment_id: string; feed_user_id: string; feed_nickname: string }>(
+    `SELECT garment_id, feed_user_id, feed_nickname FROM garment_sources
+     WHERE feed_user_id IS NOT NULL AND feed_nickname IS NOT NULL AND garment_id IN (${ids.map(() => "?").join(", ")})`,
+    [...ids],
+  );
+  for (const row of rows) {
+    sources.set(row.garment_id, { userId: row.feed_user_id, nickname: row.feed_nickname });
+  }
+  return sources;
 }
 
 /** 원본 사진 파일이 따로 남은 옷. 원본을 옷 폴더에 쓰던 앱이 넣은 옷이다 */

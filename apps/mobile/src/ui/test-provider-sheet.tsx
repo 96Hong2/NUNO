@@ -1,6 +1,6 @@
 import {
   PROVIDER_CHOOSE_FAILED,
-  PROVIDER_CHOSEN,
+  providerChosenMessage,
   providerDisplayName,
   PROVIDER_LOAD_FAILED,
   providerOptionDetail,
@@ -19,7 +19,8 @@ import { COLOR, SIZE, SPACE, TEXT } from "./theme";
 
 const SUB = "#5F5C56";
 
-type Load = { kind: "loading" } | { kind: "ready"; options: TestProviderOption[] } | { kind: "failed" };
+type Load =
+  { kind: "loading" } | { kind: "ready"; options: TestProviderOption[] } | { kind: "failed" };
 
 /**
  * 설정 「시험 도구」 의 「생성 공급사」 줄과 고르기 시트. 화면이 `reload` 를 부르면 줄 오른쪽에 고른 공급사를 보이고,
@@ -66,7 +67,7 @@ export function useTestProviderChoice() {
         : current,
     );
     setOpen(false);
-    toast.show(PROVIDER_CHOSEN);
+    toast.show(providerChosenMessage(providerDisplayName(option.provider, option.label)));
   };
 
   const value = load.kind === "ready" ? providerRowValue(load.options) : "";

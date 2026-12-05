@@ -10,6 +10,9 @@ export interface RecentOutfit {
 /** 모든 트윈을 합쳐 남기는 최근 코디 수 */
 export const MAX_RECENT = 12;
 
+/** 코디 옷 시트 「최근 입혀 본 코디」 탭이 비었을 때 글 */
+export const RECENT_OUTFITS_EMPTY = "아직 입혀 본 코디가 없어요";
+
 /**
  * 옷을 바꿔 입은 뒤의 최근 코디 줄. 맨 앞이 지금 입은 코디다.
  * - 옷이 1벌 이하면 줄을 건드리지 않는다.
