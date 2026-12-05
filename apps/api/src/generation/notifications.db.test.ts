@@ -11,6 +11,7 @@ import { createMemoryOperatorAlert } from "../adapters/operator-alert.ts";
 import { openPostgres } from "../adapters/postgres.ts";
 import { CONSENT_KIND, CONSENT_TEXT_VERSION } from "../account/consent.ts";
 import { createApp } from "../app.ts";
+import { openResultToOthers } from "../safety/open-result-fixture.ts";
 import { expireQueuedJobs, runNextJob, type WorkerDeps } from "./worker.ts";
 
 // 알림 목록 시험. 실제 Postgres 에 붙는다. API 는 nuno_api 로, 행 넣기는 관리자로 한다.
@@ -39,6 +40,7 @@ beforeAll(async () => {
   store = createLocalResultStore({ dir: resultDir, secret: SECRET, publicUrl: "http://api.test" });
   await seedPresetTwins(store);
   await setSwitch("generate_look", true);
+  await setSwitch("lookbook_visibility", true);
   await admin.query(
     `INSERT INTO provider_configs
        (provider, model, model_version, mode, priority, country, max_concurrency, price_usd, enabled)
@@ -49,6 +51,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await setSwitch("generate_look", false);
+  await setSwitch("lookbook_visibility", false);
   await admin.query("DELETE FROM provider_configs WHERE provider = $1", [SEED_PROVIDER]);
   await api.close();
   await admin.close();
@@ -197,6 +200,8 @@ describe("알림 목록", () => {
 
     const view = await call(`/v1/generation-jobs/${hidden}`, user.token);
     const { resultId } = (await view.json()) as { resultId: string };
+    // 남의 신고는 열린 공개 룩에만 받으므로 결과를 공개 룩북에 넣어 둔다.
+    await openResultToOthers(admin, user.userId, resultId, at);
     const reporter = await signUp(at);
     const report = await call("/v1/reports", reporter.token, {
       targetKind: "generation_result",

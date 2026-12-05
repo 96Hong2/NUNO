@@ -1,6 +1,8 @@
 -- 판 32: 남의 프로필, 팔로우, 공개 프로필 값, 프로필 차단.
 -- 남의 프로필이 열리는 조건은 nuno_social_open 한 곳이다. 판 30 의 nuno_profile_open 에 스위치 profile_follow 를 더했다.
 -- 쓰는 함수는 맨 먼저 자기 users 행만 잠근다. 상대 행은 잠그지 않는다.
+-- 팔로우와 차단은 자기 행을 FOR NO KEY UPDATE 로 잠근다. INSERT 의 외래 키 검사가 상대 행에 거는 FOR KEY SHARE 와
+-- 부딪치지 않아야, 맞팔로우와 차단이 동시에 들어와도 서로의 행을 기다리는 교착이 생기지 않는다.
 -- 팔로우와 차단이 동시에 들어와도 차단된 사이에 팔로우 줄이 남지 않게, 둘 다 두 사용자 쌍 키로 advisory 잠금을 건다.
 -- nuno_api 는 follows 표와 users 의 공개 프로필 칸에 권한이 없다. 아래 함수로만 닿는다.
 
@@ -90,7 +92,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
   v_status text;
 BEGIN
-  SELECT u.status INTO v_status FROM users u WHERE u.id = p_user_id FOR UPDATE;
+  SELECT u.status INTO v_status FROM users u WHERE u.id = p_user_id FOR NO KEY UPDATE;
   IF v_status IS DISTINCT FROM 'active' THEN
     RETURN 'account_inactive';
   END IF;
@@ -205,7 +207,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   ORDER BY v.saved_at, v.look_id;
 $$;
 
--- 「프로필 편집」, 「내 해시태그」 저장 뒤 올리는 공개 프로필 값. 꼴은 API 가 먼저 본다.
+-- 「프로필 편집」, 「내 해시태그」 저장 뒤 올리는 공개 프로필 값. 자세한 꼴은 API 가 먼저 본다.
+-- 링크는 여기서도 점으로 나뉜 이름, 공백 없음, `javascript:` 같은 스킴 콜론과 @ 없음을 본다(포트 숫자만 콜론 뒤에 받는다).
 CREATE FUNCTION nuno_set_public_profile(
   p_user_id uuid, p_bio text, p_links text[], p_style_tags text[]
 ) RETURNS text
@@ -221,7 +224,11 @@ BEGIN
   IF char_length(coalesce(p_bio, '')) > 40
     OR coalesce(cardinality(p_links), 0) > 5
     OR coalesce(cardinality(p_style_tags), 0) > 5
-    OR EXISTS (SELECT 1 FROM unnest(p_links) AS k (link) WHERE k.link IS NULL OR char_length(k.link) > 200)
+    OR EXISTS (
+      SELECT 1 FROM unnest(p_links) AS k (link)
+      WHERE k.link IS NULL OR char_length(k.link) > 200
+        OR k.link !~ '^[^\s/:@]+\.[^\s/:@]{2,}(:[0-9]{1,5})?(/\S*)?$'
+    )
     OR EXISTS (SELECT 1 FROM unnest(p_style_tags) AS k (tag) WHERE k.tag IS NULL OR char_length(k.tag) > 20) THEN
     RETURN 'invalid';
   END IF;
@@ -254,7 +261,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
   v_status text;
 BEGIN
-  SELECT u.status INTO v_status FROM users u WHERE u.id = p_user_id FOR UPDATE;
+  SELECT u.status INTO v_status FROM users u WHERE u.id = p_user_id FOR NO KEY UPDATE;
   IF v_status IS DISTINCT FROM 'active' THEN
     RETURN 'account_inactive';
   END IF;
@@ -273,6 +280,180 @@ BEGIN
 END;
 $$;
 
+-- 받는 화면 「이 사용자 차단」. 판 17 그대로이고 자기 행 잠금만 FOR NO KEY UPDATE 로 바꿨다(맨 위 설명).
+CREATE OR REPLACE FUNCTION nuno_block(p_user_id uuid, p_token text, p_now timestamptz)
+RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  v_status text;
+  v_owner uuid;
+BEGIN
+  SELECT u.status INTO v_status FROM users u WHERE u.id = p_user_id FOR NO KEY UPDATE;
+  IF v_status IS DISTINCT FROM 'active' THEN
+    RETURN 'account_inactive';
+  END IF;
+  SELECT s.user_id INTO v_owner FROM share_links s WHERE s.token = p_token;
+  IF v_owner IS NULL THEN
+    RETURN 'not_found';
+  END IF;
+  IF v_owner = p_user_id THEN
+    RETURN 'self';
+  END IF;
+  INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (p_user_id, v_owner, p_now)
+  ON CONFLICT (blocker_id, blocked_id) DO NOTHING;
+  RETURN 'blocked';
+END;
+$$;
+
+-- 결과 신고 기록. 열림 판정은 부르는 쪽이 끝낸 뒤 부른다. 몸통은 판 17 의 nuno_submit_report 그대로다.
+CREATE FUNCTION nuno_record_result_report(
+  p_user_id uuid,
+  p_result_id uuid,
+  p_reason text,
+  p_seen_url text,
+  p_now timestamptz
+) RETURNS TABLE (report_id uuid, outcome text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  v_status text;
+  v_id uuid;
+BEGIN
+  SELECT u.status INTO v_status FROM users u WHERE u.id = p_user_id FOR UPDATE;
+  IF v_status IS DISTINCT FROM 'active' THEN
+    outcome := 'account_inactive';
+    RETURN NEXT;
+    RETURN;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM reports r
+    WHERE r.reporter_id = p_user_id AND r.target_kind = 'generation_result'
+      AND r.target_result_id = p_result_id
+  ) THEN
+    outcome := 'already_reported';
+    RETURN NEXT;
+    RETURN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM generation_results g WHERE g.id = p_result_id) THEN
+    outcome := 'not_found';
+    RETURN NEXT;
+    RETURN;
+  END IF;
+
+  INSERT INTO reports (reporter_id, target_kind, target_result_id, reason, seen_url, created_at)
+  VALUES (p_user_id, 'generation_result', p_result_id, p_reason, p_seen_url, p_now)
+  ON CONFLICT (reporter_id, target_kind, target_result_id) DO NOTHING
+  RETURNING id INTO v_id;
+  IF v_id IS NULL THEN
+    outcome := 'already_reported';
+    RETURN NEXT;
+    RETURN;
+  END IF;
+
+  report_id := v_id;
+  IF p_reason IN ('child_safety', 'sexual') THEN
+    UPDATE generation_results g
+    SET hidden_at = coalesce(g.hidden_at, p_now), hidden_reason = 'report'
+    WHERE g.id = p_result_id;
+    UPDATE share_links s SET revoked_at = p_now, revoke_reason = 'report'
+    WHERE s.result_id = p_result_id AND s.revoked_at IS NULL;
+    outcome := 'hidden';
+  ELSE
+    outcome := 'created';
+  END IF;
+  RETURN NEXT;
+END;
+$$;
+
+-- 앱 「신고 보내기」(결과 ID 로 받는 신고). 주인이 아닌 사람의 신고는 그 결과가 공개 룩이고
+-- 주인 프로필이 신고자에게 열려 있을 때만 받는다. 닫혔으면 없는 결과와 같은 not_found 다.
+-- 남의 프로필 응답이 결과 ID 를 내보내므로, 차단당하거나 나만 보기로 바뀐 뒤 모아 둔 ID 로 숨기는 길을 막는다.
+-- 이미 신고한 결과는 닫혔어도 already_reported 다.
+CREATE OR REPLACE FUNCTION nuno_submit_report(
+  p_user_id uuid,
+  p_result_id uuid,
+  p_reason text,
+  p_seen_url text,
+  p_now timestamptz
+) RETURNS TABLE (report_id uuid, outcome text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  v_status text;
+  v_owner uuid;
+BEGIN
+  SELECT u.status INTO v_status FROM users u WHERE u.id = p_user_id FOR UPDATE;
+  IF v_status IS DISTINCT FROM 'active' THEN
+    outcome := 'account_inactive';
+    RETURN NEXT;
+    RETURN;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM reports r
+    WHERE r.reporter_id = p_user_id AND r.target_kind = 'generation_result'
+      AND r.target_result_id = p_result_id
+  ) THEN
+    outcome := 'already_reported';
+    RETURN NEXT;
+    RETURN;
+  END IF;
+  SELECT g.user_id INTO v_owner FROM generation_results g WHERE g.id = p_result_id;
+  IF v_owner IS NULL OR (
+    v_owner <> p_user_id
+    AND NOT (nuno_result_public(v_owner, p_result_id) AND nuno_profile_open(v_owner, p_user_id))
+  ) THEN
+    outcome := 'not_found';
+    RETURN NEXT;
+    RETURN;
+  END IF;
+  RETURN QUERY SELECT * FROM nuno_record_result_report(p_user_id, p_result_id, p_reason, p_seen_url, p_now);
+END;
+$$;
+
+-- 공유 링크 신고. 판 20 그대로이고, 앱 신고는 링크 열기 판정을 이미 지났으므로 nuno_record_result_report 로 넣는다.
+-- 링크로 보낸 결과는 룩북 공개와 관계없이 받는 사람이 볼 수 있으므로 nuno_submit_report 의 공개 판정을 거치지 않는다.
+CREATE OR REPLACE FUNCTION nuno_report_share_link(
+  p_user_id uuid,
+  p_token text,
+  p_reason text,
+  p_seen_url text,
+  p_now timestamptz
+) RETURNS TABLE (report_id uuid, outcome text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  v_result uuid;
+  v_id uuid;
+BEGIN
+  v_result := (nuno_open_share_link(p_token, p_user_id, p_now)).result_id;
+  IF v_result IS NULL THEN
+    outcome := 'not_found';
+    RETURN NEXT;
+    RETURN;
+  END IF;
+  IF p_user_id IS NOT NULL THEN
+    RETURN QUERY SELECT * FROM nuno_record_result_report(p_user_id, v_result, p_reason, p_seen_url, p_now);
+    RETURN;
+  END IF;
+
+  -- 같은 결과의 웹 신고를 줄 세운다. 이 잠금 하나만 잡으므로 사용자 행 잠금 순서와 엇갈리지 않는다.
+  PERFORM 1 FROM generation_results g WHERE g.id = v_result FOR UPDATE;
+  SELECT r.id INTO v_id FROM reports r
+  WHERE r.source = 'web' AND r.target_kind = 'generation_result'
+    AND r.target_result_id = v_result AND r.reason = p_reason AND r.handled_at IS NULL
+  LIMIT 1;
+  IF v_id IS NOT NULL THEN
+    report_id := v_id;
+    outcome := 'duplicate';
+    RETURN NEXT;
+    RETURN;
+  END IF;
+  INSERT INTO reports (reporter_id, target_kind, target_result_id, reason, seen_url, created_at, source)
+  VALUES (NULL, 'generation_result', v_result, p_reason, p_seen_url, p_now, 'web')
+  RETURNING id INTO v_id;
+  report_id := v_id;
+  outcome := 'created';
+  RETURN NEXT;
+END;
+$$;
+
 REVOKE EXECUTE ON FUNCTION nuno_profile_follow_on() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION nuno_social_open(uuid, uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION nuno_social_row_visible(uuid, uuid) FROM PUBLIC;
@@ -286,6 +467,7 @@ REVOKE EXECUTE ON FUNCTION nuno_visible_worn_items(uuid, uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION nuno_set_public_profile(uuid, text, text[], text[]) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION nuno_share_link_owner(text, uuid, timestamptz) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION nuno_block_user(uuid, uuid, timestamptz) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION nuno_record_result_report(uuid, uuid, text, text, timestamptz) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION nuno_follow(uuid, uuid, timestamptz) TO nuno_api;
 GRANT EXECUTE ON FUNCTION nuno_unfollow(uuid, uuid) TO nuno_api;

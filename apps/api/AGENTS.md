@@ -83,7 +83,9 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 - 「결과가 이상해요」 의견은 판 0023 `result_feedback` 이다. `nuno_submit_result_feedback` 로만 쓰고 결과를 숨기지 않는다.
 - 「기타」 글(판 0026 `note`)은 개인정보가 들 수 있다. 운영자 조회는 `ops/sql/result-feedback.sql` 로만 한다.
 - 숨긴 결과(`generation_results.hidden_at`)는 룩북, 룩 상세, 작업 조회, 알림 목록에서 빠지고 저장과 복사가 404 다.
-  결과를 읽는 조회를 더할 때는 같은 조건을 건다. 신고 대상으로는 숨긴 결과도 있는 것으로 본다.
+  결과를 읽는 조회를 더할 때는 같은 조건을 건다. 주인의 신고와 이미 신고함 판정에는 숨긴 결과도 있는 것으로 본다.
+- 결과 ID 신고(`nuno_submit_report`)는 신고자가 주인이 아니면 열린 공개 룩일 때만 받고, 아니면 404 다.
+  공유 링크 신고는 링크 열기 판정 뒤 `nuno_record_result_report` 로 넣는다. 남의 결과 ID 를 내보내는 주소는 이 판정에 기댄다.
 - 실제 공급사는 `generation/provider-catalog.ts` 목록과 `adapters/<공급사>-provider.ts` 다. 여는 곳은 `composition/providers.ts` 하나다.
   worker 는 작업의 공급사 설정 줄 이름으로 고른다(`fake` 는 가짜). 키가 없거나 출시 설정에서 막은 공급사(Gemini)는 부르지 않고 provider_error 다.
   바깥 호출은 `callProvider` 시한 안에서 하고, 공급사가 준 결과 주소는 받는 즉시 내려받는다. 키는 오류 글과 기록에 넣지 않는다.

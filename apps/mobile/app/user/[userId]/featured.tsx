@@ -249,6 +249,9 @@ export default function FeaturedLookViewer() {
                     style={[styles.thumb, page === index && styles.thumbOn]}
                   >
                     <Image source={{ uri: item.imageUrl }} resizeMode="cover" style={styles.fill} />
+                    <View style={styles.thumbAiBadge} pointerEvents="none">
+                      <Text style={styles.thumbAiLabel}>AI 생성</Text>
+                    </View>
                   </Pressable>
                 ))}
               </View>
@@ -346,6 +349,16 @@ const styles = StyleSheet.create({
     borderColor: "transparent",
   },
   thumbOn: { borderColor: COLOR.ink },
+  thumbAiBadge: {
+    position: "absolute",
+    top: 3,
+    left: 3,
+    paddingHorizontal: 3,
+    paddingVertical: 1,
+    borderRadius: 5,
+    backgroundColor: "rgba(21,19,20,0.6)",
+  },
+  thumbAiLabel: { color: "#fff", fontSize: 8, fontWeight: "700" },
   footer: { backgroundColor: COLOR.canvas },
   primary: { height: 52, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: COLOR.ink },
   primaryLabel: { color: "#fff", fontSize: 16, fontWeight: "700" },

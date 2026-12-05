@@ -273,6 +273,105 @@ describe("팔로우", () => {
   });
 });
 
+describe("동시에 들어온 맞팔로우와 차단", () => {
+  it("팔로우 트랜잭션이 자기 행을 쥐고 있어도 상대의 차단은 그 행을 기다리지 않고 끝나, 교착 없이 팔로우가 404 다", async () => {
+    const a = await newUser();
+    const b = await newUser();
+    const c = await newUser();
+    const waited = (ms: number) => new Promise<"waiting">((resolve) => setTimeout(() => resolve("waiting"), ms));
+    const result = await api.transaction(async (tx) => {
+      // 다른 사람 팔로우로 A 의 행 잠금과 A 행의 외래 키 잠금을 nuno_follow 와 같은 꼴로 쥔다.
+      const [first] = await tx.query<{ outcome: string }>("SELECT nuno_follow($1, $2, $3) AS outcome", [
+        a.userId,
+        c.userId,
+        NOW,
+      ]);
+      expect(first?.outcome).toBe("followed");
+      // B 의 차단은 blocks 외래 키 검사로 A 행에 FOR KEY SHARE 를 건다. A 가 쥔 잠금과 부딪치면 여기서 멈춘다.
+      const blockCall = api.query<{ outcome: string }>("SELECT nuno_block_user($1, $2, $3) AS outcome", [
+        b.userId,
+        a.userId,
+        NOW,
+      ]);
+      const raced = await Promise.race([blockCall.then((rows) => rows[0]?.outcome), waited(3000)]);
+      expect(raced).toBe("blocked");
+      const [second] = await tx.query<{ outcome: string }>("SELECT nuno_follow($1, $2, $3) AS outcome", [
+        a.userId,
+        b.userId,
+        NOW,
+      ]);
+      return second?.outcome;
+    });
+    expect(result).toBe("not_found");
+    expect(await followRows(a.userId, b.userId)).toBe(0);
+  });
+});
+
+describe("남의 결과 신고와 열림", () => {
+  const report = (who: User, resultId: string, reason = "sexual") =>
+    call("/v1/reports", who.token, {
+      method: "POST",
+      body: { targetKind: "generation_result", targetId: resultId, reason, seenUrl: null },
+    });
+  const hiddenAt = async (resultId: string) =>
+    (await admin.query<{ hidden_at: Date | null }>("SELECT hidden_at FROM generation_results WHERE id = $1", [resultId]))[0]
+      ?.hidden_at ?? null;
+
+  async function publicLook(owner: User) {
+    const look = await savedLook(owner, [SAMPLE("w05", "아이보리 니트", "top")]);
+    const book = await bookWith(owner, "공개", [look.lookId]);
+    const put = await call(`/v1/lookbooks/${book.id}/visibility`, owner.token, { method: "PUT", body: { visibility: "public" } });
+    expect(put.status).toBe(200);
+    return look;
+  }
+
+  it("열린 공개 룩은 신고를 받는다. 차단한 뒤, 나만 보기로 바꾼 뒤, 비공개 룩은 프로필에서 모은 결과 ID 로 신고해도 404 이고 숨기지 않는다", async () => {
+    const reporter = await newUser();
+    const owner = await newUser();
+    const open = await publicLook(owner);
+    const blockedLater = await publicLook(owner);
+    const shown = (await (await profileOf(reporter, owner.userId)).json()) as {
+      lookbooks: { looks: { resultId: string }[] }[];
+    };
+    const ids = shown.lookbooks.flatMap((book) => book.looks.map((look) => look.resultId));
+    expect(ids).toEqual(expect.arrayContaining([open.resultId, blockedLater.resultId]));
+
+    expect((await report(reporter, open.resultId, "other")).status).toBe(201);
+
+    // 주인이 신고자를 차단한 뒤.
+    expect((await call(`/v1/users/${reporter.userId}/block`, owner.token, { method: "POST" })).status).toBe(200);
+    const afterBlock = await report(reporter, blockedLater.resultId);
+    expect(afterBlock.status).toBe(404);
+    expect(await afterBlock.json()).toEqual({ error: "not_found" });
+    expect(await hiddenAt(blockedLater.resultId)).toBeNull();
+    // 이미 신고한 결과는 닫혀도 이미 신고함이다.
+    expect((await report(reporter, open.resultId, "other")).status).toBe(409);
+    // 신고자가 주인을 차단해도 같다.
+    const other = await newUser();
+    const otherLook = await publicLook(other);
+    expect((await call(`/v1/users/${other.userId}/block`, reporter.token, { method: "POST" })).status).toBe(200);
+    expect((await report(reporter, otherLook.resultId)).status).toBe(404);
+    expect(await hiddenAt(otherLook.resultId)).toBeNull();
+
+    // 주인이 나만 보기로 바꾼 뒤.
+    const minorish = await newUser();
+    const closing = await publicLook(minorish);
+    expect((await call("/v1/me/visibility", minorish.token, { method: "PUT", body: { visibility: "only_me" } })).status).toBe(200);
+    expect((await report(reporter, closing.resultId, "child_safety")).status).toBe(404);
+    expect(await hiddenAt(closing.resultId)).toBeNull();
+
+    // 공개 룩북에 넣지 않은 룩.
+    const keeper = await newUser();
+    const privateLook = await savedLook(keeper, [SAMPLE("w02", "화이트 셔츠", "top")]);
+    expect((await report(reporter, privateLook.resultId)).status).toBe(404);
+    expect(await hiddenAt(privateLook.resultId)).toBeNull();
+
+    // 주인은 자기 결과를 늘 신고할 수 있다.
+    expect((await report(keeper, privateLook.resultId)).status).toBe(201);
+    expect(await hiddenAt(privateLook.resultId)).not.toBeNull();
+  });
+});
+
 describe("남의 프로필", () => {
   it("D3: 열린 프로필의 값, 대표 룩 순서, 공개 룩만 주고 직접 넣은 옷의 ID 를 내지 않는다", async () => {
     const viewer = await newUser();
@@ -451,6 +550,19 @@ describe("남의 프로필", () => {
     });
     expect((await call("/v1/me/visibility", owner.token, { method: "PUT", body: { visibility: "only_me" } })).status).toBe(200);
     expect((await profileOf(viewer, owner.userId)).status).toBe(404);
+
+    // API 를 거치지 않고 DB 함수를 바로 불러도 꼴이 틀린 링크는 invalid 다.
+    const direct = async (links: string[]) =>
+      (
+        await api.query<{ outcome: string }>(
+          "SELECT nuno_set_public_profile($1, NULL, $2::text[], '{}'::text[]) AS outcome",
+          [owner.userId, links],
+        )
+      )[0]?.outcome;
+    for (const link of ["javascript:alert(1)", "javascript:x.com", "a@evil.com", "https://a.com", "a.c", "nodot", "a .com", "/x.com"]) {
+      expect({ link, outcome: await direct([link]) }).toEqual({ link, outcome: "invalid" });
+    }
+    expect(await direct(["youtube.com/@ria.fit", "shop.example.co.kr:8080/a?b=c", "블로그.한국"])).toBe("ok");
   });
 
   it("D6: 받는 화면 JSON 의 owner 는 주인 프로필이 열려 있을 때만 있다", async () => {

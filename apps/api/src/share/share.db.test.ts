@@ -12,6 +12,7 @@ import { CONSENT_KIND, CONSENT_TEXT_VERSION } from "../account/consent.ts";
 import { createApp } from "../app.ts";
 import { migrate, MIGRATIONS_DIR } from "../db/migrate.ts";
 import { expireQueuedJobs, runNextJob, type WorkerDeps } from "../generation/worker.ts";
+import { openResultToOthers } from "../safety/open-result-fixture.ts";
 
 // 공유 링크 판(판 17, 만료를 없앤 판 24)의 DB 함수 시험. 실제 Postgres 에 붙는다.
 // 링크 함수는 nuno_api 로 부르고, 행 확인과 정지, 스위치 되돌리기는 관리자로 한다.
@@ -46,6 +47,8 @@ beforeAll(async () => {
   await setSwitch("generate_look", true);
   await setSwitch("create_share_link", true);
   await setSwitch("view_share_link", true);
+  // 남의 결과 신고(nuno_submit_report)는 열린 공개 룩에만 받는다. 신고를 넣는 시험이 결과를 공개 룩북에 넣는다.
+  await setSwitch("lookbook_visibility", true);
   await admin.query(
     `INSERT INTO provider_configs
        (provider, model, model_version, mode, priority, country, max_concurrency, price_usd, enabled)
@@ -58,6 +61,7 @@ afterAll(async () => {
   await setSwitch("generate_look", false);
   await setSwitch("create_share_link", false);
   await setSwitch("view_share_link", false);
+  await setSwitch("lookbook_visibility", false);
   await admin.query("DELETE FROM provider_configs WHERE provider = $1", [SEED_PROVIDER]);
   await api.close();
   await admin.close();
@@ -430,6 +434,7 @@ describe("링크 만들기", () => {
   it("신고가 결과를 숨기는 중에 만든 링크는 신고가 끝난 뒤 not_found 다", async () => {
     const at = new Date("2031-01-08T01:00:00Z");
     const { owner, lookId, resultId } = await savedLook(at);
+    await openResultToOthers(admin, owner.userId, resultId, at);
     const reporter = await login(at);
     let pending: Promise<Created> | undefined;
     await admin.transaction(async (tx) => {
@@ -449,6 +454,7 @@ describe("링크 만들기", () => {
   it("링크를 만드는 중에 들어온 바로 숨기는 신고는 끝난 뒤 새 링크도 report 로 닫는다", async () => {
     const at = new Date("2031-01-09T01:00:00Z");
     const { owner, lookId, resultId } = await savedLook(at);
+    await openResultToOthers(admin, owner.userId, resultId, at);
     const reporter = await login(at);
     const linkId = randomUUID();
     const token = newToken();
@@ -482,6 +488,7 @@ describe("링크 만들기", () => {
     const at = new Date("2031-01-06T01:00:00Z");
     const first = await savedLook(at);
     const second = await savedLook(at, first.owner);
+    await openResultToOthers(admin, first.owner.userId, first.resultId, at);
     const reporter = await login(at);
     const [report] = await api.query<{ outcome: string }>(
       "SELECT outcome FROM nuno_submit_report($1, $2, 'sexual', NULL, $3)",
@@ -537,6 +544,7 @@ describe("받는 화면 열기 판정과 다섯 닫힘", () => {
     const { owner, lookId, resultId } = await savedLook(at);
     const first = await createdToken(at, owner.userId, lookId, 1);
     const second = await createdToken(at, owner.userId, lookId, 30);
+    await openResultToOthers(admin, owner.userId, resultId, at);
     const reporter = await login(at);
     const [report] = await api.query<{ outcome: string }>(
       "SELECT outcome FROM nuno_submit_report($1, $2, 'sexual', NULL, $3)",
@@ -553,6 +561,7 @@ describe("받는 화면 열기 판정과 다섯 닫힘", () => {
     const at = new Date("2031-02-03T01:00:00Z");
     const { owner, lookId, resultId } = await savedLook(at);
     const token = await createdToken(at, owner.userId, lookId);
+    await openResultToOthers(admin, owner.userId, resultId, at);
     const reporter = await login(at);
     const [report] = await api.query<{ outcome: string }>(
       "SELECT outcome FROM nuno_submit_report($1, $2, 'other', NULL, $3)",
@@ -831,7 +840,8 @@ describe("링크로 신고와 차단", () => {
 
   it("앱 신고 줄은 source 가 app 이고, 웹 출처에 신고자를 넣으면 CHECK 가 막는다", async () => {
     const at = new Date("2031-04-03T01:00:00Z");
-    const { resultId } = await savedLook(at);
+    const { owner, resultId } = await savedLook(at);
+    await openResultToOthers(admin, owner.userId, resultId, at);
     const reporter = await login(at);
     await api.query("SELECT * FROM nuno_submit_report($1, $2, 'other', NULL, $3)", [
       reporter.userId,

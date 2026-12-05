@@ -303,15 +303,26 @@
 - D17 에서 E 가 「전체 공개」 로 바꾸는 단계는 화면 대신 앱과 같은 `PUT /v1/me/visibility` 로 했다. 설정 「공개 범위」 시트는 T17 e2e(D13)가 덮는다.
 - D20 은 같은 브라우저에서 세션만 B 로 바꿔 「프로필 편집」 을 저장했다. D24 는 설정 「로그아웃」 뒤 C 세션으로 바꿔 마이를 열었다.
 
+PR 리뷰를 받고 바꾼 것
+- 남의 결과 신고를 막는 자리를 DB 에 더했다. 프로필 응답이 남의 결과 ID 를 내보내기 때문이다.
+  - `nuno_submit_report` 는 신고자가 주인이 아니면 그 결과가 공개 룩(`nuno_result_public`)이고 주인 프로필이 신고자에게 열려 있을 때(`nuno_profile_open`)만 받는다. 아니면 없는 결과와 같은 404 다.
+  - 그래서 차단당하거나 주인이 「나만 보기」 로 바꾼 뒤 모아 둔 ID 로 신고해 숨길 수 없다. 이미 신고한 결과는 닫혀도 409 다.
+  - 신고로 숨긴 결과는 공개 룩이 아니게 되어 다른 사람의 신고도 404 다(판 12 의 「숨긴 결과도 남의 신고는 받는다」 를 바꿨다).
+  - 공유 링크 신고는 링크 열기 판정을 이미 지나므로 공개 판정 없이 `nuno_record_result_report` 로 넣는다. 링크로 보낸 결과는 룩북 공개와 관계없이 볼 수 있기 때문이다.
+  - 남의 신고를 넣던 기존 DB 시험은 `apps/api/src/safety/open-result-fixture.ts` 로 결과를 공개 룩북에 넣고 신고한다.
+- 팔로우(`nuno_follow`)와 차단(`nuno_block_user`, `nuno_block`)은 자기 `users` 행을 `FOR NO KEY UPDATE` 로 잠근다. INSERT 의 외래 키 검사가 상대 행에 거는 `FOR KEY SHARE` 와 부딪치지 않아, 맞팔로우와 차단이 동시에 들어와도 교착(40P01)이 나지 않는다.
+- `nuno_set_public_profile` 이 링크 꼴도 본다. 점으로 나뉜 이름, 공백 없음, `javascript:` 같은 스킴 콜론과 `@` 없음이다(콜론 뒤 포트 숫자만 받는다). 자세한 꼴은 API 의 `LINK_PATTERN` 이 먼저 본다.
+- 남의 프로필 「대표 룩」 작은 사진과 대표 룩 화면 아래 작은 사진 줄에도 「AI 생성」 배지를 붙였다(위험 10).
+
 ## DoD 판정
 
 | 번호 | 판정 | 증거 |
 | --- | --- | --- |
 | D1 | 통과 | `social.db.test.ts` 「D1」. 201, 200, 줄 하나, 400 `self`, 닫힌 여섯 경우 404 와 줄 0건, 닫힌 프로필 끊기 204 |
-| D2 | 통과 | 「D2」 셋: 프로필 차단과 공유 링크 차단 뒤 0건, 풀어도 0건, 동시 팔로우와 차단 두 순서. `deletion.db.test.ts` 확정 뒤 `follows` 0건과 외래 키 목록 CASCADE 둘 |
+| D2 | 통과 | 「D2」 셋: 프로필 차단과 공유 링크 차단 뒤 0건, 풀어도 0건, 동시 팔로우와 차단 두 순서. 「동시에 들어온 맞팔로우와 차단」: 팔로우가 자기 행을 쥐고 있어도 상대 차단이 기다리지 않고 끝나고 팔로우는 404. `deletion.db.test.ts` 확정 뒤 `follows` 0건과 외래 키 목록 CASCADE 둘 |
 | D3 | 통과 | 「D3」. 값, 대표 룩 순서, 일부 공개 고른 줄, 비공개와 「모든 룩」 줄 없음, 숨긴 결과 빠짐, `g:` ID 없음과 `direct: true` |
 | D4 | 통과 | 「D4」. 나만 보기 팔로워와 차단한 계정 빠짐, 보는 사람 자신 있음, 줄의 「팔로워 수」 같은 조건, 수와 줄 수 같음, 대소문자 무시 검색 |
-| D5 | 통과 | 「D5」. 41자, 6개, `javascript:`, `a@evil.com`, 스킴 붙은 링크, 6개와 목록 밖 해시태그가 400. 나만 보기로 바꾸면 404. `public-profile.test.ts` 30건이 앱 규칙과 같은 판정 |
+| D5 | 통과 | 「D5」. 41자, 6개, `javascript:`, `a@evil.com`, 스킴 붙은 링크, 6개와 목록 밖 해시태그가 400. 나만 보기로 바꾸면 404. DB 함수를 바로 불러도 꼴이 틀린 링크 여덟은 `invalid`. `public-profile.test.ts` 30건이 앱 규칙과 같은 판정 |
 | D6 | 통과 | 「D6」. 열린 주인만 `owner`, 내 링크, 스위치 꺼짐, 빈 값, 나만 보기, 주인이 차단하면 없음. 기존 `share-page.db.test.ts` 통과(주인 공개 범위가 빈 값이라 `owner` 없음) |
 | D7 | 통과 | `pnpm test:db` 출시 DB 꼴: 「프로필과 팔로우 함수는 부르고 팔로우 표와 공개 프로필 칸은 권한 오류, 스위치 꺼짐: 확인」 |
 | D8 | 통과 | 「D8」. 스위치 꺼짐에 일곱 주소 503, `/v1/feature-switches` 꺼짐, `lookbook_visibility` 꺼짐에 프로필과 팔로우 404. `scripts/e2e-api.mjs` 가 켠다 |
@@ -325,9 +336,9 @@
 | D16 | 통과 | `D16-1-book-view.png`, `D16-2-photo-view.png` 를 `wf-02`, `wf-03` 과 비교. `D16-3-empty-lookbooks.png` |
 | D17 | 통과 | `D17-1-minor-share.png`, `D17-2-minor-profile.png`, `D17-3-minor-public.png`. 공개 범위 바꾸기는 API(구현 중 바뀐 것) |
 | D18 | 통과 | `D18-1-blocked.png`, `D18-2-block-list.png`, `D18-3-unblocked.png`(「팔로우」) |
-| D19 | 통과 | `D19-reported.png`, 두 번째는 「이미 신고한 게시물이에요」 |
+| D19 | 통과 | `D19-reported.png`, 두 번째는 「이미 신고한 게시물이에요」. `social.db.test.ts` 「남의 결과 신고와 열림」: 차단 뒤, 나만 보기 뒤, 비공개 룩 신고는 404 이고 숨기지 않음 |
 | D20 | 통과 | `D20-edited-profile.png`, 저장 때 `PUT /v1/me/public-profile` 200 |
 | D21 | 통과 | `packages/social` 단위 시험 7건, `pnpm verify:fast` 통과 |
-| D22 | 확인 못 함 | 이 작업에서는 아이폰 시뮬레이터를 돌리지 못했다. 사람이 시뮬레이터에서 링크와 밀기를 확인해야 한다 |
-| D23 | 통과(PR CI 는 PR 뒤) | `profile-follow` 8건, 이웃 e2e 포함 88건 로컬 통과. `pnpm test:db` 두 DB 각 355건 통과 |
+| D22 | 확인 못 함 | 이 작업에서는 아이폰 시뮬레이터를 돌리지 못했다. 머지 전에 사람이 시뮬레이터에서 프로필 링크를 눌러 Safari 가 열리는지, 대표 룩 사진을 밀어 넘기는지 확인해야 한다 |
+| D23 | 통과 | `profile-follow` 8건, 이웃 e2e 포함 88건 로컬 통과. PR #148 CI `verify` 통과(14분 53초). 리뷰 반영 뒤 `pnpm test:db` 두 DB 각 359건 통과 |
 | D24 | 통과 | `D24-1-switched-my.png`(마이를 열어도 PUT 0건, C 소개 빈 값), `D24-2-upload-failed.png` |

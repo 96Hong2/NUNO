@@ -12,6 +12,7 @@ import { seedPresetTwins } from "../composition/seed-preset-twins.ts";
 import { createMemoryOperatorAlert } from "../adapters/operator-alert.ts";
 import { openPostgres } from "../adapters/postgres.ts";
 import { createApp } from "../app.ts";
+import { openResultToOthers } from "../safety/open-result-fixture.ts";
 import type { ResultStore } from "../generation/ports.ts";
 import {
   expireQueuedJobs,
@@ -55,6 +56,8 @@ beforeAll(async () => {
   store = localStore;
   await seedPresetTwins(store);
   await admin.query("UPDATE feature_switches SET enabled = true WHERE key = 'generate_look'");
+  // 남의 결과 신고는 열린 공개 룩에만 받는다. 신고를 넣는 시험이 결과를 공개 룩북에 넣는다.
+  await admin.query("UPDATE feature_switches SET enabled = true WHERE key = 'lookbook_visibility'");
   await admin.query(
     `INSERT INTO provider_configs
        (provider, model, model_version, mode, priority, country, max_concurrency, price_usd, enabled)
@@ -65,6 +68,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await admin.query("UPDATE feature_switches SET enabled = false WHERE key = 'generate_look'");
+  await admin.query("UPDATE feature_switches SET enabled = false WHERE key = 'lookbook_visibility'");
   await admin.query("DELETE FROM provider_configs WHERE provider = $1", [SEED_PROVIDER]);
   await api.close();
   await admin.close();
@@ -354,6 +358,7 @@ describe("다시 로그인하면 삭제 취소", () => {
     const user = await readyUser(at);
     const kept = await makeResult(at, user.token);
     const reported = await makeResult(later(at, 60_000), user.token);
+    await openResultToOthers(admin, user.userId, reported.resultId, at);
     const reporter = await readyUser(at, 0);
     const report = await appAt(later(at, 120_000))("/v1/reports", reporter.token, {
       targetKind: "generation_result",
@@ -1001,6 +1006,8 @@ describe("확정 뒤 보존한 표", () => {
       });
       expect(response.status).toBe(201);
     };
+    await openResultToOthers(admin, y.userId, yResult.resultId, at);
+    await openResultToOthers(admin, x.userId, xResult.resultId, at);
     await reportOf(x.token, yResult.resultId);
     await reportOf(stays.token, xResult.resultId);
     await admin.query(
