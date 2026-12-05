@@ -7,7 +7,13 @@ import {
   type RecommendedLook,
 } from "@nuno/outfit";
 import { HOME_LOOK_LABEL } from "@nuno/lookbook";
-import { DEFAULT_PRESET_TWIN, presetTwin, type PresetTwinKey, type TwinParams } from "@nuno/twin";
+import {
+  DEFAULT_PRESET_TWIN,
+  PRESET_TWINS,
+  presetTwin,
+  type PresetTwinKey,
+  type TwinParams,
+} from "@nuno/twin";
 import { categoryLabel, type GarmentMethod } from "@nuno/wardrobe";
 import { FEED_TABS, HOME_SEARCH_PLACEHOLDER, type FeedTab } from "@nuno/feed";
 import { Tabs, useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
@@ -38,6 +44,7 @@ import {
   type BookLook,
   type HomeLookView,
 } from "../../src/composition/lookbook";
+import { canOpenTwinMarket } from "../../src/composition/market";
 import { hasUnreadNotifications } from "../../src/composition/notifications";
 import { completeTour } from "../../src/composition/profile";
 import {
@@ -60,7 +67,8 @@ import { FirstTour } from "../../src/ui/first-tour";
 import { FeedMineMenu, HomeFeedSheet } from "../../src/ui/home-feed-sheet";
 import { HomeRecoStrip } from "../../src/ui/home-reco-strip";
 import { FlagIcon } from "../../src/ui/challenge-card";
-import { BellIcon, SearchIcon } from "../../src/ui/line-icon";
+import { CartButton } from "../../src/ui/cart-button";
+import { BagIcon, BellIcon, SearchIcon } from "../../src/ui/line-icon";
 import { LookCard } from "../../src/ui/look-card";
 import { LOOK_PHOTOS } from "../../src/ui/sample-assets";
 import { GarmentCard } from "../../src/ui/garment-card";
@@ -128,6 +136,11 @@ export default function HomeScreen() {
   const [mineMenu, setMineMenu] = useState(false);
   // 이번 주 챌린지. 피드가 닫혔거나 그 주 챌린지가 없으면 null 이고 무대 「챌린지」 와 카드를 그리지 않는다.
   const [challenge, setChallenge] = useState<WeeklyChallenge | null>(null);
+  // 트윈 마켓 스위치. 2차 출시 홈(feedOn)에서만 머리글 장바구니, 무대 「마켓」, 「트윈 마켓 새 상품」 줄을 연다.
+  const [marketSwitch, setMarketSwitch] = useState(false);
+  const marketOn = feedOn === true && marketSwitch;
+  // 2차 출시 홈 「트윈 바꾸기」 시트의 트윈별 키. 시트를 열 때 읽는다.
+  const [heights, setHeights] = useState<Partial<Record<PresetTwinKey, number>> | undefined>(undefined);
   const contentHeight = useRef(0);
   const nearEnd = useRef(false);
   // 두 칸 목록은 읽기 전 null 이다. 다 읽고 0건일 때만 추천 코디 줄을 보인다.
@@ -204,6 +217,7 @@ export default function HomeScreen() {
   const loadFeedOn = useCallback(() => {
     canUseFeed().then(setFeedOn, () => setFeedOn((current) => current ?? false));
     loadCurrentChallenge().then(setChallenge, () => setChallenge(null));
+    canOpenTwinMarket().then(setMarketSwitch, () => setMarketSwitch(false));
   }, []);
   useFocusEffect(loadFeedOn);
   useEffect(() => onAccountChange(loadFeedOn), [loadFeedOn]);
@@ -246,6 +260,20 @@ export default function HomeScreen() {
   useFocusEffect(loadLook);
   useEffect(() => onTwinChange(loadLook), [loadLook]);
   useEffect(() => onTwinLookChange(loadLook), [loadLook]);
+
+  const openSwitch = () => {
+    setSwitching(true);
+    if (feedOn !== true) {
+      setHeights(undefined);
+      return;
+    }
+    void Promise.all(
+      PRESET_TWINS.map((item) => loadTwinParams(item.key).then((params) => [item.key, params.heightCm] as const)),
+    ).then(
+      (pairs) => setHeights(Object.fromEntries(pairs)),
+      () => setHeights(undefined),
+    );
+  };
 
   const pick = async (key: PresetTwinKey) => {
     if (key === twin) {
@@ -330,6 +358,7 @@ export default function HomeScreen() {
         onMine={() => setMineMenu(true)}
         challenge={challenge}
         onJoinChallenge={joinWeeklyChallenge}
+        marketOn={marketOn}
       />
     );
   } else if (!cellLoaded) {
@@ -436,16 +465,20 @@ export default function HomeScreen() {
             { height: HEADER_HEIGHT + insets.top },
           ]),
           headerShadowVisible: false,
+          // 2차 출시 홈은 종 왼쪽에 장바구니를 둔다(와이어프레임 「S02 홈」 의 메시지 자리를 종이 맡는다).
           headerRight: () => (
-            <Pressable
-              role="button"
-              aria-label="알림"
-              onPress={() => router.push("/notifications")}
-              style={styles.bell}
-            >
-              <BellIcon color={INK} />
-              {unread ? <View testID="bell-unread" style={styles.bellDot} /> : null}
-            </Pressable>
+            <View style={styles.headerRight}>
+              {marketOn ? <CartButton onPress={() => router.push("/twin-market/cart")} /> : null}
+              <Pressable
+                role="button"
+                aria-label="알림"
+                onPress={() => router.push("/notifications")}
+                style={styles.bell}
+              >
+                <BellIcon color={INK} />
+                {unread ? <View testID="bell-unread" style={styles.bellDot} /> : null}
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -501,7 +534,7 @@ export default function HomeScreen() {
             />
           ) : null}
           <View style={[styles.stageColumn, styles.stageLeft]}>
-            <StageButton label="트윈 바꾸기" onPress={() => setSwitching(true)}>
+            <StageButton label="트윈 바꾸기" onPress={openSwitch}>
               <View testID="stage-twin-face" style={styles.faceCircle}>
                 {twin ? <TwinFace twinKey={twin} hair={look.hair} size={46} /> : null}
               </View>
@@ -538,6 +571,13 @@ export default function HomeScreen() {
                 <HangerIcon color="#fff" />
               </View>
             </StageButton>
+            {marketOn ? (
+              <StageButton label="마켓" onPress={() => router.push("/twin-market")}>
+                <View style={styles.circle}>
+                  <BagIcon color={INK} />
+                </View>
+              </StageButton>
+            ) : null}
           </View>
         </View>
 
@@ -617,6 +657,7 @@ export default function HomeScreen() {
         current={twin ?? DEFAULT_PRESET_TWIN}
         onPick={(key) => void pick(key)}
         onClose={() => setSwitching(false)}
+        heights={feedOn === true ? heights : undefined}
       />
       <AddGarmentSheet
         visible={adding}
@@ -793,6 +834,7 @@ const styles = StyleSheet.create({
   },
   wordmarkBox: { marginLeft: 16 },
   // 종 24 아이콘, 누르는 영역 44. 오른쪽 끝을 화면 안쪽 16 에 맞춘다.
+  headerRight: { flexDirection: "row", alignItems: "center" },
   bell: { width: 44, height: 44, marginRight: 6, alignItems: "center", justifyContent: "center" },
   // 종 오른쪽 위 읽지 않은 알림 점
   bellDot: {
@@ -822,7 +864,7 @@ const styles = StyleSheet.create({
   // 단추 열 가운데는 왼쪽 x48, 오른쪽 x342, 위아래 간격 84(단추 70 + 14).
   stageColumn: { position: "absolute", top: 12, gap: 14 },
   stageLeft: { left: 12 },
-  // 오른쪽 열은 「트윈 꾸미기」, 「코디」 순이다. 「코디」 는 「오늘 추천」 과 높이가 같다.
+  // 오른쪽 열은 「트윈 꾸미기」, 「코디」, 2차 출시의 「마켓」 순이다. 「코디」 는 「오늘 추천」, 「마켓」 은 「챌린지」 와 높이가 같다.
   stageRight: { right: 12 },
   stageButton: { width: 72, height: 70, alignItems: "center", gap: 4 },
   circleBox: { width: 48, height: 48 },

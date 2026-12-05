@@ -63,6 +63,7 @@ export {
   TWIN_MAKEUP_NAMES,
   TWIN_MAKEUPS,
   TWIN_PARAM_RANGES,
+  twinHeightText,
   twinEditPart,
   twinFaceCrop,
   twinHairOf,

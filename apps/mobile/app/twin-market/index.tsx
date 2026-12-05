@@ -27,11 +27,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   addToCart,
-  cartCount,
   isDefaultItem,
   loadMarket,
   marketItemName,
-  onMarketChange,
   removeFromCart,
   type MarketState,
 } from "../../src/composition/market";
@@ -43,7 +41,8 @@ import {
   setWished,
 } from "../../src/composition/wishlist";
 import { useAppToast } from "../../src/ui/app-toast";
-import { CartIcon, HeartIcon } from "../../src/ui/line-icon";
+import { CartButton } from "../../src/ui/cart-button";
+import { HeartIcon } from "../../src/ui/line-icon";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { TwinFigure } from "../../src/ui/twin-figure";
 import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
@@ -67,31 +66,6 @@ interface Viewing {
 
 /** 입어 보는 상품. 저장하지 않고 이 화면에서만 무대 트윈에 얹는다 */
 type Trying = Partial<Record<MarketItemKind, string>>;
-
-/** 머리 줄 장바구니 버튼. 담은 수 배지를 단다 */
-function CartButton({ onPress }: { onPress: () => void }) {
-  const [count, setCount] = useState(0);
-  useEffect(() => {
-    const reload = () => void cartCount().then(setCount);
-    reload();
-    return onMarketChange(reload);
-  }, []);
-  return (
-    <Pressable
-      role="button"
-      aria-label={count > 0 ? `장바구니, ${count}개` : "장바구니"}
-      onPress={onPress}
-      style={styles.iconButton}
-    >
-      <CartIcon color={INK} />
-      {count > 0 ? (
-        <View style={styles.countBadge} pointerEvents="none">
-          <Text style={styles.countText}>{count}</Text>
-        </View>
-      ) : null}
-    </Pressable>
-  );
-}
 
 /**
  * 트윈 마켓. 헤어와 메이크업 카드를 눌러 무대 트윈에 입어 보고, 「담기」 로 장바구니에 담는다.
@@ -453,19 +427,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#EEEAE6",
   },
-  countBadge: {
-    position: "absolute",
-    top: 4,
-    right: 2,
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: 5,
-    borderRadius: 9,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: CHERRY,
-  },
-  countText: { fontSize: 11, fontWeight: "700", color: "#fff" },
   stage: { height: 300, marginTop: 4, marginHorizontal: 16, borderRadius: 14, overflow: "hidden" },
   twinChip: {
     position: "absolute",

@@ -32,3 +32,6 @@ export function parseHeightCm(text: string): number | null {
   const { min, max } = TWIN_PARAM_RANGES.heightCm;
   return value >= min && value <= max ? value : null;
 }
+
+/** 트윈 이름 아래 키 글자. 「162cm」 */
+export const twinHeightText = (heightCm: number): string => `${heightCm}cm`;

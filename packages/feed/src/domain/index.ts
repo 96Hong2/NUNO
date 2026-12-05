@@ -15,6 +15,7 @@ export {
   DEFAULT_POST_TAG,
   DEFAULT_POST_TITLE,
   emptyFeedText,
+  FOLLOWING_EMPTY_ACTION,
   FEED_PAGE_SIZE,
   FEED_TABS,
   hashtagLine,

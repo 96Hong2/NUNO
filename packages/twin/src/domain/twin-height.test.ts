@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { heightScale, parseHeightCm, stageHeightScale } from "./twin-height";
+import { heightScale, parseHeightCm, stageHeightScale, twinHeightText } from "./twin-height";
 import { DEFAULT_TWIN_PARAMS, describeTwinParams } from "./twin-params";
 
 // 기대값은 plan_T9 결정 29(키 145~185, 기본 162)와 와이어프레임 v31 체형 편집 배율 1 + (키 - 162) / 162 × 0.9 에서 가져온다.
@@ -68,5 +68,13 @@ describe("트윈 그림 접근 이름", () => {
     expect(describeTwinParams({ ...DEFAULT_TWIN_PARAMS, heightCm: 175 })).toBe(
       "얼굴 폭 0, 눈 크기 0, 처음 체형, 어깨 폭 0, 좌우 100%, 위아래 100%, 키 175cm",
     );
+  });
+});
+
+// 기대값은 와이어프레임 v34 「트윈 바꾸기」 시트의 이름 아래 글자 「162cm」 다.
+describe("키 글자", () => {
+  it("키를 cm 를 붙인 글자로 쓴다", () => {
+    expect(twinHeightText(162)).toBe("162cm");
+    expect(twinHeightText(165)).toBe("165cm");
   });
 });

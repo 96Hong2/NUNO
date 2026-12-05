@@ -6,6 +6,7 @@ import {
   cartTotal,
   keepsRequestId,
   marketCardButton,
+  marketNewItems,
   marketPurchaseRejection,
   sameItemSet,
   splitCart,
@@ -82,5 +83,33 @@ describe("카드 단추와 구매 결과", () => {
     expect(keepsRequestId(marketPurchaseRejection(409, "price_changed"))).toBe(false);
     expect(marketPurchaseRejection(402, "insufficient_gold")).toEqual({ kind: "short" });
     expect(marketPurchaseRejection(409, "already_owned")).toEqual({ kind: "alreadyOwned" });
+  });
+});
+
+// 기대값은 와이어프레임 「S02 홈」 「트윈 마켓 새 상품」 줄(상품 넷, 헤어와 메이크업이 섞임)과 plan_W4A 결정 4 다.
+describe("홈 「트윈 마켓 새 상품」 줄", () => {
+  const ids = (list: MarketItem[]) => list.map((item) => item.id);
+  const noDefault = () => false;
+
+  it("받은 순서를 지키며 헤어부터 헤어와 메이크업을 번갈아 넷 고른다", () => {
+    const items = [hair("a"), hair("b"), hair("c"), makeup("x"), makeup("y"), makeup("z")];
+    expect(ids(marketNewItems(items, noDefault))).toEqual(["hair:a", "makeup:x", "hair:b", "makeup:y"]);
+  });
+
+  it("이미 산 상품과 기본 머리는 빼고 고른다", () => {
+    const items = [hair("a", true), hair("base"), hair("b"), makeup("x", true), makeup("y"), makeup("z")];
+    const isDefault = (item: MarketItem) => item.id === "hair:base";
+    expect(ids(marketNewItems(items, isDefault))).toEqual(["hair:b", "makeup:y", "makeup:z"]);
+  });
+
+  it("헤어가 모자라면 메이크업으로 넷을 채운다", () => {
+    const items = [makeup("x"), makeup("y"), hair("a"), makeup("z"), makeup("w")];
+    expect(ids(marketNewItems(items, noDefault))).toEqual(["hair:a", "makeup:x", "makeup:y", "makeup:z"]);
+  });
+
+  it("남은 상품이 셋이면 셋, 하나도 없으면 빈 줄이다", () => {
+    expect(ids(marketNewItems([hair("a"), makeup("x"), makeup("y")], noDefault))).toHaveLength(3);
+    expect(marketNewItems([hair("a", true), makeup("x", true)], noDefault)).toEqual([]);
+    expect(marketNewItems([], noDefault)).toEqual([]);
   });
 });

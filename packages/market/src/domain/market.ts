@@ -36,6 +36,29 @@ export const CART_PICK_FIRST = "살 것을 골라 주세요";
 export const CART_ADDED = "장바구니에 담았어요";
 export const CART_REMOVED = "장바구니에서 삭제했어요";
 export const MARKET_BUY = "구매하기";
+/** 2차 홈 「추천」 의 마켓 상품 줄 */
+export const MARKET_NEW_TITLE = "트윈 마켓 새 상품";
+export const MARKET_GO = "마켓 가기 ›";
+const MARKET_NEW_SIZE = 4;
+
+/**
+ * 홈 「트윈 마켓 새 상품」 줄의 상품. 받은 목록 순서(서버 진열 순서)를 새 상품 순서로 본다.
+ * 이미 산 상품과 isDefault 가 참인 상품(보고 있는 트윈의 기본 머리)은 빼고,
+ * 헤어와 메이크업을 헤어부터 번갈아 넷까지 고른다. 한쪽이 모자라면 다른 쪽으로 채운다.
+ */
+export function marketNewItems(
+  items: readonly MarketItem[],
+  isDefault: (item: MarketItem) => boolean,
+): MarketItem[] {
+  const open = items.filter((item) => !item.owned && !isDefault(item));
+  const queues = MARKET_TABS.map((tab) => open.filter((item) => item.kind === tab.key));
+  const picked: MarketItem[] = [];
+  for (let turn = 0; picked.length < MARKET_NEW_SIZE && queues.some((queue) => queue.length > 0); turn += 1) {
+    const next = queues[turn % queues.length]?.shift();
+    if (next) picked.push(next);
+  }
+  return picked;
+}
 
 /**
  * 카드 단추. 「기본」 은 보고 있는 트윈의 기본 머리라 담을 수 없다.

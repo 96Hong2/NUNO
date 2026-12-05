@@ -1,14 +1,17 @@
-import { challengeSlot, emptyFeedText, HERO_SIZE, type FeedTab } from "@nuno/feed";
+import { challengeSlot, emptyFeedText, FOLLOWING_EMPTY_ACTION, HERO_SIZE, type FeedTab } from "@nuno/feed";
+import { marketNewItems, type MarketItem } from "@nuno/market";
 import type { PresetTwinKey, TwinParams } from "@nuno/twin";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { WeeklyChallenge } from "../composition/challenge";
 import { loadFeed, loadStories, type FeedStory, type PostCard } from "../composition/feed";
+import { isDefaultItem, loadMarket } from "../composition/market";
 import { ChallengeCard } from "./challenge-card";
 import { FeedCard } from "./feed-card";
 import { FeedHero } from "./feed-hero";
 import { FeedStoryRow } from "./feed-story-row";
+import { HomeMarketRow } from "./home-market-row";
 import { OverlaySheet } from "./overlay-sheet";
 import { COLOR } from "./theme";
 
@@ -27,6 +30,7 @@ const EMPTY: TabState = { posts: [], nextCursor: null, loaded: false, failed: fa
 /**
  * 2차 출시 홈 시트의 「추천」, 「팔로잉」 내용. 큰 판, 얼굴 줄, 2열 카드 차례다.
  * 이번 주 챌린지가 있으면 넷째 카드 뒤(넷보다 적으면 맨 뒤, 하나도 없으면 빈 상태 글 위)에 두 칸 폭 카드를 끼운다.
+ * 「추천」 은 그 카드 아래(챌린지가 없으면 그 자리)에 「트윈 마켓 새 상품」 줄을 둔다. 트윈 마켓이 열렸고 고를 상품이 있을 때만이다.
  * 화면이 보일 때마다 첫 쪽을 다시 읽고(그림 주소 기한), endSignal 이 바뀌면 다음 쪽을 붙인다.
  */
 export function HomeFeedSheet({
@@ -39,6 +43,7 @@ export function HomeFeedSheet({
   onMine,
   challenge,
   onJoinChallenge,
+  marketOn,
 }: {
   tab: FeedTab;
   width: number;
@@ -51,11 +56,26 @@ export function HomeFeedSheet({
   onMine: () => void;
   challenge: WeeklyChallenge | null;
   onJoinChallenge: () => void;
+  /** 트윈 마켓 스위치가 켜졌는지. 꺼지면 「트윈 마켓 새 상품」 줄이 없다 */
+  marketOn: boolean;
 }) {
   const router = useRouter();
   const [tabs, setTabs] = useState<Record<FeedTab, TabState>>({ recommended: EMPTY, following: EMPTY });
   const [stories, setStories] = useState<FeedStory[]>([]);
   const loadingMore = useRef(false);
+  // 마켓 상품 목록. 받지 못했거나 마켓이 닫혔으면 null 이고 줄을 그리지 않는다.
+  const [marketItems, setMarketItems] = useState<MarketItem[] | null>(null);
+
+  const loadMarketRow = useCallback(() => {
+    if (!marketOn) {
+      setMarketItems(null);
+      return;
+    }
+    loadMarket().then(
+      (market) => setMarketItems(market && market !== "closed" ? market.items : null),
+      () => setMarketItems(null),
+    );
+  }, [marketOn]);
 
   const loadFirst = useCallback((which: FeedTab) => {
     void loadFeed(which, null).then((page) =>
@@ -74,9 +94,13 @@ export function HomeFeedSheet({
       void loadStories().then(setStories);
     }, [tab, loadFirst]),
   );
+  useFocusEffect(loadMarketRow);
 
   useEffect(() => {
-    if (reloadSignal > 0) loadFirst(tab);
+    if (reloadSignal > 0) {
+      loadFirst(tab);
+      loadMarketRow();
+    }
     // 탭이 바뀔 때는 위 화면 보임 효과가 읽는다.
   }, [reloadSignal]);
 
@@ -117,9 +141,21 @@ export function HomeFeedSheet({
       : router.push({ pathname: "/user/[userId]", params: { userId: post.author.userId } });
   const cardWidth = Math.max(0, (width - SIDE * 2 - GAP) / 2);
   const slot = challengeSlot(state.posts.length);
-  const challengeCard = challenge ? (
-    <ChallengeCard challenge={challenge} onJoin={onJoinChallenge} onOpenPost={open} />
-  ) : null;
+  const marketPicks =
+    tab === "recommended" && marketItems && twinKey
+      ? marketNewItems(marketItems, (item) => isDefaultItem(item, twinKey))
+      : [];
+  const marketRow =
+    marketPicks.length > 0 && twinKey ? (
+      <HomeMarketRow items={marketPicks} twinKey={twinKey} hair={hair} width={width - SIDE * 2} />
+    ) : null;
+  const promoBlock =
+    challenge || marketRow ? (
+      <View style={styles.promo}>
+        {challenge ? <ChallengeCard challenge={challenge} onJoin={onJoinChallenge} onOpenPost={open} /> : null}
+        {marketRow}
+      </View>
+    ) : null;
 
   return (
     <View testID={`home-feed-${tab}`}>
@@ -134,8 +170,8 @@ export function HomeFeedSheet({
       {state.loaded && state.failed && state.posts.length === 0 ? (
         <Text style={styles.empty}>목록을 불러오지 못했어요</Text>
       ) : null}
-      {state.loaded && state.posts.length === 0 && challengeCard ? (
-        <View style={styles.wide}>{challengeCard}</View>
+      {state.loaded && state.posts.length === 0 && promoBlock ? (
+        <View style={styles.wide}>{promoBlock}</View>
       ) : null}
       {state.loaded && !state.failed && state.posts.length === 0 ? (
         <View style={styles.emptyBox}>
@@ -144,7 +180,17 @@ export function HomeFeedSheet({
             <Pressable role="button" onPress={() => router.push("/post/new")} style={styles.emptyButton}>
               <Text style={styles.emptyButtonLabel}>게시물 올리기</Text>
             </Pressable>
-          ) : null}
+          ) : (
+            <Pressable
+              role="button"
+              onPress={() =>
+                router.navigate({ pathname: "/explore", params: { tab: "users", n: String(Date.now()) } })
+              }
+              style={styles.findButton}
+            >
+              <Text style={styles.findButtonLabel}>{FOLLOWING_EMPTY_ACTION}</Text>
+            </Pressable>
+          )}
         </View>
       ) : null}
       <View style={styles.grid}>
@@ -158,8 +204,8 @@ export function HomeFeedSheet({
               onAuthor={() => openAuthor(post)}
             />
           );
-          return index + 1 === slot && challengeCard
-            ? [card, <View key="challenge" style={styles.wideCell}>{challengeCard}</View>]
+          return index + 1 === slot && promoBlock
+            ? [card, <View key="promo" style={styles.wideCell}>{promoBlock}</View>]
             : [card];
         })}
       </View>
@@ -200,6 +246,16 @@ const styles = StyleSheet.create({
     backgroundColor: COLOR.ink,
   },
   emptyButtonLabel: { fontSize: 14, fontWeight: "700", color: "#fff" },
+  // 빈 「팔로잉」 의 「유저 찾아보기」 는 회색 바탕이다(와이어프레임 「S02 홈」).
+  findButton: {
+    height: 44,
+    paddingHorizontal: 18,
+    borderRadius: 12,
+    justifyContent: "center",
+    backgroundColor: COLOR.neutral,
+  },
+  findButtonLabel: { fontSize: 14, fontWeight: "600", color: COLOR.ink },
+  promo: { gap: 12 },
   menuRow: { paddingVertical: 14 },
   menuLabel: { fontSize: 16, fontWeight: "600", color: COLOR.ink },
 });
