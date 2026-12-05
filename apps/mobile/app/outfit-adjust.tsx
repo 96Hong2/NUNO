@@ -308,7 +308,7 @@ export default function OutfitAdjustScreen() {
           outfit={draft}
           catalog={loaded.catalog}
           twinParams={loaded.twinParams}
-          arrange
+          layeredOnly
           selected={currentKey ?? undefined}
           onSelection={setFrame}
           handles={{ corner: handlePan.corner.panHandlers, rotate: handlePan.rotate.panHandlers }}

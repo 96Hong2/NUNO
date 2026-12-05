@@ -66,6 +66,9 @@ export interface JobView {
   resultId: string | null;
   result: { url: string; expiresAt: string } | null;
   refund: { kind: PaymentKind; amount: number } | null;
+  /** 접수 때 고른 공급사 이름과 화면 이름. 시험 빌드의 완성 룩 화면이 작게 보인다 */
+  provider?: string | null;
+  providerLabel?: string | null;
 }
 
 interface SubmitResponse {

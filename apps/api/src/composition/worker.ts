@@ -19,20 +19,27 @@ import {
   type ProviderChoice,
   type WorkerDeps,
 } from "../generation/worker.ts";
+import type { GenerationProvider } from "../generation/provider.ts";
 import { reconcileRecentPurchasers } from "../purchase/worker.ts";
 import { escalateOverdueReports } from "../safety/worker.ts";
 import { sweepShareCopies, sweepShareCopyTrash } from "../share/worker.ts";
 import { appleFromEnv } from "./apple.ts";
-import { releaseConfigErrors, stopOnReleaseConfigErrors } from "./release-config.ts";
+import { hasReleaseProvider, openRealProvider } from "./providers.ts";
+import { isRelease, releaseConfigErrors, stopOnReleaseConfigErrors } from "./release-config.ts";
 import { openResultStoreOrExit } from "./result-store.ts";
 
 // 작업 worker 시작점. API 서버와 따로 돌고, 같은 DATABASE_URL(nuno_api)과 결과 폴더와 서명 키를 쓴다.
 // 공급사 호출 중에 내려가도 묶인 골드는 다음 예약 작업이 선점 기한을 보고 푼다.
 const env = process.env;
-// 지금 꽂는 생성 공급사와 출력 검사는 둘 다 가짜다. 실제 어댑터를 꽂을 때 이 값을 함께 바꾼다.
+// 생성 공급사는 작업을 받은 공급사 설정 줄의 공급사 이름으로 고른다. 출시 설정에서 쓸 수 있는 실제 공급사 키가
+// 하나도 없으면 가짜만 꽂은 것으로 본다. 출력 검사는 아직 가짜다. 실제 어댑터를 꽂을 때 이 값을 함께 바꾼다.
 // 출시 설정이면 가짜 어댑터와 개발 전용 값으로는 시작하지 않는다.
 stopOnReleaseConfigErrors(
-  releaseConfigErrors(env, { role: "worker", provider: "fake", imageCheck: "fake" }),
+  releaseConfigErrors(env, {
+    role: "worker",
+    provider: hasReleaseProvider(env) ? "real" : "fake",
+    imageCheck: "fake",
+  }),
   "worker",
 );
 const url = env.DATABASE_URL;
@@ -63,10 +70,27 @@ const fakeImage = fakeImagePath
 
 const db = openPostgres(url);
 const devRoutes = env.NUNO_DEV_ROUTES === "1";
+const release = isRelease(env);
 
-// 실제 공급사 어댑터는 키와 입력 올리기가 갖춰지면 더한다. 그때까지는 가짜 공급사다.
+/** 키가 없거나 출시 설정에서 막은 공급사의 줄로 받은 작업. 부르지 않고 공급사 오류로 끝난다. */
+function unavailableProvider(name: string): GenerationProvider {
+  return {
+    name,
+    generate: () => Promise.reject(new Error(`${name} 공급사를 이 worker 에서 쓸 수 없다(키 없음)`)),
+  };
+}
+
+// 공급사 설정 줄이 가짜(fake)면 가짜 공급사, 실제 공급사 이름이면 그 어댑터다. 출시 설정은 가짜 줄을 부르지 않는다.
 // 모델은 작업을 받은 공급사 설정 줄의 값을 시도 줄에 적는다.
 async function chooseProvider(job: ClaimedJob): Promise<ProviderChoice> {
+  const name = job.providerConfig?.provider ?? "fake";
+  if (name !== "fake" || release) {
+    return {
+      provider: openRealProvider(env, name) ?? unavailableProvider(name),
+      model: job.providerConfig?.model ?? name,
+      failCheckOnce: false,
+    };
+  }
   const mode = devRoutes
     ? await devProviderMode(db, job.userId)
     : { mode: "succeed" as const, delayMs: 0, failCheckOnce: false };

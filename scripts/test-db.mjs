@@ -112,6 +112,8 @@ const TEST_ONLY = [
   "SELECT nuno_dev_add_fake_purchase(gen_random_uuid(), 'gold_10', 0, false, now())",
   "SELECT count(*) FROM dev_provider_modes",
   "SELECT count(*) FROM dev_fake_purchases",
+  "SELECT nuno_dev_set_provider_choice(gen_random_uuid(), NULL)",
+  "SELECT count(*) FROM dev_provider_choices",
 ];
 
 /** 출시용 DB 에서 nuno_api 가 닉네임에 닿는 길. 세 함수는 부르고, 사용자 표는 직접 읽지도 쓰지도 못한다. */

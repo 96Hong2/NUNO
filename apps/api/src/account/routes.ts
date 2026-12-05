@@ -216,7 +216,7 @@ export function accountRoutes({
   });
 
   routes.get("/v1/consents/generation-transfer", auth, async (c) =>
-    c.json(await consentProvider(db)),
+    c.json(await consentProvider(db, c.get("userId"))),
   );
 
   routes.post("/v1/consents", auth, async (c) => {
@@ -224,7 +224,7 @@ export function accountRoutes({
     if (body?.kind !== CONSENT_KIND) return badRequest(c, "unknown_consent_kind");
     if (!Number.isInteger(body.textVersion)) return badRequest(c, "invalid_body");
     // 받는 곳을 화면에 적지 못했으면 동의를 받지 않는다.
-    const config = await currentProviderConfig(db);
+    const config = await currentProviderConfig(db, c.get("userId"));
     if (!config) return c.json({ error: "provider_unavailable" }, 409);
     if (body.textVersion !== config.consentTextVersion) {
       return c.json({ error: "consent_text_outdated" }, 409);

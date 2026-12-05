@@ -14,6 +14,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 | `pnpm --filter api trial run <요청 목록.json> <호출 장부.csv> <채점 폴더> --provider fake` | 반증 실험 호출. 모델별 상한(`MODEL_CALL_CAPS`)에 닿으면 멈추고 종료 코드 2. `check`, `report` 는 plan_T6 참고 |
 | `pnpm --filter api start` | `DATABASE_URL`(nuno_api) 로 서버를 띄운다. 포트는 `PORT`, 없으면 8787 |
 | `pnpm --filter api seed-preset-twins` | 프리셋 트윈 여섯의 기본 사진(앱 `assets/twins/<프리셋>/base.jpg`)을 저장소 `preset/<프리셋>/1.jpg` 에 넣는다. 판 번호 1 작업의 입력이라 서버마다 한 번 돌린다. 트윈 기본 사진을 바꾸면 서버마다 다시 돌려 같은 키를 덮어쓴다. 판 0022 의 CHECK 가 프리셋 행을 판 1 로 묶어 판 번호는 올리지 않는다 |
+| `node src/composition/provider-smoke.ts <공급사> <결과> <트윈> <옷>...` | 키가 있는 공급사를 한 번 불러 결과 그림과 기록(.json)을 남긴다. 돈이 든다 |
 | `pnpm --filter api worker` | 작업 worker 를 띄운다. API 와 같은 `DATABASE_URL`, 결과 폴더, 서명 키를 쓴다 |
 | `pnpm api:dev` (루트) | 로컬 DB `nuno_dev` 에 판을 옮기고 개발 전용 주소를 켠 API 와 worker 를 8787 에 띄운다. e2e 는 같은 스크립트가 `nuno_e2e` 로 띄운다 |
 | `pnpm api:dev --s3` (루트) | 위와 같고, 결과 사진을 개발용 Garage(`s3` 프로필, 39000) 버킷에 둔다. 버킷과 키는 `scripts/garage.mjs` |
@@ -83,7 +84,11 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 - 「기타」 글(판 0026 `note`)은 개인정보가 들 수 있다. 운영자 조회는 `ops/sql/result-feedback.sql` 로만 한다.
 - 숨긴 결과(`generation_results.hidden_at`)는 룩북, 룩 상세, 작업 조회, 알림 목록에서 빠지고 저장과 복사가 404 다.
   결과를 읽는 조회를 더할 때는 같은 조건을 건다. 신고 대상으로는 숨긴 결과도 있는 것으로 본다.
-- 실제 공급사 어댑터는 트윈 기준 사진과 앱의 옷 사진 올리기가 갖춰지기 전에는 worker 에 꽂지 않는다.
+- 실제 공급사는 `generation/provider-catalog.ts` 목록과 `adapters/<공급사>-provider.ts` 다. 여는 곳은 `composition/providers.ts` 하나다.
+  worker 는 작업의 공급사 설정 줄 이름으로 고른다(`fake` 는 가짜). 키가 없거나 출시 설정에서 막은 공급사(Gemini)는 부르지 않고 provider_error 다.
+  바깥 호출은 `callProvider` 시한 안에서 하고, 공급사가 준 결과 주소는 받는 즉시 내려받는다. 키는 오류 글과 기록에 넣지 않는다.
+- 시험 공급사 고르기(판 28): 사용자의 지금 줄은 `nuno_user_provider_config` 다. 동의, 접수, 시도 시작이 모두 이 함수를 쓴다.
+  고른 줄은 `test_selectable` 줄만 받고, 고르는 함수와 `dev_provider_choices` 권한은 dev-grants 만 준다.
 - worker 시험은 가장 오래된 접수 작업부터 선점한다. 그래서 `generation.db.test.ts` 는 다른 시험보다 이른 시각으로 접수한다.
   새 worker 시험은 2021~2029년에서 겹치지 않는 날짜를 맡는다. 2027년은 `upload.db.test.ts` 가 쓴다. 선점이 그 시각으로 상한 지난 앞선 작업을 끝내고 지나간다.
   T8 배정: 계정 삭제 2025(`account/deletion.db.test.ts`), 구매 대조 2026, 신고와 신고 밀림 2028, 알림 목록 2029. 옷장 칸과 차단은 2030 묶음.
@@ -96,6 +101,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   T14 배정: 카카오, Google 로그인(`account/social-login.db.test.ts`)은 2036년 1~5월, 닉네임(`account/nickname.db.test.ts`)은 6월부터다.
   가짜 공급사 무대 그림 되돌리기(`generation/stage-preview.db.test.ts`)는 2038년이다.
   2차 출시 배정: T16 2039, T17 룩북 공개 범위(`lookbook/visibility.db.test.ts`) 2040, T22 2041.
+  시험 공급사 고르기(`generation/provider-choice.db.test.ts`)는 2042년이다.
   사용 이벤트(`usage/events.db.test.ts`)는 2019 다. 확정 단계를 부르므로 다른 시험의 삭제 대기 사용자보다 이른 해를 쓴다.
   확정 단계는 기한이 지난 모든 삭제 대기 사용자를 훑는다. 계정 삭제 시험은 사용자별로 단언하고, 덤프 복원본(test-b)에 남은 앞선 기록은 빼고 센다.
 
@@ -189,6 +195,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 | `NUNO_RESULT_DIR` | 로컬 결과 사진 폴더. 없으면 `apps/api/.local-results` |
 | `NUNO_PUBLIC_API_URL` | 서명 주소와 공유 링크 주소(`/l/<토큰>`)의 앞부분. 없으면 `http://localhost:<PORT>` |
 | `NUNO_APP_INTRO_URL` | 웹 받는 화면 「NUNO 에서 나도 입어 보기」 와 「NUNO 둘러보기」 가 가는 주소. 없으면 앱 주소 방식 `nuno://` |
+| `ARK_API_KEY`, `OPENAI_API_KEY`, `FASHN_API_KEY`, `GEMINI_API_KEY` | 실제 생성 공급사 키(Seedream, GPT Image, FASHN, Gemini). 없는 공급사는 「키 없음」 이고 고를 수 없다. `pnpm api:dev` 는 저장소 밖 `~/.config/nuno/providers.env`(`NUNO_PROVIDERS_ENV`)에서 읽고, e2e 는 비운다 |
 | `NUNO_FAKE_RESULT_IMAGE` | 가짜 공급사가 결과로 줄 그림 파일. 없으면 앱이 올린 무대 그림(입력 목록 `stagePreview`), 그것도 없으면 요청한 트윈 사진을 돌려준다. 공유 사본은 JPEG 원본만 만든다 |
 | `REVENUECAT_SECRET_KEY` | RevenueCat 비밀 키. 구매 대조가 고객 구매 목록을 읽는다. `NUNO_DEV_ROUTES=1` 이면 가짜 구매 기록을 쓴다. 둘 다 없으면 `/v1/purchases/reconcile` 이 503 `purchases_not_configured`. worker 의 하루 구매 대조도 같은 값을 읽는다 |
 | `REVENUECAT_WEBHOOK_AUTH`, `REVENUECAT_WEBHOOK_HMAC_SECRET` | RevenueCat 웹훅의 Authorization 값과 HMAC 서명 비밀(선택). 인증 값이 없으면 `/v1/purchases/webhook` 이 503 `webhook_not_configured` |
