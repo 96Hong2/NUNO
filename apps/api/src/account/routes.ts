@@ -224,12 +224,18 @@ export function accountRoutes({
   return routes;
 }
 
+/**
+ * 가짜 간편 가입이 쓰는 dev 신원 접두어. 개발 전용 로그인은 이 꼴의 subject 를 받지 않아,
+ * `dev-kakao:`, `dev-google:` 토큰으로 만든 사용자와 겹치지 않는다.
+ */
+const SOCIAL_DEV_SUBJECT = /^(?:kakao|google):/;
+
 /** 개발 전용 로그인. NUNO_DEV_ROUTES=1 일 때만 `/v1/dev` 아래에 단다. */
 export function devAccountRoutes({ db, now }: Pick<AccountDeps, "db" | "now">): Hono {
   const routes = new Hono();
   routes.post("/login", async (c) => {
     const subject = text((await readJsonObject(c))?.subject, 200);
-    if (!subject) return badRequest(c, "invalid_body");
+    if (!subject || SOCIAL_DEV_SUBJECT.test(subject)) return badRequest(c, "invalid_body");
     const signedIn = await signIn(db, "dev", subject, now());
     if (signedIn === ACCOUNT_DELETED) return c.json({ error: ACCOUNT_DELETED }, 409);
     return c.json(signedIn);

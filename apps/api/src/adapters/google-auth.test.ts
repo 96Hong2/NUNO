@@ -88,4 +88,28 @@ describe("Google ID 토큰 확인", () => {
     });
     expect(google.fetches()).toBe(2);
   });
+
+  it("모르는 kid 토큰이 한꺼번에 몰려도 받는 중인 요청을 함께 기다려 키 목록을 한 번만 받는다", async () => {
+    const verifier = auth();
+    const unknown = (i: number) => google.idToken(claims(), { kid: `unknown-${i}` });
+    // 처음 받기와 만료 뒤 다시 받기 둘 다 동시에 몰린 요청이 한 번만 부른다.
+    const first = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => verifier.verifyIdToken(unknown(i), NOW)),
+    );
+    expect(first.every((r) => !r.ok && r.reason === "unknown_key")).toBe(true);
+    expect(google.fetches()).toBe(1);
+
+    const expired = at(MAX_AGE_SECONDS * 1000);
+    await Promise.all(
+      Array.from({ length: 20 }, (_, i) => verifier.verifyIdToken(unknown(i), expired)),
+    );
+    expect(google.fetches()).toBe(2);
+
+    // 키 목록이 아직 살아 있고 최소 간격이 지난 뒤의 모르는 kid 다시 받기도 한 번만 부른다.
+    const afterGap = at(MAX_AGE_SECONDS * 1000 + JWKS_REFETCH_MIN_MS);
+    await Promise.all(
+      Array.from({ length: 20 }, (_, i) => verifier.verifyIdToken(unknown(i), afterGap)),
+    );
+    expect(google.fetches()).toBe(3);
+  });
 });

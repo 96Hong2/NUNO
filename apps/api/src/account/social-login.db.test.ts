@@ -134,6 +134,14 @@ describe("D1: 카카오 로그인", () => {
     expect(rows).toHaveLength(0);
   });
 
+  it("머리글에 넣을 수 없는 글자가 든 토큰은 502 가 아니라 401 invalid_access_token 이다", async () => {
+    for (const accessToken of ["가", "a\r\nb"]) {
+      const res = await post(appAt(NOW), "/v1/auth/kakao", { accessToken });
+      expect(res.status).toBe(401);
+      expect(await res.json()).toEqual({ error: "invalid_access_token" });
+    }
+  });
+
   it("카카오에 닿지 못하면 502 kakao_unavailable 이고, 토큰이 빠진 본문은 400 이다", async () => {
     const failed = await post(appAt(NOW), "/v1/auth/kakao", { accessToken: kakao.failingToken });
     expect(failed.status).toBe(502);
@@ -223,6 +231,21 @@ describe("가짜 검증기(개발 주소)", () => {
     expect((await post(app, "/v1/auth/google", { idToken: googleToken("g-1", NOW) })).status).toBe(
       401,
     );
+  });
+
+  it("개발 전용 로그인은 kakao:, google: 으로 시작하는 subject 를 400 으로 막아 가짜 간편 가입 사용자로 들어가지 못한다", async () => {
+    const social = socialAuthFromEnv({}, true);
+    const app = createApp(api, { devRoutes: true, now: () => NOW, ...social });
+    const subject = randomUUID();
+    const kakaoUser = (await (
+      await post(app, "/v1/auth/kakao", { accessToken: `dev-kakao:${subject}` })
+    ).json()) as SignedIn;
+    expect(kakaoUser.userId).toBeTruthy();
+    for (const devSubject of [`kakao:${subject}`, `google:${subject}`]) {
+      const res = await post(app, "/v1/dev/login", { subject: devSubject });
+      expect(res.status).toBe(400);
+    }
+    expect((await post(app, "/v1/dev/login", { subject: `e2e-${subject}` })).status).toBe(200);
   });
 });
 

@@ -8,6 +8,7 @@ export const JWKS_DEFAULT_TTL_MS = 60 * 60 * 1000;
 /**
  * 모르는 kid 로 키 목록을 다시 받는 최소 간격. 마지막으로 받은 뒤 이 시간 안에는 다시 받지 않는다.
  * 틀린 kid 를 단 토큰을 연달아 보내 Google 을 계속 부르게 하는 것을 막는다.
+ * 받는 중인 요청은 동시에 들어온 확인이 함께 기다려, 한꺼번에 몰린 토큰도 한 번만 부른다.
  */
 export const JWKS_REFETCH_MIN_MS = 5 * 60 * 1000;
 
@@ -28,8 +29,9 @@ const maxAgeMs = (cacheControl: string | null): number | null => {
 export function createGoogleAuth(config: GoogleConfig): GoogleAuth {
   const jwksUrl = config.jwksUrl ?? GOOGLE_JWKS_URL;
   let cached: { keys: GoogleJwk[]; fetchedAt: number; expiresAt: number } | null = null;
+  let inFlight: Promise<GoogleJwk[]> | null = null;
 
-  async function fetchKeys(now: Date): Promise<GoogleJwk[]> {
+  async function download(now: Date): Promise<GoogleJwk[]> {
     const response = await fetch(jwksUrl, {
       signal: AbortSignal.timeout(config.timeoutMs ?? GOOGLE_TIMEOUT_MS),
     });
@@ -38,6 +40,13 @@ export function createGoogleAuth(config: GoogleConfig): GoogleAuth {
     const ttl = maxAgeMs(response.headers.get("cache-control")) ?? JWKS_DEFAULT_TTL_MS;
     cached = { keys: body.keys ?? [], fetchedAt: now.getTime(), expiresAt: now.getTime() + ttl };
     return cached.keys;
+  }
+
+  function fetchKeys(now: Date): Promise<GoogleJwk[]> {
+    inFlight ??= download(now).finally(() => {
+      inFlight = null;
+    });
+    return inFlight;
   }
 
   return {

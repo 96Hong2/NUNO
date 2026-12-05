@@ -157,6 +157,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   Google 공개 키는 max-age 동안 두고, 모르는 kid 의 재조회는 `JWKS_REFETCH_MIN_MS` 간격을 지킨다.
 - 가짜 검증기(`adapters/fake-social-auth.ts`)는 `NUNO_DEV_ROUTES=1` 일 때만 꽂는다. `dev-kakao:`, `dev-google:` 토큰만 받고
   `dev` 신원(`kakao:<subject>`)으로 `nuno_dev_sign_in` 에 들어간다. 다른 토큰은 키가 있으면 실제 어댑터로 넘긴다.
+  `/v1/dev/login` 은 `kakao:`, `google:` 으로 시작하는 subject 를 400 으로 막아 이 신원과 겹치지 않는다.
   꽂는 곳은 `composition/social-auth.ts` 하나다. 출시 설정은 키 누락과 가짜 검증기를 모두 막는다.
 - 닉네임은 `users.nickname` 이고 판 27 이 대소문자, 앞뒤 공백을 무시한 고유 색인을 건다. `nuno_api` 는 함수 셋
   (`nuno_nickname_available`, `nuno_set_nickname`, `nuno_user_nickname`)만 부른다.

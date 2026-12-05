@@ -10,7 +10,7 @@ const SUBJECT = /^[A-Za-z0-9._-]{1,100}$/;
 
 /**
  * 접두어 토큰을 `dev` 신원으로 바꾼다. 실제 공급자 이름으로는 저장하지 않는다.
- * `kakao:<subject>` 꼴이라 개발 전용 로그인(`/v1/dev/login`)의 신원과 겹치지 않는다.
+ * subject 는 `kakao:<subject>` 꼴이다. 개발 전용 로그인(`/v1/dev/login`)은 이 꼴을 400 으로 막아 둘이 겹치지 않는다.
  */
 function devCheck(token: string, prefix: string, kind: "kakao" | "google"): SocialCheck | null {
   if (!token.startsWith(prefix)) return null;
