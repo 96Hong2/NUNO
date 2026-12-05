@@ -1,7 +1,7 @@
 import type { SqlExecutor } from "@nuno/device-db";
 import { normalizeDisplayName } from "../domain";
 import { saveDisplayName } from "./profile-store";
-import { saveProfileEdit, type ProfileEdit } from "./profile-details-store";
+import { saveProfileEdit, validateProfileEdit, type ProfileEdit } from "./profile-details-store";
 
 /** 닉네임을 다른 사람이 쓰는지 묻는 포트. 서버가 있는 빌드는 서버 주소가, 없는 빌드는 앱의 가짜 어댑터가 답한다. */
 export interface NicknameAvailability {
@@ -51,23 +51,32 @@ export async function saveNickname(
 }
 
 /**
- * 「프로필 편집」 의 「저장」. 이름이 바뀌었고 서버 계정이 있으면 서버 닉네임을 먼저 저장한다.
- * 이름이 그대로면 서버를 부르지 않아, 소개와 링크만 고칠 때는 서버에 닿지 못해도 저장된다.
+ * 「프로필 편집」 의 「저장」. 이름, 소개, 링크를 먼저 검사해, 받을 수 없는 값이면 서버를 부르기 전에 던진다.
+ * 서버 계정이 있으면 서버 닉네임과 비교해 다를 때만 서버에 먼저 저장한다.
+ * 다른 계정으로 로그인해 서버 닉네임이 마이 이름과 다른 경우도 이 저장으로 맞춰진다.
+ * 서버 닉네임을 읽지 못하면 기기 이름과 비교한다. 그래서 소개와 링크만 고칠 때는 서버에 닿지 못해도 저장된다.
  */
 export async function saveProfileEditWithNickname(
   db: SqlExecutor,
   server: ServerNickname | null,
   edit: ProfileEdit,
 ): Promise<NicknameSave> {
-  const nickname = normalizeDisplayName(edit.displayName);
-  if (nickname !== null && server) {
-    const row = await db.get<{ display_name: string | null }>(
-      "SELECT display_name FROM profile WHERE id = 1",
-    );
-    if (row?.display_name !== nickname && (await server.save(nickname)) === "taken") {
-      return "taken";
-    }
+  const nickname = validateProfileEdit(edit).displayName;
+  if (server) {
+    const current = await currentNickname(db, server);
+    if (current !== nickname && (await server.save(nickname)) === "taken") return "taken";
   }
   await saveProfileEdit(db, edit);
   return "saved";
+}
+
+async function currentNickname(db: SqlExecutor, server: ServerNickname): Promise<string | null> {
+  try {
+    return await server.read();
+  } catch {
+    const row = await db.get<{ display_name: string | null }>(
+      "SELECT display_name FROM profile WHERE id = 1",
+    );
+    return row?.display_name ?? null;
+  }
 }

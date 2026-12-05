@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { serverAccount, socialSubject, takeNickname } from "./social-accounts";
+import { sql } from "./e2e-db";
 import { API_URL } from "./server-looks";
 import { uniqueNickname } from "./signup";
 
@@ -131,6 +132,35 @@ test("D6: 「Google로 시작하기」 도 같고, 「앱 초기화」 뒤 다�
   await page.goto("/");
   await page.getByRole("tab", { name: "마이" }).click();
   await expect(page.getByText(nickname, { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("「프로필 편집」 은 소개가 40자를 넘으면 서버 닉네임을 바꾸지 않고, 서버 닉네임이 마이 이름과 다르면 소개만 고쳐도 맞춘다", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  const takenName = await takeNickname(page, uniqueNickname("Taken"));
+  const nickname = uniqueNickname();
+  await signUpWith(page, "kakao", takenName, nickname, "profile-edit-sync");
+  const subject = await socialSubject(page);
+  const userId = serverAccount("kakao", subject)?.userId ?? "";
+
+  // 이름을 바꾸고 소개를 41자 적어 「저장」 하면 소개 알림만 뜨고 서버 닉네임은 그대로다.
+  await page.getByRole("button", { name: "프로필 편집" }).click();
+  const sheet = page.getByRole("dialog", { name: "프로필 편집" });
+  await sheet.getByRole("textbox", { name: "이름" }).fill(uniqueNickname("새이름"));
+  await sheet.getByRole("textbox", { name: "소개" }).fill("가".repeat(41));
+  await sheet.getByRole("button", { name: "저장" }).click();
+  await expect(toast(page)).toHaveText("소개는 40자까지 쓸 수 있어요");
+  expect(serverAccount("kakao", subject)?.nickname).toBe(nickname);
+
+  // 다른 계정으로 로그인한 것처럼 서버 닉네임을 비운 뒤, 이름은 두고 소개만 고쳐 「저장」 한다.
+  sql(`UPDATE users SET nickname = NULL WHERE id = '${userId}'`);
+  await sheet.getByRole("textbox", { name: "이름" }).fill(nickname);
+  await sheet.getByRole("textbox", { name: "소개" }).fill("출근룩 기록해요");
+  await sheet.getByRole("button", { name: "저장" }).click();
+  await expect(toast(page)).toHaveText("프로필을 저장했어요");
+  expect(serverAccount("kakao", subject)?.nickname).toBe(nickname);
   expect(errors).toEqual([]);
 });
 
