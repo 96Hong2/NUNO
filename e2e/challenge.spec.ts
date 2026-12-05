@@ -350,7 +350,7 @@ test("D11: 「참여하기」 와 무대 「챌린지」 는 코디 무대 「�
 }) => {
   test.setTimeout(150_000);
   await pinReleaseScope(page, "second");
-  await signIn(page);
+  const a = await signIn(page);
   await openHome(page);
   await page.getByRole("tab", { name: "피팅룸" }).click();
   await expect(page.getByRole("button", { name: "옷 비우기" })).toBeVisible();
@@ -376,6 +376,35 @@ test("D11: 「참여하기」 와 무대 「챌린지」 는 코디 무대 「�
   // 홈으로 돌아가 무대 「챌린지」 를 눌러도 같다.
   await joinFromStage(page);
   await expect(page.getByTestId("challenge-chip")).toHaveText(TITLE);
+
+  // 앱을 켜 둔 채 주가 바뀌어 서버의 이번 주 챌린지가 다른 챌린지가 되면, 피팅룸에 다시 들어올 때 칩이 사라진다.
+  const live = await current(page.request, a);
+  expect(live).not.toBeNull();
+  const nextWeek = "/v1/challenges/current";
+  await page.route(`**${nextWeek}`, (route) =>
+    route.fulfill({
+      json: { challenge: { ...live, challengeId: crypto.randomUUID(), title: "다음 주 챌린지", joinedCount: 0, posts: [] } },
+    }),
+  );
+  await page.getByRole("tab", { name: "홈" }).click();
+  await page.getByRole("tab", { name: "피팅룸" }).click();
+  await expect(page.getByRole("button", { name: "옷 비우기" })).toBeVisible();
+  await expect(page.getByTestId("challenge-chip")).toHaveCount(0);
+  await page.unroute(`**${nextWeek}`);
+
+  // 다시 참여한 뒤 운영자가 그 주 챌린지를 내려 서버에 이번 주 챌린지가 없어져도 칩이 사라진다.
+  // 홈이 실제 서버의 챌린지를 다시 읽은 뒤 무대 「챌린지」 를 누른다.
+  const reread = page.waitForResponse((response) => response.url().endsWith(nextWeek));
+  await page.getByRole("tab", { name: "홈" }).click();
+  await reread;
+  await joinFromStage(page);
+  await expect(page.getByTestId("challenge-chip")).toHaveText(TITLE);
+  await page.route(`**${nextWeek}`, (route) => route.fulfill({ json: { challenge: null } }));
+  await page.getByRole("tab", { name: "홈" }).click();
+  await page.getByRole("tab", { name: "피팅룸" }).click();
+  await expect(page.getByRole("button", { name: "옷 비우기" })).toBeVisible();
+  await expect(page.getByTestId("challenge-chip")).toHaveCount(0);
+  await shot(page, "D11-2-chip-gone-after-remove");
 });
 
 test("D12: 참여한 채 「이대로 입히기」 결과를 저장하면 「챌린지에 올리기」 로 켜진 줄의 「글 쓰기」 가 열리고, 올리면 수가 오르고 칩이 사라진다", async ({

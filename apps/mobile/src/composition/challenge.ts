@@ -25,16 +25,21 @@ export interface JoinedChallenge {
   title: string;
 }
 
+/** 서버의 이번 주 챌린지. 읽지 못하면 undefined 이고, 그 주 챌린지가 없으면 null 이다 */
+async function fetchCurrent(token: string): Promise<WeeklyChallenge | null | undefined> {
+  const result = await apiRequest<{ challenge: WeeklyChallenge | null }>("/v1/challenges/current", { token });
+  if (!result.ok) {
+    if (result.status === 401) await forgetSession();
+    return undefined;
+  }
+  return result.data.challenge;
+}
+
 /** 이번 주 챌린지. 피드가 닫혔거나, 그 주 챌린지가 없거나, 읽지 못하면 null */
 export async function loadCurrentChallenge(): Promise<WeeklyChallenge | null> {
   const token = await sessionToken();
   if (!token || !(await canUseFeed())) return null;
-  const result = await apiRequest<{ challenge: WeeklyChallenge | null }>("/v1/challenges/current", { token });
-  if (!result.ok) {
-    if (result.status === 401) await forgetSession();
-    return null;
-  }
-  return result.data.challenge;
+  return (await fetchCurrent(token)) ?? null;
 }
 
 let joined: (JoinedChallenge & { token: string }) | null = null;
@@ -45,7 +50,11 @@ export async function joinChallenge(challenge: JoinedChallenge): Promise<void> {
   joined = token ? { challengeId: challenge.challengeId, title: challenge.title, token } : null;
 }
 
-/** 지금 참여한 챌린지. 세션이 바뀌었거나 피드가 닫혔으면 null 이다 */
+/**
+ * 지금 참여한 챌린지. 세션이 바뀌었거나 피드가 닫혔으면 null 이다.
+ * 운영자가 챌린지를 내렸거나 주가 바뀌어 서버의 이번 주 챌린지와 다르면 참여를 풀고 null 을 돌려준다.
+ * 서버를 읽지 못했을 때는 참여를 그대로 둔다. 올릴 때 서버가 끝난 챌린지를 다시 거른다.
+ */
 export async function joinedChallenge(): Promise<JoinedChallenge | null> {
   const current = joined;
   if (!current) return null;
@@ -54,6 +63,11 @@ export async function joinedChallenge(): Promise<JoinedChallenge | null> {
     return null;
   }
   if (!(await canUseFeed())) return null;
+  const live = await fetchCurrent(current.token);
+  if (live !== undefined && live?.challengeId !== current.challengeId) {
+    if (joined === current) joined = null;
+    return null;
+  }
   return { challengeId: current.challengeId, title: current.title };
 }
 
