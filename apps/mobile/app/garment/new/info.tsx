@@ -1,5 +1,6 @@
 import {
   ACCESSORY_SPOTS,
+  asksAccessorySpot,
   defaultGarmentName,
   DEFAULT_PLACEMENT,
   followGarmentName,
@@ -10,6 +11,7 @@ import {
   pickGarmentColor,
   SEASONS,
   colorLabel,
+  shownAccessorySpot,
 } from "@nuno/wardrobe";
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
@@ -69,7 +71,7 @@ export default function InfoScreen() {
       accessorySpot: null,
     };
   });
-  const releaseScope = useReleaseScope();
+  const { scope: releaseScope, confirm: confirmReleaseScope } = useReleaseScope();
   // 고른 종류 칩을 다시 누르면 종류가 비고, 다른 칩을 고를 때까지 「다음」 으로 넘어가지 못한다.
   const [categoryPicked, setCategoryPicked] = useState(true);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -113,9 +115,11 @@ export default function InfoScreen() {
         : [...form.seasons, key],
     });
 
-  // 「착용 위치」 는 2차 출시 범위에서 종류가 「액세서리」 일 때만 보인다. 아직 고르지 않았으면 「머리」 가 골라져 있다.
-  const spotShown = releaseScope === "second" && categoryPicked && form.category === "acc";
-  const spot = form.accessorySpot ?? "head";
+  const spotShown = asksAccessorySpot(
+    categoryPicked ? form.category : null,
+    releaseScope === "second",
+  );
+  const spot = shownAccessorySpot(form.accessorySpot);
 
   const nameEmpty = form.name.trim() === "";
   const categoryError = triedNext && !categoryPicked;
@@ -138,9 +142,20 @@ export default function InfoScreen() {
     }
     if (leaving.current) return;
     leaving.current = true;
-    setTimeout(() => (leaving.current = false), 600);
-    change(spotShown ? { accessorySpot: spot } : {});
-    router.push({ pathname: "/garment/new/fit", params: { from: from ?? "mine" } });
+    void (async () => {
+      // 출시 범위를 아직 못 읽은 채 액세서리를 넘기면 착용 위치 없이 저장돼 무대에 영영 그리지 않는다.
+      // 읽을 때까지 기다리고, 2차 출시 범위로 드러나면 넘어가지 않고 「착용 위치」 칸을 보인다.
+      if (!spotShown && form.category === "acc") {
+        const scope = await confirmReleaseScope();
+        if (asksAccessorySpot(form.category, scope === "second")) {
+          leaving.current = false;
+          return;
+        }
+      }
+      setTimeout(() => (leaving.current = false), 600);
+      change(spotShown ? { accessorySpot: spot } : {});
+      router.push({ pathname: "/garment/new/fit", params: { from: from ?? "mine" } });
+    })();
   };
 
   return (

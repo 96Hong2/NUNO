@@ -1,4 +1,5 @@
 import {
+  closetGarmentOnStage,
   hasArrangement,
   RECOMMENDED_LOOKS,
   refKey,
@@ -86,7 +87,7 @@ export function buildCatalog(garments: readonly GarmentDetail[]): CatalogItem[] 
       placement: garment.placement ?? DEFAULT_PLACEMENT,
       favorite: garment.isFavorite,
       sample: false,
-      onStage: garment.category !== "acc" || garment.accessorySpot !== null,
+      onStage: closetGarmentOnStage(garment),
       owned: true,
     };
   });

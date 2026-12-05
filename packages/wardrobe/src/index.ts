@@ -50,6 +50,9 @@ export {
   similarGarments,
   SIZE_LABELS,
   storedAccessorySpot,
+  asksAccessorySpot,
+  DEFAULT_ACCESSORY_SPOT,
+  shownAccessorySpot,
 } from "./domain";
 export type {
   AccessorySpot,

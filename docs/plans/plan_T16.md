@@ -103,7 +103,7 @@
 - [x] D3 [웹화면] 서버 스위치가 켜져 있으면 옷 넣기 3 / 4 에서 종류 「액세서리」 를 고를 때 「착용 위치」 칸이 보인다. e2e 가 스위치 응답을 꺼짐으로 바꾸거나 `/v1/feature-switches` 요청을 끊으면 같은 화면에 그 칸이 없다.
 - [x] D4 [웹화면] 로그인한 사용자가 마이에서 「설정」 을 열고 「사용법 다시 보기」 를 누르면 홈으로 가고 처음 둘러보기 「1 / 3」 장이 열린다. 온보딩에서 룩을 저장한 사용자도 「첫 코디를 룩북에 저장했어요」 장 없이 「1 / 3」 부터다.
 - [x] D5 [웹화면] 다시 연 둘러보기를 「건너뛰기」 로 닫고 페이지를 새로 고치면 홈에 둘러보기가 다시 뜨지 않는다. 마지막 장 「시작하기」 까지 넘긴 뒤 「사용법 다시 보기」 를 또 누르면 다시 「1 / 3」 부터다. 로그인하지 않은 상태의 설정에도 같은 줄이 있고 같게 동작한다.
-- [x] D6 [명령] 판 15 기기 DB 에 액세서리 옷과 상의를 넣고 판 16 을 적용하면 두 옷의 `accessorySpot` 이 null 이고, 그 액세서리의 무대 자리는 `head` 다. 판 16 뒤 「목」 으로 넣은 액세서리는 다시 읽어도 `neck` 이다. (wardrobe 단위 시험과 composition 자리 변환 시험)
+- [x] D6 [명령] 판 15 기기 DB 에 액세서리 옷과 상의를 넣고 판 16 을 적용하면 두 옷의 `accessorySpot` 이 null 이고, 그 액세서리의 무대 자리는 `head` 이고 무대에 그리지 않는다. 판 16 뒤 「목」 으로 넣은 액세서리는 다시 읽어도 `neck` 이다. (wardrobe 단위 시험과 outfit 도메인 자리 변환 시험)
 - [x] D7 [웹화면] 2차 출시 범위에서 옷 넣기 3 / 4 의 종류 「액세서리」 아래에 「착용 위치」 칩 「머리」, 「목」, 「손」, 「다리」 가 보이고 「머리」 가 골라져 있다. 「목」 을 고르고 「다음」 을 누르면 4 / 4 에서 옷 상자 세로 가운데가 트윈 어깨 y(몸 점 11, 12 평균) ± 사진 높이 5% 안에 놓인다. 종류를 「상의」 로 바꾸면 칸이 사라진다.
 - [x] D8 [웹화면] 「머리」, 「목」, 「손」 으로 담은 액세서리를 피팅룸 「코디」 에서 입히면 무대 옷 상자 세로 가운데가 머리 < 목 < 손 순서다. 목은 어깨 y ± 사진 높이 5%, 손은 손목 y(몸 점 15, 16 중 위쪽) ± 5%, 머리는 어깨 y - 5% 보다 위다. 그 코디를 「내 코디」 로 저장하고 다시 불러와도 같은 자리다. 「다리」 는 엉덩이 y 와 발목 y 사이에 그려진다.
 - [x] D9 [웹화면] 1차 출시 범위(e2e 가 스위치를 꺼짐으로 바꿈)에서 액세서리를 넣으면 「착용 위치」 칸 없이 담기고, 무대에 그리지 않고 「(이름)는 미리보기에 안 보여요」 를 띄운다. 3 / 4 에서 「다리」 를 고른 뒤 뒤로 갔다가 다시 오면 칩이 「다리」 로 남아 있다(2차 범위). 기존 `ux1.spec.ts` U27 은 1차 범위로 열어 같은 알림을 단언한다.
@@ -139,6 +139,8 @@
 - T17, T22 도 기기 판을 더하면 판 16 이 겹친다. 먼저 머지한 쪽이 16 을 갖고, 나중 쪽이 머지 전에 번호를 올린다. main 에 머지된 판은 고치지 않는다.
 - e2e DB 가 2차 범위로 켜지면 다른 e2e 의 액세서리 넣기 화면에 칸이 하나 더 생기고, 담은 액세서리가 「머리」 로 무대에 그려진다. 액세서리를 넣는 기존 e2e 는 `ux1.spec.ts` U27 하나이고, 「미리보기에 안 보여요」 를 보려는 시험이라 1차 범위로 연다.
 - 앱을 켜고 처음 3 / 4 를 열 때만 범위 값이 서버 응답 뒤 2차로 바뀌어 칸이 늦게 나타날 수 있다. 그 뒤로는 마지막으로 읽은 값으로 그린다.
+- 범위를 아직 못 읽은 채 액세서리로 「다음」 을 누르면 착용 위치 없이 저장돼 되돌릴 길이 없다. 그래서 「다음」 은 범위를 읽을 때까지 기다리고, 2차로 드러나면 넘어가지 않고 칸을 보인다. 한 번 읽은 뒤에는 읽기가 실패해도 1차로 되돌리지 않는다. 앱을 켠 뒤 한 번도 읽지 못한 망에서는 1차로 저장한다.
+- 서버 판 0028 은 열린 PR #142 의 `0028_dev_provider_choices.sql` 과 번호가 겹친다. 나중에 머지하는 쪽이 번호를 올린다. 같은 번호의 다른 판이 이미 적용된 DB 에서는 `migrate` 가 건너뛰지 않고 멈춘다(`renamedMigration`).
 - 기기 판 16 은 T22 계획(`plan_T22.md`)도 쓴다. 먼저 머지한 쪽이 16 을 갖고 나중 쪽이 번호를 올린다. 메인 세션에 알린다.
 - 심사를 마친 빌드에서 서버 스위치로 피드, 마켓 같은 큰 기능을 여는 것은 App Store 심사 지침 2.3.1(숨긴 기능 금지)에 걸릴 수 있다. 2차를 열 때는 그 기능이 든 새 빌드를 심사에 내거나 심사 메모로 스위치와 2차 화면을 알린다.
 - 판 0028 은 행 하나를 더할 뿐이다. 되돌리려면 운영 명령으로 끈다. 행을 지우지 않는다(`moderation_events` 가 키를 참조한다).
@@ -169,20 +171,20 @@
 ## 구현 중 바뀐 것
 
 - 시험 도우미 `e2e/release-scope.ts` 의 `pinReleaseScope` 를 더했다. 서버 응답에서 `release_scope_2` 만 바꾸거나 요청을 끊는다. 새 e2e 와 U27 이 쓴다.
-- D6 의 「무대 자리는 head」 는 앱 composition 단위 시험 자리가 없어, 착용 위치 NULL 읽기(wardrobe 단위 시험)와 무대에 그리지 않는 동작(e2e D9, U27)으로 나눠 판정했다.
+- 옷장 옷을 무대 옷으로 바꾸는 규칙(`closetGarmentPiece`, `closetGarmentOnStage`)은 outfit 도메인에, 「착용 위치」 칸을 보이는 규칙(`asksAccessorySpot`, `shownAccessorySpot`)은 wardrobe 도메인에 두었다. D6 의 「무대 자리는 head」 는 outfit 도메인 단위 시험이 본다.
 
 ## DoD 판정
 
 | 번호 | 판정 | 증거 |
 | --- | --- | --- |
 | D1 | 통과 | `api-db.db.test.ts` 응답 단언, `pnpm test:db` 316건 통과와 `releaseCheck` 「꺼짐」 줄(`evidence/T16/commands.md`) |
-| D2 | 통과(일부) | `nuno_e2e` 조회 `release_scope_2\|t`. `nuno_dev` 는 같은 UPDATE 를 타지만 8787 을 띄우지 않으려고 돌리지 않았다 |
+| D2 | 통과 | `nuno_e2e` 조회 `release_scope_2\|t`. `nuno_dev` 는 격리 컨테이너(포트 54481)에 같은 순서(setup, 판 옮기기, dev-grants, 스크립트의 UPDATE)로 만들어 `release_scope_2\|t`. 사용자 개발 DB(54329)는 건드리지 않았다 |
 | D3 | 통과 | `accessory-spot.spec.ts` D3 셋, `D3-scope-second-spot-field.png`, `D3-scope-first-no-field.png`, `D3-scope-unread-no-field.png` |
 | D4 | 통과 | `tour-replay.spec.ts`, `D4-replay-1of3.png`(저장 안내 장 없이 1 / 3, 「코디」 밝힘) |
 | D5 | 통과 | `tour-replay.spec.ts`, `D5-after-skip-reload.png`, `D5-replay-again-1of3.png`, `D5-signed-out-settings.png`, `D5-signed-out-1of3.png` |
-| D6 | 통과 | `packages/wardrobe/src/application/accessory-spot.test.ts` 두 건, 무대 숨김은 D9 |
+| D6 | 통과 | `packages/wardrobe/src/application/accessory-spot.test.ts` 두 건, `packages/outfit/src/domain/closet-garment.test.ts` 세 건(위치 없음은 head, 그리지 않음) |
 | D7 | 통과 | `accessory-spot.spec.ts` D7(어깨 y ± 5%), `D7-info-neck.png`, `D7-fit-neck.png`, `D7-info-top-no-field.png` |
-| D8 | 통과 | `accessory-spot.spec.ts` D8, `D8-stage-head-neck-hands.png`, `D8-stage-saved-reloaded.png`, `D8-stage-legwear.png` |
+| D8 | 통과 | `accessory-spot.spec.ts` D8 둘, `D8-stage-head-neck-hands.png`, `D8-stage-saved-reloaded.png`, `D8-stage-legwear.png`, 만드는 중 화면 `D8-making-neck.png`, 「치수 수정」 `D8-fit-edit-neck.png` |
 | D9 | 통과 | `accessory-spot.spec.ts` D9 둘과 `ux1.spec.ts` U27, `D9-scope-first-hidden.png`, `D9-spot-kept-after-back.png` |
 | D10 | 확인 못 함 | 시뮬레이터 빌드를 돌리지 않았다. 기기 판 16 옮기기는 D6 단위 시험이 같은 SQL 로 본다 |
-| D11 | 통과(로컬) | `verify:fast` 통과(단위 401건), `test:db` 316건 두 번 통과, 관련 e2e 22개 파일 87건 통과. CI 결과는 PR 에서 본다 |
+| D11 | 통과(로컬) | 리뷰 반영 뒤 `verify:fast` 통과(단위 408건), `test:db` 316건 두 번 통과, 관련 e2e 30개 파일 125건 통과. CI 결과는 PR 에서 본다 |

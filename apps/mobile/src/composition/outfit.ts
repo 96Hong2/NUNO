@@ -18,7 +18,7 @@ import {
   samplePiece,
   saveOutfitToSlot,
   savedOutfitTitle,
-  slotOf,
+  closetGarmentPiece,
   twinTodayLook,
   toggleGarment,
   undo,
@@ -322,18 +322,11 @@ export async function deleteSaved(id: string): Promise<void> {
   changed();
 }
 
-/**
- * 옷장 옷을 무대 옷으로 바꾸는 한 곳. 액세서리는 고른 착용 위치 자리에 놓는다.
- * 착용 위치가 없는 액세서리는 머리 자리로 두지만 무대에는 그리지 않는다(코디 옷 목록의 onStage).
- */
+/** 옷장 옷을 무대 옷으로 바꾸는 한 곳. 자리 규칙은 outfit 도메인의 closetGarmentPiece 가 맡는다. */
 export function garmentPiece(
   garment: Pick<Garment, "id" | "category" | "accessorySpot">,
 ): OutfitPiece {
-  return {
-    ref: { kind: "garment", id: garment.id },
-    category: garment.category,
-    slot: slotOf(garment.category, garment.accessorySpot ?? undefined),
-  };
+  return closetGarmentPiece(garment);
 }
 
 /** 옷 상세 「트윈에 입혀 보기」, 담은 뒤 「이 옷으로 코디하기」: 그 옷을 지금 코디에 입힌다(같은 종류는 바뀐다). */

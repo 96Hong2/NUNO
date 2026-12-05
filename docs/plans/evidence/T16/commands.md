@@ -16,8 +16,21 @@ $ docker compose exec -T postgres psql -U postgres -d nuno_e2e -t -A \
 release_scope_2|t
 ```
 
-`nuno_dev` 는 같은 스크립트(`scripts/e2e-api.mjs --dev`)의 같은 시험용 준비 UPDATE 를 탄다.
-`--dev` 는 개발 API 포트 8787 을 띄워 이 작업에서는 돌리지 않았다.
+`nuno_dev` 는 `--dev` 가 개발 API 포트 8787 을 띄우므로, 격리 컨테이너(포트 54481)에 같은 순서로 만들었다.
+setup.sql, 판 옮기기, dev-grants, `scripts/e2e-api.mjs` 에서 그대로 읽은 시험용 준비 UPDATE 순이다.
+
+```
+판 옮기기: 0 → 28
+시험 장치 권한을 nuno_api 에 주었다(db/dev-grants.sql)
+$ psql -d nuno_dev -t -A -c "SELECT key, enabled FROM feature_switches WHERE key = 'release_scope_2'"
+release_scope_2|t
+```
+
+같은 DB 에서 판 28 의 적용 이름을 `dev_provider_choices` 로 바꾸고 판 옮기기를 다시 돌리면 멈춘다.
+
+```
+Error: 판 28 은 DB 에 「dev_provider_choices」 로 적용돼 있는데 파일은 「release_scope_switch」 다. ...
+```
 
 ## D11 verify:fast
 

@@ -262,3 +262,61 @@ test("D9: 2차 출시 범위에서 「다리」 를 고른 뒤 뒤로 갔다가 
   );
   await page.screenshot({ path: `${EVIDENCE}/D9-spot-kept-after-back.png` });
 });
+
+const API_URL = `http://localhost:${process.env.NUNO_E2E_API_PORT ?? 8877}`;
+
+test("D8: 「목」 액세서리는 「이대로 입히기」 만드는 중 화면과 옷 상세 「치수 수정」 에서도 어깨 높이에 놓인다", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await page.goto("/");
+  await addAccessory(page, `${FIXTURES}/hood-muffler.jpg`, "후드 머플러", "목");
+
+  // 가입, 동의 뒤 가짜 공급사가 늦게 답하게 해 두고 접수한다.
+  await page.getByRole("button", { name: "이대로 입히기" }).click();
+  await page
+    .getByRole("dialog", { name: "완성 룩을 만들려면 가입이 필요해요" })
+    .getByRole("button", { name: "시험 계정으로 계속하기" })
+    .click();
+  await page.getByRole("button", { name: "모두 동의하기" }).click();
+  await page.getByRole("button", { name: "동의하고 만들기" }).click();
+  const token = await page.evaluate(() => localStorage.getItem("nuno.session-token") ?? "");
+  const mode = await page.request.post(`${API_URL}/v1/dev/provider`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { mode: "succeed", delayMs: 60_000 },
+  });
+  expect(mode.ok()).toBe(true);
+  await page
+    .getByRole("dialog", { name: "완성 룩 만들기" })
+    .getByRole("button", { name: "무료로 만들기" })
+    .click();
+  await expect(page.getByRole("progressbar", { name: "만드는 중" })).toBeVisible();
+
+  // 새로 열면 접수 때 무대 그림이 없어 입력 목록과 옷장에서 무대를 다시 그린다.
+  await page.goto(page.url());
+  await expect(page.getByRole("progressbar", { name: "만드는 중" })).toBeVisible();
+  const making = page.getByTestId("coordi-stage-box");
+  const makingPhoto = making.getByRole("img", { name: "트윈 기본 사진" }).locator("img");
+  const muffler = making.getByLabel("무대의 후드 머플러");
+  await expect(muffler).toBeVisible();
+  const makingPoints = await bodyPoints(makingPhoto);
+  const makingCenter = centerRatio(await settledBox(muffler), await box(makingPhoto));
+  expect(Math.abs(makingCenter - makingPoints.shoulder)).toBeLessThanOrEqual(TOLERANCE);
+  await page.screenshot({ path: `${EVIDENCE}/D8-making-neck.png` });
+
+  // 옷 상세 「입력한 사이즈와 치수」 의 「수정」 으로 연 「치수 수정」 도 목 자리 상자로 맞춘다.
+  await page.goto("/");
+  await page.getByRole("tab", { name: "피팅룸" }).click();
+  await page.getByRole("tablist", { name: "피팅룸 칸" }).getByRole("tab", { name: "옷장" }).click();
+  await page.getByRole("button", { name: "후드 머플러", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "후드 머플러" })).toBeVisible();
+  await page.getByRole("button", { name: "수정", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "치수 수정" })).toBeVisible();
+  const garment = page.getByRole("img", { name: "맞춰 보는 옷" }).first();
+  const photoImage = page.locator('img[src*="base"]:visible').last();
+  await expect(photoImage).toBeVisible();
+  const points = await bodyPoints(photoImage);
+  const center = centerRatio(await settledBox(garment), await box(photoImage));
+  expect(Math.abs(center - points.shoulder)).toBeLessThanOrEqual(TOLERANCE);
+  await page.screenshot({ path: `${EVIDENCE}/D8-fit-edit-neck.png` });
+});

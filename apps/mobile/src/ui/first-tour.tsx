@@ -75,9 +75,12 @@ export function FirstTour({
   useToastOverSheet(visible);
 
   // 다시 열 때(설정 「사용법 다시 보기」) 지난번에 보던 장이 아니라 첫 장부터 보인다.
-  useEffect(() => {
+  // 그리기 전에 되돌려야 지난번 장이 한 번 그려졌다가 바뀌지 않는다.
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
     if (visible) setIndex(0);
-  }, [visible]);
+  }
 
   useEffect(() => {
     if (!visible || page !== "coordi") return;

@@ -131,6 +131,25 @@ export function storedAccessorySpot(
   return category === "acc" ? spot : null;
 }
 
+/** 옷 추가 3 / 4 「착용 위치」 에 처음 골라져 있는 값 */
+export const DEFAULT_ACCESSORY_SPOT: AccessorySpot = "head";
+
+/**
+ * 옷 추가 3 / 4 에 「착용 위치」 칸을 보일지. 2차 출시 범위에서 종류가 액세서리일 때만 받는다.
+ * category 는 고른 종류이고, 종류를 비웠으면 null 이다.
+ */
+export function asksAccessorySpot(
+  category: GarmentCategory | null,
+  secondRelease: boolean,
+): boolean {
+  return secondRelease && category === "acc";
+}
+
+/** 「착용 위치」 칸에 골라져 보이는 값. 아직 고르지 않았으면 처음 값이다. */
+export function shownAccessorySpot(spot: AccessorySpot | null): AccessorySpot {
+  return spot ?? DEFAULT_ACCESSORY_SPOT;
+}
+
 /** 이름 칸: 사용자가 고치기 전이면 색과 종류에 따라 다시 짓는다. */
 export function followGarmentName(form: {
   name: string;
