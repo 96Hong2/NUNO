@@ -1,6 +1,8 @@
 // 실제 생성 공급사 목록. 공급사 설정 줄(provider_configs)의 공급사 이름이 이 목록의 `provider` 와 같다.
 // 값과 모델 ID 의 근거는 docs/plans/plan_T6.md 「실제 공급사 연결」 절이다.
 
+import { MAX_UPLOADS_PER_JOB } from "./upload-check.ts";
+
 type Env = Readonly<Record<string, string | undefined>>;
 
 export type RealProviderId = "seedream" | "openai" | "fashn" | "gemini";
@@ -52,8 +54,9 @@ export const PROVIDER_CATALOG: readonly ProviderCatalogEntry[] = [
     model: "tryon-max",
     modelVersion: "fast-1k",
     country: "미국",
-    // 옷 한 벌에 1크레딧(0.075달러)이다. 예약은 두 벌 몫이고 실제 청구는 벌 수로 적는다
-    priceUsd: 0.15,
+    // 옷 한 벌에 1크레딧(0.075달러)이다. 정산액이 예약을 넘어 하루 예산을 넘지 않게 작업 하나의 옷 수 상한만큼
+    // 예약하고, 실제 청구는 입힌 벌 수로 적는다
+    priceUsd: 0.075 * MAX_UPLOADS_PER_JOB,
     chargeUsd: 0.075,
     keyEnv: "FASHN_API_KEY",
     releaseAllowed: true,
