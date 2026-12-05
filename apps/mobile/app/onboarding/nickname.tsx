@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   cancelSocialSignup,
   checkNicknameAvailability,
+  signupNickname,
   submitNickname,
 } from "../../src/composition/profile";
 import { useAppToast } from "../../src/ui/app-toast";
@@ -36,13 +37,14 @@ const MESSAGE: Record<NicknameCheck["kind"], string> = {
 };
 
 // 간편 가입 다음 화면. 닉네임 하나만 묻고, 「중복 확인」 으로 쓸 수 있다고 나온 뒤에만 「다음」 이 눌린다.
-// 칸을 고치면 확인 결과를 지워 다시 확인하게 한다. 저장한 닉네임은 마이 프로필 이름이 된다.
+// 칸을 고치면 확인 결과를 지워 다시 확인하게 한다. 저장한 닉네임은 서버 계정 닉네임과 마이 프로필 이름이 된다.
+// 이미 닉네임이 있는 서버 계정으로 다시 가입하면 칸에 그 닉네임을 채워 둔다.
 export default function NicknameScreen() {
   const { refresh } = useProfile();
   const toast = useAppToast();
   const insets = useSafeAreaInsets();
-  const [value, setValue] = useState("");
-  const latest = useRef("");
+  const [value, setValue] = useState(signupNickname);
+  const latest = useRef(value);
   const [check, setCheck] = useState<CheckState>({ kind: "idle" });
   const [saving, setSaving] = useState(false);
   const confirmed = check.kind === "available";
@@ -75,7 +77,12 @@ export default function NicknameScreen() {
     if (!confirmed || saving) return;
     setSaving(true);
     try {
-      await submitNickname(check.nickname);
+      if ((await submitNickname(check.nickname)) === "taken") {
+        // 확인한 뒤 저장하기 전에 다른 사람이 먼저 가져갔다.
+        setCheck({ kind: "taken", nickname: check.nickname });
+        setSaving(false);
+        return;
+      }
       await refresh();
     } catch {
       toast.show("저장하지 못했어요. 다시 시도해 주세요", [], {

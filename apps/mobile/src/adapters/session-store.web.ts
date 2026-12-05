@@ -8,6 +8,8 @@ const DELETION_KEY = "nuno.deletion-request";
 const DEV_SUBJECT_KEY = "nuno.dev-subject";
 /** 마지막으로 결제 창을 연 시각(ISO). 앱을 켤 때 구매 대조를 부를지 정한다. 로그아웃해도 남긴다 */
 const PURCHASE_ATTEMPT_KEY = "nuno.purchase-attempt-at";
+/** 간편 가입 시험 토큰의 subject. 브라우저마다 한 번 만들고 「앱 초기화」 와 로그아웃이 지우지 않는다 */
+const SOCIAL_SUBJECT_KEY = "nuno.social-dev-subject";
 
 export type { SessionStore };
 
@@ -26,6 +28,14 @@ export const sessionStore: SessionStore = {
   readPurchaseAttemptAt: () => Promise.resolve(localStorage.getItem(PURCHASE_ATTEMPT_KEY)),
   writePurchaseAttemptAt: (at) => Promise.resolve(localStorage.setItem(PURCHASE_ATTEMPT_KEY, at)),
   clearDevSubject: () => Promise.resolve(localStorage.removeItem(DEV_SUBJECT_KEY)),
+  socialSubject() {
+    let subject = localStorage.getItem(SOCIAL_SUBJECT_KEY);
+    if (!subject) {
+      subject = `web-${crypto.randomUUID()}`;
+      localStorage.setItem(SOCIAL_SUBJECT_KEY, subject);
+    }
+    return subject;
+  },
   readDeletionRecord: () => Promise.resolve(localStorage.getItem(DELETION_KEY)),
   writeDeletionRecord: (text) => Promise.resolve(localStorage.setItem(DELETION_KEY, text)),
   clearDeletionRecord: () => Promise.resolve(localStorage.removeItem(DELETION_KEY)),

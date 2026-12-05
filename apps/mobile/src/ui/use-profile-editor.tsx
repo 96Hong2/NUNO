@@ -67,7 +67,11 @@ export function useProfileEditor(): ProfileEditor {
     if (busy) return;
     setBusy(true);
     try {
-      await submitProfileEdit(edit);
+      if ((await submitProfileEdit(edit)) === "taken") {
+        toast.show("이미 사용 중인 닉네임이에요");
+        setBusy(false);
+        return;
+      }
     } catch (caught) {
       toast.show(caught instanceof Error ? caught.message : String(caught));
       setBusy(false);

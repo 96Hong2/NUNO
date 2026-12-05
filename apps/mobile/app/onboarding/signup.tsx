@@ -13,8 +13,14 @@ const KAKAO_YELLOW = "#FEE500";
 const KAKAO_LABEL = "rgba(0, 0, 0, 0.85)";
 const BUTTON_HEIGHT = 52;
 
-// 새로 설치한 기기의 첫 화면 「간편 가입」. 두 버튼 모두 실제 로그인 없이 가입된 것처럼 닉네임 화면으로 간다.
-// 서버 계정은 만들지 않는다. 피팅룸의 Apple 가입 시트와는 따로 돈다.
+const SIGNUP_FAILED = {
+  unreachable: "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요",
+  accountDeleted: "삭제된 계정이에요",
+  failed: "가입하지 못했어요. 다시 시도해 주세요",
+} as const;
+
+// 새로 설치한 기기의 첫 화면 「간편 가입」. 두 버튼 모두 서버 계정으로 로그인한 뒤 닉네임 화면으로 간다.
+// 서버 주소가 없는 빌드는 서버 계정 없이 넘어간다. 피팅룸의 Apple 가입 시트와는 따로 돈다.
 export default function SignupScreen() {
   const { refresh } = useProfile();
   const toast = useAppToast();
@@ -22,18 +28,24 @@ export default function SignupScreen() {
   const legal = legalInfo();
   const [busy, setBusy] = useState(false);
 
+  const toastAboveButtons = (message: string) =>
+    toast.show(message, [], { bottom: insets.bottom + 16 + BUTTON_HEIGHT * 2 + 12 + 40 });
+
   const start = async (provider: SocialProvider) => {
     if (busy) return;
     setBusy(true);
     try {
-      await startSocialSignup(provider);
-      await refresh();
+      const outcome = await startSocialSignup(provider);
+      if (outcome === "signedIn" || outcome === "deletionCancelled") {
+        if (outcome === "deletionCancelled") toastAboveButtons("계정 삭제를 취소했어요");
+        await refresh();
+        return;
+      }
+      toastAboveButtons(SIGNUP_FAILED[outcome]);
     } catch {
-      toast.show("가입하지 못했어요. 다시 시도해 주세요", [], {
-        bottom: insets.bottom + 16 + BUTTON_HEIGHT * 2 + 12 + 40,
-      });
-      setBusy(false);
+      toastAboveButtons(SIGNUP_FAILED.failed);
     }
+    setBusy(false);
   };
 
   return (
