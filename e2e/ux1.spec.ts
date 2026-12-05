@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { pinReleaseScope } from "./release-scope";
 import { API_URL } from "./server-looks";
 import { passSignup } from "./signup";
 
@@ -524,6 +525,8 @@ test.describe("내 옷을 넣은 저장소", () => {
     page,
   }) => {
     test.setTimeout(120_000);
+    // 착용 위치 없이 넣은 액세서리만 무대에 안 그려진다. 착용 위치를 고르지 않는 1차 출시 범위로 연다.
+    await pinReleaseScope(page, "first");
     await page.goto("/");
     const beanie = "비즈 비니";
     await addGarment(page, "e2e/fixtures/garments/beads-beanie.jpg", beanie, "액세서리");

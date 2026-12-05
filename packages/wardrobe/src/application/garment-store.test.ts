@@ -3,6 +3,7 @@ import { runMigrations } from "@nuno/device-db";
 import { openNodeSqliteDatabase, type NodeSqliteDatabase } from "@nuno/device-db/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  addGarmentAccessorySpot,
   countCloset,
   createGarmentTables,
   insertGarment,
@@ -17,9 +18,14 @@ let db: NodeSqliteDatabase;
 
 beforeEach(async () => {
   db = openNodeSqliteDatabase();
-  await runMigrations(db, [{ version: 1, ...createGarmentTables }], {
-    versionTable: "schema_migrations",
-  });
+  await runMigrations(
+    db,
+    [
+      { version: 1, ...createGarmentTables },
+      { version: 2, ...addGarmentAccessorySpot },
+    ],
+    { versionTable: "schema_migrations" },
+  );
 });
 afterEach(() => db.close());
 
@@ -36,6 +42,7 @@ const garment = (id: string, closet: NewGarment["closet"]): NewGarment => ({
   sizeLabel: null,
   measurements: {},
   placement: null,
+  accessorySpot: null,
   cutoutSource: "fixture",
   maskEdited: false,
   originalPath: `garments/${id}/original.jpg`,

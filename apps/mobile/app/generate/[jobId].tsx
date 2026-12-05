@@ -58,12 +58,19 @@ const POLL_MS = 2000;
 /** 결과 화면 알림은 사진 아래쪽에 겹쳐 띄워 입은 옷 목록을 가리지 않는다(390×844 기준) */
 const TOAST_OVER_PHOTO = 336;
 
-/** 입력 목록의 옷 키(`g:<ID>`, `s:<견본 키>`)로 무대 옷을 다시 만든다 */
-function pieceOf(item: ManifestGarment): OutfitPiece | null {
+/**
+ * 입력 목록의 옷 키(`g:<ID>`, `s:<견본 키>`)로 무대 옷을 다시 만든다. 옷장 옷의 자리(착용 위치)는
+ * 입력 목록에 없어 지금 옷장에서 읽은 옷 목록에서 가져온다. 옷장에서 지운 옷은 옷 목록에 없어 무대에 그리지 않는다.
+ */
+function pieceOf(
+  item: ManifestGarment,
+  catalog: ReadonlyMap<string, CatalogItem>,
+): OutfitPiece | null {
   if (item.id.startsWith("s:")) return samplePiece(item.id.slice(2) as SampleGarmentKey);
   if (item.id.startsWith("g:")) {
     const category = item.category as OutfitCategory;
-    return { ref: { kind: "garment", id: item.id.slice(2) }, category, slot: slotOf(category) };
+    const slot = catalog.get(item.id)?.slot ?? slotOf(category);
+    return { ref: { kind: "garment", id: item.id.slice(2) }, category, slot };
   }
   return null;
 }
@@ -148,8 +155,11 @@ export default function GenerateJobScreen() {
   });
 
   const pieces = useMemo(
-    () => items.map(pieceOf).filter((piece): piece is OutfitPiece => piece !== null),
-    [items],
+    () =>
+      items
+        .map((item) => pieceOf(item, catalog))
+        .filter((piece): piece is OutfitPiece => piece !== null),
+    [items, catalog],
   );
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/fitting/coordi"));
