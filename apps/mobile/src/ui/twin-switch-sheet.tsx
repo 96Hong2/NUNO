@@ -8,10 +8,18 @@ interface TwinSwitchSheetProps {
   current: PresetTwinKey;
   onPick: (key: PresetTwinKey) => void;
   onClose: () => void;
+  /** 시트 제목. 기본은 홈의 「트윈 바꾸기」 다 */
+  title?: string;
 }
 
 /** 홈 「트윈 바꾸기」 시트. 프리셋 여섯을 둥근 얼굴로 보이고 지금 트윈에 테두리를 붙인다. */
-export function TwinSwitchSheet({ visible, current, onPick, onClose }: TwinSwitchSheetProps) {
+export function TwinSwitchSheet({
+  visible,
+  current,
+  onPick,
+  onClose,
+  title = "트윈 바꾸기",
+}: TwinSwitchSheetProps) {
   useToastOverSheet(visible);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -19,7 +27,7 @@ export function TwinSwitchSheet({ visible, current, onPick, onClose }: TwinSwitc
       <View style={styles.sheet}>
         <View style={styles.head}>
           <Text role="heading" aria-level={3} style={styles.title}>
-            트윈 바꾸기
+            {title}
           </Text>
           <Pressable role="button" aria-label="닫기" hitSlop={12} onPress={onClose}>
             <Text style={styles.close}>✕</Text>

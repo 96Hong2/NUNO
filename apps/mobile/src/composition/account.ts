@@ -115,6 +115,8 @@ interface Switches {
   shareOn: boolean;
   /** 꾸민 트윈 정면 사진 올리기. 꺼져 있으면 「이대로 입히기」 는 프리셋 기본 사진 판 1 을 보낸다 */
   twinUploadOn: boolean;
+  /** 트윈 마켓(2차 출시). 꺼져 있으면 「트윈」 칸의 「트윈 마켓」 카드를 숨긴다 */
+  twinMarketOn: boolean;
   lookbookVisibilityOn: boolean;
   /** 출시 범위 스위치 release_scope_2. 켜져 있으면 2차 출시 화면을 보인다. 못 읽으면 마지막으로 읽은 값이다 */
   releaseScope: ReleaseScope;
@@ -155,6 +157,7 @@ async function loadSwitches(): Promise<Switches> {
     chargeOn: on("charge_gold") && hasPurchaseGateway(),
     shareOn: on("create_share_link"),
     twinUploadOn: on("twin_reference_upload"),
+    twinMarketOn: on("twin_market"),
     lookbookVisibilityOn: on("lookbook_visibility"),
     releaseScope: lastReleaseScope ?? "first",
     switchesUnread: !result.ok,
@@ -198,6 +201,11 @@ export async function canCreateShareLinks(): Promise<boolean> {
 /** 꾸민 트윈 정면 사진을 올려도 되는지. 서버가 없거나 스위치를 읽지 못하면 거짓이다 */
 export async function canUploadTwinReference(): Promise<boolean> {
   return hasApiServer() && (await loadSwitches()).twinUploadOn;
+}
+
+/** 「트윈 마켓」 을 열 수 있는지. 서버가 없거나 스위치를 읽지 못하면 거짓이다 */
+export async function canOpenTwinMarket(): Promise<boolean> {
+  return hasApiServer() && (await loadSwitches()).twinMarketOn;
 }
 
 /** 룩북 공개 범위와 대표 룩을 보일지. 서버가 없거나 스위치를 읽지 못하면 거짓이다 */

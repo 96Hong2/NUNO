@@ -118,12 +118,20 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 
 ## 룩북 공개 범위와 대표 룩
 
-- 판 30 가 `lookbooks.visibility`, `looks.is_public`, `users.profile_visibility`, `featured_looks` 를 더했다. 스위치는 `lookbook_visibility`.
+- 판 30 이 `lookbooks.visibility`, `looks.is_public`, `users.profile_visibility`, `featured_looks` 를 더했다. 스위치는 `lookbook_visibility`.
 - 공개 범위, 「이 룩 비공개」, 「공개하기」, 옮기기, 대표 룩 저장은 SECURITY DEFINER 함수로만 한다. 함수가 대표 룩 빼기를 함께 한다.
 - `lookbooks`, `looks` 의 INSERT, UPDATE 권한은 칸 단위다. 두 표에 칸을 더하고 API 가 써야 하면 그 판에 칸 GRANT 를 넣는다.
 - 룩이 남에게 보이는 조건은 `nuno_look_row_public` 한 곳이다. 남에게 보일 룩은 `nuno_visible_lookbook_looks`,
   `nuno_visible_featured_looks` 가 고른다. 계정 범위가 `public` 이 아니거나(빈 값 포함) 차단, 정지, 스위치 꺼짐이면 빈 결과다.
 - 대표 룩 상한은 `FEATURED_LOOKS_MAX`(`lookbook/visibility-routes.ts`)다. 숨긴 결과의 대표 룩 줄은 남기고 읽을 때 거른다.
+
+## 트윈 마켓
+
+- 상품과 값의 정본은 판 0031 `market_items` 다. 값을 바꾸거나 판매를 내릴 때는 새 판을 더한다.
+- `nuno_api` 는 `market_items`, `market_ownerships` 에 표 권한이 없다. `nuno_market_items`, `nuno_buy_market_items` 만 부른다.
+- 구매는 `nuno_buy_market_items` 가 묶기 없이 거래 하나(`market_purchase`)로 확정한다. 옷장 칸 추가와 같은 규칙이다.
+  앱이 보인 합계(`expectedTotal`)와 지금 값의 합이 다르면 차감하지 않고 `price_changed` 다.
+- 스위치 `twin_market` 이 꺼지면 구매는 503 `switch_off` 다. 운영에서 켜기 전에 판매 상품을 기획자가 정한다(plan_T22 위험 1).
 
 ## 공유 링크
 

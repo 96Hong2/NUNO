@@ -31,6 +31,7 @@ accessory-spot.spec.ts
 # 돈
 gold-charge.spec.ts
 closet-slots.spec.ts
+twin-market.spec.ts
 
 # 개인정보와 안전
 account-deletion.spec.ts

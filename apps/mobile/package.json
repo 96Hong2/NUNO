@@ -13,6 +13,7 @@
     "@nuno/generation": "workspace:*",
     "@nuno/ids": "workspace:*",
     "@nuno/lookbook": "workspace:*",
+    "@nuno/market": "workspace:*",
     "@nuno/outfit": "workspace:*",
     "@nuno/profile": "workspace:*",
     "@nuno/safety": "workspace:*",

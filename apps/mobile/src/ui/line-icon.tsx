@@ -201,6 +201,16 @@ export function LinkIcon({ color, testID }: LineIconProps) {
   );
 }
 
+/** 트윈 마켓 머리 줄 오른쪽 장바구니(쇼핑백) */
+export function CartIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={styles.box} aria-hidden>
+      <View style={[styles.bagHandle, { borderColor: color }]} />
+      <View style={[styles.bagBody, { borderColor: color }]} />
+    </View>
+  );
+}
+
 const GEAR_TEETH = [0, 45, 90, 135, 180, 225, 270, 315];
 
 const styles = StyleSheet.create({
@@ -214,6 +224,26 @@ const styles = StyleSheet.create({
   },
   compareHalf: { width: "50%", height: "100%" },
   box: { width: SIZE, height: SIZE },
+  bagHandle: {
+    position: "absolute",
+    left: 8,
+    top: 3,
+    width: 8,
+    height: 8,
+    borderWidth: STROKE,
+    borderBottomWidth: 0,
+    borderTopLeftRadius: 4,
+    borderTopRightRadius: 4,
+  },
+  bagBody: {
+    position: "absolute",
+    left: 4,
+    top: 8,
+    width: 16,
+    height: 13,
+    borderWidth: STROKE,
+    borderRadius: 2.5,
+  },
   zoomBar: {
     position: "absolute",
     left: 5,

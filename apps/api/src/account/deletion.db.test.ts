@@ -1121,6 +1121,7 @@ describe("확정 뒤 보존한 표", () => {
         { fk: "dev_fake_purchases.user_id", action: "c" },
         { fk: "dev_provider_choices.user_id", action: "c" },
         { fk: "events.user_id", action: "c" },
+        { fk: "market_ownerships.user_id", action: "c" },
         { fk: "purchase_attempts.user_id", action: "c" },
         { fk: "reports.reporter_id", action: "n" },
         { fk: "share_links.user_id", action: "c" },
