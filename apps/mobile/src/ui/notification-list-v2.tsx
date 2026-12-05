@@ -1,6 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CHERRY } from "./garment-card";
-import { InitialAvatar } from "./initial-avatar";
 import { COLOR } from "./theme";
 
 const AVATAR = 42;
@@ -65,9 +64,11 @@ export function NotificationRowV2(props: {
       style={styles.row}
     >
       {props.avatarName ? (
-        <InitialAvatar name={props.avatarName} size={AVATAR} />
+        <View aria-hidden style={styles.avatar}>
+          <Text style={styles.avatarInitial}>{[...props.avatarName.trim()][0] ?? "?"}</Text>
+        </View>
       ) : (
-        <View aria-hidden testID="notification-blank-avatar" style={styles.blankAvatar} />
+        <View aria-hidden testID="notification-blank-avatar" style={styles.avatar} />
       )}
       <View style={styles.rowText}>
         <Text style={styles.message}>{props.text}</Text>
@@ -109,12 +110,15 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: COLOR.line,
   },
-  blankAvatar: {
+  avatar: {
     width: AVATAR,
     height: AVATAR,
     borderRadius: AVATAR / 2,
+    alignItems: "center",
+    justifyContent: "center",
     backgroundColor: COLOR.neutral,
   },
+  avatarInitial: { fontSize: 15, fontWeight: "800", color: COLOR.ink },
   rowText: { flex: 1, minWidth: 0, gap: 2 },
   message: { fontSize: 14, lineHeight: 20, color: COLOR.ink },
   time: { fontSize: 12, color: COLOR.sub },

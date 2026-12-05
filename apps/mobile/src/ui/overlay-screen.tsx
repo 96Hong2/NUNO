@@ -28,6 +28,8 @@ export interface OverlayHeaderProps {
   dark?: boolean;
   /** 오른쪽 자리가 넓을 때 제목을 양옆에서 띄울 거리. 기본은 버튼 둘(88) */
   titleInset?: number;
+  /** 제목을 ‹ 버튼 바로 오른쪽에 붙여 왼쪽 정렬한다. 기본은 가운데 */
+  titleAlign?: "center" | "left";
 }
 
 /**
@@ -48,13 +50,14 @@ export function OverlayHeader(props: OverlayHeaderProps) {
             style={[
               styles.titleBox,
               props.titleInset !== undefined && { left: props.titleInset, right: props.titleInset },
+              props.titleAlign === "left" && styles.titleBoxLeft,
             ]}
           >
             <Text
               role="heading"
               aria-level={1}
               numberOfLines={1}
-              style={[styles.title, { color: ink }]}
+              style={[styles.title, props.titleAlign === "left" && styles.titleLeft, { color: ink }]}
             >
               {props.title}
             </Text>
@@ -162,7 +165,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     pointerEvents: "none",
   },
+  titleBoxLeft: { left: SPACE.s4 + SIZE.hit, right: SIZE.hit },
   title: { ...TEXT.header, textAlign: "center" },
+  titleLeft: { textAlign: "left" },
   iconButton: {
     width: SIZE.hit,
     height: SIZE.hit,

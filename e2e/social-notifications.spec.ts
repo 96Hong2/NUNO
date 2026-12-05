@@ -154,6 +154,10 @@ test("D6~D10: 칩 줄, 얼굴 원, 오른쪽 점, 칩 거르기, 읽음, 줄을 
   expect(Math.abs((readAllBox?.y ?? 0) - (chipBox?.y ?? 0))).toBeLessThan(1);
   expect((readAllBox?.x ?? 0) + (readAllBox?.width ?? 0)).toBeGreaterThan(390 - 20);
   expect(readAllBox?.y ?? 0).toBeGreaterThan((headingBox?.y ?? 0) + (headingBox?.height ?? 0));
+  // 머리 「알림」 은 ‹ 바로 오른쪽에 왼쪽 정렬이다.
+  await expect(heading(page, "알림")).toHaveCSS("text-align", "left");
+  expect(headingBox?.x ?? 0).toBeGreaterThan(44);
+  expect(headingBox?.x ?? 0).toBeLessThan(60);
   const firstRow = await rows(page).nth(0).boundingBox();
   const dotBox = await dots(page).first().boundingBox();
   expect(dotBox?.width).toBe(8);
@@ -178,6 +182,11 @@ test("D6~D10: 칩 줄, 얼굴 원, 오른쪽 점, 칩 거르기, 읽음, 줄을 
   for (let i = 0; i < 4; i += 1) await expect(rows(page).nth(i)).toHaveAccessibleName(/^읽지 않은 알림, /);
   const avatar = await rows(page).nth(0).getByText("지", { exact: true }).boundingBox();
   expect(avatar).not.toBeNull();
+  // 원 글자는 15, 굵기 800, 먹색이다.
+  const initial = rows(page).nth(0).getByText("지", { exact: true });
+  await expect(initial).toHaveCSS("font-size", "15px");
+  await expect(initial).toHaveCSS("font-weight", "800");
+  await expect(initial).toHaveCSS("color", "rgb(23, 21, 23)");
 
   // D8: 칩 고르기, 바꾸기, 다시 눌러 풀기.
   await chip(page, "좋아요").click();

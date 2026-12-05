@@ -208,7 +208,7 @@ function SecondNotifications(props: {
 
   return (
     <View style={styles.screen}>
-      <OverlayHeader title="알림" onBack={props.onBack} />
+      <OverlayHeader title="알림" titleAlign="left" onBack={props.onBack} />
       <NotificationChipRow
         chips={NOTIFICATION_CHIPS}
         selected={chip}
