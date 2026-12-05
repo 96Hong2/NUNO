@@ -30,6 +30,8 @@ export interface AccountDeps {
 const SOCIAL_TOKEN_MAX = 4096;
 
 const PLATFORMS = new Set(["ios", "android"]);
+/** 계정 공개 범위. 판 30 의 `users.profile_visibility` CHECK 와 같다. */
+const PROFILE_VISIBILITIES = new Set(["public", "only_me"]);
 
 /** 로그인, 로그아웃, 내 정보, 동의, 푸시 기기, 계정 삭제 신청 주소. */
 export function accountRoutes({
@@ -176,6 +178,41 @@ export function accountRoutes({
       return c.json({ error: "nickname_taken" }, 409);
     }
     return c.json({ nickname });
+  });
+
+  // 설정 「공개 범위」. 빈 값은 아직 정하지 않은 상태이고 남에게는 「나만 보기」 로 본다.
+  routes.get("/v1/me/visibility", auth, async (c) => {
+    const [row] = await db.query<{ visibility: string | null }>(
+      "SELECT nuno_user_visibility($1) AS visibility",
+      [c.get("userId")],
+    );
+    return c.json({ visibility: row?.visibility ?? null });
+  });
+
+  routes.put("/v1/me/visibility", auth, async (c) => {
+    const visibility = (await readJsonObject(c))?.visibility;
+    if (typeof visibility !== "string" || !PROFILE_VISIBILITIES.has(visibility)) {
+      return badRequest(c, "invalid_visibility");
+    }
+    const [row] = await db.query<{ error: string | null }>(
+      "SELECT nuno_set_user_visibility($1, $2) AS error",
+      [c.get("userId"), visibility],
+    );
+    if (row?.error === "switch_off") return c.json({ error: "switch_off" }, 503);
+    return c.json({ visibility });
+  });
+
+  // 앱이 기기 생년월일로 정한 첫 값. 빈 값일 때만 저장하고, 지금 저장된 값을 준다.
+  routes.post("/v1/me/visibility/initial", auth, async (c) => {
+    const visibility = (await readJsonObject(c))?.visibility;
+    if (typeof visibility !== "string" || !PROFILE_VISIBILITIES.has(visibility)) {
+      return badRequest(c, "invalid_visibility");
+    }
+    const [row] = await db.query<{ visibility: string | null }>(
+      "SELECT nuno_init_user_visibility($1, $2) AS visibility",
+      [c.get("userId"), visibility],
+    );
+    return c.json({ visibility: row?.visibility ?? null });
   });
 
   routes.get("/v1/consents/generation-transfer", auth, async (c) =>
