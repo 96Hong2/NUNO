@@ -93,8 +93,11 @@ interface CoordiStageProps {
    * 옷 그림은 같은 변형을 건 몸 점에 맞춰 놓는다. 「트윈」 칸과 같은 체형으로 보이게 하려고다.
    */
   twinParams?: TwinParams;
-  /** 「옷 조정」: 추천 코디와 같은 조합이어도 착장 사진 대신 옷 그림을 겹친다 */
-  arrange?: boolean;
+  /**
+   * 코디 무대와 「옷 조정」: 추천 코디와 같은 조합이어도 착장 사진 대신 옷 그림을 겹친다.
+   * 옷을 눌러 빼고 바꿀 수 있어야 하는 자리다. 내 코디 썸네일처럼 보기만 하는 자리는 착장 사진을 쓴다.
+   */
+  layeredOnly?: boolean;
   /** 「옷 조정」 에서 고른 옷(refKey). 점선 상자와 손잡이를 그린다 */
   selected?: string;
   /** 고른 옷의 자리가 바뀔 때마다 부른다 */
@@ -141,7 +144,7 @@ export function CoordiStage({
   onTapPiece,
   thumbnail,
   twinParams,
-  arrange,
+  layeredOnly,
   selected,
   onSelection,
   handles,
@@ -188,7 +191,7 @@ export function CoordiStage({
     // person 은 렌더마다 새 객체라 반올림한 자리 값이 바뀔 때만 알린다.
   }, [personKey, onPersonBox]);
 
-  const lookPhoto = custom || arrange ? null : lookPhotoOf(twinKey, outfit);
+  const lookPhoto = custom || layeredOnly ? null : lookPhotoOf(twinKey, outfit);
   const pieces = lookPhoto
     ? []
     : layered(outfit).filter((piece) => catalog.has(refKey(piece.ref)) && drawnOnStage(piece));

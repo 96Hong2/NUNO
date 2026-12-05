@@ -8,6 +8,7 @@ import { openPostgres } from "../adapters/postgres.ts";
 import { createRevenueCatSource } from "../adapters/revenuecat.ts";
 import { createApp } from "../app.ts";
 import { appleFromEnv } from "./apple.ts";
+import { availabilityMap } from "./providers.ts";
 import { releaseConfigErrors, stopOnReleaseConfigErrors } from "./release-config.ts";
 import { openResultStoreOrExit } from "./result-store.ts";
 import { socialAuthFromEnv } from "./social-auth.ts";
@@ -74,6 +75,7 @@ const app = createApp(db, {
     // 스토어 주소가 생기기 전에는 앱 주소 방식(nuno://)으로 앱을 연다.
     appIntroUrl: env.NUNO_APP_INTRO_URL || "nuno://",
   },
+  providerAvailability: availabilityMap(env),
 });
 serve({ fetch: app.fetch, port });
 console.log(`API 서버: http://localhost:${port}`);

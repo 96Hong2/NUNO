@@ -11,6 +11,7 @@ import { fileRoutes, type FileRoutesDeps } from "./generation/file-routes.ts";
 import { resultFeedbackRoutes } from "./generation/feedback-routes.ts";
 import type { ImageCheck, ResultStore } from "./generation/ports.ts";
 import { notificationRoutes } from "./generation/notification-routes.ts";
+import { devProviderRoutes, type ProviderAvailability } from "./generation/provider-routes.ts";
 import { devGenerationRoutes, generationRoutes } from "./generation/routes.ts";
 import {
   TWIN_REFERENCE_CONTENT_PATH,
@@ -64,6 +65,8 @@ export interface AppOptions {
   alerts?: OperatorAlert | null;
   /** 공유 링크 사본 만들기와 토큰. 없거나 결과 저장이 없으면 공유 링크 주소를 달지 않는다. */
   share?: Omit<ShareDeps, "db" | "now" | "store"> | null;
+  /** 개발 전용 「생성 공급사」 목록의 공급사별 판정(키 있음). 없으면 실제 공급사를 모두 키 없음으로 본다 */
+  providerAvailability?: Readonly<Record<string, ProviderAvailability>>;
 }
 
 const NO_ALERTS: OperatorAlert = {
@@ -92,6 +95,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
     webhook = null,
     alerts = null,
     share = null,
+    providerAvailability = {},
   } = options;
   const app = new Hono();
 
@@ -164,6 +168,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
     app.route("/v1/dev", devAccountRoutes({ db, now }));
     app.route("/v1/dev", devGoldRoutes({ db, now }));
     app.route("/v1/dev", devGenerationRoutes({ db, now }));
+    app.route("/v1/dev", devProviderRoutes({ db, now, availability: providerAvailability }));
     app.route("/v1/dev", devPurchaseRoutes({ db, now }));
   }
 
