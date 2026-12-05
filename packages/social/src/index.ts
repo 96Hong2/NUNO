@@ -18,3 +18,5 @@ export {
   UNVIEWABLE_PROFILE,
 } from "./domain";
 export { isMatchedTag, orderStyleChips, userFindMeta, visibleTags } from "./domain";
+export type { SocialNotification, SocialNotificationKind, SocialNotificationTarget } from "./domain";
+export { NOTIFICATION_CHIPS, socialNotificationTarget, socialNotificationText } from "./domain";

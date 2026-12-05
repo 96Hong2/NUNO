@@ -263,6 +263,16 @@ const WISH_LIKE_DENIED = [
   "SELECT nuno_wish_kind_open('sample')",
 ];
 
+/** 출시용 DB 에서 nuno_api 가 소셜 알림에 닿는 길. 읽기 함수는 부르고, 알림 표와 판정 함수는 권한 오류다. */
+const SOCIAL_NOTIFICATION_ALLOWED = [
+  "SELECT * FROM nuno_social_notifications(gen_random_uuid(), now() - interval '30 days', now(), 50)",
+];
+const SOCIAL_NOTIFICATION_DENIED = [
+  "SELECT count(*) FROM social_notifications",
+  "INSERT INTO social_notifications (recipient_id, actor_id, kind, created_at) SELECT gen_random_uuid(), gen_random_uuid(), 'follow', now() WHERE false",
+  "SELECT nuno_social_notify_allowed(gen_random_uuid(), gen_random_uuid())",
+];
+
 /** nuno_api 로 SQL 한 줄을 돌려 종료 코드와 SQLSTATE 가 든 출력을 돌려준다. */
 function asApi(service, db, sql) {
   const result = spawnSync(
@@ -480,6 +490,20 @@ function releaseCheck(service) {
   );
   if (wishLikeErrors.length > 0)
     throw new Error(`출시 DB 꼴의 찜과 좋아요 권한이 어긋났다: ${wishLikeErrors.join(" / ")}`);
+  const socialNotificationErrors = [];
+  for (const sql of SOCIAL_NOTIFICATION_ALLOWED) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    if (status !== 0) socialNotificationErrors.push(`${sql}: ${output}`);
+  }
+  for (const sql of SOCIAL_NOTIFICATION_DENIED) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    if (status === 0 || !output.includes("42501")) socialNotificationErrors.push(`${sql}: ${output}`);
+  }
+  console.log(
+    `  소셜 알림 읽기 함수는 부르고 알림 표와 판정 함수는 권한 오류: ${socialNotificationErrors.length === 0 ? "확인" : "어긋남"}`,
+  );
+  if (socialNotificationErrors.length > 0)
+    throw new Error(`출시 DB 꼴의 소셜 알림 권한이 어긋났다: ${socialNotificationErrors.join(" / ")}`);
 }
 
 /** NUNO_R2_* 꼴 설정 파일을 읽는다. 값은 출력하지 않는다. */

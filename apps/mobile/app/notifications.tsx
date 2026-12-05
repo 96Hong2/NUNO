@@ -5,16 +5,24 @@ import {
   NOTIFICATIONS_EMPTY,
   type LookNotification,
 } from "@nuno/generation";
+import {
+  NOTIFICATION_CHIPS,
+  socialNotificationTarget,
+  type SocialNotificationKind,
+} from "@nuno/social";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
-  loadNotifications,
+  filterNotificationEntries,
+  loadNotificationScreen,
   markRead,
   notificationNow,
-  type NotificationsLoad,
+  type NotificationEntry,
+  type NotificationScreenLoad,
 } from "../src/composition/notifications";
 import { useAppToast } from "../src/ui/app-toast";
+import { NotificationChipRow, NotificationRowV2 } from "../src/ui/notification-list-v2";
 import { OverlayHeader } from "../src/ui/overlay-screen";
 
 const INK = "#151314";
@@ -22,28 +30,49 @@ const SUB = "#5F5C56";
 const LINE = "#EDECEA";
 const DOT = "#E5484D";
 
-type Load = { kind: "loading" } | NotificationsLoad;
+type Screen = { version: "loading" } | NotificationScreenLoad;
 
 // 알림 목록. 홈 종 버튼으로 연다. 완성 룩 완료와 돌려받은 실패를 끝난 시각 최근 순으로 보인다.
-// 읽지 않은 줄 앞에 점을 달고, 머리 오른쪽 「모두 읽음」 으로 모두 읽음 처리한다.
+// 1차: 읽지 않은 줄 앞에 점을 달고, 머리 오른쪽 「모두 읽음」 으로 모두 읽음 처리한다.
+// 2차(피드가 열린 출시 범위): 소셜 알림을 합치고 칩 줄, 얼굴 원, 오른쪽 안 읽음 점으로 그린다.
 export default function NotificationsScreen() {
   const router = useRouter();
   const toast = useAppToast();
-  const [load, setLoad] = useState<Load>({ kind: "loading" });
+  const [screen, setScreen] = useState<Screen>({ version: "loading" });
+  const [chip, setChip] = useState<SocialNotificationKind | null>(null);
 
   const reload = useCallback(() => {
-    void loadNotifications().then(setLoad, () => setLoad({ kind: "failed" }));
+    void loadNotificationScreen().then(setScreen, () =>
+      setScreen({ version: "first", load: { kind: "failed" } }),
+    );
   }, []);
   useFocusEffect(reload);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/home"));
 
   const readLocally = (ids: readonly string[]) =>
-    setLoad((current) =>
-      current.kind === "ready"
-        ? { ...current, readIds: new Set([...current.readIds, ...ids]) }
+    setScreen((current) =>
+      current.version !== "loading" && current.load.kind === "ready"
+        ? ({
+            ...current,
+            load: { ...current.load, readIds: new Set([...current.load.readIds, ...ids]) },
+          } as NotificationScreenLoad)
         : current,
     );
+
+  if (screen.version === "second") {
+    return (
+      <SecondNotifications
+        load={screen.load}
+        chip={chip}
+        onChip={setChip}
+        onBack={back}
+        onRetry={reload}
+        readLocally={readLocally}
+      />
+    );
+  }
+  const load = screen.version === "loading" ? ({ kind: "loading" } as const) : screen.load;
 
   const readAll = async () => {
     if (load.kind !== "ready") return;
@@ -132,12 +161,101 @@ export default function NotificationsScreen() {
   );
 }
 
+type SecondLoad = Extract<NotificationScreenLoad, { version: "second" }>["load"];
+
+/** 2차 알림 목록. 칩 줄과 「모두 읽음」 은 「알림 목록」 영역 밖, 줄은 얼굴 원과 오른쪽 안 읽음 점이다 */
+function SecondNotifications(props: {
+  load: SecondLoad;
+  chip: SocialNotificationKind | null;
+  onChip: (chip: SocialNotificationKind | null) => void;
+  onBack: () => void;
+  onRetry: () => void;
+  readLocally: (ids: readonly string[]) => void;
+}) {
+  const router = useRouter();
+  const toast = useAppToast();
+  const { load, chip } = props;
+  const entries = load.kind === "ready" ? load.entries : [];
+  const shown = filterNotificationEntries(entries, chip);
+  const unread = load.kind === "ready" && entries.some((entry) => !load.readIds.has(entry.id));
+  const now = notificationNow();
+  const readRecord = (entry: NotificationEntry) => ({ id: entry.id, finishedAt: entry.at });
+
+  const readAll = async () => {
+    if (load.kind !== "ready") return;
+    props.readLocally(entries.map((entry) => entry.id));
+    if (!(await markRead(entries.map(readRecord))))
+      toast.show("읽음 처리하지 못했어요. 잠시 후 다시 시도해 주세요");
+  };
+
+  const open = (entry: NotificationEntry) => {
+    props.readLocally([entry.id]);
+    void markRead([readRecord(entry)]);
+    if (entry.social) {
+      const target = socialNotificationTarget(entry.social);
+      if (target.kind === "profile") {
+        router.push({ pathname: "/user/[userId]", params: { userId: target.userId } });
+      } else router.push({ pathname: "/post/[postId]", params: { postId: target.postId } });
+      return;
+    }
+    if (!entry.look) return;
+    const target = notificationTarget(entry.look);
+    if (target.kind === "gold") router.push("/gold");
+    else if (target.kind === "job") {
+      router.push({ pathname: "/generate/[jobId]", params: { jobId: target.jobId } });
+    } else toast.show(target.message);
+  };
+
+  return (
+    <View style={styles.screen}>
+      <OverlayHeader title="알림" onBack={props.onBack} />
+      <NotificationChipRow
+        chips={NOTIFICATION_CHIPS}
+        selected={chip}
+        onSelect={props.onChip}
+        canReadAll={unread}
+        onReadAll={() => void readAll()}
+      />
+      <ScrollView contentContainerStyle={styles.bodyV2}>
+        {load.kind === "failed" ? (
+          <View style={[styles.missing, styles.missingV2]}>
+            <Text style={styles.missingText}>알림을 불러오지 못했어요</Text>
+            <Pressable role="button" onPress={props.onRetry} style={styles.retry}>
+              <Text style={styles.retryLabel}>다시 불러오기</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        {load.kind === "signedOut" || (load.kind === "ready" && shown.length === 0) ? (
+          <Text style={styles.emptyV2}>{NOTIFICATIONS_EMPTY}</Text>
+        ) : null}
+        {load.kind === "ready" && shown.length > 0 ? (
+          <View aria-label="알림 목록">
+            {shown.map((entry) => (
+              <NotificationRowV2
+                key={entry.id}
+                text={entry.text}
+                time={notificationTimeLabel(entry.at, now)}
+                avatarName={entry.avatarName}
+                unread={!load.readIds.has(entry.id)}
+                onPress={() => open(entry)}
+              />
+            ))}
+          </View>
+        ) : null}
+      </ScrollView>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
   readAllButton: { height: 44, justifyContent: "center", paddingHorizontal: 12 },
   readAll: { fontSize: 14, fontWeight: "600", color: INK },
   readAllDone: { color: "#B5B2AC" },
   body: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 40, gap: 10 },
+  bodyV2: { paddingBottom: 28 },
+  emptyV2: { marginVertical: 48, marginHorizontal: 16, fontSize: 14, color: SUB, textAlign: "center" },
+  missingV2: { marginHorizontal: 16, marginTop: 12 },
   list: { borderTopWidth: 1, borderTopColor: LINE },
   row: { flexDirection: "row", alignItems: "flex-start", paddingVertical: 16, gap: 10 },
   divider: { borderTopWidth: 1, borderTopColor: LINE },

@@ -17,3 +17,5 @@ export {
   UNVIEWABLE_PROFILE,
 } from "./social";
 export { isMatchedTag, orderStyleChips, userFindMeta, visibleTags } from "./user-find";
+export type { SocialNotification, SocialNotificationKind, SocialNotificationTarget } from "./notification";
+export { NOTIFICATION_CHIPS, socialNotificationTarget, socialNotificationText } from "./notification";
