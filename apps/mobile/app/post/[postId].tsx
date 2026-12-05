@@ -85,6 +85,7 @@ export default function PostDetailScreen() {
   const toastOffset = { bottom: toastAboveFooter(insets.bottom) };
   const like = useLike(
     { liked: post?.liked ?? false, likeCount: post?.likeCount ?? 0 },
+    post,
     (liked) => (post ? setPostLiked(post.postId, liked) : Promise.resolve(false)),
     toastOffset,
   );

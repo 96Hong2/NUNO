@@ -30,7 +30,7 @@ export function FeedCard({
   aspectRatio?: number;
   titleFirst?: boolean;
 }) {
-  const like = useLike({ liked: post.liked, likeCount: post.likeCount }, (liked) =>
+  const like = useLike({ liked: post.liked, likeCount: post.likeCount }, post, (liked) =>
     setPostLiked(post.postId, liked),
   );
   const pressPhoto = useDoubleTap(onOpen, like.likeByDoubleTap);

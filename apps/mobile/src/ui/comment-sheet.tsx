@@ -44,7 +44,7 @@ import { useLike } from "./use-post-like";
 
 /** 댓글 줄 하트와 수. 누르면 켜고 끈다 */
 function CommentLike({ comment }: { comment: PostComment }) {
-  const like = useLike({ liked: comment.liked, likeCount: comment.likeCount }, (liked) =>
+  const like = useLike({ liked: comment.liked, likeCount: comment.likeCount }, comment, (liked) =>
     setCommentLiked(comment.commentId, liked),
   );
   return (

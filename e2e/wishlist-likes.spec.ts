@@ -355,7 +355,17 @@ test("D12: 트윈 마켓 카드 하트, 「찜 목록」, 찜 탭 「꾸미기�
   await expect(card.getByRole("button", { name: `${name} 담았어요` })).toBeVisible();
   await page.goto("/twin-market");
   await expect(page.getByRole("button", { name: "장바구니, 1개" })).toBeVisible();
-  await page.goto("/wish?tab=market");
+  // 하단 탭이 마운트된 채로 찜 탭 「옷」 칸을 고른 뒤, 피팅룸 「트윈」 의 「둘러보기」 로 마켓을 다시 열어
+  // 「찜 목록」 을 누르면 「꾸미기」 칸이 열린다.
+  await page.getByRole("button", { name: "찜 목록" }).click();
+  await wishCells(page).getByRole("tab", { name: /^옷 / }).click();
+  await expect(wishCells(page).getByRole("tab", { name: /^옷 / })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "피팅룸", exact: true }).click();
+  await page.getByRole("tablist", { name: "피팅룸 칸" }).getByRole("tab", { name: "트윈", exact: true }).click();
+  await page.getByRole("button", { name: "둘러보기" }).click();
+  await expect(page.getByRole("heading", { name: "트윈 마켓", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "찜 목록" }).click();
+  await expect(wishCells(page).getByRole("tab", { name: "꾸미기 1" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: `${name} 찜 해제` }).click();
   await expect(toast(page).last()).toContainText("찜을 해제했어요");
   await expect(page.getByText("찜한 꾸미기가 아직 없어요")).toBeVisible();
@@ -393,6 +403,18 @@ test("D13: 홈 피드 카드 하트와 사진 두 번 누르기", async ({ page 
   await expect(like()).toHaveAttribute("aria-pressed", "true");
   await expect.poll(count).toBe(start + 1);
   await shot(page, "D13-1-card-liked");
+  // 카드에서 켠 뒤 상세에서 끄고 홈으로 돌아오면, 카드도 꺼진 하트와 처음 수다. 다시 누르면 켜진다.
+  await feed.getByRole("button", { name: `${world.title} 게시물 보기` }).click();
+  await expect(page.getByTestId("post-like")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("post-like").click();
+  await expect(page.getByTestId("post-like")).toHaveAttribute("aria-pressed", "false");
+  await page.goBack();
+  await expect(page.getByTestId("post-detail")).toHaveCount(0);
+  await expect(like()).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(count).toBe(start);
+  await like().click();
+  await expect(like()).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(count).toBe(start + 1);
   await page.reload();
   feed = await followingCard(page);
   await expect(like()).toHaveAttribute("aria-pressed", "true");
