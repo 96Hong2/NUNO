@@ -514,13 +514,15 @@ test("D14: 2차 출시 홈 검색창, 1차 「검색」, 프로필 해시태그 
   await expect(exploreTab(page, "추천")).toHaveAttribute("aria-selected", "true");
 });
 
-test("W4F D11: 새로 연 프로필 문서에서 기능 스위치 첫 읽기가 두 번 끊겨도 해시태그 칩이 「유저 찾기」 링크가 된다", async ({
+test("W4F D11: 새로 연 프로필 문서에서 피드 첫 판정의 기능 스위치 읽기가 끊겨도 해시태그 칩이 「유저 찾기」 링크가 된다", async ({
   page,
 }) => {
   test.setTimeout(120_000);
   await signInAsA(page);
   await page.goto("/home");
   await expect(page.getByRole("button", { name: "탐색 검색 열기" })).toBeVisible();
+  // 프로필 문서의 스위치 읽기 앞 2건을 끊는다. 지금 순서에서는 피드 첫 판정이 그 안에 든다.
+  // 프로필을 읽는 쪽은 끊긴 뒤의 읽기로 열린다(앞 3건을 끊으면 「볼 수 없는 프로필이에요」 가 된다).
   let aborted = 0;
   await page.route("**/v1/feature-switches", async (route) => {
     if (aborted < 2) {
@@ -529,9 +531,15 @@ test("W4F D11: 새로 연 프로필 문서에서 기능 스위치 첫 읽기가 
     } else await route.continue();
   });
   await page.goto(`/user/${world.b.userId}`);
+  await expect(page).toHaveURL(new RegExp(`/user/${world.b.userId}$`));
   await expect(page.getByText(world.b.name).first()).toBeVisible();
-  await page.getByRole("link", { name: "#오피스룩 유저 찾기" }).click();
+  const tags = page.getByRole("list", { name: "해시태그" });
+  await expect(tags.getByText("#오피스룩")).toBeVisible();
   expect(aborted).toBe(2);
+  // 앞조건: 끊긴 읽기가 피드 첫 판정이었다면 프로필이 처음 그려질 때 칩은 아직 링크가 아니다.
+  // 스위치를 읽는 곳이 늘거나 순서가 바뀌어 끊긴 읽기가 다른 곳으로 가면 여기서 실패해 시험을 다시 맞추라고 알린다.
+  await expect(tags.getByRole("link")).toHaveCount(0, { timeout: 500 });
+  await tags.getByRole("link", { name: "#오피스룩 유저 찾기" }).click({ timeout: 20_000 });
   await expect(exploreTab(page, "유저")).toHaveAttribute("aria-selected", "true");
   await page.screenshot({ path: "docs/plans/evidence/W4F/D11-switch-retry.png" });
 });

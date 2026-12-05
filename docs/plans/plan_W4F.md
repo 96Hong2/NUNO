@@ -219,20 +219,35 @@ wave4 묶음 W4A~W4E 의 리뷰에서 나온 비용, 읽음 표시, 실패 화�
 6. 0041 대신 기기 판정: 그대로. PR 본문에 다르게 간 까닭을 적는다.
 7. 첫 「뒤로」 뒤 기다리기: 반영. 홈 주소와 홈 검색창을 기다린다.
 
+### PR 리뷰(정확성, 보안과 개인정보, 시험 품질)
+
+1. 같은 밀리초 새 좋아요(정확성 확정): 반영. 대표 순서를 시각, 같으면 알림 ID(uuid 소문자 문자열) 순으로 비교한다. 읽은 대표보다 뒤면 안 읽음이다. 단위 시험 「읽은 시각과 같은 밀리초에 알림 ID 가 더 큰 좋아요가 대표가 되면 안 읽음이다」 를 더했고, 고치기 전 코드에서 실패했다.
+2. 서버 시계가 뒤로 가는 경우(정확성 추정): 반영 안 함. 서버가 한 대라 받아들인 비용으로 PR 본문에 적는다. 서버를 늘릴 때 대표를 단조 증가 값으로 정한다.
+3. 다시 읽기 타이머가 화면을 닫은 뒤에도 도는 문제(정확성 추정): 반영. `useFeedOn` 은 진행 중인 판정 하나만 ref 에 두고, 새 판정을 시작할 때와 화면을 닫을 때 앞 판정을 멈춘다.
+4. 탭 막대와 홈의 출시 판 어긋남(정확성 추정): 반영. 홈도 `useFeedOn` 을 쓰고, 피드가 늦게 열리면 챌린지와 마켓 스위치를 다시 읽는다.
+5. 출처 ID 하나가 묶음 전체를 숨기는 문제(정확성 추정): 반영. 묶기 전에 UUID 꼴만 남기고 소문자로 맞추며, 찾을 때도 소문자 키를 쓴다.
+6. 닉네임 주소 수 세기 부하(보안 추정): 반영 안 함. 예전 프로필 주소보다 요청당 비용이 작고 새는 데이터가 없다. 판을 새로 만들 때 닉네임만 내는 함수를 둔다.
+7. D11 회귀 시험의 요청 순서 의존(시험 확정): 반영. 프로필 이름이 보일 때까지 스위치 읽기를 모두 끊는 안은 프로필 읽기까지 끊겨 「볼 수 없는 프로필이에요」 가 되어 버렸다. 그래서 앞 2건을 끊되, 프로필이 처음 그려질 때 칩이 아직 링크가 아닌지 보는 앞조건 단언을 더했다. 순서가 바뀌어 끊긴 읽기가 피드 첫 판정이 아니면 이 단언에서 실패한다. 끊는 수를 1건으로 바꿔 실제로 앞조건에서 실패하는 것과, 고치기 전 앱 코드에서 링크를 기다리다 실패하는 것을 확인했다(`D11-before-fix-pr-review.txt`).
+8. D3 가 새 문서를 여는 문제(시험 확정): 반영. 하단 「피팅룸」 탭, 「옷장」, 「담은 옷」 을 눌러 앱 안에서 다시 들어간다.
+9. 홈 종 점 1.5초 대기(시험 추정): 반영. 홈 종에 판정 상태(`bell`, `bell-has-unread`, `bell-no-unread`)를 두고, 시험은 판정을 마칠 때까지 기다린다.
+10. `useFeedOn` 경합으로 닫힌 채 굳는 문제(시험 추정): 반영. 응답을 받으면 전역 판정 값이 있으면 그 값을 쓴다(`lastReadFeedOn() ?? next`).
+11. D14 원인이 추정이라는 점(시험 추정): 그대로 둔다. 앱 수정은 재현된 원인을 고치고, 더한 단언은 다시 실패하면 멈춘 화면을 알려 준다.
+12. 소셜 알림 401 분기 시험 없음(시험 참고): 이번에 더하지 않는다. 남은 문제로 PR 에 적는다.
+
 ## DoD 판정
 
 | DoD | 판정 | 증거 |
 | --- | --- | --- |
 | D1 | 통과 | `social.db.test.ts` 「W4F D1」, `pnpm test:db` 48파일 451건 통과(판 적용본, 덤프 복원본 두 번) |
 | D2 | 통과 | `evidence/W4F/D2-wanted-sources.png`, 요청 수 프로필 0건, 닉네임 1건 |
-| D3 | 통과 | `evidence/W4F/D3-private-hidden.png`, `fitting-settings-w4d.spec.ts` 전체 통과 |
-| D4 | 통과 | `packages/social/src/domain/notification.test.ts`, `pnpm verify:fast` 단위 시험 95파일 603건 통과 |
+| D3 | 통과 | `evidence/W4F/D3-private-hidden.png`(PR 리뷰 뒤 하단 「피팅룸」 탭으로 다시 들어가 찍음), `fitting-settings-w4d.spec.ts` 전체 통과 |
+| D4 | 통과 | `packages/social/src/domain/notification.test.ts`, `pnpm verify:fast` 단위 시험 95파일 604건 통과(PR 리뷰 뒤 같은 밀리초 경우 1건 추가) |
 | D5 | 통과 | `notification.db.test.ts` 「W4F D5」, `pnpm test:db` 통과 |
 | D6 | 통과 | `evidence/W4F/D6-1-read-group.png`, `D6-2-home-no-dot.png`, `D6-3-after-unlike.png`. 고치기 전 실패는 `before-fix-reproduce.txt` |
 | D7 | 통과 | `evidence/W4F/D7-1-new-like.png`, `D7-2-after-block.png` |
 | D8 | 통과 | `evidence/W4F/D8-1-social-failed.png`, `D8-2-retried.png` |
 | D9 | 통과 | `evidence/W4F/D9-looks-failed.png` |
 | D10 | 통과 | `evidence/W4F/D10-1-both-failed.png`, `D10-2-switch-off.png` |
-| D11 | 통과 | `evidence/W4F/D11-hypothesis.txt`, `D11-before-fix.txt`, `D11-repeat.txt`(D14 와 회귀 시험 5번씩 10건 통과), `D11-switch-retry.png`, `explore.spec.ts` 전체 통과 |
+| D11 | 통과 | `evidence/W4F/D11-hypothesis.txt`, `D11-before-fix.txt`, `D11-repeat.txt`(D14 와 회귀 시험 5번씩 10건 통과), `D11-switch-retry.png`, `D11-before-fix-pr-review.txt`(PR 리뷰 뒤 D14 와 회귀 시험 5번씩 10건 통과), `explore.spec.ts` 전체 10건 통과 |
 | D12 | 통과 | `docs/roadmap.md`, `plan_W4A.md`~`plan_W4E.md` 머리 줄 |
-| D13 | 통과 | `pnpm verify:fast` 통과, `pnpm test:db` 통과, 관련 e2e 15파일 76건 통과(실패 0, 5.9분) |
+| D13 | 통과 | `pnpm verify:fast` 통과, `pnpm test:db` 통과, 관련 e2e 15파일 76건 통과(실패 0, 5.9분). PR 리뷰 반영 뒤 `verify:fast` 단위 시험 604건 통과, 관련 e2e 16파일(홈, 알림, 챌린지, 트윈 마켓, 옷장, 탐색, w4f-review-fixes 등)을 돌려 77건 통과, 첫 안의 W4F D11 1건 실패. D11 을 고친 뒤 `explore.spec.ts` 전체 10건 통과. 서버는 바꾸지 않아 `test:db` 는 다시 돌지 않았다 |

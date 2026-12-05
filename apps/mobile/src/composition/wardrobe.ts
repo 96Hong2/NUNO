@@ -97,6 +97,8 @@ export async function loadCloset(closet: ClosetKey): Promise<ClosetView> {
   return { counts, garments: await Promise.all(garments.map(withThumb)) };
 }
 
+const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 /** 닉네임 묶음 주소 한 번을 읽는 시간 한도. 넘으면 그 묶음 글쓴이의 출처 글을 숨긴다 */
 const FEED_SOURCE_TIMEOUT_MS = 8000;
 
@@ -115,7 +117,14 @@ export async function loadFeedSourceNicknames(
   if (sources.size === 0) return {};
   const token = await sessionToken();
   if (!token || !(await canUseProfileFollow())) return {};
-  const authors = [...new Set([...sources.values()].map((source) => source.userId))];
+  // 서버는 UUID 꼴이 아닌 ID 가 하나라도 있으면 묶음 전체를 거절하고, 답의 키는 소문자다. 그래서 묶기 전에 걸러 내고 소문자로 맞춘다.
+  const authors = [
+    ...new Set(
+      [...sources.values()]
+        .map((source) => source.userId.toLowerCase())
+        .filter((userId) => USER_ID_PATTERN.test(userId)),
+    ),
+  ];
   const batches: string[][] = [];
   for (let start = 0; start < authors.length; start += NICKNAME_BATCH_LIMIT) {
     batches.push(authors.slice(start, start + NICKNAME_BATCH_LIMIT));
@@ -135,7 +144,7 @@ export async function loadFeedSourceNicknames(
   );
   const visible: Record<string, string> = {};
   for (const [garmentId, source] of sources) {
-    const nickname = current.get(source.userId);
+    const nickname = current.get(source.userId.toLowerCase());
     if (nickname) visible[garmentId] = nickname;
   }
   return visible;

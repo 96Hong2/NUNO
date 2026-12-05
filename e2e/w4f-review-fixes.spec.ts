@@ -104,8 +104,8 @@ async function openHomeSettled(page: Page) {
   await page.goto("/");
   await social;
   await expect(bell(page)).toBeVisible();
-  // 답을 받은 뒤 기기 읽음 표를 읽고 점을 그리기까지 잠깐 걸린다. 점이 없다는 판정이 그 전에 끝나지 않게 기다린다.
-  await page.waitForTimeout(1_500);
+  // 답을 받은 뒤 기기 읽음 표를 읽고 점을 그리기까지 잠깐 걸린다. 점이 없다는 판정이 그 전에 끝나지 않게, 종 판정을 마칠 때까지 기다린다.
+  await expect(bell(page)).toHaveAttribute("data-testid", /^bell-(has|no)-unread$/);
 }
 
 async function openNotifications(page: Page) {
@@ -170,13 +170,17 @@ test("W4F D2, D3: 「담은 옷」 출처 글은 닉네임 묶음 주소 1건으
   expect(calls).toEqual({ profile: 0, nicknames: 1 });
   await shot(page, "D2-wanted-sources");
 
-  // B 가 「나만 보기」 로 바꾸면 다시 들어간 「담은 옷」 칸에서 B 의 출처 글만 숨는다.
+  // B 가 「나만 보기」 로 바꾸면 앱 안에서 다시 들어간 「담은 옷」 칸에서 B 의 출처 글만 숨는다.
   await call(page.request, b.token, "PUT", "/v1/me/visibility", { visibility: "only_me" });
   await page.getByRole("tab", { name: "마이" }).click();
   await expect(page.getByRole("button", { name: "설정" })).toBeVisible();
   calls.profile = 0;
   calls.nicknames = 0;
-  await page.goto("/fitting/closet?closet=wanted");
+  // 문서를 새로 열지 않고 하단 「피팅룸」 탭으로 돌아와, 앱 안에서 칸에 다시 들어올 때 닉네임을 다시 읽는지 본다.
+  await page.getByRole("tab", { name: "피팅룸" }).click();
+  await page.getByRole("tablist", { name: "피팅룸 칸" }).getByRole("tab", { name: "옷장" }).click();
+  await page.getByRole("button", { name: /^담은 옷/ }).first().click();
+  await expect(page.getByRole("button", { name: /^담은 옷/ }).first()).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: COAT.name, exact: true })).toBeVisible();
   await expect(cSource).toBeVisible();
   await expect(bSource).toHaveCount(0);

@@ -115,6 +115,16 @@ describe("readSocialNotificationIds", () => {
     );
   });
 
+  it("읽은 시각과 같은 밀리초에 알림 ID 가 더 큰 좋아요가 대표가 되면 안 읽음이다", () => {
+    const lower = "3f000000-0000-4000-8000-000000000000";
+    const higher = "a0000000-0000-4000-8000-000000000000";
+    const read = [{ id: like(lower, B_TIME).id, finishedAt: B_TIME }];
+    expect(readSocialNotificationIds([like(higher, B_TIME)], read).size).toBe(0);
+    const backToLower = like(lower, B_TIME);
+    const readHigher = [{ id: like(higher, B_TIME).id, finishedAt: B_TIME }];
+    expect(readSocialNotificationIds([backToLower], readHigher)).toEqual(new Set([backToLower.id]));
+  });
+
   it("같은 게시물 읽음 줄이 여럿이면 가장 늦은 시각과 비교한다", () => {
     const now = like("b", B_TIME);
     const reads = [

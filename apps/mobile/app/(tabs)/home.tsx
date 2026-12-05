@@ -37,7 +37,6 @@ import {
 } from "../../src/composition/outfit";
 import { onAccountChange } from "../../src/composition/account";
 import { joinChallenge, loadCurrentChallenge, type WeeklyChallenge } from "../../src/composition/challenge";
-import { canUseFeed, lastReadFeedOn } from "../../src/composition/feed";
 import {
   loadHomeView,
   onHomeLookChange,
@@ -78,6 +77,7 @@ import { useProfile } from "../../src/ui/profile-gate";
 import { useAppToast } from "../../src/ui/app-toast";
 import { TwinOutfitPhoto } from "../../src/ui/twin-outfit-photo";
 import { TwinSwitchSheet } from "../../src/ui/twin-switch-sheet";
+import { useFeedOn } from "../../src/ui/use-feed-on";
 import { useStartGarment } from "../../src/ui/use-start-garment";
 import { TwinFace } from "../../src/ui/twin-face";
 
@@ -129,7 +129,8 @@ export default function HomeScreen() {
   const [adding, setAdding] = useState(false);
   const [cell, setCell] = useState<CellKey>("recentLooks");
   // 홈 피드를 보일지. 이 앱 실행에서 아직 판정하지 않았으면 null 이고, 그동안 시트 탭을 그리지 않는다.
-  const [feedOn, setFeedOn] = useState<boolean | null>(lastReadFeedOn);
+  // 탭 막대와 같은 훅으로 판정해, 스위치 첫 읽기가 끊겨도 다시 읽어 하단 「탐색」 탭과 같은 출시 판으로 맞춘다.
+  const feedOn = useFeedOn();
   const [feedTab, setFeedTab] = useState<FeedTab>("recommended");
   const [feedEnd, setFeedEnd] = useState(0);
   const [feedReload, setFeedReload] = useState(0);
@@ -155,7 +156,8 @@ export default function HomeScreen() {
   });
   const [outfitName, setOutfitName] = useState("");
   // 읽지 않은 알림이 있으면 종 버튼에 점을 단다. 가입 전에는 서버를 부르지 않아 점이 없다.
-  const [unread, setUnread] = useState(false);
+  // 이 화면에서 아직 판정하지 않았으면 null 이다.
+  const [unread, setUnread] = useState<boolean | null>(null);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [sheetWidth, setSheetWidth] = useState(0);
@@ -214,13 +216,16 @@ export default function HomeScreen() {
     }, [loadOutfitName]),
   );
 
-  const loadFeedOn = useCallback(() => {
-    canUseFeed().then(setFeedOn, () => setFeedOn((current) => current ?? false));
+  const loadFeedExtras = useCallback(() => {
     loadCurrentChallenge().then(setChallenge, () => setChallenge(null));
     canOpenTwinMarket().then(setMarketSwitch, () => setMarketSwitch(false));
   }, []);
-  useFocusEffect(loadFeedOn);
-  useEffect(() => onAccountChange(loadFeedOn), [loadFeedOn]);
+  useFocusEffect(loadFeedExtras);
+  useEffect(() => onAccountChange(loadFeedExtras), [loadFeedExtras]);
+  // 피드가 늦게 열리면(스위치 다시 읽기) 챌린지와 마켓도 다시 읽는다.
+  useEffect(() => {
+    if (feedOn) loadFeedExtras();
+  }, [feedOn, loadFeedExtras]);
 
   // 게시물을 올리고 돌아오면 「추천」 을 맨 위부터 다시 읽는다.
   useEffect(() => {
@@ -475,6 +480,8 @@ export default function HomeScreen() {
               <Pressable
                 role="button"
                 aria-label="알림"
+                // 판정을 마쳤는지 시험이 기다릴 수 있게 상태를 둔다.
+                testID={unread === null ? "bell" : unread ? "bell-has-unread" : "bell-no-unread"}
                 onPress={() => router.push("/notifications")}
                 style={styles.bell}
               >
