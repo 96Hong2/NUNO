@@ -6,8 +6,8 @@ export const SESSION_DAYS = 90;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** 로그인 신원을 낸 곳. `dev` 는 개발 전용 로그인이라 Apple 신원과 섞이지 않는다. */
-export type IdentityProvider = "apple" | "dev";
+/** 로그인 신원을 낸 곳. `dev` 는 개발 전용 로그인과 가짜 간편 가입이라 실제 공급자 신원과 섞이지 않는다. */
+export type IdentityProvider = "apple" | "kakao" | "google" | "dev";
 
 export interface SignedIn {
   token: string;

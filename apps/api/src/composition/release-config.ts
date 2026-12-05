@@ -6,8 +6,11 @@ type Env = Readonly<Record<string, string | undefined>>;
 /** worker 에 꽂은 어댑터가 가짜인지 실제 업체 것인지. */
 export type AdapterKind = "fake" | "real";
 
+/** 간편 가입 검증기: 실제 어댑터, 가짜(개발 주소), 키가 없어 꽂지 않음. */
+export type SocialAuthKind = AdapterKind | "none";
+
 export type ReleaseTarget =
-  | { role: "api"; imageCheck: AdapterKind }
+  | { role: "api"; imageCheck: AdapterKind; kakao: SocialAuthKind; google: SocialAuthKind }
   | { role: "worker"; provider: AdapterKind; imageCheck: AdapterKind };
 
 export const isRelease = (env: Env): boolean => env.NUNO_RELEASE === "1";
@@ -52,6 +55,7 @@ export function releaseApiUrlErrors(value: string | undefined): string[] {
  *   결과 사진 저장소가 R2(NUNO_STORAGE=r2)여야 한다. 출시용 서버 디스크에는 사진을 두지 않는다.
  * - API: 공유 링크와 서명 주소의 앞부분(NUNO_PUBLIC_API_URL)이 출시용 주소여야 한다.
  *   트윈 사진 올리기에 실제 이미지 검사 어댑터가 있어야 한다.
+ *   카카오(KAKAO_APP_ID), Google(GOOGLE_CLIENT_IDS) 로그인에 실제 검증기가 있어야 한다. 가짜는 받지 않는다.
  * - worker: 실제 생성 공급사와 실제 출력 검사 어댑터가 있어야 하고, 가짜 결과 그림을 쓰지 않는다.
  */
 export function releaseConfigErrors(env: Env, target: ReleaseTarget): string[] {
@@ -73,6 +77,14 @@ export function releaseConfigErrors(env: Env, target: ReleaseTarget): string[] {
     }
     if (target.imageCheck !== "real")
       errors.push("API 에 트윈 사진 올리기의 실제 이미지 검사 어댑터가 없다(가짜 검사)");
+    const social = [
+      ["카카오", "KAKAO_APP_ID", target.kakao],
+      ["Google", "GOOGLE_CLIENT_IDS", target.google],
+    ] as const;
+    for (const [name, key, kind] of social) {
+      if (kind === "none") errors.push(`${key} 가 없다. ${name} 로그인의 실제 검증기가 없다`);
+      if (kind === "fake") errors.push(`${name} 로그인에 가짜 검증기를 꽂았다(개발 주소)`);
+    }
     return errors;
   }
   if (target.provider !== "real")

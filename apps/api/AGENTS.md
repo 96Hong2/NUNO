@@ -93,6 +93,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   출시 전 공격 시험의 노출 옷 출력 검사(`generation/output-check.db.test.ts`)는 2033년 1월이다.
   T10 배정: 트윈 기준 사진(`generation/twin-reference.db.test.ts`)은 2034년이다.
   T11 배정: 「결과가 이상해요」 의견(`generation/result-feedback.db.test.ts`)은 2035년이다.
+  T14 배정: 카카오, Google 로그인(`account/social-login.db.test.ts`)은 2036년 1~5월, 닉네임(`account/nickname.db.test.ts`)은 6월부터다.
   가짜 공급사 무대 그림 되돌리기(`generation/stage-preview.db.test.ts`)는 2038년이다.
   사용 이벤트(`usage/events.db.test.ts`)는 2019 다. 확정 단계를 부르므로 다른 시험의 삭제 대기 사용자보다 이른 해를 쓴다.
   확정 단계는 기한이 지난 모든 삭제 대기 사용자를 훑는다. 계정 삭제 시험은 사용자별로 단언하고, 덤프 복원본(test-b)에 남은 앞선 기록은 빼고 센다.
@@ -150,6 +151,15 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 - 출시 설정(`NUNO_RELEASE=1`)은 `composition/release-config.ts` 의 `releaseConfigErrors` 가 판정한다.
   API 와 worker 는 오류가 있으면 시작하지 않는다. worker 에 실제 어댑터를 꽂으면 넘기는 어댑터 종류도 바꾼다.
 - `POST /v1/dev/login` 의 신원 provider 는 코드 상수 `dev` 다. 요청에서 받지 않는다.
+- 카카오(`POST /v1/auth/kakao` 액세스 토큰)와 Google(`POST /v1/auth/google` ID 토큰)은 서버가 토큰을 직접 확인한다.
+  포트는 `account/kakao.ts`, `account/google.ts`, 실제 어댑터는 `adapters/kakao-auth.ts`, `google-auth.ts` 다.
+  카카오는 토큰의 앱 ID 를, Google 은 서명, iss, aud, exp 를 본다. 앱이 보낸 사용자 ID 는 받지 않는다.
+  Google 공개 키는 max-age 동안 두고, 모르는 kid 의 재조회는 `JWKS_REFETCH_MIN_MS` 간격을 지킨다.
+- 가짜 검증기(`adapters/fake-social-auth.ts`)는 `NUNO_DEV_ROUTES=1` 일 때만 꽂는다. `dev-kakao:`, `dev-google:` 토큰만 받고
+  `dev` 신원(`kakao:<subject>`)으로 `nuno_dev_sign_in` 에 들어간다. 다른 토큰은 키가 있으면 실제 어댑터로 넘긴다.
+  꽂는 곳은 `composition/social-auth.ts` 하나다. 출시 설정은 키 누락과 가짜 검증기를 모두 막는다.
+- 닉네임은 `users.nickname` 이고 판 27 이 대소문자, 앞뒤 공백을 무시한 고유 색인을 건다. `nuno_api` 는 함수 셋
+  (`nuno_nickname_available`, `nuno_set_nickname`, `nuno_user_nickname`)만 부른다.
 
 ## 환경 변수
 
@@ -160,6 +170,8 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 | `NUNO_RELEASE` | `1` 이면 출시 설정이다. `NUNO_DEV_ROUTES`, 출시용이 아닌 `NUNO_PUBLIC_API_URL`, 가짜 공급사가 있으면 시작하지 않는다 |
 | `NUNO_WEB_ORIGINS` | CORS 로 받을 웹 출처(쉼표 목록). 없으면 CORS 머리글을 내지 않는다 |
 | `APPLE_BUNDLE_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_TOKEN_ENC_KEY` | Apple 로그인과 토큰 철회. 하나라도 없으면 `/v1/auth/apple` 이 503 `apple_not_configured` 다. worker 도 같은 값을 읽어 계정 삭제 확정 때 철회하고, 없으면 Apple 자격이 있는 계정의 철회를 실패로 적는다 |
+| `KAKAO_APP_ID` | 카카오 디벨로퍼스 앱 ID(숫자). 카카오 토큰의 앱 ID 와 대조한다. 없고 개발 주소도 꺼져 있으면 `/v1/auth/kakao` 가 503 `kakao_not_configured`. 출시 설정은 없으면 시작하지 않는다 |
+| `GOOGLE_CLIENT_IDS` | Google OAuth 클라이언트 ID 쉼표 목록(iOS, 웹). ID 토큰의 aud 로 받는다. 없을 때는 카카오와 같고 오류는 `google_not_configured` |
 | `NUNO_STORAGE` | 결과 사진 저장소. `r2` 면 R2 비공개 버킷, 없거나 `local` 이면 로컬 폴더. 출시 설정은 `r2` 여야 시작한다 |
 | `NUNO_R2_ENDPOINT`, `NUNO_R2_BUCKET`, `NUNO_R2_ACCESS_KEY_ID`, `NUNO_R2_SECRET_ACCESS_KEY` | R2 S3 API 주소, 버킷, 그 버킷만 쓰는 키. `NUNO_STORAGE=r2` 인데 하나라도 없으면 API, worker, 시드가 시작하지 않는다 |
 | `NUNO_FILE_URL_SECRET` | 로컬 폴더 저장의 서명 주소 HMAC 키. 로컬 폴더인데 없으면 API 와 worker 가 시작하지 않는다 |

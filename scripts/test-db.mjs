@@ -114,6 +114,16 @@ const TEST_ONLY = [
   "SELECT count(*) FROM dev_fake_purchases",
 ];
 
+/** 출시용 DB 에서 nuno_api 가 닉네임에 닿는 길. 세 함수는 부르고, 사용자 표는 직접 읽지도 쓰지도 못한다. */
+const NICKNAME_ALLOWED = [
+  "SELECT nuno_nickname_available(gen_random_uuid(), 'release-check')",
+  "SELECT nuno_user_nickname(gen_random_uuid())",
+];
+const NICKNAME_DENIED = [
+  "SELECT nickname FROM users LIMIT 1",
+  "UPDATE users SET nickname = 'release-check' WHERE false",
+];
+
 /** nuno_api 로 SQL 한 줄을 돌려 종료 코드와 SQLSTATE 가 든 출력을 돌려준다. */
 function asApi(service, db, sql) {
   const result = spawnSync(
@@ -178,6 +188,22 @@ function releaseCheck(service) {
   }
   if (leaks.length > 0)
     throw new Error(`출시 DB 꼴에서 nuno_api 가 시험 장치를 썼다: ${leaks.join(", ")}`);
+
+  // 저장 함수는 없는 사용자에 P0002 를 낸다. 권한 오류(42501)가 아니면 부를 수 있는 것이다.
+  const save = asApi(service, RELEASE_DB, "SELECT nuno_set_nickname(gen_random_uuid(), 'release-check')");
+  const nicknameErrors = [];
+  if (!save.output.includes("P0002")) nicknameErrors.push(`nuno_set_nickname: ${save.output}`);
+  for (const sql of NICKNAME_ALLOWED) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    if (status !== 0) nicknameErrors.push(`${sql}: ${output}`);
+  }
+  for (const sql of NICKNAME_DENIED) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    if (status === 0 || !output.includes("42501")) nicknameErrors.push(`${sql}: ${output}`);
+  }
+  console.log(`  닉네임 함수 셋은 부르고 사용자 표는 권한 오류: ${nicknameErrors.length === 0 ? "확인" : "어긋남"}`);
+  if (nicknameErrors.length > 0)
+    throw new Error(`출시 DB 꼴의 닉네임 권한이 어긋났다: ${nicknameErrors.join(" / ")}`);
 }
 
 /** NUNO_R2_* 꼴 설정 파일을 읽는다. 값은 출력하지 않는다. */

@@ -1,28 +1,94 @@
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
+import type { Context } from "hono";
 import type { SqlClient } from "../db/sql-client.ts";
 import { badRequest, readJsonObject, text } from "../http/request-body.ts";
 import type { OperatorAlert } from "../safety/ports.ts";
 import type { AppleAuth } from "./apple.ts";
 import { CONSENT_KIND, consentProvider, consentState, currentProviderConfig } from "./consent.ts";
 import { deletionPreview, requestAccountDeletion } from "./deletion.ts";
+import type { GoogleAuth } from "./google.ts";
+import type { KakaoAuth } from "./kakao.ts";
+import { nicknameAvailable, normalizeNickname, readNickname, saveNickname } from "./nickname.ts";
 import { requireUser, type AuthEnv } from "./require-user.ts";
 import { ACCOUNT_DELETED, signIn } from "./session.ts";
+import type { SocialCheck } from "./social.ts";
 
 export interface AccountDeps {
   db: SqlClient;
   now: () => Date;
   /** 없으면 Apple 설정 환경 변수가 빠진 것이다. */
   apple: AppleAuth | null;
+  /** 없으면 카카오 키가 없고 개발 주소도 꺼진 것이다. */
+  kakao: KakaoAuth | null;
+  /** 없으면 Google 키가 없고 개발 주소도 꺼진 것이다. */
+  google: GoogleAuth | null;
   alerts: OperatorAlert;
 }
+
+/** 카카오, Google 토큰 길이 상한. Google ID 토큰은 1~2KB 이다. */
+const SOCIAL_TOKEN_MAX = 4096;
 
 const PLATFORMS = new Set(["ios", "android"]);
 
 /** 로그인, 로그아웃, 내 정보, 동의, 푸시 기기, 계정 삭제 신청 주소. */
-export function accountRoutes({ db, now, apple, alerts }: AccountDeps): Hono<AuthEnv> {
+export function accountRoutes({
+  db,
+  now,
+  apple,
+  kakao,
+  google,
+  alerts,
+}: AccountDeps): Hono<AuthEnv> {
   const routes = new Hono<AuthEnv>();
   const auth = requireUser(db, now);
+
+  /**
+   * 카카오, Google 로그인의 공통 흐름. 토큰은 서버가 공급자에게 확인하고, 앱이 보낸 사용자 ID 는 받지 않는다.
+   * 공급자에 닿지 못하면 502, 틀린 토큰이면 401 이다. 삭제 기한과 삭제 취소는 Apple 과 같은 `signIn` 이 정한다.
+   */
+  async function socialSignIn(
+    c: Context,
+    name: "kakao" | "google",
+    token: string | null,
+    verify: (token: string) => Promise<SocialCheck>,
+    invalidError: string,
+  ) {
+    if (!token) return badRequest(c, "invalid_body");
+    const checked = await verify(token).catch((error: unknown) => {
+      console.error(`${name} 토큰 확인 실패`, error);
+      return null;
+    });
+    if (!checked) return c.json({ error: `${name}_unavailable` }, 502);
+    if (!checked.ok) return c.json({ error: invalidError }, 401);
+    const signedIn = await signIn(db, checked.identity.provider, checked.identity.subject, now());
+    if (signedIn === ACCOUNT_DELETED) return c.json({ error: ACCOUNT_DELETED }, 409);
+    return c.json(signedIn);
+  }
+
+  routes.post("/v1/auth/kakao", async (c) => {
+    if (!kakao) return c.json({ error: "kakao_not_configured" }, 503);
+    const token = text((await readJsonObject(c))?.accessToken, SOCIAL_TOKEN_MAX);
+    return socialSignIn(
+      c,
+      "kakao",
+      token,
+      (accessToken) => kakao.verifyAccessToken(accessToken, now()),
+      "invalid_access_token",
+    );
+  });
+
+  routes.post("/v1/auth/google", async (c) => {
+    if (!google) return c.json({ error: "google_not_configured" }, 503);
+    const token = text((await readJsonObject(c))?.idToken, SOCIAL_TOKEN_MAX);
+    return socialSignIn(
+      c,
+      "google",
+      token,
+      (idToken) => google.verifyIdToken(idToken, now()),
+      "invalid_identity_token",
+    );
+  });
 
   routes.post("/v1/auth/apple", async (c) => {
     if (!apple) return c.json({ error: "apple_not_configured" }, 503);
@@ -86,7 +152,30 @@ export function accountRoutes({ db, now, apple, alerts }: AccountDeps): Hono<Aut
 
   routes.get("/v1/me", auth, async (c) => {
     const userId = c.get("userId");
-    return c.json({ user: { id: userId }, consent: await consentState(db, userId) });
+    return c.json({
+      user: { id: userId, nickname: await readNickname(db, userId) },
+      consent: await consentState(db, userId),
+    });
+  });
+
+  // 닉네임 화면의 「중복 확인」.
+  routes.get("/v1/nicknames/availability", auth, async (c) => {
+    const nickname = normalizeNickname(c.req.query("name"));
+    if (!nickname) return badRequest(c, "invalid_nickname");
+    return c.json({
+      nickname,
+      available: await nicknameAvailable(db, c.get("userId"), nickname),
+    });
+  });
+
+  // 닉네임 화면의 「다음」 과 마이 「프로필 편집」 의 이름 저장.
+  routes.put("/v1/me/nickname", auth, async (c) => {
+    const nickname = normalizeNickname((await readJsonObject(c))?.nickname);
+    if (!nickname) return badRequest(c, "invalid_nickname");
+    if (!(await saveNickname(db, c.get("userId"), nickname))) {
+      return c.json({ error: "nickname_taken" }, 409);
+    }
+    return c.json({ nickname });
   });
 
   routes.get("/v1/consents/generation-transfer", auth, async (c) =>
