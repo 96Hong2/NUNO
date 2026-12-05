@@ -166,7 +166,7 @@ function startLocal() {
     `UPDATE feature_switches
      SET enabled = true, reason = '로컬 시험 DB', updated_by = 'scripts/e2e-api.mjs', updated_at = now()
    WHERE key IN ('generate_look', 'charge_gold', 'create_share_link', 'view_share_link',
-                 'twin_reference_upload');
+                 'twin_reference_upload', 'twin_market');
    INSERT INTO provider_configs
      (provider, model, model_version, mode, priority, country, max_concurrency, price_usd, enabled)
    VALUES ('fake', 'fake', '1', 'sync', 1, '대한민국', 4, 0.04, true)

@@ -19,6 +19,7 @@ import {
 import { UPLOAD_CONTENT_PATH, uploadRoutes } from "./generation/upload-routes.ts";
 import { devGoldRoutes, goldRoutes } from "./gold/routes.ts";
 import { lookbookRoutes } from "./lookbook/routes.ts";
+import { marketRoutes } from "./market/routes.ts";
 import { blockRoutes } from "./safety/block-routes.ts";
 import type { OperatorAlert } from "./safety/ports.ts";
 import { reportRoutes } from "./safety/report-routes.ts";
@@ -131,6 +132,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
 
   app.route("/", accountRoutes({ db, now, apple, kakao, google, alerts: alerts ?? NO_ALERTS }));
   app.route("/", goldRoutes({ db, now }));
+  app.route("/", marketRoutes({ db, now }));
   app.route("/", notificationRoutes({ db, now }));
   app.route("/", blockRoutes({ db, now }));
   app.route("/", reportRoutes({ db, now, alerts: alerts ?? NO_ALERTS }));

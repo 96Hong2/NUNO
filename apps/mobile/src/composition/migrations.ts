@@ -6,6 +6,7 @@ import { addGarmentSampleKey, createGarmentDraftTable, createGarmentTables } fro
 import { addOutfitItemAdjust, createOutfitTables } from "@nuno/outfit";
 import { createDeviceEventTable } from "@nuno/usage";
 import { createShareNoticeTable } from "@nuno/share";
+import { createMarketCartTable } from "@nuno/market";
 import {
   addGenerationRequestLeft,
   createGenerationRequestTable,
@@ -29,6 +30,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 13, ...createShareNoticeTable },
   { version: 14, ...createGarmentDraftTable },
   { version: 15, ...addOutfitItemAdjust },
+  { version: 16, ...createMarketCartTable },
 ];
 
 export const VERSION_TABLE = "schema_migrations";

@@ -269,6 +269,9 @@ importers:
       '@nuno/lookbook':
         specifier: workspace:*
         version: link:../../packages/lookbook
+      '@nuno/market':
+        specifier: workspace:*
+        version: link:../../packages/market
       '@nuno/outfit':
         specifier: workspace:*
         version: link:../../packages/outfit
@@ -387,6 +390,12 @@ importers:
       '@nuno/clock':
         specifier: workspace:*
         version: link:../clock
+      '@nuno/device-db':
+        specifier: workspace:*
+        version: link:../device-db
+
+  packages/market:
+    dependencies:
       '@nuno/device-db':
         specifier: workspace:*
         version: link:../device-db

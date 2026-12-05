@@ -111,6 +111,8 @@ interface Switches {
   shareOn: boolean;
   /** 꾸민 트윈 정면 사진 올리기. 꺼져 있으면 「이대로 입히기」 는 프리셋 기본 사진 판 1 을 보낸다 */
   twinUploadOn: boolean;
+  /** 트윈 마켓(2차 출시). 꺼져 있으면 「트윈」 칸의 「트윈 마켓」 카드를 숨긴다 */
+  twinMarketOn: boolean;
   /** 스위치 목록을 받지 못했다. 이때 위 값은 모두 거짓이다 */
   switchesUnread: boolean;
 }
@@ -134,6 +136,7 @@ async function loadSwitches(): Promise<Switches> {
     chargeOn: on("charge_gold") && hasPurchaseGateway(),
     shareOn: on("create_share_link"),
     twinUploadOn: on("twin_reference_upload"),
+    twinMarketOn: on("twin_market"),
     switchesUnread: !result.ok,
   };
 }
@@ -159,6 +162,11 @@ export async function canCreateShareLinks(): Promise<boolean> {
 /** 꾸민 트윈 정면 사진을 올려도 되는지. 서버가 없거나 스위치를 읽지 못하면 거짓이다 */
 export async function canUploadTwinReference(): Promise<boolean> {
   return hasApiServer() && (await loadSwitches()).twinUploadOn;
+}
+
+/** 「트윈 마켓」 을 열 수 있는지. 서버가 없거나 스위치를 읽지 못하면 거짓이다 */
+export async function canOpenTwinMarket(): Promise<boolean> {
+  return hasApiServer() && (await loadSwitches()).twinMarketOn;
 }
 
 /** 무대 단추, 마이, 설정이 쓰는 계정 값. 서버가 없으면 모두 빈 값이다. */

@@ -124,6 +124,18 @@ const NICKNAME_DENIED = [
   "UPDATE users SET nickname = 'release-check' WHERE false",
 ];
 
+/** 출시용 DB 에서 nuno_api 가 트윈 마켓에 닿는 길. 두 함수는 부르고, 두 표는 직접 읽지도 쓰지도 못한다. */
+const MARKET_ALLOWED = [
+  "SELECT count(*) FROM nuno_market_items(NULL)",
+  "SELECT * FROM nuno_buy_market_items(gen_random_uuid(), 'release-check', ARRAY['hair:layered'], 20, now())",
+];
+const MARKET_DENIED = [
+  "SELECT count(*) FROM market_items",
+  "SELECT count(*) FROM market_ownerships",
+  "INSERT INTO market_items (id, kind, code, price_gold, sort) VALUES ('hair:x', 'hair', 'x', 1, 99)",
+  "INSERT INTO market_ownerships (user_id, item_id, transaction_id, created_at) VALUES (gen_random_uuid(), 'hair:layered', gen_random_uuid(), now())",
+];
+
 /** nuno_api 로 SQL 한 줄을 돌려 종료 코드와 SQLSTATE 가 든 출력을 돌려준다. */
 function asApi(service, db, sql) {
   const result = spawnSync(
@@ -204,6 +216,27 @@ function releaseCheck(service) {
   console.log(`  닉네임 함수 셋은 부르고 사용자 표는 권한 오류: ${nicknameErrors.length === 0 ? "확인" : "어긋남"}`);
   if (nicknameErrors.length > 0)
     throw new Error(`출시 DB 꼴의 닉네임 권한이 어긋났다: ${nicknameErrors.join(" / ")}`);
+
+  const marketErrors = [];
+  for (const sql of MARKET_ALLOWED) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    if (status !== 0) marketErrors.push(`${sql}: ${output}`);
+  }
+  for (const sql of MARKET_DENIED) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    if (status === 0 || !output.includes("42501")) marketErrors.push(`${sql}: ${output}`);
+  }
+  const marketSwitch = asApi(
+    service,
+    RELEASE_DB,
+    "SELECT enabled FROM feature_switches WHERE key = 'twin_market'",
+  );
+  if (marketSwitch.output !== "f") marketErrors.push(`twin_market 스위치: ${marketSwitch.output}`);
+  console.log(
+    `  트윈 마켓 함수 둘은 부르고 표 둘은 권한 오류, 스위치 꺼짐: ${marketErrors.length === 0 ? "확인" : "어긋남"}`,
+  );
+  if (marketErrors.length > 0)
+    throw new Error(`출시 DB 꼴의 트윈 마켓 권한이 어긋났다: ${marketErrors.join(" / ")}`);
 }
 
 /** NUNO_R2_* 꼴 설정 파일을 읽는다. 값은 출력하지 않는다. */
