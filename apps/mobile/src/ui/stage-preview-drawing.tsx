@@ -1,7 +1,7 @@
 import { layered, NO_ADJUST, refKey, type Outfit } from "@nuno/outfit";
 import {
   isDefaultTwinParams,
-  warpPose,
+  warpBox,
   type PresetTwinKey,
   type TwinLandmarks,
   type TwinParams,
@@ -93,10 +93,12 @@ export async function drawStagePreview(
 
     const assets = twinAssetsFor(twinKey, params.hair);
     const twinLandmarks = assets.landmarks as TwinLandmarks;
-    const landmarks: Landmarks = {
-      image: twinLandmarks.image,
-      pose: custom ? warpPose(twinLandmarks, params) : twinLandmarks.pose,
-    };
+    const landmarks: Landmarks = { image: twinLandmarks.image, pose: twinLandmarks.pose };
+    // 꾸민 트윈은 무대처럼 사진 몸 점으로 잡은 옷 자리에 체형 변형을 걸고, 옷 그림을 그 상자에 늘려 맞춘다.
+    const warp = custom
+      ? (box: { x: number; y: number; width: number; height: number }) =>
+          warpBox(twinLandmarks, params, box)
+      : undefined;
     const layout = twinFrontLayout(landmarks.image);
     const { rect } = layout;
     const surface = Skia.Surface.Make(layout.width, layout.height);
@@ -137,7 +139,14 @@ export async function drawStagePreview(
       if (!item) continue;
       const image = hold(await loadImage(dataSource(item.image)));
       const aspect = item.aspect ?? image.width() / image.height();
-      const base = garmentFrame(piece.category, piece.slot, landmarks, item, aspect);
+      const plain = garmentFrame(piece.category, piece.slot, landmarks, item, aspect);
+      const base = warp ? warp(plain) : plain;
+      // 체형 변형이 자리를 바꿨을 때만 옷 그림을 상자에 늘려 맞춘다.
+      const stretched =
+        base.x !== plain.x ||
+        base.y !== plain.y ||
+        base.width !== plain.width ||
+        base.height !== plain.height;
       const adjust = piece.adjust ?? NO_ADJUST;
       const width = base.width * adjust.scale * rect.width;
       const height = base.height * adjust.scale * rect.height;
@@ -147,13 +156,13 @@ export async function drawStagePreview(
       canvas.translate(cx, cy);
       canvas.rotate(adjust.rotation, 0, 0);
       if (adjust.flipped) canvas.scale(-1, 1);
+      const target = { x: -width / 2, y: -height / 2, width, height };
       canvas.drawImageRect(
         image,
         Skia.XYWHRect(0, 0, image.width(), image.height()),
-        contain(
-          { x: -width / 2, y: -height / 2, width, height },
-          { width: image.width(), height: image.height() },
-        ),
+        stretched
+          ? Skia.XYWHRect(target.x, target.y, target.width, target.height)
+          : contain(target, { width: image.width(), height: image.height() }),
         paint,
       );
       canvas.restore();

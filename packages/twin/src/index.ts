@@ -25,6 +25,7 @@ export type {
   TwinHair,
   TwinMakeup,
   TwinPoint,
+  TwinBox,
 } from "./domain";
 export {
   BODY_PRESET_NAMES,
@@ -67,6 +68,7 @@ export {
   twinHairOf,
   twinParamValue,
   twinPhotoSource,
+  warpBox,
   warpMesh,
   warpPose,
 } from "./domain";
