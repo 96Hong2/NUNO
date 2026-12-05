@@ -1,9 +1,11 @@
-import { emptyFeedText, HERO_SIZE, type FeedTab } from "@nuno/feed";
+import { challengeSlot, emptyFeedText, HERO_SIZE, type FeedTab } from "@nuno/feed";
 import type { PresetTwinKey, TwinParams } from "@nuno/twin";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import type { WeeklyChallenge } from "../composition/challenge";
 import { loadFeed, loadStories, type FeedStory, type PostCard } from "../composition/feed";
+import { ChallengeCard } from "./challenge-card";
 import { FeedCard } from "./feed-card";
 import { FeedHero } from "./feed-hero";
 import { FeedStoryRow } from "./feed-story-row";
@@ -24,6 +26,7 @@ const EMPTY: TabState = { posts: [], nextCursor: null, loaded: false, failed: fa
 
 /**
  * 2차 출시 홈 시트의 「추천」, 「팔로잉」 내용. 큰 판, 얼굴 줄, 2열 카드 차례다.
+ * 이번 주 챌린지가 있으면 넷째 카드 뒤(넷보다 적으면 맨 뒤, 하나도 없으면 빈 상태 글 위)에 두 칸 폭 카드를 끼운다.
  * 화면이 보일 때마다 첫 쪽을 다시 읽고(그림 주소 기한), endSignal 이 바뀌면 다음 쪽을 붙인다.
  */
 export function HomeFeedSheet({
@@ -34,6 +37,8 @@ export function HomeFeedSheet({
   endSignal,
   reloadSignal,
   onMine,
+  challenge,
+  onJoinChallenge,
 }: {
   tab: FeedTab;
   width: number;
@@ -44,6 +49,8 @@ export function HomeFeedSheet({
   /** 게시물을 올리고 돌아왔을 때처럼 첫 쪽을 다시 읽어야 할 때 바뀐다 */
   reloadSignal: number;
   onMine: () => void;
+  challenge: WeeklyChallenge | null;
+  onJoinChallenge: () => void;
 }) {
   const router = useRouter();
   const [tabs, setTabs] = useState<Record<FeedTab, TabState>>({ recommended: EMPTY, following: EMPTY });
@@ -109,6 +116,10 @@ export function HomeFeedSheet({
       ? router.navigate("/my")
       : router.push({ pathname: "/user/[userId]", params: { userId: post.author.userId } });
   const cardWidth = Math.max(0, (width - SIDE * 2 - GAP) / 2);
+  const slot = challengeSlot(state.posts.length);
+  const challengeCard = challenge ? (
+    <ChallengeCard challenge={challenge} onJoin={onJoinChallenge} onOpenPost={open} />
+  ) : null;
 
   return (
     <View testID={`home-feed-${tab}`}>
@@ -123,6 +134,9 @@ export function HomeFeedSheet({
       {state.loaded && state.failed && state.posts.length === 0 ? (
         <Text style={styles.empty}>목록을 불러오지 못했어요</Text>
       ) : null}
+      {state.loaded && state.posts.length === 0 && challengeCard ? (
+        <View style={styles.wide}>{challengeCard}</View>
+      ) : null}
       {state.loaded && !state.failed && state.posts.length === 0 ? (
         <View style={styles.emptyBox}>
           <Text style={styles.empty}>{emptyFeedText(tab)}</Text>
@@ -134,15 +148,20 @@ export function HomeFeedSheet({
         </View>
       ) : null}
       <View style={styles.grid}>
-        {state.posts.map((post) => (
-          <FeedCard
-            key={post.postId}
-            post={post}
-            width={cardWidth}
-            onOpen={() => open(post.postId)}
-            onAuthor={() => openAuthor(post)}
-          />
-        ))}
+        {state.posts.flatMap((post, index) => {
+          const card = (
+            <FeedCard
+              key={post.postId}
+              post={post}
+              width={cardWidth}
+              onOpen={() => open(post.postId)}
+              onAuthor={() => openAuthor(post)}
+            />
+          );
+          return index + 1 === slot && challengeCard
+            ? [card, <View key="challenge" style={styles.wideCell}>{challengeCard}</View>]
+            : [card];
+        })}
       </View>
     </View>
   );
@@ -170,6 +189,8 @@ export function FeedMineMenu({ visible, onClose }: { visible: boolean; onClose: 
 
 const styles = StyleSheet.create({
   grid: { paddingHorizontal: SIDE, flexDirection: "row", flexWrap: "wrap", columnGap: GAP, rowGap: 20 },
+  wide: { paddingHorizontal: SIDE, paddingTop: 8 },
+  wideCell: { width: "100%" },
   emptyBox: { alignItems: "center", gap: 12, paddingVertical: 24 },
   empty: { fontSize: 14, color: COLOR.sub, textAlign: "center", paddingHorizontal: SIDE, paddingVertical: 12 },
   emptyButton: {

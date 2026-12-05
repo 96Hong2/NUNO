@@ -186,7 +186,9 @@ const TWIN_PRESET_DENIED = ["SELECT input_manifest FROM generation_jobs LIMIT 1"
 
 /** 출시용 DB 에서 nuno_api 가 피드와 게시물에 닿는 길. 함수는 부르고, 세 표와 열림 판정은 권한 오류다. */
 const FEED_ALLOWED = [
-  "SELECT * FROM nuno_create_post(gen_random_uuid(), gen_random_uuid(), 't', '', '{}', false, 'public', 'release-check', now())",
+  "SELECT * FROM nuno_create_post(gen_random_uuid(), gen_random_uuid(), 't', '', '{}', false, 'public', 'release-check', NULL, current_date, now())",
+  "SELECT * FROM nuno_current_challenge(gen_random_uuid(), current_date)",
+  "SELECT * FROM nuno_challenge_posts(gen_random_uuid(), gen_random_uuid(), 3)",
   "SELECT * FROM nuno_feed(gen_random_uuid(), 'recommended', NULL, NULL, 20)",
   "SELECT * FROM nuno_feed_stories(gen_random_uuid(), 30)",
   "SELECT * FROM nuno_post_detail(gen_random_uuid(), gen_random_uuid())",
@@ -209,6 +211,16 @@ const FEED_DENIED = [
   "INSERT INTO hidden_posts (user_id, post_id, created_at) SELECT gen_random_uuid(), gen_random_uuid(), now() WHERE false",
   "SELECT nuno_post_visible(gen_random_uuid(), gen_random_uuid())",
   "SELECT nuno_feed_on()",
+  "SELECT count(*) FROM challenges",
+  "INSERT INTO challenges (week_start, title, created_by) SELECT current_date, 't', 'x' WHERE false",
+  "SELECT * FROM nuno_challenge_open_posts(gen_random_uuid(), gen_random_uuid())",
+  "SELECT nuno_ops_add_challenge(current_date, 't')",
+  "SELECT nuno_ops_remove_challenge(gen_random_uuid())",
+  "SELECT nuno_ops_restore_challenge(gen_random_uuid())",
+];
+/** 판 37 이 지운 9인자 「올리기」 함수. 없어야 한다(42883) */
+const FEED_REMOVED = [
+  "SELECT * FROM nuno_create_post(gen_random_uuid(), gen_random_uuid(), 't', '', '{}', false, 'public', 'release-check', now())",
 ];
 
 /** 출시용 DB 에서 nuno_api 가 탐색에 닿는 길. 읽기 함수는 부르고, 사용자와 팔로우 표, 내부 판정 함수는 권한 오류다. */
@@ -421,10 +433,20 @@ function releaseCheck(service) {
     const { status, output } = asApi(service, RELEASE_DB, sql);
     if (status === 0 || !output.includes("42501")) feedErrors.push(`${sql}: ${output}`);
   }
+  for (const sql of FEED_REMOVED) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    if (status === 0 || !output.includes("42883")) feedErrors.push(`${sql}: ${output}`);
+  }
   const feedSwitch = asApi(service, RELEASE_DB, "SELECT enabled FROM feature_switches WHERE key = 'feed_posts'");
   if (feedSwitch.output !== "f") feedErrors.push(`feed_posts 스위치: ${feedSwitch.output}`);
+  // 판은 챌린지 행을 넣지 않는다. 출시 DB 에 챌린지를 넣는 것은 운영 명령이다.
+  const challengeRows = docker(
+    ["exec", "-T", service, "psql", "-v", "ON_ERROR_STOP=1", "-q", "-t", "-A", "-U", "postgres", "-d", RELEASE_DB],
+    { input: "SELECT count(*) FROM challenges;" },
+  ).trim();
+  if (challengeRows !== "0") feedErrors.push(`판만 적용한 DB 의 챌린지 행: ${challengeRows}`);
   console.log(
-    `  피드와 게시물 함수는 부르고 게시물, 댓글, 숨김 표와 열림 판정은 권한 오류, 스위치 꺼짐: ${feedErrors.length === 0 ? "확인" : "어긋남"}`,
+    `  피드, 게시물, 챌린지 함수는 부르고 게시물, 댓글, 숨김, 챌린지 표와 열림 판정, 운영 함수는 권한 오류, 9인자 올리기 없음, 스위치 꺼짐: ${feedErrors.length === 0 ? "확인" : "어긋남"}`,
   );
   if (feedErrors.length > 0)
     throw new Error(`출시 DB 꼴의 피드와 게시물 권한이 어긋났다: ${feedErrors.join(" / ")}`);

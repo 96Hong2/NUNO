@@ -1,0 +1,24 @@
+# 2026-12-05 e2e DB(nuno_e2e, 판만 적용한 뒤 scripts/e2e-api.mjs 의 견본을 넣은 DB)에서 돌린 출력
+== 견본 줄 (scripts/e2e-api.mjs 가 넣은 줄)
+2026-11-30|가을 레이어드|scripts/e2e-api.mjs
+2026-12-07|가을 레이어드|scripts/e2e-api.mjs
+2026-12-14|가을 레이어드|scripts/e2e-api.mjs
+2026-12-21|가을 레이어드|scripts/e2e-api.mjs
+2026-12-28|가을 레이어드|scripts/e2e-api.mjs
+== seed-challenges.ts SQL 을 한 번 더 넣은 뒤 count(*), count(DISTINCT week_start)
+5|5
+== pnpm --filter api ops challenge add 2049-03-08 겨울 니트
+챌린지를 넣었다: 2049-03-08 주 「겨울 니트」, ID 04af8fe9-47b5-48d1-aa14-cba0fa352d15
+== pnpm --filter api ops challenge add 2049-03-09 화요일 (종료 코드 1)
+챌린지를 넣지 못했다: new row for relation "challenges" violates check constraint "challenges_week_monday"
+== pnpm --filter api ops challenge remove 04af8fe9-…
+챌린지 04af8fe9-47b5-48d1-aa14-cba0fa352d15: 내림
+겨울 니트|postgres|t
+== pnpm --filter api ops challenge restore 04af8fe9-…
+챌린지 04af8fe9-47b5-48d1-aa14-cba0fa352d15: 되살림
+겨울 니트|t
+== psql -f apps/api/ops/sql/challenges.sql (앞 줄)
+ week_start |     title     | joined_users | tagged_posts |     created_by      | ...
+ 2049-03-08 | 겨울 니트     |            0 |            0 | postgres            | ...
+ 2026-12-28 | 가을 레이어드 |            0 |            0 | scripts/e2e-api.mjs | ...
+ 2026-11-30 | 가을 레이어드 |            0 |            0 | scripts/e2e-api.mjs | ...

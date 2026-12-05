@@ -42,11 +42,13 @@ export interface PostInput {
   sponsored: boolean;
   visibility: string;
   clientRequestId: string;
+  /** 「챌린지에 올리기」 를 켰으면 이번 주 챌린지 ID, 아니면 null */
+  challengeId: string | null;
 }
 
 /**
  * `POST /v1/posts` 본문. 꼴이 틀리면 null(400), 룩 ID 꼴만 틀리면 lookId 가 빈 글자(404)다.
- * 태그가 없으면 「오늘의코디」 하나를 붙인다.
+ * 태그가 없으면 「오늘의코디」 하나를 붙인다. challengeId 는 없거나 null 이거나 UUID 다.
  */
 export function readPostInput(raw: Record<string, unknown> | null): PostInput | null {
   if (!raw) return null;
@@ -64,6 +66,8 @@ export function readPostInput(raw: Record<string, unknown> | null): PostInput | 
   ) {
     return null;
   }
+  const challengeId = raw.challengeId ?? null;
+  if (challengeId !== null && (typeof challengeId !== "string" || !UUID.test(challengeId))) return null;
   const lookId = typeof raw.lookId === "string" && UUID.test(raw.lookId) ? raw.lookId : "";
   return {
     lookId,
@@ -73,6 +77,7 @@ export function readPostInput(raw: Record<string, unknown> | null): PostInput | 
     sponsored: raw.sponsored === true,
     visibility: raw.visibility,
     clientRequestId,
+    challengeId: challengeId === null ? null : challengeId.toLowerCase(),
   };
 }
 

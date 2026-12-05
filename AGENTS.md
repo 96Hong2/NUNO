@@ -56,6 +56,7 @@
 | 「공유 링크 만들기」 만료일 칸, 시트 문구, 공유 전 안내 항목과 본 시각 표, 카드 상태와 날짜 글자 | `packages/share`: T9 에서 new:context 로 만들었다. 서버는 `apps/api/src/share`, 복사는 `apps/mobile/src/adapters/clipboard.ts` |
 | 찜 목록과 「찜 N」 규칙, 찜 탭 문구 / 서버 찜과 좋아요 | `packages/wishlist`, 잇기 `apps/mobile/src/composition/wishlist.ts` / `apps/api/src/wishlist`, `apps/api/src/feed/likes.ts`, 판 `0036_wishlist_likes.sql` |
 | 게시물과 댓글 좋아요 바꾸기, 두 번 누르기 | `packages/feed` 의 `likes.ts`, 하트 `apps/mobile/src/ui/like-button.tsx` |
+| 이번 주 챌린지 표와 운영 명령, 챌린지 카드와 「챌린지에 올리기」 | 판 `0037_weekly_challenges.sql`, 주소 `apps/api/src/feed/challenge-routes.ts`, 운영 `composition/ops.ts` / 문구 `packages/feed` `challenge.ts`, 잇기 `apps/mobile/src/composition/challenge.ts` |
 | 공유 링크 서버와 받는 화면(웹 HTML, 사본 그림, 웹 신고 양식) | `apps/api/src/share`. 받는 화면은 `public-routes.ts`, `page.ts` |
 | 공유 링크 서버 주소, 사본의 「AI 생성」 | `apps/api/src/share`(ADR 0002). 그림 처리 `adapters/jpeg-ai-label.ts` |
 | 서버 사진 저장소(로컬 폴더, R2 비공개 버킷)와 고르는 환경 변수 | `apps/api/src/adapters/r2-result-store.ts`, `local-result-store.ts`, 고르기 `apps/api/src/composition/result-store.ts`. 시험 서버 Garage 는 `scripts/garage.mjs` |

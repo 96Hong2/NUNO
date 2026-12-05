@@ -6,6 +6,7 @@ import {
 import { tryOnMessage, type PublicWornItem } from "@nuno/social";
 import { apiRequest } from "../adapters/api-client";
 import { canUseFeed, forgetSession, lastReadFeedOn, loadAccountVisibility, sessionToken } from "./account";
+import { leaveChallenge } from "./challenge";
 import { loadShelf } from "./lookbook";
 import { UNNAMED_USER } from "./safety";
 import { tryOnPublicLook, type TryOnOutcome } from "./social";
@@ -169,17 +170,24 @@ export interface PostDraft {
   visibility: PostVisibility;
   /** 「올리기」 를 다시 눌러도 같은 값이다. 서버가 같은 요청을 한 줄로 받는다 */
   clientRequestId: string;
+  /** 「챌린지에 올리기」 를 켰으면 이번 주 챌린지 ID */
+  challengeId?: string | null;
 }
 
-export type CreatePostOutcome = "created" | "too_many" | "closed" | "failed";
+export type CreatePostOutcome = "created" | "too_many" | "closed" | "challenge_closed" | "failed";
 
 export async function createPost(draft: PostDraft): Promise<CreatePostOutcome> {
   const token = await feedToken();
   if (!token) return "closed";
   const result = await apiRequest<{ postId: string }>("/v1/posts", { method: "POST", token, body: draft });
-  if (result.ok) return "created";
+  if (result.ok) {
+    // 와이어프레임처럼 한 번 올리면 꼬리표와 상관없이 참여 상태가 풀린다.
+    leaveChallenge();
+    return "created";
+  }
   await signedOutOn401(result.status);
   if (result.status === 429) return "too_many";
+  if (result.status === 409 && result.error === "challenge_closed") return "challenge_closed";
   if (result.status === 503) return "closed";
   return "failed";
 }

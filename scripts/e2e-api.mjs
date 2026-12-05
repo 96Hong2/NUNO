@@ -8,7 +8,7 @@
 //     스위치와 공급사 줄은 그 DB 운영자가 정한다.
 // 로컬 DB 는 역할 설정, 판 옮기기, 시험 장치 권한(db/dev-grants.sql),
 // 시험용 준비(generate_look, charge_gold, 공유 스위치 둘, twin_reference_upload, 출시 범위 release_scope_2,
-// twin_market, profile_follow 켜기, 가짜 공급사 줄)를 한 뒤
+// twin_market, profile_follow, feed_posts 켜기, 가짜 공급사 줄, 이번 주부터 다섯 주의 견본 챌린지)를 한 뒤
 // 개발 전용 주소를 켠 API 와 작업 worker 를 같은 환경으로 띄운다. 둘 중 하나가 죽으면 다른 것도 내린다.
 // 띄우기 전에 결과 폴더에 프리셋 트윈 기본 사진 여섯(판 번호 1 작업의 입력)을 넣는다. 세 경우 모두 같다.
 //   --only=api, --only=worker  그 프로세스 하나만 띄운다. 다른 터미널에서 같은 선택지로 나머지 하나를 띄우면
@@ -184,6 +184,7 @@ function startLocal() {
    ON CONFLICT (budget_kind, provider) DO NOTHING;`,
   );
   psql(target.db, run("node", ["apps/api/src/composition/test-provider-rows.ts"]));
+  psql(target.db, run("node", ["apps/api/src/composition/seed-challenges.ts"]));
 
   startServers({
     label: `DB ${target.db}`,

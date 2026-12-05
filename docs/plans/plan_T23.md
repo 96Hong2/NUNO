@@ -1,6 +1,6 @@
 # plan_T23: 챌린지(이번 주 챌린지와 「챌린지에 올리기」)
 
-> 작성 2026-12-05, 상태: 계획, 리뷰 전
+> 작성 2026-12-05, 상태: 구현 끝, DoD 판정
 
 ## 목표
 
@@ -163,23 +163,23 @@
 
 ## DoD
 
-- [ ] D1 [DB] 판 0037 뒤 `GET /v1/challenges/current` 는 그 주(`toKstWeekStart`) 행이 있으면 200 과 `challengeId`, `title`, `weekStart`, `joinedCount`, `posts` 를 주고, 없으면 200 과 `challenge: null` 이다. 2049-03-01 00:00 KST(2049-02-28 15:00Z)에는 3월 1일 주를, 2049-02-28 23:59 KST 에는 앞 주를 준다.
-- [ ] D2 [DB] `POST /v1/posts` 에 이번 주 `challengeId` 를 넣으면 201 이고 그 게시물 `challenge_id` 가 그 ID 다. 지난주 챌린지, 다음 주 챌린지, 없는 ID 는 409 `challenge_closed` 이고 줄이 생기지 않는다. UUID 가 아닌 값은 400 `invalid_body` 다. `challengeId` 없이 보낸 요청과 기존 T19 게시물 DB 시험은 그대로 통과한다. 같은 `clientRequestId` 를 다시 보내면 챌린지가 끝난 뒤여도 200 과 앞 게시물 ID 다.
-- [ ] D3 [DB] `joinedCount` 는 꼬리표 게시물을 올린 서로 다른 사용자 수다. 한 사람이 둘 올려도 1 이고, 신고로 숨긴 게시물, 결과를 숨기거나 지운 게시물, 정지나 삭제 신청 계정의 게시물은 세지 않는다. 나만 보기 계정과 「나만 보기」 게시물은 센다.
-- [ ] D4 [DB] `posts` 는 보는 사람에게 열린 꼬리표 게시물만 최근 순 3장까지다. 남의 「나만 보기」 게시물, 팔로우하지 않은 사람의 「팔로워만」 게시물, 작성자 계정이 나만 보기, 어느 쪽이든 차단, 신고로 숨김, 내가 숨긴 게시물은 없다. 그림 주소는 서명 주소다.
-- [ ] D5 [DB] 운영 함수: `nuno_ops` 로 `nuno_ops_add_challenge('2049-03-08', '겨울 니트')` 는 새 ID 를 주고 `created_by` 가 접속 계정 이름이다. 같은 주를 다시 넣거나, 화요일 날짜, 21자 제목은 오류다. `nuno_ops_remove_challenge` 뒤 그 챌린지 게시물은 남고 `challenge_id` 가 비며 현재 챌린지는 `null` 이다. 계정 삭제 확정 뒤 그 사용자의 꼬리표 게시물은 0건이고 참여 수가 줄어든다.
-- [ ] D6 [DB] 출시 DB 꼴(`test:db` 의 dev-grants 없는 DB)에서 `nuno_api` 가 `challenges` 를 SELECT, INSERT 하면 권한 오류다. `nuno_current_challenge`, `nuno_challenge_posts`, 11인자 `nuno_create_post` 는 부를 수 있고 `nuno_ops_add_challenge`, `nuno_ops_remove_challenge` 는 권한 오류다. 판 0037 뒤 9인자 `nuno_create_post` 는 없다.
-- [ ] D7 [명령] 판만 적용한 DB 에 `challenges` 행이 0건이고 `GET /v1/challenges/current` 는 피드 스위치가 꺼져 503 `switch_off` 다. `pnpm api:dev` 와 e2e DB 에는 이번 주부터 다섯 주의 「가을 레이어드」 가 있고, `e2e-api.mjs` 를 두 번 돌려도 다섯 줄이다. `pnpm --filter api ops challenge add 2049-03-08 겨울 니트` 가 행을 넣고 `challenge remove <ID>` 가 지운다. `ops/sql/challenges.sql` 이 주, 제목, 참여한 사람 수를 낸다.
-- [ ] D8 [웹화면] e2e 가 출시 범위를 `first` 로 주거나 `feed_posts` 를 꺼짐으로 주면 홈 무대 왼쪽 열이 「트윈 바꾸기」, 「오늘 추천」, 「룩북」 셋이고 챌린지 카드가 없다. 2차 범위에서 e2e 가 `/v1/challenges/current` 를 `null` 로 주면 무대 「챌린지」, 카드, 「글 쓰기」 의 챌린지 줄이 모두 없다.
-- [ ] D9 [웹화면] 2차 범위 홈 무대 왼쪽 열이 「트윈 바꾸기」, 「오늘 추천」, 「챌린지」, 「룩북」 차례다. `wf-01-home-stage-second.png` 와 나란히 놓고 결정 11 의 「마켓」 말고는 같다.
-- [ ] D10 [웹화면] 「추천」 에 카드가 다섯 이상이면 넷째 카드 다음에 두 칸 폭 챌린지 카드가 있고, 깃발과 「이번 주 챌린지: 가을 레이어드」, 작은 사진, 「N명이 입어봤어요」, 「참여하기」 가 보인다. 계정 셋이 꼬리표 게시물을 올렸으면 「3명이 입어봤어요」 와 사진 셋이다. 꼬리표 게시물이 없으면 사진 없이 「아직 참여한 사람이 없어요」 다. 「팔로잉」 탭에도 같은 카드가 있다. `wf-02-home-challenge-card.png` 와 비교하고 결정 11 의 날씨 카드, 마켓 줄 말고는 같다.
-- [ ] D11 [웹화면] 「참여하기」 를 누르면 피팅룸 「코디」 가 열리고 무대 위쪽에 칩 「가을 레이어드」 가 보인다. 홈으로 돌아가 무대 「챌린지」 를 눌러도 같다. 참여하지 않은 계정의 「코디」 에는 칩이 없다.
-- [ ] D12 [웹화면] 참여한 상태로 「코디」 에서 「이대로 입히기」 로 완성 룩을 만들고 룩북에 저장하면 알림에 「챌린지에 올리기」 가 붙는다. 누르면 그 룩이 골라진 게시물 올리기가 열리고, 「다음」 뒤 「글 쓰기」 의 공개 범위 칩 아래 「「가을 레이어드」 챌린지에 올리기」 가 켜진 채 보인다. 「올리기」 뒤 홈 카드의 참여 수가 1 오르고 첫 사진이 그 게시물이며, 「코디」 의 칩은 사라진다.
-- [ ] D13 [웹화면] 참여하지 않고 홈 「+」 로 연 「글 쓰기」 에는 같은 줄이 꺼진 채 있다. 끈 채 올린 게시물은 참여 수를 올리지 않는다. e2e 가 `POST /v1/posts` 에 409 `challenge_closed` 를 주면 「이번 주 챌린지가 끝났어요」 가 뜨고 줄이 사라진다.
-- [ ] D14 [웹화면] 카드의 작은 사진을 누르면 그 게시물 상세가 열린다. 「⋯」 → 「이 게시물 숨기기」 뒤 홈으로 돌아오면 그 사진이 카드에서 빠진다. 「이 사용자 차단」 → 「차단하기」 뒤에도 그 사람 사진이 빠진다. 「이 게시물 신고하기」 를 「아동 안전이 걱정돼요」 로 보내면 다른 계정 C 의 카드에서도 그 사진이 빠지고 참여 수가 1 내린다.
-- [ ] D15 [웹화면] 19세 미만 생년월일로 가입한 계정 E(나만 보기)가 챌린지 줄을 켜고 올리면 A 의 카드 참여 수는 1 오르지만 E 의 사진은 A 의 카드에 없다. B 의 「팔로워만」 꼬리표 게시물은 B 를 팔로우하지 않은 C 의 카드에 없고, C 가 팔로우한 뒤 보인다.
-- [ ] D16 [명령] `@nuno/clock` 단위 시험 `toKstWeekStart`: 일요일 23:59 KST 와 월요일 00:00 KST 경계, UTC 일요일 15:00 경계, 연말을 넘는 주(2048-12-31 → 2048-12-28). `packages/feed` 단위 시험: `challengeJoinedText`(0, 1, 999, 1,000, 2,316), `challengeOptInLabel`, `challengeSlot`(카드 0, 3, 4, 10). API `post-input.test.ts` 가 `challengeId` 꼴 검사를 본다. `pnpm verify:fast` 통과.
-- [ ] D17 [명령] 새 `e2e/challenge.spec.ts` 와 이웃 e2e(`feed-posts`, `home-recent-looks`, `home-reco`, `home-look`, `tabs`, `main-flow`, `tour-replay`, `ux1`, `accessory-spot`, `coordi*`, `generate*`, `lookbook*`, `reports`, `blocks`, `profile-follow`, `release-flow`, `release-attacks`, `release-scope` 를 쓰는 시험) 로컬 통과, `pnpm test:db` 전체 통과. PR CI `verify` 는 판 0035, 0036 이 main 에 없어 「판 번호가 이어지지 않는다」 로 실패하는 것만 정상으로 본다.
+- [x] D1 [DB] 판 0037 뒤 `GET /v1/challenges/current` 는 그 주(`toKstWeekStart`) 행이 있으면 200 과 `challengeId`, `title`, `weekStart`, `joinedCount`, `posts` 를 주고, 없으면 200 과 `challenge: null` 이다. 2049-03-01 00:00 KST(2049-02-28 15:00Z)에는 3월 1일 주를, 2049-02-28 23:59 KST 에는 앞 주를 준다.
+- [x] D2 [DB] `POST /v1/posts` 에 이번 주 `challengeId` 를 넣으면 201 이고 그 게시물 `challenge_id` 가 그 ID 다. 지난주 챌린지, 다음 주 챌린지, 없는 ID 는 409 `challenge_closed` 이고 줄이 생기지 않는다. UUID 가 아닌 값은 400 `invalid_body` 다. `challengeId` 없이 보낸 요청과 기존 T19 게시물 DB 시험은 그대로 통과한다. 같은 `clientRequestId` 를 다시 보내면 챌린지가 끝난 뒤여도 200 과 앞 게시물 ID 다.
+- [x] D3 [DB] `joinedCount` 는 보는 사람에게 사진으로 나올 수 있는 꼬리표 게시물을 올린 서로 다른 작성자 수다. 한 사람이 둘 올려도 1 이다. 신고로 숨긴 게시물, 결과를 숨기거나 지운 게시물, 정지 계정, 나만 보기 계정, 남의 「나만 보기」 게시물, 차단 사이, 내가 숨긴 게시물은 세지 않는다. 내 「나만 보기」 게시물은 나에게만 센다.
+- [x] D4 [DB] `posts` 는 보는 사람에게 열린 꼬리표 게시물만 최근 순 3장까지다. 남의 「나만 보기」 게시물, 팔로우하지 않은 사람의 「팔로워만」 게시물, 작성자 계정이 나만 보기, 어느 쪽이든 차단, 신고로 숨김, 내가 숨긴 게시물은 없다. 그림 주소는 서명 주소다.
+- [x] D5 [DB] 운영 함수: `nuno_ops` 로 `nuno_ops_add_challenge('2049-03-08', '겨울 니트')` 는 새 ID 를 주고 `created_by` 가 접속 계정 이름이다. 같은 주를 다시 넣거나, 화요일 날짜, 21자 제목은 오류다. `nuno_ops_remove_challenge` 뒤 그 행은 `removed_at`, `removed_by` 가 차고, 꼬리표 게시물의 `challenge_id` 는 남고, 현재 챌린지는 `null` 이고, 그 주에 새 챌린지를 넣을 수 있다. `nuno_ops_restore_challenge` 는 같은 주에 다른 챌린지가 없을 때만 되살린다. 계정 삭제 확정 뒤 그 사용자의 꼬리표 게시물은 0건이고 참여 수가 줄어든다.
+- [x] D6 [DB] 출시 DB 꼴(`test:db` 의 dev-grants 없는 DB)에서 `nuno_api` 가 `challenges` 를 SELECT, INSERT 하면 권한 오류다. `nuno_current_challenge`, `nuno_challenge_posts`, 11인자 `nuno_create_post` 는 부를 수 있고 `nuno_ops_add_challenge`, `nuno_ops_remove_challenge` 는 권한 오류다. 판 0037 뒤 9인자 `nuno_create_post` 는 없다.
+- [x] D7 [명령] 판만 적용한 DB 에 `challenges` 행이 0건이고 `GET /v1/challenges/current` 는 피드 스위치가 꺼져 503 `switch_off` 다. e2e DB 에는 이번 주부터 다섯 주의 「가을 레이어드」 가 모두 있고 같은 주는 한 줄이다(견본 SQL 을 두 번 넣어도 같다). `pnpm --filter api ops challenge add 2049-03-08 겨울 니트` 가 행을 넣고 `challenge remove <ID>`, `challenge restore <ID>` 가 내리고 되살린다. `ops/sql/challenges.sql` 이 주, 제목, 참여한 사람 수를 낸다.
+- [x] D8 [웹화면] e2e 가 출시 범위를 `first` 로 주거나 `feed_posts` 를 꺼짐으로 주면 홈 무대 왼쪽 열이 「트윈 바꾸기」, 「오늘 추천」, 「룩북」 셋이고 챌린지 카드가 없다. 2차 범위에서 e2e 가 `/v1/challenges/current` 를 `null` 로 주면 무대 「챌린지」, 카드, 「글 쓰기」 의 챌린지 줄이 모두 없다.
+- [x] D9 [웹화면] 2차 범위 홈 무대 왼쪽 열이 「트윈 바꾸기」, 「오늘 추천」, 「챌린지」, 「룩북」 차례다. `wf-01-home-stage-second.png` 와 나란히 놓고 결정 11 의 「마켓」 말고는 같다.
+- [x] D10 [웹화면] 「추천」 에 카드가 다섯 이상이면 넷째 카드 다음에 두 칸 폭 챌린지 카드가 있고, 깃발과 「이번 주 챌린지: 가을 레이어드」, 작은 사진, 「N명이 입어봤어요」, 「참여하기」 가 보인다. 다른 계정이 꼬리표 게시물을 올리면 A 의 참여 수가 1 오르고 첫 사진이 그 게시물이다. 응답을 사진 셋과 `joinedCount: 2316` 으로 가로채면 사진 셋과 「2,316명이 입어봤어요」, `joinedCount: 0` 으로 가로채면 사진 없이 「아직 참여한 사람이 없어요」 다. 「팔로잉」 탭에도 같은 카드가 있다. `wf-02-home-challenge-card.png` 와 비교하고 결정 11 의 날씨 카드, 마켓 줄 말고는 같다.
+- [x] D11 [웹화면] 「참여하기」 를 누르면 피팅룸 「코디」 가 열리고 무대 왼쪽 위 「옷 비우기」 아래에 칩 「가을 레이어드」 가 보인다. 하단 탭으로 홈에 돌아가 무대 「챌린지」 를 눌러도 같다. 참여하지 않은 계정의 「코디」 에는 칩이 없다.
+- [x] D12 [웹화면] 참여한 상태로 「코디」 에서 「이대로 입히기」 로 완성 룩을 만들고 룩북에 저장하면 알림에 「챌린지에 올리기」 가 붙는다. 누르면 그 룩이 골라진 게시물 올리기가 열리고, 「다음」 뒤 「글 쓰기」 의 공개 범위 칩 아래 「「가을 레이어드」 챌린지에 올리기」 가 켜진 채 보인다. 「올리기」 뒤 홈 카드의 참여 수가 올리기 전보다 1 오르고 첫 사진이 그 게시물이며, 「코디」 의 칩은 사라진다.
+- [x] D13 [웹화면] 참여하지 않고 홈 「+」 로 연 「글 쓰기」 에는 챌린지 줄이 없다. 참여한 뒤 줄을 끄고 올린 게시물은 참여 수를 올리지 않는다. 참여한 상태에서 e2e 가 `POST /v1/posts` 에 409 `challenge_closed` 를 주면 「이번 주 챌린지가 끝났어요」 가 뜨고 줄이 사라진다.
+- [x] D14 [웹화면] 카드의 작은 사진을 누르면 그 게시물 상세가 열린다. 「⋯」 → 「이 게시물 숨기기」 뒤 홈으로 돌아오면 그 사진이 카드에서 빠지고 수가 1 내린다. 「이 사용자 차단」 → 「차단하기」 뒤에도 그 사람 사진이 빠지고 수가 1 내린다. 「이 게시물 신고하기」 를 「아동 안전이 걱정돼요」 로 보내면 다른 계정 C 의 카드에서도 그 사진이 빠지고 C 의 참여 수가 1 내린다. 작성자 셋은 꼬리표 게시물을 하나씩 올린다.
+- [x] D15 [웹화면] 19세 미만 생년월일로 가입한 계정 E(나만 보기)가 챌린지 줄을 켜고 올려도 A 의 카드 참여 수는 그대로이고 E 의 사진은 A 의 카드에 없다. B 의 「팔로워만」 꼬리표 게시물은 B 를 팔로우하지 않은 C 의 카드에 없고, C 가 팔로우한 뒤 보이며 C 의 수가 1 오른다.
+- [x] D16 [명령] `@nuno/clock` 단위 시험 `toKstWeekStart`: 일요일 23:59 KST 와 월요일 00:00 KST 경계, UTC 일요일 15:00 경계, 연말을 넘는 주(2048-12-31 → 2048-12-28). `packages/feed` 단위 시험: `challengeJoinedText`(0, 1, 999, 1,000, 2,316), `challengeOptInLabel`, `challengeSlot`(카드 0, 3, 4, 10). API `post-input.test.ts` 가 `challengeId` 꼴 검사를 본다. `pnpm verify:fast` 통과.
+- [x] D17 [명령] 새 `e2e/challenge.spec.ts` 와 이웃 e2e(`feed-posts`, `home-recent-looks`, `home-reco`, `home-look`, `tabs`, `main-flow`, `tour-replay`, `ux1`, `accessory-spot`, `coordi*`, `generate*`, `lookbook*`, `reports`, `blocks`, `profile-follow`, `release-flow`, `release-attacks`, `release-scope` 를 쓰는 시험) 로컬 통과, `pnpm test:db` 전체 통과. PR CI `verify` 는 판 0035, 0036 이 main 에 없어 「판 번호가 이어지지 않는다」 로 실패하는 것만 정상으로 본다.
 
 ## 바꿀 파일과 새 파일
 
@@ -222,27 +222,97 @@
 
 - 위험 1. 판 0037 이 T19 의 `nuno_create_post` 를 지우고 다시 만든다. T19 가 머지 전에 이 함수를 또 고치면 0037 이 옛 몸체로 덮는다. 리베이스 때 0034 의 최종 몸체와 0037 몸체를 diff 로 맞춘다.
 - 위험 2. 판 번호 0035, 0036 이 main 에 없으면 CI 가 「판 번호가 이어지지 않는다」 로 실패한다. 로컬 `test:db` 는 빈 자리표시 판을 커밋하지 않고 두어 돌린다.
-- 위험 3. 참여 상태가 앱 실행 동안만 남아, 앱을 다시 켜면 칩과 저장 알림 단추가 사라진다. 「글 쓰기」 줄은 늘 보이므로 꼬리표는 그때도 붙일 수 있다. 기획자가 저장을 원하면 기기 판 22 로 더한다.
-- 위험 4. 개발 서버(RDS)는 `api:rds` 를 다시 돌리지 않으면 견본 다섯 주가 지나 챌린지가 사라진다. 그때는 `api:rds` 를 다시 돌리거나 `ops challenge add` 로 넣는다.
+- 위험 3. 참여 상태가 앱 실행 동안만 남아, 앱을 다시 켜면 칩, 저장 알림 단추, 「글 쓰기」 줄이 사라진다. 그때는 홈 카드나 무대 「챌린지」 로 다시 참여한다. 기획자가 저장을 원하면 기기 판 22 로 더한다.
+- 위험 4. 개발 서버(RDS)에는 견본이 들어가지 않는다. RDS 의 챌린지는 `ops challenge add` 로만 넣는다.
 - 위험 5. 무대 왼쪽 열이 넷이 되어 키가 작은 화면에서 「룩북」 이 무대 시트에 가릴 수 있다. 390x844 와 360x640 웹에서 겹침을 본다. 겹치면 단추 간격을 줄인다.
-- 위험 6. 참여 수에 공개 범위와 차단을 걸지 않아, 보는 사람이 사진으로 볼 수 있는 수보다 참여 수가 크다. 사람 수만 드러나 개인을 특정할 수 없어 받아들인다.
-- 되돌리기: 앱은 `canUseFeed()` 와 이번 주 행 유무로만 그리므로 운영자가 그 주 행을 지우면(`ops challenge remove`) 바로 모든 챌린지 화면이 사라진다. 판 0037 은 칸과 표를 더하기만 하므로 되돌릴 때는 새 판으로 칸을 지우고 9인자 함수를 되살린다.
+- 되돌리기: 앱은 `canUseFeed()` 와 이번 주 행 유무로만 그리므로 운영자가 그 주 행을 내리면(`ops challenge remove`) 바로 모든 챌린지 화면이 사라진다. 판 0037 은 칸과 표를 더하기만 하므로 되돌릴 때는 새 판으로 칸을 지우고 9인자 함수를 되살린다.
 
 ## 기획자 확인 항목
 
 - 게시물 상세와 피드 카드에 챌린지 표시를 두지 않은 것(결정 9).
-- 「글 쓰기」 챌린지 줄을 참여하지 않아도 보이게 한 것(결정 8).
+- 챌린지 글은 「이대로 입히기」 결과로 올리므로 참여에 골드나 무료 장이 드는 것.
 - 참여한 사람이 없을 때 「아직 참여한 사람이 없어요」, 끝난 챌린지 「이번 주 챌린지가 끝났어요」 문구.
 - 보상이 없는 것(결정 10). 보상을 더하려면 골드 원장 규칙으로 새 Task 를 연다.
 
 ## 리뷰 반영
 
-(리뷰 뒤 채운다)
+리뷰 16건을 모두 받았다. 아래가 위 결정보다 앞선다. DoD 는 이 절에 맞게 고쳐 두었다.
+
+- 반영 1(결정 3, D3, D15, 위험 6). 참여 수는 보는 사람마다 센다.
+  - `joined_count` 는 보는 사람에게 사진으로 나올 수 있는 꼬리표 게시물(`nuno_challenge_posts` 와 같은 조건)을 올린 서로 다른 작성자 수다.
+  - 두 함수는 같은 내부 함수 `nuno_challenge_open_posts(보는 사람, 챌린지)` 를 거친다. 이 함수는 어느 역할에도 주지 않는다.
+  - 그래서 나만 보기 계정, 남의 「나만 보기」 게시물, 차단 사이, 내가 숨긴 게시물은 수에도 들지 않는다. 위험 6 은 없어졌다.
+- 반영 2(위험 2, D17). 빈 자리표시 판 0035, 0036 은 지우고 새로 만드는 `test:db` 와 `nuno_e2e` 에서만 쓴다.
+  - 계속 쓰는 `nuno_dev`(`pnpm api:dev`)에는 자리표시 판을 적용하지 않는다. 이 Task 의 화면 확인은 e2e 웹(8824, API 9524)으로만 한다.
+  - 자리표시 판은 커밋하지 않고, 커밋 전에 지운다.
+- 반영 3(결정 5, 위험 4). RDS 개발 서버에는 견본을 넣지 않는다. `--remote` 는 스위치도 켜지 않는 갈래다.
+  - 위험 4 는 「RDS 개발 서버의 챌린지는 `ops challenge add` 로만 넣는다」 로 바꾼다.
+- 반영 4(결정 8, D11). 코디 무대 칩은 왼쪽 위 세로 열(트윈 얼굴 단추, 「옷 비우기」) 맨 아래에 둔다. 와이어프레임 `co.chal` 자리다.
+- 반영 5(결정 7). 참여 상태는 참여할 때의 세션 토큰과 함께 기억한다.
+  - `joinedChallenge()` 는 지금 세션 토큰이 다르거나 `canUseFeed()` 가 거짓이면 null 이다. 로그아웃, 계정 바꾸기, 401 로 지운 세션에서 앞 계정의 참여가 이어지지 않는다.
+  - `account.ts` 는 `challenge.ts` 를 부르지 않는다(두 모듈이 서로 부르는 고리를 만들지 않는다). 토큰 비교가 `forgetSession()` 을 대신한다.
+  - 설정 「앱 초기화」(`app-reset.ts`)는 `leaveChallenge()` 를 함께 부른다.
+- 반영 6(결정 8, D13, 위험 3). 「글 쓰기」 챌린지 줄은 와이어프레임대로 참여한 상태로 열 때만 보이고 켜진 채 시작한다.
+  - 참여한 챌린지 ID 와 이번 주 챌린지 ID 가 같을 때만 참여한 상태로 본다.
+  - 앱을 다시 켜 참여가 풀리면 홈 카드나 무대 「챌린지」 로 다시 참여한다(위험 3).
+- 반영 7(결정 1, 결정 3, 결정 6, D5). 챌린지 내리기는 지우지 않고 표시한다.
+  - `challenges` 에 `removed_at`, `removed_by` 칸을 둔다. 한 주 한 줄은 `removed_at IS NULL` 인 줄에만 거는 고유 색인이다.
+  - `nuno_ops_remove_challenge` 는 두 칸을 채우고, `nuno_ops_restore_challenge` 가 되돌린다. 꼬리표 게시물의 `challenge_id` 는 그대로 남는다.
+  - 운영 명령은 `challenge add`, `challenge remove <ID>`, `challenge restore <ID>` 셋이다. 누가 언제 내렸는지는 그 행에 남는다.
+- 반영 8(D10, D12, D14, D15). e2e 의 수는 앞선 시험에 기대지 않게 쓴다.
+  - 실제 서버로 보는 수는 「올리기 전보다 1 오른다, 1 내린다, 그대로다」 로 판정한다.
+  - 「아직 참여한 사람이 없어요」 와 사진 셋의 꼴은 응답을 가로채 본다.
+  - D14 는 꼬리표 게시물을 하나씩 올린 작성자 셋(숨기기, 차단, 신고 대상)과 보는 사람 둘(A, C)을 쓴다. 작성자마다 꼬리표 게시물이 하나라 숨기면 그 보는 사람의 수가 1 내린다.
+- 반영 9(결정 3). `nuno_challenge_open_posts` 는 `nuno_feed_on()` 을 조건에 함께 건다.
+- 반영 10(결정 3). 챌린지 행을 지우는 길이 없어져(반영 7) 올리기와 지우기가 겹치는 외래 키 오류가 생기지 않는다.
+- 반영 11(결정 13). 앱 `createPost` 는 409 이면서 오류 코드가 `challenge_closed` 일 때만 그 결과를 낸다. 서버 `REJECTIONS` 에 409 를 더한다.
+- 반영 12(결정 8). 결과 화면 저장 알림의 「챌린지에 올리기」 는 화면에 남는 저장(「룩북에 저장」)에서만 단다. 「공유하기」, 「나가기」 확인 저장(`thenLeave`)은 지금 알림 그대로다.
+- 반영 13(D11, D12). e2e 는 참여한 뒤 `page.goto` 를 쓰지 않고 탭과 단추를 눌러 옮겨 간다.
+- 반영 14(D7). 「이번 주부터 다섯 주가 모두 있고 같은 주는 한 줄이다」 로 판정한다.
+- 반영 15(기획자 확인). 챌린지 글은 「이대로 입히기」 결과로 올리므로 참여에 골드나 무료 장이 든다.
+- 반영 16(결정 1). `GRANT SELECT ON challenges TO nuno_ops` 는 뺀다. 운영 SQL 은 관리 계정으로 돌린다.
 
 ## 구현 중 바뀐 것
 
-(구현 중 채운다)
+- API 는 실행 중에 `@nuno/clock` 을 import 하지 못한다(Node 가 TypeScript 를 그대로 돌린다). 그래서 주 계산을 `apps/api/src/feed/challenge-week.ts` 에 옮겨 두고 `challenge-week.test.ts` 가 `toKstWeekStart` 와 같은 값인지 본다. `@nuno/clock` 의존은 이 시험 때문에 더했다.
+- 견본 스크립트 `seed-challenges.ts` 도 같은 `challenge-week.ts` 로 다섯 주를 만든다. `ON CONFLICT (week_start) WHERE removed_at IS NULL DO NOTHING` 이다.
+- 무대 「챌린지」 와 카드는 홈이 이번 주 챌린지를 한 번 읽어 함께 쓴다. 홈이 보일 때, 계정이 바뀔 때, 게시물을 올리고 돌아왔을 때 다시 읽는다.
+- 결과 화면 `save` 는 부른 자리(`button`, `share`, `leave`)를 받는다. 「챌린지에 올리기」 는 `button` 에서만 단다(반영 12).
+- 계정 E 는 19세 미만 생년월일 가입 대신 같은 서버 상태인 「나만 보기」 계정을 API 로 만들었다. 19세 미만 가입이 「나만 보기」 를 기본값으로 올리는 길은 T18 e2e 가 맡는다.
+- 계획의 `deletion.db.test.ts` 고치기 대신 계정 삭제 확정 확인을 `challenge.db.test.ts` 에 두었다(같은 `nuno_deletion_confirm` 을 부른다).
+- 시험 포트: 지시의 DB 포트 값(546241 등)은 65535 를 넘어 Docker 가 받지 않는다. 비어 있던 54651, 54652, 54653, S3 39125 를 썼다. 웹 8824, API 9524 는 지시대로다.
 
 ## DoD 판정
 
-(화면 테스트 뒤 채운다)
+판정일 2026-12-05. 근거 파일은 `docs/plans/evidence/T23/` 에 있다. 화면은 e2e(웹 8824, API 9524, 390x844)가 찍은 그림을 열어 와이어프레임 그림 `wf/wf-01`, `wf/wf-02` 와 견주었다.
+
+| DoD | 판정 | 근거 |
+| --- | --- | --- |
+| D1 | 통과 | `challenge.db.test.ts` 「D1」. 2049-02-28 15:00Z 에 3월 1일 주, 14:59Z 에 앞 주, 빈 주는 null |
+| D2 | 통과 | 「D2」 둘. 이번 주 201 과 꼬리표, 지난주, 다음 주, 내린 챌린지, 없는 ID 409, 「autumn」 400, 같은 요청 200 |
+| D3 | 통과 | 「D3, D4」. 보는 사람마다 1, 팔로우 뒤 2, 남 4, 「나만 보기」 작성자 자신 5 |
+| D4 | 통과 | 「D3, D4」, 「D4」. 최근 순 3장, 서명 주소 |
+| D5 | 통과 | 운영 함수 셋 시험. 만든 사람과 내린 사람 `postgres`, 같은 주, 화요일, 21자 오류, 되살리기, 삭제 확정 뒤 0건 |
+| D6 | 통과 | `test-db.txt` 출시 DB 꼴 줄: 함수는 부르고 표, 운영 함수, 내부 함수는 권한 오류, 9인자 올리기 없음 |
+| D7 | 통과 | `D7-ops.txt`, `test-db.txt`(판만 적용한 DB 챌린지 0건), DB 시험 「D7」 503 |
+| D8 | 통과 | `D8-1-first-scope.png`, `D8-2-switch-off.png`, `D8-3-no-challenge.png`. 무대 왼쪽 셋, 카드와 줄 없음 |
+| D9 | 통과 | `D9-1-stage.png`. 「트윈 바꾸기」, 「오늘 추천」, 「챌린지」, 「룩북」 차례. `wf-01` 과 견주어 「마켓」(결정 11)만 없다 |
+| D10 | 통과 | `D10-1-card.png`, `D10-2-card-empty.png`, `D10-3-following.png`. 넷째와 다섯째 카드 사이 두 칸 폭, 새 참여 뒤 수 +1, 첫 사진 |
+| D11 | 통과 | `D11-1-coordi-chip.png`. 「옷 비우기」 아래 같은 왼쪽 선, 무대 「챌린지」 로도 같다, 참여 전 칩 없음 |
+| D12 | 통과 | `D12-1-save-toast.png`, `D12-2-write-checked.png`, `D12-3-card-after.png`. 수 +1, 첫 사진이 내 게시물, 칩 사라짐 |
+| D13 | 통과 | `D13-1-write-no-row.png`, `D13-2-closed.png`. 끄고 올리면 수 그대로 |
+| D14 | 통과 | `D14-1-hidden.png`, `D14-2-blocked.png`, `D14-3-reported-c.png`. 단계마다 사진 빠지고 수 -1, C 의 수 -1 |
+| D15 | 통과 | `D15-1-minor.png`, `D15-2-followers.png`. E 는 수와 사진에 없고, 팔로우 뒤 사진과 수 +1 |
+| D16 | 통과 | `verify-fast.txt`. `kst-date.test.ts`, `challenge.test.ts`, `post-input.test.ts`, `challenge-week.test.ts` |
+| D17 | 통과 | 새 `challenge.spec.ts` 8건과 이웃 e2e 29파일을 한 번에 돌려 117건 통과. `test:db` 통과. PR CI 의 판 번호 실패는 정상으로 본다 |
+
+와이어프레임과 다른 점
+- 깃발 아이콘은 그림 라이브러리 없이 View 로 그려 와이어프레임의 물결 깃발이 아니라 곧은 네모 깃발이다.
+- 카드의 작은 사진은 견본 사진 대신 실제 꼬리표 게시물 사진이고, 누르면 게시물 상세가 열린다(결정 8).
+
+검사 결과
+- `pnpm verify:fast` 통과(시험 파일 86, 시험 544).
+- `pnpm test:db` 통과(두 회차 모두 파일 42, 시험 396, 출시 DB 꼴 확인). 자리표시 판 0035, 0036 을 커밋하지 않고 두어 돌렸다.
+- e2e: `challenge`, `feed-posts`, `home-recent-looks`, `home-reco`, `home-look`, `tabs`, `main-flow`, `tour-replay`, `ux1`, `accessory-spot`, `coordi`, `coordi-ux6`, `coordi-v27`, `generate`, `generate-upload`, `gen-result-stage`, `lookbook`, `lookbook-grid`, `lookbook-rename`, `lookbook-visibility`, `lookbook-worn`, `reports`, `blocks`, `profile-follow`, `release-flow`, `release-attacks`, `app-reset`, `account-switch`, `garment-look-count`, `worn-garment-detail` 30파일 117건 통과(10.3분). 덮어쓴 다른 Task 증거 그림은 되돌렸다.
+- 마지막에 `challenge.spec.ts` 만 다시 돌렸을 때 D12 가 한 번 `apiResponse.json: Response has been disposed`(`e2e/release-scope.ts` 18줄, 페이지가 넘어가는 사이 가로챈 응답이 버려짐)로 실패했다. 고치지 않고 다시 돌려 8건 모두 통과했다. 도우미의 경합이라 이번 변경과 무관하게 남아 있다.
+- 확인하지 못한 것: 360x640 화면의 무대 겹침(위험 5), 아이폰 실기기, PR CI(판 0035, 0036 이 main 에 없어 실패가 정상).
