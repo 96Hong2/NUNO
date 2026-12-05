@@ -218,4 +218,4 @@
 | D11 | 통과 | `evidence/T22/D11-price-changed.png`(「1개 구매하기 25골드」, 골드 50 그대로) |
 | D12 | 통과 | 스위치 켜진 e2e 서버에서 `twin-style.spec.ts` 3건, `twin-edit.spec.ts` 통과 |
 | D13 | 확인 못 함 | Xcode 는 있으나 시뮬레이터 빌드와 시험 서버 연결을 이 세션에서 하지 않았다. 기획자 확인 남음 |
-| D14 | 부분 | `pnpm verify:fast` 통과(단위 405건), `pnpm test:db` 두 DB 각 326건과 출시 DB 꼴 통과(로컬에서만 빈 판 0028, 0029 를 잠시 두고 돌림), e2e 9개 파일 43건 통과. CI verify 는 판 0028, 0029 머지 전이라 판 번호에서 멈춘다 |
+| D14 | 통과 | main(판 0028~0030, 기기 판 16) 병합 뒤 `pnpm verify:fast` 단위 448건, `pnpm test:db` 두 DB 각 346건과 출시 DB 꼴, 관련 e2e 10개 파일 59건 통과 |
