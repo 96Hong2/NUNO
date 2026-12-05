@@ -6,7 +6,7 @@ import {
   type BodyPreset,
   type TwinParams,
 } from "./twin-params";
-import { warpMesh, warpPose, type TwinLandmarks, type TwinMesh } from "./twin-warp";
+import { warpBox, warpMesh, warpPose, type TwinLandmarks, type TwinMesh } from "./twin-warp";
 
 // 하린 landmarks.json 의 몸 점 33개(소수 셋째 자리까지)와 얼굴 크기를 본뜬 시험용 점.
 const POSE: number[][] = [
@@ -301,5 +301,46 @@ describe("얼굴 둘레 잔 격자", () => {
         expect(vertexOrderKept(mesh)).toBe(true);
       }
     }
+  });
+});
+
+describe("warpBox", () => {
+  const withParams = (patch: Partial<TwinParams>): TwinParams => ({
+    ...DEFAULT_TWIN_PARAMS,
+    ...patch,
+  });
+  // 하린 점 기준 아우터(어깨 위부터 골반 아래)와 레깅스(골반부터 발목 아래) 자리
+  const OUTER = { x: 0.3, y: 0.19, width: 0.4, height: 0.32 };
+  const LEGS = { x: 0.39, y: 0.45, width: 0.22, height: 0.48 };
+
+  it("처음 값이면 상자가 그대로다", () => {
+    expect(warpBox(LANDMARKS, DEFAULT_TWIN_PARAMS, OUTER)).toEqual(OUTER);
+    expect(warpBox(LANDMARKS, DEFAULT_TWIN_PARAMS, LEGS)).toEqual(LEGS);
+  });
+
+  it("어깨 폭을 줄여도 아우터와 레깅스 상자가 원래 폭보다 좁아지지 않는다", () => {
+    const p = withParams({ shoulderWidth: -5 });
+    expect(warpBox(LANDMARKS, p, OUTER).width).toBeGreaterThanOrEqual(OUTER.width - 1e-9);
+    expect(warpBox(LANDMARKS, p, LEGS).width).toBeGreaterThanOrEqual(LEGS.width - 1e-9);
+  });
+
+  it("어깨 폭을 늘리면 아우터 상자가 넓어진다", () => {
+    expect(warpBox(LANDMARKS, withParams({ shoulderWidth: 5 }), OUTER).width).toBeGreaterThan(
+      OUTER.width * 1.02,
+    );
+  });
+
+  it("골반이 넓은 체형은 레깅스 상자가 넓어지고 높이는 그대로다", () => {
+    for (const bodyPreset of ["curvy", "relaxed"] as const) {
+      const moved = warpBox(LANDMARKS, withParams({ bodyPreset }), LEGS);
+      expect(moved.width).toBeGreaterThan(LEGS.width * 1.02);
+      expect(moved.height).toBeCloseTo(LEGS.height, 9);
+    }
+  });
+
+  it("좌우, 위아래 늘리기는 상자 폭과 높이를 그 배율만큼 바꾼다", () => {
+    const moved = warpBox(LANDMARKS, withParams({ stretchX: 90, stretchY: 108 }), LEGS);
+    expect(moved.width).toBeCloseTo(LEGS.width * 0.9, 9);
+    expect(moved.height).toBeCloseTo(LEGS.height * 1.08, 9);
   });
 });

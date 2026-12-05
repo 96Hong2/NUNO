@@ -6,6 +6,14 @@ export interface TwinPoint {
   y: number;
 }
 
+/** 사진 대비 0~1 비율의 상자. 원점은 왼쪽 위다. */
+export interface TwinBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /** landmarks.json 의 점 목록. 점마다 [x, y, …] 이고 셋째 값부터는 그대로 둔다. */
 export type LandmarkPoints = readonly (readonly number[])[];
 
@@ -359,4 +367,41 @@ export function warpPose(landmarks: TwinLandmarks, params: TwinParams): number[]
     const moved = warpOne(model, x, y);
     return [moved.x, moved.y, ...point.slice(2)];
   });
+}
+
+// 상자 네 변에서 옮겨 볼 점 수. 몸 폭 배율은 높이마다 달라 변마다 고르게 짚어 가장 넓은 자리를 찾는다.
+const BOX_SAMPLES = 16;
+
+/**
+ * 꾸미지 않은 사진 몸 점으로 잡은 상자에 그물과 같은 변형을 건다. 「코디」 무대가 옷 그림을 꾸민 트윈에 놓을 때 쓴다.
+ * 네 변의 점을 옮긴 뒤 모두 감싸는 상자를 낸다. 상자 높이 안에서 몸이 가장 넓어진 만큼 넓어지고,
+ * 좁아진 체형이어도 원래 폭보다 좁아지지 않는 높이가 있으면 그 폭을 지킨다. 처음 값이면 상자가 그대로다.
+ */
+export function warpBox(landmarks: TwinLandmarks, params: TwinParams, box: TwinBox): TwinBox {
+  const model = buildModel(landmarks, params);
+  let left = Infinity;
+  let right = -Infinity;
+  let top = Infinity;
+  let bottom = -Infinity;
+  let changed = false;
+  const add = (x: number, y: number) => {
+    const moved = warpOne(model, x, y);
+    if (moved.x !== x || moved.y !== y) changed = true;
+    left = Math.min(left, moved.x);
+    right = Math.max(right, moved.x);
+    top = Math.min(top, moved.y);
+    bottom = Math.max(bottom, moved.y);
+  };
+  for (let i = 0; i <= BOX_SAMPLES; i += 1) {
+    const t = i / BOX_SAMPLES;
+    const y = box.y + box.height * t;
+    const x = box.x + box.width * t;
+    add(box.x, y);
+    add(box.x + box.width, y);
+    add(x, box.y);
+    add(x, box.y + box.height);
+  }
+  // 옮긴 점이 없으면 감싸는 상자를 다시 계산하며 생기는 소수 오차 없이 그대로 낸다.
+  if (!changed) return { ...box };
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }
