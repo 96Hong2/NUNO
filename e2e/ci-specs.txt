@@ -1,0 +1,38 @@
+# CI 필수 검사 verify 가 돌리는 e2e. 출시, 돈, 개인정보, 첫 실행부터 저장까지의 핵심 흐름만 둔다.
+# 나머지 화면 시험은 그 화면을 바꾼 PR 이 로컬에서 돌고, 전체는 pnpm verify:full 로 돈다.
+# 한 줄에 파일 하나. 빈 줄과 # 줄은 건너뛴다.
+
+# 첫 실행과 핵심 흐름
+signup.spec.ts
+onboarding.spec.ts
+main-flow.spec.ts
+tabs.spec.ts
+closet.spec.ts
+garment-add-v27.spec.ts
+coordi-v27.spec.ts
+outfit-adjust.spec.ts
+twin-edit.spec.ts
+lookbook.spec.ts
+app-reset.spec.ts
+
+# 생성, 결과, 공유
+generate.spec.ts
+generate-upload.spec.ts
+result-feedback.spec.ts
+share-links.spec.ts
+share-web.spec.ts
+
+# 출시 설정과 공격
+release-flow.spec.ts
+release-attacks.spec.ts
+
+# 돈
+gold-charge.spec.ts
+closet-slots.spec.ts
+
+# 개인정보와 안전
+account-deletion.spec.ts
+reports.spec.ts
+blocks.spec.ts
+photo-retention.spec.ts
+usage-events.spec.ts
