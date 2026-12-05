@@ -11,6 +11,7 @@ import {
   type DeletionRequestOutcome,
   type SignInOutcome,
 } from "@nuno/safety";
+import { defaultProfileVisibility, type ProfileVisibility } from "@nuno/profile";
 import { Platform } from "react-native";
 import { apiRequest, hasApiServer } from "../adapters/api-client";
 import { garmentMedia } from "../adapters/garment-media";
@@ -54,6 +55,8 @@ export interface AccountState {
   chargeOn: boolean;
   /** 서버 주소가 있고 create_share_link 스위치가 켜져 있다. 거짓이면 「공유 링크 만들기」 를 누를 수 없다 */
   shareOn: boolean;
+  /** 서버 주소가 있고 lookbook_visibility 스위치가 켜져 있다. 거짓이면 공개 범위, 대표 룩, 설정 「공개 범위」 를 숨긴다 */
+  lookbookVisibilityOn: boolean;
   /** 서버 주소가 있는데 기능 스위치를 읽지 못했다(서버에 닿지 못함 등). 무대는 「서버 연결 확인」 단추를 보인다 */
   switchesUnread: boolean;
   signedIn: boolean;
@@ -66,6 +69,7 @@ const SIGNED_OUT: AccountState = {
   generateOn: false,
   chargeOn: false,
   shareOn: false,
+  lookbookVisibilityOn: false,
   switchesUnread: false,
   signedIn: false,
   consent: null,
@@ -111,9 +115,27 @@ interface Switches {
   shareOn: boolean;
   /** 꾸민 트윈 정면 사진 올리기. 꺼져 있으면 「이대로 입히기」 는 프리셋 기본 사진 판 1 을 보낸다 */
   twinUploadOn: boolean;
-  /** 스위치 목록을 받지 못했다. 이때 위 값은 모두 거짓이다 */
+  /** 트윈 마켓(2차 출시). 꺼져 있으면 「트윈」 칸의 「트윈 마켓」 카드를 숨긴다 */
+  twinMarketOn: boolean;
+  lookbookVisibilityOn: boolean;
+  /** 출시 범위 스위치 release_scope_2. 켜져 있으면 2차 출시 화면을 보인다. 못 읽으면 마지막으로 읽은 값이다 */
+  releaseScope: ReleaseScope;
+  /** 스위치 목록을 받지 못했다. 이때 출시 범위 밖의 값은 모두 거짓이다 */
   switchesUnread: boolean;
 }
+
+/**
+ * 출시 범위. 「first」 는 1차 출시 화면만, 「second」 는 2차 출시 화면까지 보인다.
+ * 화면만 가린다. 2차 기능의 서버 검사는 그 기능의 스위치가 따로 맡는다.
+ */
+export type ReleaseScope = "first" | "second";
+
+/**
+ * 이 앱 실행에서 마지막으로 읽은 출시 범위. 화면이 열릴 때 이 값으로 그려 칸이 깜빡이지 않게 한다.
+ * 아직 한 번도 읽지 못했으면 null 이다. 한 번 읽은 뒤에는 읽기가 실패해도 1차 출시로 되돌리지 않는다.
+ * 잠깐 끊긴 망 때문에 2차 출시의 액세서리가 착용 위치 없이 저장되지 않게 하려는 것이다.
+ */
+let lastReleaseScope: ReleaseScope | null = null;
 
 /**
  * 계정 값 읽기(기능 스위치, 계정, 골드)를 기다리는 한도. 서버에 닿지 못하는 망에서도
@@ -129,13 +151,33 @@ async function loadSwitches(): Promise<Switches> {
   );
   const on = (key: string) =>
     result.ok && result.data.switches.some((row) => row.key === key && row.enabled);
+  if (result.ok) lastReleaseScope = on("release_scope_2") ? "second" : "first";
   return {
     generateOn: on("generate_look"),
     chargeOn: on("charge_gold") && hasPurchaseGateway(),
     shareOn: on("create_share_link"),
     twinUploadOn: on("twin_reference_upload"),
+    twinMarketOn: on("twin_market"),
+    lookbookVisibilityOn: on("lookbook_visibility"),
+    releaseScope: lastReleaseScope ?? "first",
     switchesUnread: !result.ok,
   };
+}
+
+/** 서버의 출시 범위. 서버 주소가 없거나 스위치를 읽지 못하면 1차 출시다 */
+export async function loadReleaseScope(): Promise<ReleaseScope> {
+  if (!hasApiServer()) return "first";
+  return (await loadSwitches()).releaseScope;
+}
+
+/** 이 앱 실행에서 마지막으로 읽은 출시 범위. 아직 읽지 않았으면 1차 출시다 */
+export function lastReadReleaseScope(): ReleaseScope {
+  return lastReleaseScope ?? "first";
+}
+
+/** 이 앱 실행에서 출시 범위를 서버에서 읽었는지. 서버 주소가 없는 빌드는 늘 1차 출시라 읽은 것으로 본다 */
+export function releaseScopeKnown(): boolean {
+  return !hasApiServer() || lastReleaseScope !== null;
 }
 
 /**
@@ -159,6 +201,57 @@ export async function canCreateShareLinks(): Promise<boolean> {
 /** 꾸민 트윈 정면 사진을 올려도 되는지. 서버가 없거나 스위치를 읽지 못하면 거짓이다 */
 export async function canUploadTwinReference(): Promise<boolean> {
   return hasApiServer() && (await loadSwitches()).twinUploadOn;
+}
+
+/** 「트윈 마켓」 을 열 수 있는지. 서버가 없거나 스위치를 읽지 못하면 거짓이다 */
+export async function canOpenTwinMarket(): Promise<boolean> {
+  return hasApiServer() && (await loadSwitches()).twinMarketOn;
+}
+
+/** 룩북 공개 범위와 대표 룩을 보일지. 서버가 없거나 스위치를 읽지 못하면 거짓이다 */
+export async function canUseLookbookVisibility(): Promise<boolean> {
+  return hasApiServer() && (await loadSwitches()).lookbookVisibilityOn;
+}
+
+/** 계정 공개 범위. 빈 값은 아직 정하지 않은 상태이고 남에게는 「나만 보기」 로 보인다 */
+export type AccountVisibility = ProfileVisibility | null;
+
+/** 설정 「공개 범위」 줄의 값. 로그인 전이거나 읽지 못하면 undefined 다 */
+export async function loadAccountVisibility(): Promise<AccountVisibility | undefined> {
+  const token = await sessionToken();
+  if (!token) return undefined;
+  const result = await apiRequest<{ visibility: AccountVisibility }>("/v1/me/visibility", { token });
+  return result.ok ? result.data.visibility : undefined;
+}
+
+/** 설정 「공개 범위」 시트에서 고른 값을 저장한다 */
+export async function saveAccountVisibility(visibility: ProfileVisibility): Promise<boolean> {
+  const token = await sessionToken();
+  if (!token) return false;
+  const result = await apiRequest("/v1/me/visibility", {
+    method: "PUT",
+    token,
+    body: { visibility },
+  });
+  return result.ok;
+}
+
+/**
+ * 계정 공개 범위의 첫 값을 기기 생년월일로 정해 보낸다. 서버 값이 빈 값일 때만 저장되고, 지금 서버 값을 돌려준다.
+ * 생년월일이 없거나 로그인 전이거나 스위치가 꺼져 있으면 보내지 않는다. 서버 빈 값은 「나만 보기」 로 보이므로 닫힌 채다.
+ */
+export async function sendInitialAccountVisibility(
+  birthDate: string | null,
+  today: string,
+): Promise<AccountVisibility | undefined> {
+  const token = await sessionToken();
+  if (!token || birthDate === null || !(await canUseLookbookVisibility())) return undefined;
+  const result = await apiRequest<{ visibility: AccountVisibility }>("/v1/me/visibility/initial", {
+    method: "POST",
+    token,
+    body: { visibility: defaultProfileVisibility(birthDate, today) },
+  });
+  return result.ok ? result.data.visibility : undefined;
 }
 
 /** 무대 단추, 마이, 설정이 쓰는 계정 값. 서버가 없으면 모두 빈 값이다. */

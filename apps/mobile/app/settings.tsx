@@ -1,4 +1,9 @@
 import { consentNeeded } from "@nuno/generation";
+import {
+  PROFILE_VISIBILITY_OPTIONS,
+  profileVisibilityLabel,
+  type ProfileVisibility,
+} from "@nuno/profile";
 import { shareLinksRowSub } from "@nuno/share";
 import type { PresetTwinKey } from "@nuno/twin";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -7,16 +12,22 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   loadAccount,
+  loadAccountVisibility,
   loadPhotoRetention,
   onAccountChange,
+  saveAccountVisibility,
+  sendInitialAccountVisibility,
   signOut,
   withdrawConsent,
   type AccountState,
+  type AccountVisibility,
 } from "../src/composition/account";
+import { todayKst } from "../src/composition/profile";
 import { canResetApp, resetApp } from "../src/composition/app-reset";
 import { businessRows, legalInfo, openLink, openMail } from "../src/composition/legal";
 import { loadBlocks } from "../src/composition/safety";
 import { loadMyShareLinks, openLinkCount } from "../src/composition/share";
+import { replayTour } from "../src/composition/profile";
 import { loadCurrentTwin } from "../src/composition/twin";
 import { useAppToast } from "../src/ui/app-toast";
 import { ConfirmSheet } from "../src/ui/generate-sheets";
@@ -26,6 +37,7 @@ import { OverlayHeader } from "../src/ui/overlay-screen";
 import { COLOR, RADIUS, SIZE, SPACE, TEXT } from "../src/ui/theme";
 import { useProfile } from "../src/ui/profile-gate";
 import { useProfileEditor } from "../src/ui/use-profile-editor";
+import { VisibilityChoice } from "../src/ui/lookbook-visibility-sheet";
 import { TwinFace } from "../src/ui/twin-face";
 import { useTestProviderChoice } from "../src/ui/test-provider-sheet";
 import { canChooseTestProvider } from "../src/composition/test-provider";
@@ -40,7 +52,8 @@ type RetentionLoad = { kind: "loading" } | { kind: "ready"; days: number } | { k
 // 설정: 맨 위 프로필 카드(가입 전후 모두, 누르면 「프로필 편집」 시트, 이름이 없으면 「이름 정하기」),
 // 「개인정보와 안전」 의 완성 룩 만들기 동의, 사진 보관 안내, 내 공유 링크, 차단 목록, 개인정보 처리방침,
 // 「계정」 의 구매 내역 복원, 로그아웃, 계정 삭제, 「약관과 사업자 정보」 의 이용약관, 사업자 정보, 운영자 연락처.
-// 가입 전에는 프로필 카드와 「약관과 사업자 정보」 만 보인다. 값이 없는 약관 줄은 이름만 보이고 눌리지 않는다.
+// 프로필 카드 바로 아래 「사용법 다시 보기」 는 가입 전후 모두 보인다. 누르면 홈에서 처음 둘러보기를 다시 연다.
+// 가입 전에는 프로필 카드, 「사용법 다시 보기」, 「약관과 사업자 정보」 만 보인다. 값이 없는 약관 줄은 이름만 보이고 눌리지 않는다.
 // 「구매 내역 복원」 은 충전 스위치가 꺼져도 보인다. 이미 결제한 골드를 받는 길이다.
 export default function SettingsScreen() {
   const router = useRouter();
@@ -48,7 +61,7 @@ export default function SettingsScreen() {
   const toast = useAppToast();
   const [account, setAccount] = useState<AccountState | null>(null);
   const [sheet, setSheet] = useState<
-    "withdraw" | "signOut" | "retention" | "business" | "reset" | null
+    "withdraw" | "signOut" | "retention" | "business" | "reset" | "visibility" | null
   >(
     null,
   );
@@ -65,13 +78,23 @@ export default function SettingsScreen() {
   const reloadProviders = providerChoice.reload;
   const [blockCount, setBlockCount] = useState<number | null>(null);
   const [openLinks, setOpenLinks] = useState<number | null>(null);
+  const [visibility, setVisibility] = useState<AccountVisibility | undefined>(undefined);
+  const birthDate = profile?.birthDate ?? null;
   const reload = useCallback(() => {
     void loadAccount().then(setAccount);
+    // 계정 공개 범위가 아직 빈 값이고 기기에 생년월일이 있으면 첫 값을 보낸다(이 기기에서 로그인한 경우).
+    void loadAccountVisibility().then(async (value) => {
+      if (value === null && birthDate !== null) {
+        setVisibility((await sendInitialAccountVisibility(birthDate, todayKst())) ?? value);
+        return;
+      }
+      setVisibility(value);
+    });
     loadCurrentTwin().then(setTwin, () => setTwin(null));
     void loadBlocks().then((blocks) => setBlockCount(blocks ? blocks.length : null));
     void loadMyShareLinks().then((links) => setOpenLinks(links ? openLinkCount(links) : null));
     if (canChooseTestProvider()) reloadProviders();
-  }, [reloadProviders]);
+  }, [birthDate, reloadProviders]);
   useFocusEffect(reload);
   useEffect(() => onAccountChange(reload), [reload]);
 
@@ -89,6 +112,25 @@ export default function SettingsScreen() {
   };
 
   const agreed = account?.signedIn ? !consentNeeded(account.consent) : false;
+  const showVisibility = account?.lookbookVisibilityOn === true;
+
+  const chooseVisibility = async (value: ProfileVisibility) => {
+    if (busy) return;
+    if (value === visibility) {
+      setSheet(null);
+      return;
+    }
+    setBusy(true);
+    const ok = await saveAccountVisibility(value);
+    setBusy(false);
+    if (!ok) {
+      toast.show("저장하지 못했어요. 다시 시도해 주세요");
+      return;
+    }
+    setVisibility(value);
+    setSheet(null);
+    toast.show(`공개 범위를 ${profileVisibilityLabel(value)}로 바꿨어요`);
+  };
   const back = () => (router.canGoBack() ? router.back() : router.replace("/my"));
 
   // 성공일 때만 시트를 닫고 성공 알림을 띄운다. 실패하면 시트를 열어 둔 채 실패 알림이다.
@@ -144,6 +186,27 @@ export default function SettingsScreen() {
     toast.show(ok);
   };
 
+  // 홈으로 돌아가 처음 둘러보기를 안내 첫 장부터 다시 연다. 설정 위에 쌓인 화면을 모두 닫고 홈 탭으로 간다.
+  const replay = async () => {
+    try {
+      await replayTour();
+    } catch {
+      toast.show("사용법을 다시 열지 못했어요. 잠시 후 다시 시도해 주세요");
+      return;
+    }
+    await refresh();
+    if (router.canDismiss()) router.dismissAll();
+    router.navigate({ pathname: "/home", params: { tour: "replay" } });
+  };
+  const helpCard = (
+    <View style={styles.card}>
+      <Pressable role="button" onPress={() => void replay()} style={styles.row}>
+        <Text style={[styles.rowTitle, styles.rowText]}>사용법 다시 보기</Text>
+        <Text style={styles.chevron}>›</Text>
+      </Pressable>
+    </View>
+  );
+
   const profileCard = (
     <Pressable
       role="button"
@@ -172,8 +235,23 @@ export default function SettingsScreen() {
           contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + SPACE.s16 }]}
         >
           {profileCard}
+          {helpCard}
           <Text style={styles.section}>개인정보와 안전</Text>
           <View style={styles.card}>
+            {showVisibility ? (
+              <Pressable
+                role="button"
+                aria-label={`공개 범위${visibility === undefined ? "" : ` ${profileVisibilityLabel(visibility)}`}`}
+                onPress={() => setSheet("visibility")}
+                style={styles.row}
+              >
+                <Text style={[styles.rowTitle, styles.rowText]}>공개 범위</Text>
+                <Text style={styles.rowValue}>
+                  {visibility === undefined ? "" : profileVisibilityLabel(visibility)}
+                </Text>
+                <Text style={styles.chevron}>›</Text>
+              </Pressable>
+            ) : null}
             <Pressable
               role="button"
               onPress={() =>
@@ -181,7 +259,7 @@ export default function SettingsScreen() {
                   ? setSheet("withdraw")
                   : router.push({ pathname: "/generate/consent", params: { from: "settings" } })
               }
-              style={styles.row}
+              style={StyleSheet.flatten([styles.row, showVisibility && styles.divider])}
             >
               <Text style={[styles.rowTitle, styles.rowText]}>완성 룩 만들기 동의</Text>
               <Text style={styles.rowValue}>{agreed ? "동의함" : "동의하지 않음"}</Text>
@@ -269,6 +347,7 @@ export default function SettingsScreen() {
           contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + SPACE.s16 }]}
         >
           {profileCard}
+          {helpCard}
           <LegalSection
             termsUrl={legal.termsUrl}
             operatorEmail={legal.operatorEmail}
@@ -278,6 +357,23 @@ export default function SettingsScreen() {
         </ScrollView>
       ) : null}
 
+      <OverlaySheet
+        visible={sheet === "visibility"}
+        title="공개 범위"
+        onClose={() => setSheet(null)}
+      >
+        <View role="radiogroup" style={styles.choices}>
+          {PROFILE_VISIBILITY_OPTIONS.map((option) => (
+            <VisibilityChoice
+              key={option.value}
+              label={option.label}
+              description={option.description}
+              on={(visibility ?? "only_me") === option.value}
+              onPress={() => void chooseVisibility(option.value)}
+            />
+          ))}
+        </View>
+      </OverlaySheet>
       <ConfirmSheet
         visible={sheet === "withdraw"}
         title="동의를 철회할까요?"
@@ -473,6 +569,7 @@ const styles = StyleSheet.create({
   },
   profileName: { fontSize: 17, lineHeight: 24, fontWeight: "700", color: COLOR.ink },
   sheetText: { fontSize: 14, lineHeight: 22, color: COLOR.ink },
+  choices: { gap: SPACE.s8 },
   infoRow: { flexDirection: "row", gap: 12, paddingVertical: 6 },
   infoLabel: { width: 128, fontSize: 14, lineHeight: 21, color: SUB },
   infoValue: { flex: 1, fontSize: 14, lineHeight: 21, color: COLOR.ink },

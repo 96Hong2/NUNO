@@ -1,11 +1,11 @@
 import {
+  closetGarmentOnStage,
   hasArrangement,
   RECOMMENDED_LOOKS,
   refKey,
   SAMPLE_GARMENTS,
   sameOutfit,
   samplePiece,
-  slotOf,
   type GarmentRef,
   type Outfit,
   type OutfitCategory,
@@ -16,6 +16,7 @@ import {
 } from "@nuno/outfit";
 import { DEFAULT_PLACEMENT, type BodySpot, type Placement } from "@nuno/wardrobe";
 import type { ImageSourcePropType } from "react-native";
+import { garmentPiece } from "../composition/outfit";
 import type { GarmentDetail } from "../composition/wardrobe";
 import { LOOK_PHOTOS, SAMPLE_GARMENT_IMAGES, SAMPLE_GARMENT_SIZES } from "./sample-assets";
 
@@ -39,6 +40,8 @@ export interface CatalogItem {
   spot?: BodySpot;
   favorite: boolean;
   sample: boolean;
+  /** 무대에 그리는 옷. 착용 위치를 고르기 전에 넣은 옷장 액세서리는 거짓이다 */
+  onStage: boolean;
   /** 옷장 「내 옷」 칸의 옷. 「내 옷으로만 추천」 이 이 옷에서만 고른다 */
   owned: boolean;
 }
@@ -62,6 +65,7 @@ const SAMPLE_ITEMS: CatalogItem[] = (Object.keys(SAMPLE_GARMENTS) as SampleGarme
       spot: garment.stage,
       favorite: false,
       sample: true,
+      onStage: true,
       owned: false,
     };
   },
@@ -70,19 +74,20 @@ const SAMPLE_ITEMS: CatalogItem[] = (Object.keys(SAMPLE_GARMENTS) as SampleGarme
 /** 「내 옷」(넣은 차례) 뒤에 견본 옷을 둔다. 「담은 옷」 은 무대에 입히지 않으므로 싣지 않는다. */
 export function buildCatalog(garments: readonly GarmentDetail[]): CatalogItem[] {
   const mine = garments.map((garment): CatalogItem => {
-    const ref: GarmentRef = { kind: "garment", id: garment.id };
+    const piece = garmentPiece(garment);
     return {
-      ref,
-      key: refKey(ref),
+      ref: piece.ref,
+      key: refKey(piece.ref),
       name: garment.name,
       shortName: garment.name,
-      category: garment.category,
-      slot: slotOf(garment.category),
+      category: piece.category,
+      slot: piece.slot,
       image: { uri: garment.cutoutUri },
       thumb: { uri: garment.thumbUri },
       placement: garment.placement ?? DEFAULT_PLACEMENT,
       favorite: garment.isFavorite,
       sample: false,
+      onStage: closetGarmentOnStage(garment),
       owned: true,
     };
   });

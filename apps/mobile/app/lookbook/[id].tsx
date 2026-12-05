@@ -1,7 +1,16 @@
 import {
   bookPages,
   closetSavedMessage,
+  FEATURED_LOOKS_MAX,
+  featuredLimitMessage,
   lookbookRenamedMessage,
+  lookPublicMessage,
+  moveFollowsMessage,
+  NOT_IN_LOOKBOOK_MESSAGE,
+  PRIVATE_LOOK_MESSAGE,
+  publishedAndFeaturedMessage,
+  SAVE_FAILED_MESSAGE,
+  UNDO_RESET_NOTICE,
   putBlockedMessage,
   putSheetRows,
   putSheetState,
@@ -23,7 +32,10 @@ import {
   loadBook,
   loadWornRows,
   moveLook,
+  publishLook,
+  saveFeaturedLooks,
   setLookFavorite,
+  setLookPublic,
   updateLookbook,
   type BookLook,
   type BookView,
@@ -37,6 +49,7 @@ import { BookLookImage } from "../../src/ui/book-look-image";
 import { CHERRY } from "../../src/ui/garment-card";
 import { withRo } from "../../src/ui/korean-particle";
 import { LookbookEditSheet, NewLookbookSheet, PutLookSheet } from "../../src/ui/lookbook-sheets";
+import { useVisibilitySheet, VisibilityPill } from "../../src/ui/lookbook-visibility-sheet";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { COLOR, SIZE } from "../../src/ui/theme";
 import { SAMPLE_GARMENT_IMAGES } from "../../src/ui/sample-assets";
@@ -79,7 +92,8 @@ export default function LookbookBookScreen() {
     id = "all",
     look: startKey,
     from,
-  } = useLocalSearchParams<{ id: string; look?: string; from?: string }>();
+    worn: openWornOnLoad,
+  } = useLocalSearchParams<{ id: string; look?: string; from?: string; worn?: string }>();
   const router = useRouter();
   const toast = useAppToast();
   const slots = useClosetSlotGuard();
@@ -106,6 +120,12 @@ export default function LookbookBookScreen() {
     setView(loaded ?? "missing");
     return loaded;
   }, [id]);
+  const visibility = useVisibilitySheet({
+    notify: (message, actions) => toast.show(message, actions),
+    onSaved: () => void reload(),
+  });
+  // 대표 룩 무대의 「입은 옷 N」 으로 열었으면 그 룩의 입은 옷 시트를 한 번 연다.
+  const wornOpened = useRef(false);
   // 입은 옷 시트를 연 채 옷 상세에 다녀오면 「옷장에 있음」 이 바뀌었을 수 있어 시트 줄도 다시 읽는다.
   // 고른 줄은 남기되, 옷 상세에서 지워 고를 수 없게 된 줄은 뺀다.
   const wornLook = useRef<BookLook | null>(null);
@@ -119,6 +139,19 @@ export default function LookbookBookScreen() {
       });
     }, [reload]),
   );
+
+  useEffect(() => {
+    if (openWornOnLoad !== "1" || wornOpened.current || view === null || view === "missing") return;
+    const look = view.looks.find((item) => item.key === startKey);
+    if (!look) return;
+    wornOpened.current = true;
+    wornLook.current = look;
+    void loadWornRows(look).then((rows) => {
+      setWornRows(rows);
+      setWornPicked([]);
+      setSheet("worn");
+    });
+  }, [openWornOnLoad, startKey, view]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/fitting/lookbook"));
   if (view === null) return <View style={styles.screen} />;
@@ -225,7 +258,8 @@ export default function LookbookBookScreen() {
     void reload();
   };
 
-  const undoMove = async (lookId: string, fromLookbookId: string) => {
+  // 되돌린 룩은 공개와 대표 룩 자리가 되살아나지 않는다. 옮기기나 되돌리기에서 잃었으면 다시 설정하라고 알린다.
+  const undoMove = async (lookId: string, fromLookbookId: string, lostBefore: boolean) => {
     const result = await moveLook(lookId, fromLookbookId);
     if (!result.ok) {
       toast.show("되돌리지 못했어요. 잠시 후 다시 시도해 주세요");
@@ -233,7 +267,8 @@ export default function LookbookBookScreen() {
     }
     setCurrentKey(lookId);
     await reload();
-    toast.show(`${quotedRo(book.title)} 되돌렸어요`);
+    const lost = book.visibilityOn && (lostBefore || result.wasPublic || result.unfeatured > 0);
+    toast.show(`${quotedRo(book.title)} 되돌렸어요${lost ? `. ${UNDO_RESET_NOTICE}` : ""}`);
   };
 
   const move = async () => {
@@ -257,10 +292,80 @@ export default function LookbookBookScreen() {
     setSheet(null);
     keepPosition(pages.filter((item) => item.key !== server.key));
     const lookId = server.key;
+    const lostBefore = result.wasPublic || result.unfeatured > 0;
     toast.show(`「${pickedRow.title}」 룩북으로 옮겼어요`, [
-      { label: "되돌리기", onPress: () => void undoMove(lookId, result.fromLookbookId) },
+      {
+        label: "되돌리기",
+        onPress: () => void undoMove(lookId, result.fromLookbookId, lostBefore),
+      },
     ]);
     void reload();
+  };
+
+  /** 「이 룩 비공개」/「이 룩 공개 중」 칩 */
+  const toggleLookPublic = async () => {
+    if (!server || busy) return;
+    const on = !server.look.isPublic;
+    setBusy(true);
+    const result = await setLookPublic(server.key, on);
+    setBusy(false);
+    if (!result.ok) {
+      notify(SAVE_FAILED_MESSAGE);
+      return;
+    }
+    notify(lookPublicMessage(on, result.unfeatured));
+    void reload();
+  };
+
+  /** 「대표 룩에 추가」 를 저장한다. 공개 룩만 받는다 */
+  const addFeatured = async (resultId: string, publishedTitle: string | null) => {
+    if (book.featured.length >= FEATURED_LOOKS_MAX) {
+      notify(featuredLimitMessage(FEATURED_LOOKS_MAX));
+      return;
+    }
+    setBusy(true);
+    const ok = await saveFeaturedLooks([...book.featured, resultId]);
+    setBusy(false);
+    if (!ok) {
+      notify(SAVE_FAILED_MESSAGE);
+      return;
+    }
+    notify(
+      publishedTitle ? publishedAndFeaturedMessage(publishedTitle) : "대표 룩에 추가했어요",
+    );
+    void reload();
+  };
+
+  const featureLook = async () => {
+    if (!server || busy) return;
+    if (book.featured.includes(server.look.resultId)) return;
+    // 상한은 「공개하기」 전에 본다. 공개만 되고 대표 룩에는 못 드는 일을 막는다
+    if (book.featured.length >= FEATURED_LOOKS_MAX) {
+      notify(featuredLimitMessage(FEATURED_LOOKS_MAX));
+      return;
+    }
+    if (server.look.resultPublic) {
+      await addFeatured(server.look.resultId, null);
+      return;
+    }
+    if (server.look.inLookbooks.length === 0) {
+      notify(NOT_IN_LOOKBOOK_MESSAGE);
+      return;
+    }
+    const target = server;
+    notify(PRIVATE_LOOK_MESSAGE, [
+      {
+        label: "공개하기",
+        onPress: () =>
+          void publishLook(target.key).then(async (result) => {
+            if (!result.ok) {
+              notify(SAVE_FAILED_MESSAGE);
+              return;
+            }
+            await addFeatured(target.look.resultId, result.lookbookTitle);
+          }),
+      },
+    ]);
   };
 
   /** 「룩북 편집」 의 「저장」. 머리 줄 제목과 태그 줄을 다시 읽기 전에 바로 바꾼다 */
@@ -449,6 +554,29 @@ export default function LookbookBookScreen() {
             즐겨찾기만 {favoriteCount}
           </Text>
         </Pressable>
+        {book.visibilityOn && book.id !== null && book.visibility ? (
+          <VisibilityPill
+            title={book.title}
+            visibility={book.visibility}
+            onPress={() => {
+              if (book.id === null || !book.visibility) return;
+              visibility.open(
+                { id: book.id, title: book.title, visibility: book.visibility },
+                book.looks.flatMap((item) =>
+                  item.kind === "server"
+                    ? [
+                        {
+                          lookId: item.look.lookId,
+                          imageUrl: item.look.imageUrl,
+                          isPublic: item.look.isPublic,
+                        },
+                      ]
+                    : [],
+                ),
+              );
+            }}
+          />
+        ) : null}
         {book.tags.length > 0 ? (
           <Text style={styles.tagLine} numberOfLines={1} aria-label="룩북 태그">
             {book.tags.map((tag) => `#${tag}`).join("  ")}
@@ -557,6 +685,40 @@ export default function LookbookBookScreen() {
                 <Text style={styles.actionLabel}>룩북에 추가</Text>
               </Pressable>
               <ShareLinkButton lookId={server.key} variant="chip" />
+              {book.visibilityOn ? (
+                <Pressable
+                  role="button"
+                  aria-disabled={book.featured.includes(server.look.resultId)}
+                  onPress={() => void featureLook()}
+                  style={[
+                    styles.action,
+                    book.featured.includes(server.look.resultId) && styles.actionOn,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.actionLabel,
+                      book.featured.includes(server.look.resultId) && styles.actionLabelOn,
+                    ]}
+                  >
+                    {book.featured.includes(server.look.resultId) ? "대표 룩이에요" : "대표 룩에 추가"}
+                  </Text>
+                </Pressable>
+              ) : null}
+              {book.visibilityOn &&
+              book.visibility === "partial" &&
+              server.look.lookbookId === book.id ? (
+                <Pressable
+                  role="button"
+                  aria-pressed={server.look.isPublic}
+                  onPress={() => void toggleLookPublic()}
+                  style={[styles.action, server.look.isPublic && styles.actionOn]}
+                >
+                  <Text style={[styles.actionLabel, server.look.isPublic && styles.actionLabelOn]}>
+                    {server.look.isPublic ? "이 룩 공개 중" : "이 룩 비공개"}
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
           ) : null}
         </ScrollView>
@@ -609,6 +771,11 @@ export default function LookbookBookScreen() {
         onCopy={() => void copy()}
         onMove={() => void move()}
         onClose={() => setSheet(null)}
+        followNote={
+          book.visibilityOn && book.id !== null && pickedRow
+            ? moveFollowsMessage(pickedRow.title)
+            : null
+        }
       />
       <LookbookEditSheet
         book={sheet === "edit" && book.id !== null ? book : null}
@@ -622,6 +789,7 @@ export default function LookbookBookScreen() {
         onCreate={(title) => void create(title)}
         notify={notify}
       />
+      {visibility.sheet}
       {slots.sheets}
     </View>
   );
@@ -722,6 +890,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#F6F5F3",
   },
   actionLabel: { fontSize: 14, fontWeight: "600", color: "#151314" },
+  actionOn: { backgroundColor: "#FBE9EC" },
+  actionLabelOn: { color: CHERRY },
   muted: { fontSize: 14, color: "#5F5C56", textAlign: "center" },
   link: { fontSize: 14, fontWeight: "700", color: "#151314" },
   empty: { alignItems: "center", gap: 8, paddingTop: 80, paddingHorizontal: 24 },

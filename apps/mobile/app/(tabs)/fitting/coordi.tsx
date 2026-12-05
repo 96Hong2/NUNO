@@ -178,7 +178,7 @@ function useStageTap(run: () => void) {
 
 /** 입은 옷 가운데 무대에 그려지지 않는 옷(내 옷 액세서리 등) */
 function hiddenPieces(outfit: Outfit, catalog: ReadonlyMap<string, CatalogItem>): OutfitPiece[] {
-  return outfit.filter((piece) => catalog.has(refKey(piece.ref)) && !drawnOnStage(piece));
+  return outfit.filter((piece) => catalog.has(refKey(piece.ref)) && !drawnOnStage(piece, catalog));
 }
 
 function hiddenMessage(pieces: OutfitPiece[], catalog: ReadonlyMap<string, CatalogItem>): string {
@@ -524,7 +524,7 @@ export default function CoordiScreen() {
 
   // 「옷 조정」 화면. 입은 옷이 무대에 하나도 없으면 열지 않는다.
   const adjust = () => {
-    if (!outfit.some((piece) => catalogMap.has(refKey(piece.ref)) && drawnOnStage(piece))) {
+    if (!outfit.some((piece) => drawnOnStage(piece, catalogMap))) {
       notify("옷을 입힌 뒤 조정할 수 있어요");
       return;
     }

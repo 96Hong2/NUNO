@@ -1,5 +1,11 @@
 import { toKstDateString } from "@nuno/clock";
-import { listLooks, lookTitleFromNames, type Look, type LookbookSummary } from "@nuno/lookbook";
+import {
+  listLooks,
+  lookTitleFromNames,
+  type Look,
+  type LookbookSummary,
+  type LookbookVisibility,
+} from "@nuno/lookbook";
 import { isSampleGarmentKey, SAMPLE_GARMENTS } from "@nuno/outfit";
 import {
   closetIdsInLook,
@@ -18,7 +24,7 @@ import { exposeDevHook } from "../adapters/dev-hooks";
 import { garmentMedia } from "../adapters/garment-media";
 import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
-import { sessionToken } from "./account";
+import { canUseLookbookVisibility, sessionToken } from "./account";
 import { getDeviceDb } from "./device-db";
 import { loadCurrentTwin } from "./twin";
 import { notifyClosetChanged } from "./wardrobe";
@@ -117,6 +123,7 @@ export async function keepSamplesInCloset(
             sizeLabel: null,
             measurements: {},
             placement: null,
+            accessorySpot: null,
             cutoutSource: "fixture",
             maskEdited: false,
             method: "sample",
@@ -182,6 +189,7 @@ export function exposeBuiltInGarmentFiller(images: Readonly<Record<string, unkno
             sizeLabel: null,
             measurements: {},
             placement: null,
+            accessorySpot: null,
             cutoutSource: "fixture",
             maskEdited: false,
             method: "sample",
@@ -215,6 +223,24 @@ export interface ServerLook {
   lookbookId: string | null;
   /** 그 결과가 든 룩북 ID 들 */
   inLookbooks: string[];
+  /** 「일부 공개」 룩북에서 고른 줄이다(이 줄) */
+  isPublic: boolean;
+  /** 그 결과가 어느 룩북에서든 남에게 보인다 */
+  resultPublic: boolean;
+  /** 그 결과가 대표 룩이다 */
+  featured: boolean;
+}
+
+/** 대표 룩 하나(`GET /v1/featured-looks`). 무대가 순서대로 보인다 */
+export interface FeaturedLook {
+  resultId: string;
+  /** 「입은 옷」 시트를 열 줄 */
+  lookId: string;
+  /** 그 줄의 룩북. 「모든 룩」 줄이면 null 이다 */
+  lookbookId: string | null;
+  position: number;
+  imageUrl: string;
+  wornItems: { id?: unknown; name?: unknown }[];
 }
 
 /** 룩북 크게 보기와 홈 카드가 보이는 룩. 기기 견본 룩(온보딩 「첫 코디」)과 서버 완성 룩 둘이다 */
@@ -232,6 +258,7 @@ export type BookLook =
 /** 책장의 서버 룩북 한 권. covers 는 앞 룩 1~4장의 서명 주소다 */
 export interface ShelfBook extends LookbookSummary {
   covers: string[];
+  visibility: LookbookVisibility;
 }
 
 export interface ShelfView {
@@ -240,6 +267,10 @@ export interface ShelfView {
   /** 「모든 룩」: 기기 견본 룩과 서버 완성 룩, 최근 저장 순 */
   allLooks: BookLook[];
   books: ShelfBook[];
+  /** 공개 범위 알약, 대표 룩 무대를 보인다(스위치가 켜졌고 가입했다) */
+  visibilityOn: boolean;
+  /** 대표 룩, 순서대로. visibilityOn 이 아니면 빈 목록이다 */
+  featured: FeaturedLook[];
 }
 
 export interface BookView {
@@ -250,7 +281,13 @@ export interface BookView {
   tags: string[];
   looks: BookLook[];
   /** 「룩북에 추가」 줄로 쓸 서버 룩북 */
-  books: LookbookSummary[];
+  books: ShelfBook[];
+  /** 서버 룩북의 공개 범위. 「모든 룩」 은 null 이다 */
+  visibility: LookbookVisibility | null;
+  /** 공개 범위 알약과 칩을 보인다 */
+  visibilityOn: boolean;
+  /** 대표 룩 결과 ID, 순서대로 */
+  featured: string[];
 }
 
 const deviceLook = (look: Look): BookLook => ({
@@ -291,7 +328,11 @@ async function serverShelf(
   ]);
   if (!looks.ok || !shelf.ok) return null;
   // 판 0025 전 서버는 tags 를 주지 않는다. 빈 목록으로 받는다
-  const books = shelf.data.books.map((book) => ({ ...book, tags: book.tags ?? [] }));
+  const books = shelf.data.books.map((book) => ({
+    ...book,
+    tags: book.tags ?? [],
+    visibility: book.visibility ?? "private",
+  }));
   return { looks: looks.data.looks, books };
 }
 
@@ -299,14 +340,24 @@ async function serverShelf(
 export async function loadShelf(): Promise<ShelfView> {
   const { db } = await getDeviceDb();
   const [device, token] = await Promise.all([listLooks(db), lookbookToken()]);
-  const server = token ? await serverShelf(token) : null;
+  const [server, visibilityOn] = token
+    ? await Promise.all([serverShelf(token), canUseLookbookVisibility()])
+    : [null, false];
+  const featured = token && visibilityOn ? await loadFeaturedLooks(token) : [];
   return {
     signedIn: token !== null,
     allLooks: [...device.map(deviceLook), ...(server?.looks ?? []).map(serverLook)].sort(
       newestFirst,
     ),
     books: server?.books ?? [],
+    visibilityOn: token !== null && visibilityOn,
+    featured,
   };
+}
+
+async function loadFeaturedLooks(token: string): Promise<FeaturedLook[]> {
+  const result = await apiRequest<{ looks: FeaturedLook[] }>("/v1/featured-looks", { token });
+  return result.ok ? result.data.looks : [];
 }
 
 /** 홈 「최근 저장한 룩」: 기기 견본 룩과 서버 완성 룩을 최근 저장 순으로 */
@@ -349,13 +400,21 @@ export async function loadGarmentLookCounts(): Promise<Record<string, number>> {
 /** 룩북 크게 보기. id 는 `all` 이나 서버 룩북 ID 다. 없거나 남의 룩북이면 null */
 export async function loadBook(id: string): Promise<BookView | null> {
   const shelf = await loadShelf();
-  const books = shelf.books.map(({ id: bookId, title, lookCount, tags }) => ({
-    id: bookId,
-    title,
-    lookCount,
-    tags,
-  }));
-  if (id === "all") return { id: null, title: "모든 룩", tags: [], looks: shelf.allLooks, books };
+  const books = shelf.books;
+  const visibilityOn = shelf.visibilityOn;
+  const featured = shelf.featured.map((look) => look.resultId);
+  if (id === "all") {
+    return {
+      id: null,
+      title: "모든 룩",
+      tags: [],
+      looks: shelf.allLooks,
+      books,
+      visibility: null,
+      visibilityOn,
+      featured,
+    };
+  }
   const book = books.find((item) => item.id === id);
   const token = await lookbookToken();
   if (!book || !token) return null;
@@ -370,6 +429,9 @@ export async function loadBook(id: string): Promise<BookView | null> {
     tags: book.tags,
     looks: result.data.looks.map(serverLook),
     books,
+    visibility: book.visibility,
+    visibilityOn,
+    featured,
   };
 }
 
@@ -399,20 +461,109 @@ export async function copyLook(
   return { ok: result.ok, already: result.ok && result.data.already === true };
 }
 
-/** 「옮기기」 와 「되돌리기」. 되돌리기는 받은 fromLookbookId 로 다시 옮긴다 */
+/**
+ * 「옮기기」 와 「되돌리기」. 되돌리기는 받은 fromLookbookId 로 다시 옮긴다.
+ * 옮긴 줄은 고른 룩북의 공개 범위를 따른다. wasPublic 은 옮기기 전 일부 공개에서 고른 줄이었는지, unfeatured 는 대표 룩에서 뺀 수다.
+ */
 export async function moveLook(
   lookId: string,
   lookbookId: string,
-): Promise<{ ok: true; fromLookbookId: string } | { ok: false; error: string }> {
+): Promise<
+  | { ok: true; fromLookbookId: string; wasPublic: boolean; unfeatured: number }
+  | { ok: false; error: string }
+> {
   const token = await lookbookToken();
   if (!token) return { ok: false, error: "unauthorized" };
-  const result = await apiRequest<{ fromLookbookId: string }>(
-    `/v1/looks/${encodeURIComponent(lookId)}/move`,
-    { method: "POST", token, body: { lookbookId } },
+  const result = await apiRequest<{
+    fromLookbookId: string;
+    wasPublic?: boolean;
+    unfeatured?: number;
+  }>(`/v1/looks/${encodeURIComponent(lookId)}/move`, {
+    method: "POST",
+    token,
+    body: { lookbookId },
+  });
+  return result.ok
+    ? {
+        ok: true,
+        fromLookbookId: result.data.fromLookbookId,
+        wasPublic: result.data.wasPublic === true,
+        unfeatured: result.data.unfeatured ?? 0,
+      }
+    : { ok: false, error: result.error };
+}
+
+/** 공개 범위 시트 저장. 일부 공개면 고른 룩 줄 ID 를 보낸다 */
+export async function saveLookbookVisibility(
+  lookbookId: string,
+  visibility: LookbookVisibility,
+  lookIds: readonly string[] = [],
+): Promise<{ ok: true; publicCount: number; unfeatured: number } | { ok: false }> {
+  const token = await lookbookToken();
+  if (!token) return { ok: false };
+  const result = await apiRequest<{ publicCount: number; unfeatured: number }>(
+    `/v1/lookbooks/${encodeURIComponent(lookbookId)}/visibility`,
+    {
+      method: "PUT",
+      token,
+      body: visibility === "partial" ? { visibility, lookIds } : { visibility },
+    },
+  );
+  return result.ok ? { ok: true, ...result.data } : { ok: false };
+}
+
+/** 크게 보기 「이 룩 비공개」/「이 룩 공개 중」 칩 */
+export async function setLookPublic(
+  lookId: string,
+  on: boolean,
+): Promise<{ ok: true; unfeatured: number } | { ok: false }> {
+  const token = await lookbookToken();
+  if (!token) return { ok: false };
+  const result = await apiRequest<{ unfeatured: number }>(
+    `/v1/looks/${encodeURIComponent(lookId)}/public`,
+    { method: "PUT", token, body: { on } },
+  );
+  return result.ok ? { ok: true, unfeatured: result.data.unfeatured } : { ok: false };
+}
+
+/** 「공개하기」. 룩북에 든 적 없는 룩이면 not_in_lookbook 이다 */
+export async function publishLook(
+  lookId: string,
+): Promise<{ ok: true; lookbookId: string; lookbookTitle: string } | { ok: false; error: string }> {
+  const token = await lookbookToken();
+  if (!token) return { ok: false, error: "unauthorized" };
+  const result = await apiRequest<{ lookbookId: string; lookbookTitle: string }>(
+    `/v1/looks/${encodeURIComponent(lookId)}/publish`,
+    { method: "POST", token },
+  );
+  return result.ok ? { ok: true, ...result.data } : { ok: false, error: result.error };
+}
+
+/** 공개 범위 시트의 룩 칸. 읽지 못하면 빈 목록이다 */
+export async function loadVisibilityLooks(
+  lookbookId: string,
+): Promise<{ lookId: string; imageUrl: string; isPublic: boolean }[]> {
+  const token = await lookbookToken();
+  if (!token) return [];
+  const result = await apiRequest<{ looks: ServerLook[] }>(
+    `/v1/looks?lookbook=${encodeURIComponent(lookbookId)}`,
+    { token },
   );
   return result.ok
-    ? { ok: true, fromLookbookId: result.data.fromLookbookId }
-    : { ok: false, error: result.error };
+    ? result.data.looks.map(({ lookId, imageUrl, isPublic }) => ({ lookId, imageUrl, isPublic }))
+    : [];
+}
+
+/** 「선택 완료」 와 「대표 룩에 추가」: 대표 룩을 순서대로 통째로 저장한다 */
+export async function saveFeaturedLooks(resultIds: readonly string[]): Promise<boolean> {
+  const token = await lookbookToken();
+  if (!token) return false;
+  const result = await apiRequest("/v1/featured-looks", {
+    method: "PUT",
+    token,
+    body: { resultIds },
+  });
+  return result.ok;
 }
 
 /** 「새 룩북 만들기」 의 「만들기」. 이름은 서버가 앞뒤 공백을 빼고 12자까지 받는다 */

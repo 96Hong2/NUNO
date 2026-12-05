@@ -72,6 +72,8 @@ export function slotBox(category: OutfitCategory, slot: OutfitSlot, pose: PosePo
 /**
  * 옷 그림을 그릴 상자. 그림은 이 상자에 꼭 맞게 그린다.
  * imageAspect 는 옷 그림의 가로 / 세로 픽셀 비율이다. 그림을 읽기 전(null)에는 기준 상자 비율로 잡는다.
+ * 꾸민 트윈은 꾸미지 않은 사진 몸 점으로 이 자리를 잡은 뒤 `warpBox` 로 체형 변형을 건다.
+ * 옮긴 몸 점으로 상자를 잡으면 상자 폭이 어깨 폭만 따라가서, 어깨를 줄이거나 골반을 넓힌 체형에서 옷 밖으로 몸이 비친다.
  */
 export function garmentFrame(
   category: OutfitCategory,

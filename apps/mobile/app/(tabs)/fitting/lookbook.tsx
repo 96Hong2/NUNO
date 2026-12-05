@@ -1,10 +1,29 @@
-import { filterBooksByTag, shelfTagFilters } from "@nuno/lookbook";
+import {
+  FEATURED_LOOKS_MAX,
+  filterBooksByTag,
+  publishedAndFeaturedMessage,
+  SAVE_FAILED_MESSAGE,
+  shelfTagFilters,
+} from "@nuno/lookbook";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { createLookbook, loadShelf, type ShelfView } from "../../../src/composition/lookbook";
-import { useAppToast } from "../../../src/ui/app-toast";
+import {
+  createLookbook,
+  loadShelf,
+  publishLook,
+  saveFeaturedLooks,
+  type FeaturedLook,
+  type ShelfView,
+} from "../../../src/composition/lookbook";
+import { useAppToast, type ToastAction } from "../../../src/ui/app-toast";
 import { BookCover, NewBookCard } from "../../../src/ui/book-cover";
+import {
+  FeaturedLookPickerSheet,
+  type FeaturedCandidate,
+} from "../../../src/ui/featured-look-picker-sheet";
+import { FeaturedLookStage } from "../../../src/ui/featured-look-stage";
+import { useVisibilitySheet, VisibilityPill } from "../../../src/ui/lookbook-visibility-sheet";
 import { SearchIcon } from "../../../src/ui/line-icon";
 import { NewLookbookSheet } from "../../../src/ui/lookbook-sheets";
 import { COLOR, SIZE, SPACE, TEXT } from "../../../src/ui/theme";
@@ -29,8 +48,18 @@ export default function LookbookScreen() {
   const [tag, setTag] = useState<string | null>(null);
   // new=1 을 한 번만 처리한다. 라우트 값을 지우는 사이 효과가 다시 돌아도 시트를 두 번 열지 않는다.
   const handledNew = useRef(false);
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const shelfTop = useRef(0);
+  const [picking, setPicking] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const reload = useCallback(() => loadShelf().then(setShelf), []);
+  const notify = (message: string, actions?: ToastAction[]) =>
+    toast.show(message, actions, picking ? overSheet : undefined);
+  const visibility = useVisibilitySheet({
+    notify: (message, actions) => toast.show(message, actions, overSheet),
+    onSaved: () => void reload(),
+  });
   useFocusEffect(
     useCallback(() => {
       void reload();
@@ -68,7 +97,14 @@ export default function LookbookScreen() {
           ...now,
           books: [
             ...now.books,
-            { id: made.id, title: made.title, lookCount: 0, tags: [], covers: [] },
+            {
+              id: made.id,
+              title: made.title,
+              lookCount: 0,
+              tags: [],
+              covers: [],
+              visibility: "private",
+            },
           ],
         },
     );
@@ -86,9 +122,61 @@ export default function LookbookScreen() {
   }, [tag, picked]);
   const books = filterBooksByTag(shelf?.books ?? [], picked);
 
+  // 「대표 룩 고르기」 칸: 「모든 룩」 의 서버 완성 룩. 같은 결과는 한 장이다.
+  const candidates: FeaturedCandidate[] = (shelf?.allLooks ?? []).flatMap((look) =>
+    look.kind === "server"
+      ? [
+          {
+            resultId: look.look.resultId,
+            lookId: look.look.lookId,
+            imageUrl: look.look.imageUrl,
+            isPublic: look.look.resultPublic,
+            inLookbook: look.look.inLookbooks.length > 0,
+          },
+        ]
+      : [],
+  );
+
+  const publish = async (candidate: FeaturedCandidate, willPick: boolean) => {
+    const result = await publishLook(candidate.lookId);
+    if (!result.ok) {
+      notify(SAVE_FAILED_MESSAGE);
+      return false;
+    }
+    notify(
+      willPick
+        ? publishedAndFeaturedMessage(result.lookbookTitle)
+        : `「${result.lookbookTitle}」에서 이 룩을 공개했어요`,
+    );
+    void reload();
+    return true;
+  };
+
+  const saveFeatured = async (resultIds: string[]) => {
+    if (saving) return;
+    setSaving(true);
+    const ok = await saveFeaturedLooks(resultIds);
+    setSaving(false);
+    if (!ok) {
+      toast.show(SAVE_FAILED_MESSAGE, [
+        { label: "다시 시도", onPress: () => void saveFeatured(resultIds) },
+      ], overSheet);
+      return;
+    }
+    setPicking(false);
+    toast.show("대표 룩을 저장했어요");
+    void reload();
+  };
+
+  const openWorn = (look: FeaturedLook) =>
+    router.push({
+      pathname: "/lookbook/[id]",
+      params: { id: look.lookbookId ?? "all", look: look.lookId, worn: "1" },
+    });
+
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView ref={scroller} contentContainerStyle={styles.body}>
         <View style={styles.head}>
           <Text role="heading" aria-level={2} style={styles.headTitle}>
             룩북
@@ -115,6 +203,16 @@ export default function LookbookScreen() {
           </View>
         ) : (
           <>
+            {shelf.visibilityOn ? (
+              <FeaturedLookStage
+                looks={shelf.featured}
+                max={FEATURED_LOOKS_MAX}
+                onPick={() => setPicking(true)}
+                onWorn={openWorn}
+                onAll={() => scroller.current?.scrollTo({ y: shelfTop.current, animated: true })}
+              />
+            ) : null}
+            <View onLayout={(event) => (shelfTop.current = event.nativeEvent.layout.y)} />
             {filters.length > 0 ? (
               <View role="group" aria-label="태그 필터">
                 <ScrollView
@@ -159,6 +257,21 @@ export default function LookbookScreen() {
                     count={book.lookCount}
                     picture={cover ? { url: cover } : null}
                     tags={book.tags}
+                    footer={
+                      shelf.visibilityOn ? (
+                        <VisibilityPill
+                          title={book.title}
+                          visibility={book.visibility}
+                          onPress={() =>
+                            visibility.open({
+                              id: book.id,
+                              title: book.title,
+                              visibility: book.visibility,
+                            })
+                          }
+                        />
+                      ) : undefined
+                    }
                     onPress={() =>
                       router.push({ pathname: "/lookbook/[id]", params: { id: book.id } })
                     }
@@ -177,6 +290,18 @@ export default function LookbookScreen() {
         onClose={() => setCreating(false)}
         onCreate={(title) => void create(title)}
         notify={(message) => toast.show(message, undefined, overSheet)}
+      />
+      {visibility.sheet}
+      <FeaturedLookPickerSheet
+        visible={picking}
+        candidates={candidates}
+        initial={shelf?.featured.map((look) => look.resultId) ?? []}
+        max={FEATURED_LOOKS_MAX}
+        busy={saving}
+        onNotice={(message, actions) => toast.show(message, actions, overSheet)}
+        onPublish={publish}
+        onDone={(resultIds) => void saveFeatured(resultIds)}
+        onClose={() => setPicking(false)}
       />
     </View>
   );

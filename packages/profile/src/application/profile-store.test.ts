@@ -1,7 +1,13 @@
 import { runMigrations } from "@nuno/device-db";
 import { openNodeSqliteDatabase, type NodeSqliteDatabase } from "@nuno/device-db/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createProfileTable, readProfile, saveBirthDate } from "./profile-store";
+import {
+  createProfileTable,
+  markTourSeen,
+  readProfile,
+  resetTourSeen,
+  saveBirthDate,
+} from "./profile-store";
 
 let db: NodeSqliteDatabase;
 
@@ -29,5 +35,13 @@ describe("profile 표", () => {
     expect((await readProfile(db)).birthDate).toBeNull();
     await saveBirthDate(db, "2002-03-14", "2026-11-24");
     expect((await readProfile(db)).birthDate).toBe("2002-03-14");
+  });
+
+  it("「사용법 다시 보기」 는 본 표시를 지우고, 다시 끝내면 본 것으로 적는다", async () => {
+    await markTourSeen(db);
+    await resetTourSeen(db);
+    expect((await readProfile(db)).tourSeen).toBe(false);
+    await markTourSeen(db);
+    expect((await readProfile(db)).tourSeen).toBe(true);
   });
 });

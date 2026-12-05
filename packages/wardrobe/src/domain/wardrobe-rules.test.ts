@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pickGarmentColor } from "./dominant-color";
-import { normalizeLinkUrl } from "./garment";
+import { asksAccessorySpot, normalizeLinkUrl, shownAccessorySpot } from "./garment";
 import { faceStillVisible } from "./geometry";
 
 const pixel = (r: number, g: number, b: number, a = 255) => [r, g, b, a];
@@ -82,5 +82,20 @@ describe("상품 링크", () => {
       "https://www.musinsa.com/products/123",
     );
     expect(normalizeLinkUrl("monowhale.kr:8080/item/7")).toBe("https://monowhale.kr:8080/item/7");
+  });
+});
+
+// 기대값: 「착용 위치」 칸은 2차 출시 범위에서 종류가 「액세서리」 일 때만 보이고, 처음에는 「머리」 가 골라져 있다.
+describe("옷 추가 3 / 4 「착용 위치」 칸", () => {
+  it("2차 출시 범위의 액세서리에서만 칸을 보인다", () => {
+    expect(asksAccessorySpot("acc", true)).toBe(true);
+    expect(asksAccessorySpot("acc", false)).toBe(false);
+    expect(asksAccessorySpot("top", true)).toBe(false);
+    expect(asksAccessorySpot(null, true)).toBe(false);
+  });
+
+  it("고르지 않았으면 「머리」, 고른 값은 그대로 보인다", () => {
+    expect(shownAccessorySpot(null)).toBe("head");
+    expect(shownAccessorySpot("neck")).toBe("neck");
   });
 });

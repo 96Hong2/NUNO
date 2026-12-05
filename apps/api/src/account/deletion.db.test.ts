@@ -979,6 +979,11 @@ describe("확정 뒤 보존한 표", () => {
         .status,
     ).toBe(200);
     expect((await appAt(at)("/v1/lookbooks", x.token, { title: "출근" })).status).toBe(201);
+    // 대표 룩 줄은 결과 외래 키의 CASCADE 로 확정 때 함께 지워진다.
+    await admin.query(
+      "INSERT INTO featured_looks (user_id, result_id, slot) VALUES ($1, $2, 1)",
+      [x.userId, xResult.resultId],
+    );
     await uploadPhoto(at, x.token);
     expect(
       (
@@ -1025,6 +1030,7 @@ describe("확정 뒤 보존한 표", () => {
       "dev_fake_purchases",
       "dev_provider_modes",
       "devices",
+      "featured_looks",
       "generation_jobs",
       "generation_results",
       "gold_accounts",
@@ -1115,6 +1121,7 @@ describe("확정 뒤 보존한 표", () => {
         { fk: "dev_fake_purchases.user_id", action: "c" },
         { fk: "dev_provider_choices.user_id", action: "c" },
         { fk: "events.user_id", action: "c" },
+        { fk: "market_ownerships.user_id", action: "c" },
         { fk: "purchase_attempts.user_id", action: "c" },
         { fk: "reports.reporter_id", action: "n" },
         { fk: "share_links.user_id", action: "c" },

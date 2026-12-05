@@ -23,6 +23,7 @@ const form = {
   sizeLabel: "M",
   measurements: { length: "70" },
   placement: { x: 0.1, y: -0.05, scale: 1.2 },
+  accessorySpot: "legwear",
 };
 
 describe("손보던 옷 초안 읽기", () => {
@@ -114,6 +115,7 @@ describe("손보던 옷 초안 읽기", () => {
         sizeLabel: "XXXL",
         measurements: { length: "70", chest: 52 },
         placement: { x: 0.1, y: "0" },
+        accessorySpot: "ear",
       }),
     });
     expect(content?.form).toEqual({
@@ -129,6 +131,7 @@ describe("손보던 옷 초안 읽기", () => {
       sizeLabel: null,
       measurements: { length: "70" },
       placement: DEFAULT_PLACEMENT,
+      accessorySpot: null,
     });
   });
 

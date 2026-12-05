@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import type { BookLook } from "../composition/lookbook";
 import { BookLookImage } from "./book-look-image";
@@ -19,6 +20,7 @@ export function BookCover({
   count,
   picture,
   tags = [],
+  footer,
   onPress,
 }: {
   title: string;
@@ -26,14 +28,16 @@ export function BookCover({
   picture: CoverPicture | null;
   /** # 없이 저장한 태그. 화면에서 # 를 붙인다 */
   tags?: readonly string[];
+  /** 카드 아래 덧붙이는 줄(공개 범위 알약). 카드 누르기와 따로 눌린다 */
+  footer?: ReactNode;
   onPress: () => void;
 }) {
-  return (
+  const card = (
     <Pressable
       role="button"
       aria-label={`${title} 룩북 보기, 룩 ${count}개`}
       onPress={onPress}
-      style={styles.book}
+      style={footer ? null : styles.book}
     >
       <View style={styles.cover}>
         {picture === null ? (
@@ -64,6 +68,13 @@ export function BookCover({
         ) : null}
       </View>
     </Pressable>
+  );
+  if (!footer) return card;
+  return (
+    <View style={styles.book}>
+      {card}
+      {footer}
+    </View>
   );
 }
 

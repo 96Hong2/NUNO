@@ -9,6 +9,8 @@ import {
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState, type ComponentType } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, type ColorValue } from "react-native";
+import { MARKET_CARD_BODY, MARKET_CARD_BUTTON, MARKET_TITLE } from "@nuno/market";
+import { canOpenTwinMarket } from "../../../src/composition/market";
 import { loadCurrentTwin, loadTwinParams, switchTwin } from "../../../src/composition/twin";
 import { useAppToast } from "../../../src/ui/app-toast";
 import { withObject } from "../../../src/ui/korean-particle";
@@ -45,6 +47,8 @@ export default function TwinScreen() {
   const [picked, setPicked] = useState<PresetTwinKey | null>(null);
   const [viewing, setViewing] = useState<Viewing | null>(null);
   const [setting, setSetting] = useState(false);
+  // 「트윈 마켓」 카드. 스위치가 꺼졌거나 읽지 못하면 숨긴다(1차 출시 화면과 같다).
+  const [marketOn, setMarketOn] = useState(false);
 
   // 얼굴을 빠르게 이어 눌러도 마지막에 고른 트윈의 값만 그린다.
   const showSeq = useRef(0);
@@ -59,6 +63,9 @@ export default function TwinScreen() {
     useCallback(() => {
       let live = true;
       void (async () => {
+        void canOpenTwinMarket().then((on) => {
+          if (live) setMarketOn(on);
+        });
         const current = await loadCurrentTwin();
         if (!live) return;
         setRep(current);
@@ -192,6 +199,23 @@ export default function TwinScreen() {
           <Text style={styles.editLabel}>트윈 꾸미기</Text>
         </Pressable>
       </View>
+      {marketOn ? (
+        <View style={styles.market}>
+          <View style={styles.marketText}>
+            <Text role="heading" aria-level={3} style={styles.marketTitle}>
+              {MARKET_TITLE}
+            </Text>
+            <Text style={styles.marketBody}>{MARKET_CARD_BODY}</Text>
+          </View>
+          <Pressable
+            role="button"
+            onPress={() => router.push("/twin-market")}
+            style={styles.marketButton}
+          >
+            <Text style={styles.marketButtonLabel}>{MARKET_CARD_BUTTON}</Text>
+          </Pressable>
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
@@ -272,4 +296,27 @@ const styles = StyleSheet.create({
   repLabelOff: { fontSize: 16, fontWeight: "700", color: SUB },
   editButton: { backgroundColor: INK },
   editLabel: { fontSize: 16, fontWeight: "700", color: "#fff" },
+  market: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginTop: 16,
+    marginHorizontal: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    backgroundColor: CARD,
+  },
+  marketText: { flex: 1, minWidth: 0, gap: 2 },
+  marketTitle: { fontSize: 16, fontWeight: "700", color: INK },
+  marketBody: { fontSize: 13, color: SUB },
+  marketButton: {
+    height: 36,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#fff",
+  },
+  marketButtonLabel: { fontSize: 14, fontWeight: "700", color: INK },
 });

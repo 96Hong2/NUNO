@@ -100,7 +100,9 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   T11 배정: 「결과가 이상해요」 의견(`generation/result-feedback.db.test.ts`)은 2035년이다.
   T14 배정: 카카오, Google 로그인(`account/social-login.db.test.ts`)은 2036년 1~5월, 닉네임(`account/nickname.db.test.ts`)은 6월부터다.
   가짜 공급사 무대 그림 되돌리기(`generation/stage-preview.db.test.ts`)는 2038년이다.
+  2차 출시 배정: T16 2039, T17 룩북 공개 범위(`lookbook/visibility.db.test.ts`) 2040, T22 2041.
   시험 공급사 고르기(`generation/provider-choice.db.test.ts`)는 2042년이다.
+  T16 배정: 2039년. 출시 범위 스위치 시험은 시각을 쓰지 않아 `db/api-db.db.test.ts` 에 더했다.
   기본 제공 옷 입력(`generation/sample-garment.db.test.ts`)은 2043년이다.
   사용 이벤트(`usage/events.db.test.ts`)는 2019 다. 확정 단계를 부르므로 다른 시험의 삭제 대기 사용자보다 이른 해를 쓴다.
   확정 단계는 기한이 지난 모든 삭제 대기 사용자를 훑는다. 계정 삭제 시험은 사용자별로 단언하고, 덤프 복원본(test-b)에 남은 앞선 기록은 빼고 센다.
@@ -114,6 +116,23 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   동작 없는 외래 키를 더하면 확정이 23503 으로 멈춘다. `deletion.db.test.ts` 의 외래 키 목록 시험이 먼저 깨진다.
 - 원장(`gold_*`)과 영수증은 지우지 않고 `nuno_gold_detach_user` 로 사용자 연결만 끊는다. 거래 UPDATE 는 이 함수 안에서만 통과한다.
 - `rights_records` 와 운영자 알림에는 사용자 ID 를 두지 않는다. 계정 삭제 알림의 ref 는 권리 처리 기록 ID 다.
+
+## 룩북 공개 범위와 대표 룩
+
+- 판 30 이 `lookbooks.visibility`, `looks.is_public`, `users.profile_visibility`, `featured_looks` 를 더했다. 스위치는 `lookbook_visibility`.
+- 공개 범위, 「이 룩 비공개」, 「공개하기」, 옮기기, 대표 룩 저장은 SECURITY DEFINER 함수로만 한다. 함수가 대표 룩 빼기를 함께 한다.
+- `lookbooks`, `looks` 의 INSERT, UPDATE 권한은 칸 단위다. 두 표에 칸을 더하고 API 가 써야 하면 그 판에 칸 GRANT 를 넣는다.
+- 룩이 남에게 보이는 조건은 `nuno_look_row_public` 한 곳이다. 남에게 보일 룩은 `nuno_visible_lookbook_looks`,
+  `nuno_visible_featured_looks` 가 고른다. 계정 범위가 `public` 이 아니거나(빈 값 포함) 차단, 정지, 스위치 꺼짐이면 빈 결과다.
+- 대표 룩 상한은 `FEATURED_LOOKS_MAX`(`lookbook/visibility-routes.ts`)다. 숨긴 결과의 대표 룩 줄은 남기고 읽을 때 거른다.
+
+## 트윈 마켓
+
+- 상품과 값의 정본은 판 0031 `market_items` 다. 값을 바꾸거나 판매를 내릴 때는 새 판을 더한다.
+- `nuno_api` 는 `market_items`, `market_ownerships` 에 표 권한이 없다. `nuno_market_items`, `nuno_buy_market_items` 만 부른다.
+- 구매는 `nuno_buy_market_items` 가 묶기 없이 거래 하나(`market_purchase`)로 확정한다. 옷장 칸 추가와 같은 규칙이다.
+  앱이 보인 합계(`expectedTotal`)와 지금 값의 합이 다르면 차감하지 않고 `price_changed` 다.
+- 스위치 `twin_market` 이 꺼지면 구매는 503 `switch_off` 다. 운영에서 켜기 전에 판매 상품을 기획자가 정한다(plan_T22 위험 1).
 
 ## 공유 링크
 

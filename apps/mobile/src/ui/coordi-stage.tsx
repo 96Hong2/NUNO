@@ -1,6 +1,12 @@
 import { layered, NO_ADJUST, refKey, type Outfit, type OutfitPiece } from "@nuno/outfit";
-import { isDefaultTwinParams, type PresetTwinKey, type TwinParams } from "@nuno/twin";
-import { useEffect, useState } from "react";
+import {
+  isDefaultTwinParams,
+  warpBox,
+  type PresetTwinKey,
+  type TwinLandmarks,
+  type TwinParams,
+} from "@nuno/twin";
+import { useCallback, useEffect, useState } from "react";
 import {
   Image,
   Pressable,
@@ -153,8 +159,14 @@ export function CoordiStage({
   const assets = twinAssetsFor(twinKey, twinParams?.hair);
   const custom = twinParams !== undefined && !isDefaultTwinParams(twinParams);
   const photo = assets.landmarks as Landmarks;
-  // 꾸민 트윈은 TwinFigure 와 같은 자리(아래 끝 맞춤)에 그리므로 옷 자리도 그 자리와 옮긴 몸 점으로 잡는다.
+  // 꾸민 트윈은 TwinFigure 와 같은 자리(아래 끝 맞춤)에 그린다. 사람 자리와 개발용 점은 옮긴 몸 점으로 잡는다.
   const landmarks: Landmarks = custom && warped ? { ...photo, pose: warped } : photo;
+  // 옷 자리는 꾸미지 않은 사진 몸 점으로 잡은 뒤 그물과 같은 체형 변형을 건다.
+  const warp = useCallback(
+    (box: Box) =>
+      twinParams ? warpBox(assets.landmarks as TwinLandmarks, twinParams, box) : box,
+    [assets.landmarks, twinParams],
+  );
   const aspect = photo.image.width / photo.image.height;
   // 처음 값이면 착장 사진을 상자에 꽉 맞춘다(키 칸이 생기기 전과 같은 모습).
   // 꾸민 트윈은 TwinFigure 와 같은 키 배율 자리에 그린다.
@@ -180,9 +192,7 @@ export function CoordiStage({
   }, [personKey, onPersonBox]);
 
   const lookPhoto = custom || layeredOnly ? null : lookPhotoOf(twinKey, outfit);
-  const pieces = lookPhoto
-    ? []
-    : layered(outfit).filter((piece) => catalog.has(refKey(piece.ref)) && drawnOnStage(piece));
+  const pieces = lookPhoto ? [] : layered(outfit).filter((piece) => drawnOnStage(piece, catalog));
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     setSize({ width, height });
@@ -222,7 +232,8 @@ export function CoordiStage({
                 key={item.key}
                 piece={piece}
                 item={item}
-                landmarks={landmarks}
+                landmarks={photo}
+                warp={custom ? warp : undefined}
                 toPx={toPx}
                 photo={{ width: photoWidth, height: photoHeight }}
                 onTap={onTapPiece}
@@ -258,6 +269,7 @@ function StagePiece({
   piece,
   item,
   landmarks,
+  warp,
   toPx,
   photo,
   onTap,
@@ -268,7 +280,10 @@ function StagePiece({
 }: {
   piece: OutfitPiece;
   item: CatalogItem;
+  /** 꾸미지 않은 사진 몸 점 */
   landmarks: Landmarks;
+  /** 꾸민 트윈의 체형 변형. 있으면 옷 그림을 변형한 상자에 늘려 맞춘다 */
+  warp?: (box: Box) => Box;
   toPx: (box: Box) => { left: number; top: number; width: number; height: number };
   photo: { width: number; height: number };
   onTap?: (piece: OutfitPiece) => void;
@@ -279,7 +294,14 @@ function StagePiece({
 }) {
   const uri = typeof item.image === "object" && "uri" in item.image ? item.image.uri : undefined;
   const aspect = useImageAspect(uri, item.aspect);
-  const base = garmentFrame(piece.category, piece.slot, landmarks, item, aspect ?? null);
+  const plain = garmentFrame(piece.category, piece.slot, landmarks, item, aspect ?? null);
+  const base = warp ? warp(plain) : plain;
+  // 체형 변형이 자리를 바꿨을 때만 늘려 맞춘다. 그대로면 처음 값과 같은 그리기로 화소까지 같게 둔다.
+  const stretched =
+    base.x !== plain.x ||
+    base.y !== plain.y ||
+    base.width !== plain.width ||
+    base.height !== plain.height;
   const adjust = piece.adjust ?? NO_ADJUST;
   const width = base.width * adjust.scale;
   const height = base.height * adjust.scale;
@@ -327,7 +349,7 @@ function StagePiece({
       >
         <Image
           source={item.image}
-          resizeMode="contain"
+          resizeMode={stretched ? "stretch" : "contain"}
           style={[styles.fill, adjust.flipped && styles.flipped]}
         />
       </Pressable>

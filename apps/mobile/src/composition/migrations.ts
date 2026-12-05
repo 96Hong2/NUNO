@@ -2,10 +2,16 @@ import type { Migration } from "@nuno/device-db";
 import { addProfileDetails, createProfileTable } from "@nuno/profile";
 import { createTwinChoiceTable, createTwinParamsTable } from "@nuno/twin";
 import { createLookTables } from "@nuno/lookbook";
-import { addGarmentSampleKey, createGarmentDraftTable, createGarmentTables } from "@nuno/wardrobe";
+import {
+  addGarmentAccessorySpot,
+  addGarmentSampleKey,
+  createGarmentDraftTable,
+  createGarmentTables,
+} from "@nuno/wardrobe";
 import { addOutfitItemAdjust, createOutfitTables } from "@nuno/outfit";
 import { createDeviceEventTable } from "@nuno/usage";
 import { createShareNoticeTable } from "@nuno/share";
+import { createMarketCartTable } from "@nuno/market";
 import {
   addGenerationRequestLeft,
   createGenerationRequestTable,
@@ -29,6 +35,8 @@ export const MIGRATIONS: Migration[] = [
   { version: 13, ...createShareNoticeTable },
   { version: 14, ...createGarmentDraftTable },
   { version: 15, ...addOutfitItemAdjust },
+  { version: 16, ...addGarmentAccessorySpot },
+  { version: 17, ...createMarketCartTable },
 ];
 
 export const VERSION_TABLE = "schema_migrations";
