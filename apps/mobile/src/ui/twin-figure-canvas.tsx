@@ -17,6 +17,7 @@ import {
 import { warpMesh, type PresetTwinKey, type TwinLandmarks, type TwinParams } from "@nuno/twin";
 import { useEffect, useMemo, useState, type ReactElement, type RefObject } from "react";
 import type { TwinFrame } from "./twin-figure-frame";
+import type { StageView } from "./twin-stage-zoom";
 import { TWIN_ASSETS, twinAssetsFor, twinMakeupLayer, type TwinMakeupLayer } from "./twin-assets";
 
 // 격자 칸 수. 몸은 어깨 곡선이 각지지 않을 만큼만 나누고, 얼굴 둘레는 눈 크기 변형이 걸리도록
@@ -203,6 +204,25 @@ export interface TwinFigureCanvasProps {
   onReady: () => void;
   /** 개발 화면이 무대 그림을 makeImageSnapshot 으로 뜰 때 쓴다 */
   canvasRef?: RefObject<CanvasRef | null>;
+  /** 무대 확대 배율과 옮김. 없으면 확대하지 않는다 */
+  view?: StageView;
+}
+
+/**
+ * 무대 확대를 캔버스 안 그리기 변환으로 바꾼다. 뷰 transform(옮긴 뒤 상자 가운데 기준으로 키우기)과 같은 자리,
+ * 같은 크기다. 이미 그린 그림을 늘리지 않고 사진에서 다시 그려, 확대해도 사진 해상도만큼 또렷하다.
+ */
+export function stageViewTransform(
+  view: StageView | undefined,
+  frame: Pick<TwinFrame, "boxWidth" | "boxHeight">,
+) {
+  if (!view || (view.zoom === 1 && view.pan.x === 0 && view.pan.y === 0)) return undefined;
+  const { zoom, pan } = view;
+  return [
+    { translateX: (frame.boxWidth / 2) * (1 - zoom) + pan.x },
+    { translateY: (frame.boxHeight / 2) * (1 - zoom) + pan.y },
+    { scale: zoom },
+  ];
 }
 
 interface ImageEntry {
@@ -275,6 +295,7 @@ export default function TwinFigureCanvas({
   background,
   onReady,
   canvasRef,
+  view,
 }: TwinFigureCanvasProps) {
   const { hair, makeup: makeupKey } = params;
   const [drawn, setDrawn] = useState<DrawSet | null>(null);
@@ -352,17 +373,19 @@ export default function TwinFigureCanvas({
 
   return (
     <Canvas ref={canvasRef} style={{ width: frame.boxWidth, height: frame.boxHeight }}>
-      {/* 그림을 받기 전에는 아무것도 그리지 않아 아래 기본 사진이 비친다 */}
-      {drawn && mesh
-        ? twinFigureLayers({
+      {/* 그림을 받기 전에는 아무것도 그리지 않아 아래 기본 사진이 비친다. 바탕 Fill 은 변환과 상관없이 캔버스를 다 채운다 */}
+      {drawn && mesh ? (
+        <Group transform={stageViewTransform(view, frame)}>
+          {twinFigureLayers({
             photo: drawn.photo,
             mask: drawn.mask,
             mesh,
             image: drawn.landmarks.image,
             background,
             makeup: drawn.makeup,
-          })
-        : null}
+          })}
+        </Group>
+      ) : null}
     </Canvas>
   );
 }

@@ -410,8 +410,21 @@ export default function TwinEditScreen() {
       <View style={styles.stage} onLayout={onStageLayout}>
         {/* 확대와 옮김은 그림 층만 받는다. 무대 단추는 이 층 밖 형제라 단추를 누르다 손가락이 밀려도 무대가 누름을 가져가지 않는다. */}
         <View style={styles.gestureLayer} {...stagePan.panHandlers}>
+          {/* 그림은 캔버스 안에서 사진을 다시 그려 확대한다. 뷰 transform 으로 늘리면 얼굴이 흐리고 머리 가장자리가 깨진다 */}
+          {loaded ? (
+            <TwinFigure
+              twinKey={loaded.twinKey}
+              params={shown}
+              testID="twin-edit-figure"
+              hold={hold}
+              view={view}
+              style={StyleSheet.absoluteFill}
+            />
+          ) : null}
+          {/* 캔버스 확대와 같은 transform 을 건 빈 층. 그리는 것은 없고, e2e 가 배율, 옮김, 트윈 몸 사각을 이 층으로 잰다 */}
           <View
             testID="twin-edit-zoom"
+            pointerEvents="none"
             style={[
               StyleSheet.absoluteFill,
               {
@@ -423,15 +436,6 @@ export default function TwinEditScreen() {
               },
             ]}
           >
-            {loaded ? (
-              <TwinFigure
-                twinKey={loaded.twinKey}
-                params={shown}
-                testID="twin-edit-figure"
-                hold={hold}
-                style={StyleSheet.absoluteFill}
-              />
-            ) : null}
             {/* 트윈 몸이 놓인 사각. 보이지 않고, e2e 가 트윈이 무대 안에 남는지 이 자리로 잰다 */}
             {bounds ? (
               <View
