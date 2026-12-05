@@ -13,6 +13,7 @@
     "seed-preset-twins": "node src/composition/seed-preset-twins.ts"
   },
   "dependencies": {
+    "@nuno/clock": "workspace:*",
     "@nuno/feed": "workspace:*",
     "@nuno/profile": "workspace:*",
     "@hono/node-server": "2.1.8",

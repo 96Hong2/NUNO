@@ -46,10 +46,12 @@ import {
   wearTodayLook,
   type CoordiState,
 } from "../../../src/composition/outfit";
+import { joinedChallenge, type JoinedChallenge } from "../../../src/composition/challenge";
 import { switchTwin } from "../../../src/composition/twin";
 import { loadClosetImages, type GarmentDetail } from "../../../src/composition/wardrobe";
 import { AddGarmentSheet } from "../../../src/ui/add-garment-sheet";
 import { useAppToast, type ToastAction } from "../../../src/ui/app-toast";
+import { ChallengeChip } from "../../../src/ui/challenge-card";
 import { buildCatalog, pieceOf, type CatalogItem } from "../../../src/ui/coordi-catalog";
 import {
   CoordiGarmentSheet,
@@ -304,6 +306,14 @@ export default function CoordiScreen() {
       ]);
       // notify 는 렌더마다 새로 만든다. 무대 자리가 정해질 때만 다시 본다.
     }, [stageBottom]),
+  );
+
+  // 「참여하기」 로 들어온 동안 무대 왼쪽 위에 챌린지 칩을 붙인다. 화면에 들어올 때마다 다시 본다.
+  const [challenge, setChallenge] = useState<JoinedChallenge | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      void joinedChallenge().then(setChallenge, () => setChallenge(null));
+    }, []),
   );
 
   // 화면에 들어올 때는 직전 코디를 빈 코디로 본다.
@@ -695,6 +705,7 @@ export default function CoordiScreen() {
                 <HangerIcon />
                 <Text style={styles.pillLabel}>옷 비우기</Text>
               </Pressable>
+              {challenge ? <ChallengeChip title={challenge.title} /> : null}
             </View>
             <View pointerEvents="box-none" style={styles.rightTop}>
               <Pressable role="button" onPress={() => setSheet("my")} style={styles.roundButton}>

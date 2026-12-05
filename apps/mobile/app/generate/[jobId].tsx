@@ -19,6 +19,7 @@ import {
   type OutfitPiece,
   type SampleGarmentKey,
 } from "@nuno/outfit";
+import { CHALLENGE_POST_ACTION } from "@nuno/feed";
 import { isPresetTwinKey, type PresetTwinKey, type TwinParams } from "@nuno/twin";
 import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -34,6 +35,7 @@ import {
   submittedStageOf,
   type JobView,
 } from "../../src/composition/generation";
+import { joinedChallenge } from "../../src/composition/challenge";
 import { canChooseTestProvider } from "../../src/composition/test-provider";
 import { changeOutfit, loadCoordi } from "../../src/composition/outfit";
 import { loadCurrentTwin, loadTwinParams, switchTwin } from "../../src/composition/twin";
@@ -182,8 +184,9 @@ export default function GenerateJobScreen() {
     toStage(stage.twinKey === twinKey && sameOutfit(stage.outfit, pieces));
   };
 
-  // 저장한 룩 ID 를 돌려준다. 「공유하기」 도 저장하지 않은 룩을 이것으로 먼저 저장한다.
-  const save = async (thenLeave: boolean): Promise<string | null> => {
+  // 저장한 룩 ID 를 돌려준다. 「공유하기」(share)와 「나가기」 확인(leave)도 저장하지 않은 룩을 이것으로 먼저 저장한다.
+  // 챌린지에 참여한 동안 「룩북에 저장」(button)으로 저장하면 알림 단추가 「챌린지에 올리기」 다.
+  const save = async (from: "button" | "share" | "leave"): Promise<string | null> => {
     if (busy) return null;
     setBusy(true);
     const lookId = await keepJob(jobId);
@@ -196,18 +199,24 @@ export default function GenerateJobScreen() {
     setSaveState("saved");
     setSavedLookId(lookId);
     setLeaveOpen(false);
+    const challenge = from === "button" ? await joinedChallenge() : null;
     toast.show(
       "모든 룩에 저장했어요",
       [
-        {
-          label: "룩북에서 보기",
-          onPress: () =>
-            router.push({ pathname: "/lookbook/[id]", params: { id: "all", look: lookId } }),
-        },
+        challenge
+          ? {
+              label: CHALLENGE_POST_ACTION,
+              onPress: () => router.push({ pathname: "/post/new", params: { look: lookId } }),
+            }
+          : {
+              label: "룩북에서 보기",
+              onPress: () =>
+                router.push({ pathname: "/lookbook/[id]", params: { id: "all", look: lookId } }),
+            },
       ],
       { bottom: TOAST_OVER_PHOTO },
     );
-    if (thenLeave) pendingLeave.current?.();
+    if (from === "leave") pendingLeave.current?.();
     return lookId;
   };
 
@@ -418,7 +427,7 @@ export default function GenerateJobScreen() {
           role="button"
           aria-label={saved ? "룩북에 저장했어요" : undefined}
           disabled={busy || saved}
-          onPress={() => void save(false)}
+          onPress={() => void save("button")}
           style={[styles.button, saved ? styles.surfaceFill : styles.inkFill, busy && styles.busy]}
         >
           {saved ? (
@@ -431,7 +440,7 @@ export default function GenerateJobScreen() {
         </Pressable>
         <ShareLinkButton
           lookId={savedLookId}
-          save={() => save(false)}
+          save={() => save("share")}
           busy={busy}
           toastBottom={TOAST_OVER_PHOTO}
         />
@@ -439,7 +448,7 @@ export default function GenerateJobScreen() {
       <LeaveResultSheet
         visible={leaveOpen}
         busy={busy}
-        onSave={() => void save(true)}
+        onSave={() => void save("leave")}
         onLeave={() => void leave()}
         onClose={() => setLeaveOpen(false)}
       />

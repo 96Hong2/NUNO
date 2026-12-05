@@ -11,6 +11,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 | `pnpm --filter api migrate` | `DATABASE_ADMIN_URL`(관리자) 로 판을 옮긴다. API 는 켜질 때 판을 옮기지 않는다. 개발 DB 와 시험 DB 는 이어서 `pnpm --filter api dev-grants` 를 돌린다 |
 | `pnpm --filter api dev-grants` | 개발 DB 와 시험 DB 에만 시험 장치 권한(`db/dev-grants.sql`)을 준다. 출시용 DB 에는 돌리지 않는다 |
 | `pnpm --filter api ops switch <키> on\|off --reason <까닭>` | `DATABASE_ADMIN_URL` 로 붙어 `nuno_ops` 로 기능 스위치를 바꾼다. 기록은 `moderation_events` |
+| `pnpm --filter api ops challenge add\|remove\|restore …` | 이번 주 챌린지를 넣고(주 월요일, 제목) 내리고 되살린다. 목록은 `ops/sql/challenges.sql` |
 | `pnpm --filter api trial run <요청 목록.json> <호출 장부.csv> <채점 폴더> --provider fake` | 반증 실험 호출. 모델별 상한(`MODEL_CALL_CAPS`)에 닿으면 멈추고 종료 코드 2. `check`, `report` 는 plan_T6 참고 |
 | `pnpm --filter api start` | `DATABASE_URL`(nuno_api) 로 서버를 띄운다. 포트는 `PORT`, 없으면 8787 |
 | `pnpm --filter api seed-preset-twins` | 프리셋 트윈 여섯의 기본 사진(앱 `assets/twins/<프리셋>/base.jpg`)을 저장소 `preset/<프리셋>/1.jpg` 에 넣는다. 판 번호 1 작업의 입력이라 서버마다 한 번 돌린다. 트윈 기본 사진을 바꾸면 서버마다 다시 돌려 같은 키를 덮어쓴다. 판 0022 의 CHECK 가 프리셋 행을 판 1 로 묶어 판 번호는 올리지 않는다 |
@@ -109,6 +110,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   T19 피드와 게시물(`feed/feed.db.test.ts`)은 2046년이다.
   T20 탐색(`explore/explore.db.test.ts`)은 2047년이다.
   T21 찜(`wishlist/wishlist.db.test.ts`)은 2048년 1~6월, 좋아요(`feed/like.db.test.ts`)는 7~12월이다.
+  T23 챌린지(`feed/challenge.db.test.ts`)는 2049년이다.
   T16 배정: 2039년. 출시 범위 스위치 시험은 시각을 쓰지 않아 `db/api-db.db.test.ts` 에 더했다.
   기본 제공 옷 입력(`generation/sample-garment.db.test.ts`)은 2043년이다.
   T24 룩의 트윈 키(`lookbook/twin-preset.db.test.ts`)는 2045년이다.
@@ -245,6 +247,10 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 - 댓글 수는 목록과 같은 조건(`nuno_comment_row_visible`)으로 센다. 나만 보기 계정은 남의 게시물에 댓글을 달지 못한다.
 - 게시물 입은 옷은 `nuno_public_worn_items` 로 다듬은 사본이다. 주인이 직접 넣은 옷의 ID 는 남지 않는다.
 - 글과 태그 검사, 제목 만들기는 `feed/post-input.ts` 다. 앱 `@nuno/feed` 와 같은지 `post-input.test.ts` 가 본다.
+- 판 37 이 `challenges` 와 `posts.challenge_id` 를 더했다. 주소는 `feed/challenge-routes.ts`, 스위치는 피드 스위치를 같이 쓴다.
+- 주는 한국 날짜 월요일이고 API 가 `feed/challenge-week.ts` 로 구해 DB 함수에 넘긴다. SQL 에 주 계산을 두지 않는다.
+- 참여 수와 작은 사진은 `nuno_challenge_open_posts` 한 곳을 거친다. 보는 사람에게 열린 꼬리표 게시물만 센다.
+- 챌린지는 지우지 않고 내린다(`removed_at`). 넣기, 내리기, 되살리기는 운영 명령 `ops challenge` 만 한다.
 
 ## 탐색
 

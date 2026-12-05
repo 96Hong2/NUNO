@@ -6,6 +6,7 @@ import type { ResultStore } from "../generation/ports.ts";
 import { badRequest, readJsonObject } from "../http/request-body.ts";
 import { decodeCursor, encodeCursor, feedOn, postCardOf, urlSigner, type CardRow } from "./post-card.ts";
 import { withCommentLikes, withPostLikes } from "./likes.ts";
+import { kstWeekStart } from "./challenge-week.ts";
 import { readCommentBody, readPostInput } from "./post-input.ts";
 
 export interface FeedDeps {
@@ -25,10 +26,11 @@ export const COMMENT_PAGE_SIZE = 100;
 
 const notFound = (c: Context) => c.json({ error: "not_found" }, 404);
 
-const REJECTIONS: Record<string, 403 | 404 | 429 | 503> = {
+const REJECTIONS: Record<string, 403 | 404 | 409 | 429 | 503> = {
   account_inactive: 403,
   account_private: 403,
   not_found: 404,
+  challenge_closed: 409,
   too_many: 429,
   switch_off: 503,
 };
@@ -89,8 +91,9 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
     const input = readPostInput(await readJsonObject(c));
     if (!input) return badRequest(c, "invalid_body");
     if (!input.lookId) return notFound(c);
+    const at = now();
     const [row] = await db.query<{ error_code: string | null; post_id: string | null; created: boolean | null }>(
-      "SELECT * FROM nuno_create_post($1, $2, $3, $4, $5::text[], $6, $7, $8, $9)",
+      "SELECT * FROM nuno_create_post($1, $2, $3, $4, $5::text[], $6, $7, $8, $9, $10::date, $11)",
       [
         c.get("userId"),
         input.lookId,
@@ -100,7 +103,9 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
         input.sponsored,
         input.visibility,
         input.clientRequestId,
-        now(),
+        input.challengeId,
+        kstWeekStart(at),
+        at,
       ],
     );
     if (!row) throw new Error("nuno_create_post 가 행을 주지 않았다");

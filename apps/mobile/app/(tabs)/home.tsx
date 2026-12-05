@@ -30,6 +30,7 @@ import {
   wearTodayLook,
 } from "../../src/composition/outfit";
 import { onAccountChange } from "../../src/composition/account";
+import { joinChallenge, loadCurrentChallenge, type WeeklyChallenge } from "../../src/composition/challenge";
 import { canUseFeed, lastReadFeedOn } from "../../src/composition/feed";
 import {
   loadHomeView,
@@ -58,6 +59,7 @@ import { buildCatalog } from "../../src/ui/coordi-catalog";
 import { FirstTour } from "../../src/ui/first-tour";
 import { FeedMineMenu, HomeFeedSheet } from "../../src/ui/home-feed-sheet";
 import { HomeRecoStrip } from "../../src/ui/home-reco-strip";
+import { FlagIcon } from "../../src/ui/challenge-card";
 import { BellIcon, SearchIcon } from "../../src/ui/line-icon";
 import { LookCard } from "../../src/ui/look-card";
 import { LOOK_PHOTOS } from "../../src/ui/sample-assets";
@@ -124,6 +126,8 @@ export default function HomeScreen() {
   const [feedEnd, setFeedEnd] = useState(0);
   const [feedReload, setFeedReload] = useState(0);
   const [mineMenu, setMineMenu] = useState(false);
+  // 이번 주 챌린지. 피드가 닫혔거나 그 주 챌린지가 없으면 null 이고 무대 「챌린지」 와 카드를 그리지 않는다.
+  const [challenge, setChallenge] = useState<WeeklyChallenge | null>(null);
   const contentHeight = useRef(0);
   const nearEnd = useRef(false);
   // 두 칸 목록은 읽기 전 null 이다. 다 읽고 0건일 때만 추천 코디 줄을 보인다.
@@ -199,6 +203,7 @@ export default function HomeScreen() {
 
   const loadFeedOn = useCallback(() => {
     canUseFeed().then(setFeedOn, () => setFeedOn((current) => current ?? false));
+    loadCurrentChallenge().then(setChallenge, () => setChallenge(null));
   }, []);
   useFocusEffect(loadFeedOn);
   useEffect(() => onAccountChange(loadFeedOn), [loadFeedOn]);
@@ -208,6 +213,7 @@ export default function HomeScreen() {
     if (!feedTop) return;
     setFeedTab("recommended");
     setFeedReload((n) => n + 1);
+    loadCurrentChallenge().then(setChallenge, () => setChallenge(null));
     if (sheetY !== null) scroll.current?.scrollTo({ y: sheetY, animated: false });
     router.setParams({ feedTop: undefined });
     // sheetY 는 이 효과가 처음 돌 때의 값이면 된다.
@@ -268,6 +274,11 @@ export default function HomeScreen() {
   };
 
   const openCoordi = () => router.navigate("/fitting/coordi");
+  // 「참여하기」 와 무대 「챌린지」: 참여한 상태로 피팅룸 「코디」 로 간다.
+  const joinWeeklyChallenge = () => {
+    if (!challenge) return;
+    void joinChallenge(challenge).then(openCoordi);
+  };
 
   // 추천 코디 카드는 코디 탭 「추천 코디」 카드와 같이 그 코디를 입힌다.
   // 알림과 「되돌리기」 는 코디 무대에 넘겨, 코디 탭 카드를 누를 때와 같은 무대 아래 자리에 뜨게 한다.
@@ -317,6 +328,8 @@ export default function HomeScreen() {
         endSignal={feedEnd}
         reloadSignal={feedReload}
         onMine={() => setMineMenu(true)}
+        challenge={challenge}
+        onJoinChallenge={joinWeeklyChallenge}
       />
     );
   } else if (!cellLoaded) {
@@ -501,6 +514,13 @@ export default function HomeScreen() {
                 <SunIcon color={INK} />
               </View>
             </StageButton>
+            {feedOn && challenge ? (
+              <StageButton label="챌린지" onPress={joinWeeklyChallenge}>
+                <View style={styles.circle}>
+                  <FlagIcon color={INK} />
+                </View>
+              </StageButton>
+            ) : null}
             <StageButton label="룩북" onPress={() => router.navigate("/fitting/lookbook")}>
               <View style={styles.circle}>
                 <BookIcon color={INK} />

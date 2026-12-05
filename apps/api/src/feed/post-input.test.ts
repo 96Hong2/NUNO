@@ -78,7 +78,18 @@ describe("readPostInput", () => {
       sponsored: false,
       visibility: "public",
       clientRequestId: "req-1",
+      challengeId: null,
     });
+  });
+
+  it("챌린지 ID 는 없거나 null 이거나 UUID 다", () => {
+    const challenge = "0B6A1F2E-3C4D-4E5F-8A9B-0C1D2E3F4A5B";
+    expect(readPostInput({ ...base, challengeId: challenge })?.challengeId).toBe(challenge.toLowerCase());
+    expect(readPostInput({ ...base, challengeId: null })?.challengeId).toBeNull();
+    expect(readPostInput(base)?.challengeId).toBeNull();
+    expect(readPostInput({ ...base, challengeId: "autumn" })).toBeNull();
+    expect(readPostInput({ ...base, challengeId: "" })).toBeNull();
+    expect(readPostInput({ ...base, challengeId: 3 })).toBeNull();
   });
 
   it("꼴이 틀리면 null 이고, 룩 ID 꼴만 틀리면 빈 룩 ID 다", () => {

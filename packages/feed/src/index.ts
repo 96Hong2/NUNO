@@ -2,6 +2,15 @@
 export type { FeedTab, PostTagsParse, PostVisibility } from "./domain";
 export {
   ACCOUNT_PRIVATE_POST_NOTE,
+  CHALLENGE_CLOSED,
+  CHALLENGE_JOIN,
+  CHALLENGE_POST_ACTION,
+  CHALLENGE_THUMBS,
+  CHALLENGE_TITLE_MAX,
+  challengeHeadline,
+  challengeJoinedText,
+  challengeOptInLabel,
+  challengeSlot,
   COMMENT_BODY_MAX,
   COMMENT_DELETED,
   COMMENT_EMPTY,

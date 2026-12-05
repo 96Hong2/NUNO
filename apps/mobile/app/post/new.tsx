@@ -1,4 +1,6 @@
 import {
+  CHALLENGE_CLOSED,
+  challengeOptInLabel,
   composeNotes,
   NO_SERVER_LOOKS,
   parsePostTags,
@@ -28,6 +30,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { joinedChallenge, loadCurrentChallenge, type JoinedChallenge } from "../../src/composition/challenge";
 import { createPost, loadComposeSource, type ComposeSource } from "../../src/composition/feed";
 import { toastAboveFooter, useAppToast } from "../../src/ui/app-toast";
 import { CHERRY } from "../../src/ui/garment-card";
@@ -41,6 +44,7 @@ const newRequestId = () => `post-${Date.now().toString(36)}-${Math.random().toSt
 
 // 게시물 올리기(2차 출시). 「사진 고르기」 에서 룩북에 저장한 완성 룩 한 장을 고르고, 「글 쓰기」 에서 글, 태그,
 // 「협찬이에요」, 공개 범위를 정해 「올리기」 를 누른다. 1차 출시 범위, 스위치 꺼짐, 로그인 전에는 열리지 않는다.
+// 이번 주 챌린지에 참여한 상태로 열면 공개 범위 아래 「「<제목>」 챌린지에 올리기」 줄이 켜진 채 보인다.
 export default function PostComposeScreen() {
   const router = useRouter();
   const toast = useAppToast();
@@ -55,11 +59,19 @@ export default function PostComposeScreen() {
   const [sponsored, setSponsored] = useState(false);
   const [visibility, setVisibility] = useState<PostVisibility>("public");
   const [sending, setSending] = useState(false);
+  // 참여한 챌린지가 이번 주 챌린지와 같을 때만 줄을 보인다
+  const [challenge, setChallenge] = useState<JoinedChallenge | null>(null);
+  const [challengeOn, setChallengeOn] = useState(true);
   const requestId = useRef(newRequestId());
   const toastOffset = { bottom: toastAboveFooter(insets.bottom) };
 
   useEffect(() => {
     void loadComposeSource().then(setSource, () => setSource(null));
+    void Promise.all([joinedChallenge(), loadCurrentChallenge()]).then(
+      ([joined, current]) =>
+        setChallenge(joined && current && joined.challengeId === current.challengeId ? joined : null),
+      () => setChallenge(null),
+    );
   }, []);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/home"));
@@ -90,6 +102,7 @@ export default function PostComposeScreen() {
       sponsored,
       visibility,
       clientRequestId: requestId.current,
+      challengeId: challenge && challengeOn ? challenge.challengeId : null,
     });
     setSending(false);
     if (outcome === "created") {
@@ -100,6 +113,11 @@ export default function PostComposeScreen() {
     }
     if (outcome === "closed") {
       setSource(null);
+      return;
+    }
+    if (outcome === "challenge_closed") {
+      setChallenge(null);
+      toast.show(CHALLENGE_CLOSED, undefined, toastOffset);
       return;
     }
     toast.show(outcome === "too_many" ? POST_TOO_MANY : POST_UPLOAD_FAILED, undefined, toastOffset);
@@ -249,6 +267,19 @@ export default function PostComposeScreen() {
               );
             })}
           </View>
+          {challenge ? (
+            <Pressable
+              role="checkbox"
+              aria-checked={challengeOn}
+              onPress={() => setChallengeOn((on) => !on)}
+              style={styles.challengeRow}
+            >
+              <View style={[styles.challengeBox, challengeOn && styles.challengeBoxOn]}>
+                {challengeOn ? <View style={styles.challengeTick} /> : null}
+              </View>
+              <Text style={styles.challengeLabel}>{challengeOptInLabel(challenge.title)}</Text>
+            </Pressable>
+          ) : null}
           {notes.map((note) => (
             <Text key={note} style={styles.note}>
               {note}
@@ -331,6 +362,28 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: COLOR.ink },
   chipLabel: { fontSize: 14, fontWeight: "700", color: COLOR.ink },
   chipLabelOn: { color: "#fff" },
+  challengeRow: { flexDirection: "row", alignItems: "center", gap: 10, height: 44 },
+  challengeBox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: COLOR.ink,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  challengeBoxOn: { backgroundColor: COLOR.ink },
+  // 흰 체크: 왼쪽 아래와 오른쪽 위 두 변만 그린 네모를 기울인다
+  challengeTick: {
+    width: 6,
+    height: 11,
+    marginTop: -2,
+    borderRightWidth: 2,
+    borderBottomWidth: 2,
+    borderColor: "#fff",
+    transform: [{ rotate: "45deg" }],
+  },
+  challengeLabel: { flexShrink: 1, fontSize: 14, color: COLOR.ink },
   note: { fontSize: 13, lineHeight: 19, color: COLOR.sub },
   footer: { backgroundColor: COLOR.canvas },
   primary: { height: 52, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: COLOR.ink },

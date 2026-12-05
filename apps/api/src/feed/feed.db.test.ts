@@ -274,8 +274,8 @@ describe("게시물 올리기", () => {
       await admin.query("UPDATE users SET status = $2 WHERE id = $1", [a.userId, status]);
       expect((await createPost(a, { lookId: look.lookId })).status).toBe(401);
       const [row] = await api.query<{ error_code: string | null }>(
-        "SELECT * FROM nuno_create_post($1, $2, 't', '', '{}', false, 'public', $3, $4)",
-        [a.userId, look.lookId, randomUUID(), NOW],
+        "SELECT * FROM nuno_create_post($1, $2, 't', '', '{}', false, 'public', $3, NULL, $4::date, $5)",
+        [a.userId, look.lookId, randomUUID(), "2046-03-01", NOW],
       );
       expect({ status, code: row?.error_code }).toEqual({ status, code: "account_inactive" });
     }

@@ -1,0 +1,18 @@
+$ pnpm typecheck && pnpm lint && pnpm depcruise && pnpm check:packages && pnpm test && pnpm check:rules
+$ node scripts/typecheck.mjs
+타입 검사: tsconfig 18개 통과.
+$ eslint --max-warnings 0 .
+$ depcruise packages apps e2e --config .dependency-cruiser.cjs --cache node_modules/.cache/dependency-cruiser --cache-strategy content --output-type err-long
+✔ no dependency violations found (1035 modules, 3230 dependencies cruised)
+$ node scripts/check-packages.mjs
+패키지 모양 확인: 계층 폴더, 시험 위치, @nuno 의존 선언이 모두 맞다.
+$ vitest run
+ RUN  v5.1.1 /Users/hong/IdeaProjects/personal/NUNO-t23
+ Test Files  86 passed (86)
+      Tests  544 passed (544)
+   Start at  22:58:28
+   Duration  2.50s (tests 58%, import 21%, transform 18%, worker 3%)
+    Isolate  86 workers spawned · ~209ms startup each (spawn + environment, per file)
+             at least ~1.43s faster with isolate: false — reuses workers across files instead of one per file
+$ node scripts/check-rules-index.mjs
+룰 색인 확인: 3개 모두 색인에 있고 paths: 가 있다.

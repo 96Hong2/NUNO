@@ -1,2 +1,2 @@
 export type { Clock } from "./domain/clock";
-export { toKstDateString } from "./domain/kst-date";
+export { toKstDateString, toKstWeekStart } from "./domain/kst-date";
