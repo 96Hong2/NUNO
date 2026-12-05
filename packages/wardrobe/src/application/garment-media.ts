@@ -80,6 +80,11 @@ export interface GarmentMedia {
    * 아이폰은 예전 판이 고른 사진(HEIC, 위치 정보가 든 JPEG)과 견본 WebP 를 그대로 저장해 두었으므로 여기서 다시 굽는다.
    */
   readForUpload(path: string): Promise<Uint8Array<ArrayBuffer>>;
+  /**
+   * 설치 파일 그림(기본 제공 옷 WebP) 주소를 서버가 받는 꼴의 PNG 바이트로 읽는다.
+   * 기본 제공 옷만 입힌 코디도 공급사에 옷 그림이 가도록 접수 전에 올릴 때 쓴다.
+   */
+  readImageForUpload(imageUri: string): Promise<Uint8Array<ArrayBuffer>>;
   remove(id: string): Promise<void>;
   /** 저장한 그림 파일 하나를 지운다. 없으면 그냥 넘어간다 */
   removeFile(path: string): Promise<void>;

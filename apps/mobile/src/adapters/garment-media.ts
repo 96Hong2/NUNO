@@ -96,6 +96,31 @@ async function writeGarmentFiles(id: string, imageUri: string) {
  * - 손본 값(붓 자국, 자르기, 돌리기)은 garment-bake 가 Skia 로 굽는다. 웹 어댑터와 같은 순서다.
  * - 옷 폴더 `garments/<옷 ID>/` 에는 PNG 누끼와 카드 그림만 쓴다. 원본 사진은 옷 폴더에 두지 않는다.
  */
+/** 그림을 긴 변 `UPLOAD_MAX_SIDE` 안으로 다시 구워 바이트로 읽는다. 투명할 수 있는 그림은 PNG, 나머지는 JPEG 다 */
+async function encodeForUpload(uri: string): Promise<Uint8Array<ArrayBuffer>> {
+  const head = new Uint8Array(await new File(uri).arrayBuffer()).slice(0, 12);
+  const context = ImageManipulator.manipulate(uri, {
+    maxWidth: UPLOAD_MAX_SIDE,
+    maxHeight: UPLOAD_MAX_SIDE,
+  });
+  let image: Awaited<ReturnType<typeof context.renderAsync>> | null = null;
+  let output: File | null = null;
+  try {
+    image = await context.renderAsync();
+    const saved = await image.saveAsync(
+      mayBeTransparent(head)
+        ? { format: SaveFormat.PNG }
+        : { format: SaveFormat.JPEG, compress: 0.9 },
+    );
+    output = new File(saved.uri);
+    return new Uint8Array(await output.arrayBuffer());
+  } finally {
+    image?.release();
+    context.release();
+    if (output?.exists) output.delete();
+  }
+}
+
 export const garmentMedia: GarmentMedia = {
   editable: true,
   keepsDrafts: true,
@@ -168,31 +193,15 @@ export const garmentMedia: GarmentMedia = {
     return Promise.resolve(new File(Paths.document, path).uri);
   },
 
-  async readForUpload(path) {
+  readForUpload(path) {
     // 예전 판이 저장한 그림은 고른 사진 그대로라 HEIC 이거나, 위치 정보가 든 JPEG 이거나, 크다.
     // 올릴 그림은 늘 긴 변 2,048 안으로 다시 구워 서버가 받는 꼴로 만들고 메타데이터를 지운다.
-    const file = new File(Paths.document, path);
-    const head = new Uint8Array(await file.arrayBuffer()).slice(0, 12);
-    const context = ImageManipulator.manipulate(file.uri, {
-      maxWidth: UPLOAD_MAX_SIDE,
-      maxHeight: UPLOAD_MAX_SIDE,
-    });
-    let image: Awaited<ReturnType<typeof context.renderAsync>> | null = null;
-    let output: File | null = null;
-    try {
-      image = await context.renderAsync();
-      const saved = await image.saveAsync(
-        mayBeTransparent(head)
-          ? { format: SaveFormat.PNG }
-          : { format: SaveFormat.JPEG, compress: 0.9 },
-      );
-      output = new File(saved.uri);
-      return new Uint8Array(await output.arrayBuffer());
-    } finally {
-      image?.release();
-      context.release();
-      if (output?.exists) output.delete();
-    }
+    return encodeForUpload(new File(Paths.document, path).uri);
+  },
+
+  readImageForUpload(imageUri) {
+    // 설치 파일 기본 제공 옷 그림은 배경이 투명한 WebP 라 PNG 로 굽는다.
+    return encodeForUpload(imageUri);
   },
 
   remove(id) {

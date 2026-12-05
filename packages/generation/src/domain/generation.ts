@@ -335,9 +335,9 @@ export interface ManifestGarment {
   name: string;
   category: string;
   closet: ManifestCloset;
-  /** 올린 그림의 SHA-256(서버가 받은 바이트). 올리지 않는 기본 제공 옷은 빈 값이다 */
+  /** 올린 그림의 SHA-256(서버가 받은 바이트). 올리기 전의 무대 옷은 빈 값이다 */
   imageHash: string;
-  /** 접수 전에 올린 옷 그림의 올리기 ID. 내 옷(`g:`)만 가진다 */
+  /** 접수 전에 올린 옷 그림의 올리기 ID. 내 옷(`g:`)과 기본 제공 옷(`s:`) 모두 올린다 */
   uploadId?: string;
 }
 

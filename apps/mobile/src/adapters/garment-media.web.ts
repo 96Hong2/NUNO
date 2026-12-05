@@ -18,6 +18,8 @@ import { GARMENT_FIXTURES } from "./garment-fixtures.web";
 
 const MAX_SIDE = 1024;
 const THUMB_SIDE = 400;
+/** 올리기용으로 다시 구울 때 긴 변 상한. 아이폰 어댑터와 같다 */
+const UPLOAD_MAX_SIDE = 2048;
 const PIXEL_SIDE = 64;
 /** 귀퉁이 색과 이만큼 가까운 점을 배경으로 본다(RGB 거리). */
 const BACKGROUND_TOLERANCE = 42;
@@ -401,6 +403,16 @@ export const garmentMedia: GarmentMedia = {
     const directory = await opfsDirectory(parts.join("/"), false);
     const file = await (await directory.getFileHandle(name)).getFile();
     return new Uint8Array(await file.arrayBuffer());
+  },
+
+  async readImageForUpload(imageUri) {
+    // 설치 파일 기본 제공 옷 그림은 WebP 다. 서버는 PNG, JPEG 만 받아 canvas 로 PNG 로 다시 굽는다.
+    const image = await createImageBitmap(await (await fetch(imageUri)).blob());
+    const size = fit(image.width, image.height, UPLOAD_MAX_SIDE);
+    const full = canvas(size.width, size.height);
+    context(full).drawImage(image, 0, 0, size.width, size.height);
+    image.close();
+    return new Uint8Array(await (await toBlob(full)).arrayBuffer());
   },
 
   async remove(id) {
