@@ -116,6 +116,15 @@ test("D3~D8: 「룩북」 칸 카드와 시트, 크게 보기 칩과 배지, 목
   await expect(page.getByText(/^대표 룩 \d \/ \d$/)).toHaveCount(0);
   await page.screenshot({ path: `${EVIDENCE}/D3-shelf-card-switches-off.png` });
   await page.unroute("**/v1/feature-switches");
+  // 2차 출시 범위의 로그인한 홈 시트는 「추천」, 「팔로잉」 피드다(T19). 홈 「최근 저장한 룩」 을 보려고 피드 스위치만 끈다.
+  await page.route("**/v1/feature-switches", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { switches: { key: string; enabled: boolean }[] };
+    await route.fulfill({
+      response,
+      json: { switches: body.switches.map((row) => (row.key === "feed_posts" ? { ...row, enabled: false } : row)) },
+    });
+  });
 
   // D4: 시트는 첫 칸 「기본 코디」(체크) 뒤에 「모든 룩」 3열 격자다.
   await card(page).getByRole("button", { name: "다른 룩으로 바꾸기" }).click();

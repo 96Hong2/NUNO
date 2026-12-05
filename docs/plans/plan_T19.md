@@ -410,6 +410,7 @@
 - 「내 룩북」 메뉴 시트 제목은 「내 룩북」 이다. 와이어프레임은 제목 없는 두 줄 메뉴다.
 - 큰 판 사진에도 「AI 생성」 배지를 붙였다. 와이어프레임 큰 판에는 없지만 남의 결과 사진은 모두 배지를 단다(T18 위험 10).
 - 기기 판은 쓰지 않았다(리뷰 반영 3).
+- T24 가 먼저 머지되어 main 을 합쳤다. 서버 판 0033 이 main 에 있어 0034 가 이어진다. `home-look` e2e 는 홈 「최근 저장한 룩」 을 보는 단계 앞에서 피드 스위치만 끈 응답을 준다.
 - 와이어프레임 v34 2차 마이 화면(`wf-16`)은 다시 찍지 않았다. 「게시물 저장」 바로가기는 이번 범위가 아니라 문장만 고쳤다(리뷰 반영 8).
 
 ## DoD 판정
@@ -435,6 +436,6 @@
 | D17 | 통과 | `feed-posts` D17, `D17-1-deleted.png`, `D17-2-lookbook-kept.png` |
 | D18 | 통과 | `feed-posts` D18, `D18-1-minor-compose.png`, `D18-2-minor-comment.png`, `D18-3-minor-closed.png`, `D18-4-followers-open.png` |
 | D19 | 통과 | `feed-posts` D19, `D19-1-profile-posts.png` 를 `evidence/T18/wf/wf-01-profile-c2.png` 와 비교, `D19-2-empty.png` |
-| D20 | 통과 | `packages/feed/src/domain/feed.test.ts` 열넷, `apps/api/src/feed/post-input.test.ts` 여섯, `pnpm verify:fast` 통과(시험 파일 81, 506건) |
+| D20 | 통과 | `packages/feed/src/domain/feed.test.ts` 열넷, `apps/api/src/feed/post-input.test.ts` 여섯, `pnpm verify:fast` 통과(main 을 합친 뒤 시험 파일 84, 532건) |
 | D21 | 확인 못 함 | 아이폰 시뮬레이터 빌드를 돌리지 않았다. 큰 판 밀기와 댓글 입력 칸 자판은 웹에서만 봤다 |
-| D22 | 일부 통과 | 로컬 e2e: 새 `feed-posts` 9건과 이웃, 그리고 나머지 시험 파일 전부를 세 묶음으로 돌려 모두 통과(1차 홈을 보는 시험 9개는 출시 범위 `first` 로 고정). `pnpm test:db` 전체 통과(40 파일 383건, 복원본도 같음). PR CI 는 판 0033 이 main 에 없어 「판 번호가 이어지지 않는다」 로 실패할 것으로 본다 |
+| D22 | 일부 통과 | 로컬 e2e: 새 `feed-posts` 9건과 이웃, 나머지 시험 파일 전부를 묶음으로 돌려 모두 통과. main(T24 머지) 을 합친 뒤 홈과 피드 관련 19파일 87건을 다시 돌려 통과(`home-look` 은 피드 스위치만 끈 응답으로 고침). `pnpm test:db` 전체 통과(41 파일 386건, 복원본도 같음). PR CI `verify` 결과는 PR 에서 본다 |
