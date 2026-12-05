@@ -12,7 +12,7 @@ import { copyText } from "../adapters/clipboard";
 import { openShareSheet } from "../adapters/share-sheet";
 import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
-import { canCreateShareLinks, forgetSession, sessionToken } from "./account";
+import { canCreateShareLinks, canUseProfileFollow, forgetSession, sessionToken } from "./account";
 import { loadBook } from "./lookbook";
 
 // 공유하기: 저장한 룩의 링크를 만들어 시스템 공유 시트(웹은 복사)로 넘긴다. 「내 공유 링크」 와 받는 화면.
@@ -132,6 +132,8 @@ export interface SharedLook {
   title: string;
   imageUrl: string;
   wornItems: { name: string; category: string | null }[];
+  /** 만든 사람. 주인 프로필이 열려 있고, 2차 출시 범위이고 profile_follow 가 켜졌을 때만 있다 */
+  owner?: { userId: string; nickname: string | null };
 }
 
 /** 앱 안 받는 화면을 불러온 결과 */
@@ -153,7 +155,10 @@ export async function loadSharedLook(linkToken: string): Promise<SharedLookLoad>
     `/v1/share-links/${encodeURIComponent(linkToken)}/view`,
     { token },
   );
-  if (result.ok) return { kind: "ready", look: result.data };
+  if (result.ok) {
+    const { owner, ...look } = result.data;
+    return { kind: "ready", look: owner && (await canUseProfileFollow()) ? { ...look, owner } : look };
+  }
   if (result.status === 401) {
     await forgetSession();
     return { kind: "signed_out" };

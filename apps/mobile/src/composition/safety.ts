@@ -81,3 +81,16 @@ export async function blockShareLinkOwner(
   if (result.status === 401) await forgetSession();
   return result.error === "self" ? "self" : "failed";
 }
+
+/** 남의 프로필 「이 사용자 차단」. 자기 자신이면 self 다 */
+export async function blockUser(userId: string): Promise<"blocked" | "self" | "failed"> {
+  const token = await sessionToken();
+  if (!token) return "failed";
+  const result = await apiRequest(`/v1/users/${encodeURIComponent(userId)}/block`, {
+    method: "POST",
+    token,
+  });
+  if (result.ok) return "blocked";
+  if (result.status === 401) await forgetSession();
+  return result.error === "self" ? "self" : "failed";
+}

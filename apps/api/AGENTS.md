@@ -83,7 +83,9 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 - 「결과가 이상해요」 의견은 판 0023 `result_feedback` 이다. `nuno_submit_result_feedback` 로만 쓰고 결과를 숨기지 않는다.
 - 「기타」 글(판 0026 `note`)은 개인정보가 들 수 있다. 운영자 조회는 `ops/sql/result-feedback.sql` 로만 한다.
 - 숨긴 결과(`generation_results.hidden_at`)는 룩북, 룩 상세, 작업 조회, 알림 목록에서 빠지고 저장과 복사가 404 다.
-  결과를 읽는 조회를 더할 때는 같은 조건을 건다. 신고 대상으로는 숨긴 결과도 있는 것으로 본다.
+  결과를 읽는 조회를 더할 때는 같은 조건을 건다. 주인의 신고와 이미 신고함 판정에는 숨긴 결과도 있는 것으로 본다.
+- 결과 ID 신고(`nuno_submit_report`)는 신고자가 주인이 아니면 열린 공개 룩일 때만 받고, 아니면 404 다.
+  공유 링크 신고는 링크 열기 판정 뒤 `nuno_record_result_report` 로 넣는다. 남의 결과 ID 를 내보내는 주소는 이 판정에 기댄다.
 - 실제 공급사는 `generation/provider-catalog.ts` 목록과 `adapters/<공급사>-provider.ts` 다. 여는 곳은 `composition/providers.ts` 하나다.
   worker 는 작업의 공급사 설정 줄 이름으로 고른다(`fake` 는 가짜). 키가 없거나 출시 설정에서 막은 공급사(Gemini)는 부르지 않고 provider_error 다.
   바깥 호출은 `callProvider` 시한 안에서 하고, 공급사가 준 결과 주소는 받는 즉시 내려받는다. 키는 오류 글과 기록에 넣지 않는다.
@@ -102,6 +104,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   가짜 공급사 무대 그림 되돌리기(`generation/stage-preview.db.test.ts`)는 2038년이다.
   2차 출시 배정: T16 2039, T17 룩북 공개 범위(`lookbook/visibility.db.test.ts`) 2040, T22 2041.
   시험 공급사 고르기(`generation/provider-choice.db.test.ts`)는 2042년이다.
+  T18 프로필과 팔로우(`social/social.db.test.ts`)는 2044년이다. 2043년은 비워 둔다.
   T16 배정: 2039년. 출시 범위 스위치 시험은 시각을 쓰지 않아 `db/api-db.db.test.ts` 에 더했다.
   기본 제공 옷 입력(`generation/sample-garment.db.test.ts`)은 2043년이다.
   사용 이벤트(`usage/events.db.test.ts`)는 2019 다. 확정 단계를 부르므로 다른 시험의 삭제 대기 사용자보다 이른 해를 쓴다.
@@ -144,7 +147,8 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 - 링크 행이 지워지면(룩이나 결과를 지운 CASCADE 포함) 판 18 트리거가 사본 키를 `share_copy_trash` 에 남긴다.
   worker 단계 `sweepShareCopyTrash` 가 파일을 지운 뒤 그 줄을 지운다. 행을 지우는 길을 더해도 사본은 따로 지우지 않는다.
 - 받는 화면을 여는 주소는 매번 `nuno_view_share_link` 를 부른다. 열림 조건은 `nuno_open_share_link` 한 곳이고 토큰 신고도 쓴다.
-  닫힌 까닭과 주인, 룩, 결과 ID 는 응답에 넣지 않는다. 조회 수는 `p_count` 가 참일 때만 오른다.
+  닫힌 까닭과 룩, 결과 ID 는 응답에 넣지 않는다. 조회 수는 `p_count` 가 참일 때만 오른다.
+  앱 안 받는 화면 JSON 만 주인 프로필이 보는 사람에게 열려 있을 때 `owner`(사용자 ID, 닉네임)를 싣는다(`nuno_share_link_owner`).
 - 링크를 닫는 함수를 더하거나 결과를 숨기는 함수를 고치면 `share_links.revoked_at` 도 함께 적는다.
 - 웹 신고(`reports.source = 'web'`)는 신고자가 비고 결과를 숨기지 않는다. 같은 결과의 처리 전 웹 신고는 한 줄이다.
 - 공개 주소는 `share/public-routes.ts` 다. 받는 화면 `GET /l/:token`, 사본 그림 `/l/:token/image.jpg`, 웹 신고 양식
@@ -209,3 +213,12 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 | `NUNO_FAKE_RESULT_IMAGE` | 가짜 공급사가 결과로 줄 그림 파일. 없으면 앱이 올린 무대 그림(입력 목록 `stagePreview`), 그것도 없으면 요청한 트윈 사진을 돌려준다. 공유 사본은 JPEG 원본만 만든다 |
 | `REVENUECAT_SECRET_KEY` | RevenueCat 비밀 키. 구매 대조가 고객 구매 목록을 읽는다. `NUNO_DEV_ROUTES=1` 이면 가짜 구매 기록을 쓴다. 둘 다 없으면 `/v1/purchases/reconcile` 이 503 `purchases_not_configured`. worker 의 하루 구매 대조도 같은 값을 읽는다 |
 | `REVENUECAT_WEBHOOK_AUTH`, `REVENUECAT_WEBHOOK_HMAC_SECRET` | RevenueCat 웹훅의 Authorization 값과 HMAC 서명 비밀(선택). 인증 값이 없으면 `/v1/purchases/webhook` 이 503 `webhook_not_configured` |
+
+## 남의 프로필과 팔로우
+
+- 판 32 가 `follows`, `users.public_bio`, `public_links`, `public_style_tags`, 스위치 `profile_follow` 를 더했다. 주소는 `social/profile-routes.ts`.
+- 남의 프로필이 열리는 조건은 `nuno_social_open` 한 곳이다. 판 30 의 `nuno_profile_open` 에 `profile_follow` 를 더했다.
+- 팔로워, 팔로잉 목록과 수는 `nuno_social_row_visible` 로 같은 조건을 쓴다. 나만 보기 계정은 남의 목록과 수에 나오지 않는다.
+- 팔로우와 차단은 두 사용자 쌍 키 advisory 잠금(`nuno_follow_pair_lock`)으로 한 줄로 선다. 차단을 만드는 길을 더하면 `blocks` 트리거가 팔로우를 지운다.
+- 공개 프로필 값의 꼴 검사는 `social/public-profile.ts` 다. 앱 `@nuno/profile` 규칙과 같은지 `public-profile.test.ts` 가 본다.
+- 남의 룩 입은 옷은 `nuno_visible_worn_items` 로만 낸다. 주인이 직접 넣은 옷(`g:`)의 ID 는 내보내지 않는다.

@@ -32,6 +32,7 @@
 | 룩북과 룩, 입은 옷 사본 | `packages/lookbook`: T5 에서 new:context 로 만든다 |
 | 「이대로 입히기」 화면 글자, 접수 거절 판정, 기기 생성 요청 표, 알림 문구와 읽은 알림 표 | `packages/generation`: T7 에서 new:context 로 만들었다 |
 | 「이대로 입히기」 트윈 판 번호 정하기, 꾸민 정면 사진 올리기 | 규칙 `packages/generation` `twin-reference.ts`, 해시 재료 `packages/twin`, 연결 `apps/mobile/src/composition/generation.ts` |
+| 남의 프로필, 팔로우, 팔로워 목록 문구와 수 글자, 남의 룩 입혀 보기 문구 | 규칙 `packages/social`(T18 에서 new:context 로 만들었다), 잇기 `apps/mobile/src/composition/social.ts`, 서버 `apps/api/src/social`. 프로필 차단은 `apps/api/src/safety/block-routes.ts` |
 | 골드 원장, 묶음 | `apps/api/src/gold`(서버 업무 코드 자리, ADR 0002) |
 | 트윈 마켓 상품과 값, 구매 / 장바구니 규칙과 화면 문구 | 서버 `apps/api/src/market` 와 판 `0031_market.sql` / `packages/market`, 잇기 `apps/mobile/src/composition/market.ts` |
 | 「검색」 맞춤 규칙, 「유사 상품」 점수 | 규칙은 `packages/wardrobe`, `packages/outfit`, `packages/lookbook` 도메인, 잇기는 `apps/mobile/src/composition/search.ts` |

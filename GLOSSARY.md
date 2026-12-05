@@ -238,6 +238,15 @@
 | 「대표 룩 고르기」 | `FeaturedLookPickerSheet` | 고른 순서대로 번호를 붙이는 시트. 비공개 룩은 「비공개」 배지, 「선택 완료」 로 저장한다 |
 | 「대표 룩에 추가」, 「대표 룩이에요」 | `featureLook` | 룩북 크게 보기 사진 아래 칩. 비공개 룩이면 「공개하기」 알림이다 |
 | 「공개하기」 | `publishLook` | 비공개 룩을 그 룩북의 일부 공개 룩으로 바꾼다 |
+| 남의 프로필 | `UserProfileScreen`, `user/[userId]`, `loadUserProfile` | 2차 출시. 머리 줄 이름과 「더 보기」(⋯), 이름 첫 글자 원, 「팔로워」 와 「팔로잉」 수, 소개, 해시태그, 링크 줄, 「팔로우」, 「대표 룩」 줄, 「룩북」 탭 차례다. 프로필 팔로우 스위치 뒤에 있다 |
+| 「팔로우」, 「팔로잉」 | `follows`, `setFollowing`, `toggleFollow` | 서버 판 0032 `follows`. 「팔로우」 는 체리 바탕, 「팔로잉」 은 회색 바탕이다. 누르면 바로 바뀌고 팔로워 수가 함께 바뀐다. 끊을 때 확인 창은 없다 |
+| 팔로워 목록 | `FollowListScreen`, `user/[userId]/follows` | 「팔로워」, 「팔로잉」 탭, 「이름 검색」 칸, 줄마다 이름 첫 글자 원, 이름, 「나를 팔로우해요. 팔로워 N명」, 「팔로우」 단추. 내 줄에는 단추가 없다 |
+| 프로필 「룩북」 탭 | `ProfileLookbooks` | 남의 프로필 탭 줄. 칩 「룩북 형태로 보기」 와 「사진으로 보기」, 룩북 카드마다 「1 / N」, 「앞 룩」, 「다음 룩」, 「입은 옷 N」. 비면 「아직 공개한 룩북이 없어요」 |
+| 「<이름>의 대표 룩」 | `FeaturedLookViewer`, `user/[userId]/featured` | 남의 대표 룩만 넘겨 보는 화면. 작성자 줄 「대표 룩 N / M」, 사진의 「입은 옷 N」, 점 표시, 「이전 대표 룩」, 「다음 대표 룩」, 아래 고정 「트윈에 입혀 보기」 |
+| 「트윈에 입혀 보기」(남의 대표 룩) | `tryOnPublicLook`, `tryOnMessage` | 코디 전체를 그 룩의 견본 옷으로 바꾸고 「코디」 무대에 「<이름>의 룩으로 바꿨어요」 와 「되돌리기」 를 띄운다. 주인이 직접 등록한 옷은 빼고 입힌다 |
+| 만든 사람 줄 | `ShareOwnerRow` | 앱 안 받는 화면 제목 아래. 이름 첫 글자 원, 이름, 「프로필 보기 ›」. 주인 프로필이 열려 있을 때만 보인다 |
+| 「볼 수 없는 프로필이에요」 | `UNVIEWABLE_PROFILE` | 닫힌 프로필, 없는 사용자, 1차 출시 범위, 스위치 꺼짐에서 남의 프로필 화면이 띄우는 글. 「NUNO 둘러보기」 가 홈으로 간다 |
+| 공개 프로필 값 | `public_bio`, `public_links`, `public_style_tags`, `uploadPublicProfile` | 서버 판 0032. 기기 「프로필 편집」 소개, 링크, 해시태그의 사본이고 남의 프로필에만 보인다. 「프로필 편집」, 「내 해시태그」 를 저장할 때만 올린다 |
 | 계정 공개 범위 | `users.profile_visibility`, `ProfileVisibility` | 설정 「개인정보와 안전」 맨 앞 「공개 범위」 줄과 시트. 「전체 공개」 `public`, 「나만 보기」 `only_me`. 빈 값은 남에게 「나만 보기」 로 보인다. 첫 값은 기기 생년월일로 정한다(`defaultProfileVisibility`) |
 | 「새 룩북」, 「새 룩북 만들기」 | `NewBookCard`, `NewLookbookSheet`, `createLookbook` | 책장 끝 연한 카드, 「피팅룸 + 메뉴」 의 「룩북 만들기」, 「룩북에 추가」 줄이 여는 이름 시트. 「만들기」 로 서버 룩북을 만든다 |
 | 룩북 크게 보기 | `lookbook/[id]` | 룩북 한 권의 룩을 한 장씩 넘겨 본다. id 는 `all` 이나 서버 룩북 ID. 끝 쪽은 `stepPage` |
@@ -368,7 +377,7 @@
 | 「내 공유 링크」 | `share-links`, `loadMyShareLinks`, `MyShareLink` | 「설정」 「개인정보와 안전」 의 줄과 화면. 줄 부제는 「링크 N개 열려 있어요」 다. 카드마다 룩 그림, 제목, 입은 옷(한 줄에 하나씩, 넷을 넘으면 다음 줄 「…」, `shareWornLines`), 「M월 D일 생성」, 「조회 N회」, 「링크 복사」, 「공유 중지」 가 있다. 만료일은 없다 |
 | 「공유 중지」, 「공유 종료」 | `revokeShareLink`, `revokeMyShareLink` | 공유 링크를 확인 시트 없이 바로 닫는다. 카드가 흐려지고 「공유 종료」 배지와 「M월 D일 생성, M월 D일 공유 중지」 가 보이며 알림 「공유를 중지했어요」 가 뜬다 |
 | 「만료됨」 | `ShareCardState` `expired` | 판 24 전에 만들어 이미 만료된 옛 링크의 「내 공유 링크」 카드 배지. 「링크 복사」 와 「공유 중지」 는 숨긴다 |
-| 기능 스위치 | `featureSwitch` | 서버에서 기능을 켜고 끈다. 「이대로 입히기」 `generate_look`, 골드 충전 `charge_gold`, 공유 링크 만들기 `create_share_link`, 공유 링크 열람 `view_share_link`, 트윈 사진 올리기 `twin_reference_upload`, 룩북 공개 범위 `lookbook_visibility`, 트윈 마켓 `twin_market` 일곱이다 |
+| 기능 스위치 | `featureSwitch` | 서버에서 기능을 켜고 끈다. 「이대로 입히기」 `generate_look`, 골드 충전 `charge_gold`, 공유 링크 만들기 `create_share_link`, 공유 링크 열람 `view_share_link`, 트윈 사진 올리기 `twin_reference_upload`, 룩북 공개 범위 `lookbook_visibility`, 트윈 마켓 `twin_market`, 프로필 팔로우 `profile_follow` 여덟이다 |
 | 운영 명령 | `ops switch` | 운영자가 관리 계정으로 기능 스위치를 바꾸는 명령. 바꾼 기록은 `moderation_events` 에 남는다 |
 | 사용 이벤트 | `UsageEvent`, `recordUsage`, 기기 `device_events`, 서버 `events` | 화면에 보이지 않는 사용 기록 여덟. 기기 표에 먼저 적고 세션이 있을 때 `POST /v1/events` 로 올린다. 가입 전에는 서버로 보내지 않는다 |
 | 사용 이벤트 이름 | `birth_date_entered`, `twin_chosen`, `garment_added`, `garment_add_abandoned`, `outfit_saved`, `first_outfit_saved`, `try_on_requested`, `app_opened` | 생년월일 입력 완료, 트윈 선택, 옷 추가 완료, 옷 추가 중단, 코디 저장, 첫 코디 저장, 「이대로 입히기」 요청, 앱 열기 |

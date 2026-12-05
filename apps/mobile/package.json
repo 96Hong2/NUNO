@@ -18,6 +18,7 @@
     "@nuno/profile": "workspace:*",
     "@nuno/safety": "workspace:*",
     "@nuno/share": "workspace:*",
+    "@nuno/social": "workspace:*",
     "@nuno/twin": "workspace:*",
     "@nuno/usage": "workspace:*",
     "@nuno/wardrobe": "workspace:*",

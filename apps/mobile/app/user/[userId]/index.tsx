@@ -1,0 +1,353 @@
+import {
+  FOLLOW_FAILED,
+  formatFollowCount,
+  toggleFollow,
+  UNVIEWABLE_PROFILE,
+  type FollowState,
+} from "@nuno/social";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import {
+  ActivityIndicator,
+  Image,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { blockUser } from "../../../src/composition/safety";
+import { loadUserProfile, setFollowing, type UserProfileLoad } from "../../../src/composition/social";
+import { useAppToast } from "../../../src/ui/app-toast";
+import { FollowButton } from "../../../src/ui/follow-button";
+import { ConfirmSheet } from "../../../src/ui/generate-sheets";
+import { InitialAvatar } from "../../../src/ui/initial-avatar";
+import { LinkIcon } from "../../../src/ui/line-icon";
+import { OverlayHeader } from "../../../src/ui/overlay-screen";
+import { OverlaySheet } from "../../../src/ui/overlay-sheet";
+import { ProfileLookbooks } from "../../../src/ui/profile-lookbooks";
+import { usePublicWornSheet } from "../../../src/ui/public-worn-sheet";
+import { COLOR, SPACE } from "../../../src/ui/theme";
+
+type Load = { kind: "loading" } | UserProfileLoad;
+
+// 남의 프로필(2차 출시). 머리 줄 이름과 「더 보기」, 이름 첫 글자 원, 「팔로워」 와 「팔로잉」 수, 소개, 해시태그,
+// 링크 줄, 「팔로우」, 「대표 룩」 줄, 「룩북」 탭 차례다. 화면에 들어올 때마다 서버에서 다시 읽는다(그림 주소 기한).
+// 닫힌 프로필, 없는 사용자, 1차 출시 범위, 스위치 꺼짐은 모두 「볼 수 없는 프로필이에요」 다.
+export default function UserProfileScreen() {
+  const { userId } = useLocalSearchParams<{ userId: string }>();
+  const router = useRouter();
+  const toast = useAppToast();
+  const worn = usePublicWornSheet();
+  const [load, setLoad] = useState<Load>({ kind: "loading" });
+  const [follow, setFollow] = useState<FollowState | null>(null);
+  const [following, setFollowingBusy] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [blockOpen, setBlockOpen] = useState(false);
+  const [blocking, setBlocking] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      void loadUserProfile(userId).then((next) => {
+        if (!live) return;
+        if (next.kind === "me") {
+          router.replace("/my");
+          return;
+        }
+        setLoad(next);
+        if (next.kind === "ready") {
+          setFollow({ following: next.profile.following, followerCount: next.profile.followerCount });
+        }
+      });
+      return () => {
+        live = false;
+      };
+    }, [userId, router]),
+  );
+
+  const close = () => (router.canGoBack() ? router.back() : router.replace("/home"));
+  const goHome = () => {
+    if (router.canDismiss()) router.dismissAll();
+    router.navigate("/home");
+  };
+
+  const pressFollow = async () => {
+    if (!follow || following) return;
+    const before = follow;
+    const next = toggleFollow(before);
+    setFollow(next);
+    setFollowingBusy(true);
+    const ok = await setFollowing(userId, next.following);
+    setFollowingBusy(false);
+    if (!ok) {
+      setFollow(before);
+      toast.show(FOLLOW_FAILED);
+    }
+  };
+
+  const block = async () => {
+    if (blocking) return;
+    setBlocking(true);
+    const outcome = await blockUser(userId);
+    setBlocking(false);
+    if (outcome === "failed") {
+      toast.show("차단하지 못했어요. 잠시 후 다시 시도해 주세요");
+      return;
+    }
+    setBlockOpen(false);
+    if (outcome === "self") return;
+    setLoad({ kind: "closed" });
+    toast.show("차단했어요. 설정의 차단 목록에서 해제할 수 있어요");
+  };
+
+  const profile = load.kind === "ready" ? load.profile : null;
+  const openList = (kind: "followers" | "following") =>
+    router.push({
+      pathname: "/user/[userId]/follows",
+      params: { userId, kind, name: profile?.name ?? "" },
+    });
+
+  return (
+    <View style={styles.screen}>
+      <OverlayHeader
+        title={profile?.name}
+        onBack={close}
+        titleInset={56}
+        right={
+          profile ? (
+            <Pressable
+              role="button"
+              aria-label="더 보기"
+              onPress={() => setMenuOpen(true)}
+              style={styles.more}
+            >
+              <Text style={styles.moreGlyph}>⋯</Text>
+            </Pressable>
+          ) : null
+        }
+      />
+      {load.kind === "loading" ? (
+        <View style={styles.center}>
+          <ActivityIndicator aria-label="프로필을 불러오는 중" color={COLOR.ink} />
+        </View>
+      ) : null}
+      {load.kind === "failed" ? (
+        <View style={styles.center}>
+          <Text style={styles.deadTitle}>프로필을 불러오지 못했어요</Text>
+        </View>
+      ) : null}
+      {load.kind === "closed" || load.kind === "signed_out" ? (
+        <View style={styles.center}>
+          <Text role="heading" aria-level={2} style={styles.deadTitle}>
+            {UNVIEWABLE_PROFILE}
+          </Text>
+          <Pressable role="button" onPress={goHome} style={styles.secondary}>
+            <Text style={styles.secondaryLabel}>NUNO 둘러보기</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {profile && follow ? (
+        <ScrollView testID="user-profile" contentContainerStyle={styles.body}>
+          <View style={styles.top}>
+            <InitialAvatar name={profile.name} size={84} />
+            <View style={styles.counts}>
+              <Pressable
+                role="button"
+                aria-label={`팔로워 ${formatFollowCount(follow.followerCount)}`}
+                onPress={() => openList("followers")}
+                style={styles.count}
+              >
+                <Text style={styles.countValue}>{formatFollowCount(follow.followerCount)}</Text>
+                <Text style={styles.countLabel}>팔로워</Text>
+              </Pressable>
+              <Pressable
+                role="button"
+                aria-label={`팔로잉 ${formatFollowCount(profile.followingCount)}`}
+                onPress={() => openList("following")}
+                style={styles.count}
+              >
+                <Text style={styles.countValue}>{formatFollowCount(profile.followingCount)}</Text>
+                <Text style={styles.countLabel}>팔로잉</Text>
+              </Pressable>
+            </View>
+          </View>
+          <Text style={styles.name}>{profile.name}</Text>
+          {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
+          {profile.styleTags.length > 0 ? (
+            <View role="list" aria-label="해시태그" style={styles.tags}>
+              {profile.styleTags.map((tag) => (
+                <View key={tag} role="listitem" style={styles.tag}>
+                  <Text style={styles.tagLabel}>#{tag}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          {profile.links.length > 0 ? (
+            <View style={styles.links}>
+              {profile.links.map((link) => (
+                <Pressable
+                  key={link}
+                  role="link"
+                  aria-label={link}
+                  onPress={() => void Linking.openURL(`https://${link}`).catch(() => undefined)}
+                  style={styles.link}
+                >
+                  <LinkIcon color={COLOR.sub} />
+                  <Text style={styles.linkLabel} numberOfLines={1}>
+                    {link}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          <FollowButton
+            following={follow.following}
+            variant="solid"
+            busy={following}
+            onPress={() => void pressFollow()}
+            style={styles.follow}
+          />
+          {profile.featured.length > 0 ? (
+            <View style={styles.featured}>
+              <Text style={styles.featuredLabel}>대표 룩</Text>
+              <View style={styles.featuredRow}>
+                {profile.featured.map((look, index) => (
+                  <Pressable
+                    key={look.resultId}
+                    role="button"
+                    aria-label={`대표 룩 ${index + 1}`}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/user/[userId]/featured",
+                        params: { userId, i: String(index) },
+                      })
+                    }
+                    style={styles.featuredThumb}
+                  >
+                    <Image source={{ uri: look.imageUrl }} resizeMode="cover" style={styles.fill} />
+                    <View style={styles.aiBadge} pointerEvents="none">
+                      <Text style={styles.aiLabel}>AI 생성</Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ) : null}
+          <View role="tablist" style={styles.tabs}>
+            <View role="tab" aria-selected style={styles.tabOn}>
+              <Text style={styles.tabLabel}>룩북</Text>
+            </View>
+          </View>
+          <ProfileLookbooks lookbooks={profile.lookbooks} onWorn={(look) => worn.open(look.wornItems)} />
+        </ScrollView>
+      ) : null}
+      <OverlaySheet visible={menuOpen} title="더 보기" onClose={() => setMenuOpen(false)}>
+        <Pressable
+          role="button"
+          onPress={() => {
+            setMenuOpen(false);
+            setBlockOpen(true);
+          }}
+          style={styles.menuRow}
+        >
+          <Text style={styles.menuLabel}>이 사용자 차단</Text>
+        </Pressable>
+      </OverlaySheet>
+      <ConfirmSheet
+        visible={blockOpen}
+        title="이 사용자를 차단할까요?"
+        body="서로의 게시물이 보이지 않아요"
+        action="차단하기"
+        busy={blocking}
+        onConfirm={() => void block()}
+        onClose={() => setBlockOpen(false)}
+      />
+      {worn.sheet}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: COLOR.canvas },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, padding: 24 },
+  deadTitle: { fontSize: 18, fontWeight: "700", color: COLOR.ink, textAlign: "center" },
+  secondary: {
+    marginTop: 8,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: COLOR.neutral,
+  },
+  secondaryLabel: { fontSize: 14, fontWeight: "700", color: COLOR.ink },
+  more: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  moreGlyph: { fontSize: 22, color: COLOR.ink, fontWeight: "700" },
+  body: { paddingBottom: 48 },
+  top: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: SPACE.gutter,
+    paddingTop: 8,
+    gap: 16,
+  },
+  counts: { flex: 1, flexDirection: "row", justifyContent: "space-around" },
+  count: { alignItems: "center", paddingVertical: 6, paddingHorizontal: 8 },
+  countValue: { fontSize: 18, fontWeight: "700", color: COLOR.ink },
+  countLabel: { fontSize: 13, color: COLOR.sub, marginTop: 2 },
+  name: {
+    marginTop: 12,
+    paddingHorizontal: SPACE.gutter,
+    fontSize: 18,
+    fontWeight: "700",
+    color: COLOR.ink,
+  },
+  bio: { marginTop: 6, paddingHorizontal: SPACE.gutter, fontSize: 15, lineHeight: 22, color: COLOR.ink },
+  tags: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10, paddingHorizontal: SPACE.gutter },
+  tag: { paddingHorizontal: 10, height: 30, borderRadius: 15, justifyContent: "center", backgroundColor: COLOR.neutral },
+  tagLabel: { fontSize: 13, fontWeight: "700", color: COLOR.ink },
+  links: { flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 4, marginTop: 10, paddingHorizontal: SPACE.gutter },
+  link: { flexDirection: "row", alignItems: "center", gap: 4, maxWidth: "100%", paddingVertical: 4 },
+  linkLabel: { fontSize: 14, color: COLOR.ink, flexShrink: 1 },
+  follow: { marginTop: 14, marginHorizontal: SPACE.gutter },
+  featured: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginTop: 18,
+    paddingHorizontal: SPACE.gutter,
+  },
+  featuredLabel: { fontSize: 13, color: COLOR.sub, width: 44 },
+  featuredRow: { flex: 1, flexDirection: "row", gap: 8 },
+  featuredThumb: {
+    width: 72,
+    aspectRatio: 3 / 4,
+    borderRadius: 8,
+    overflow: "hidden",
+    backgroundColor: COLOR.stage,
+  },
+  fill: { width: "100%", height: "100%" },
+  // 남의 룩 그림에는 「AI 생성」 이 박혀 있지 않아 작은 사진에도 배지를 붙인다.
+  aiBadge: {
+    position: "absolute",
+    top: 4,
+    left: 4,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 6,
+    backgroundColor: "rgba(21,19,20,0.6)",
+  },
+  aiLabel: { color: "#fff", fontSize: 9, fontWeight: "700" },
+  tabs: { flexDirection: "row", marginTop: 20, borderBottomWidth: 1, borderBottomColor: COLOR.line },
+  tabOn: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 12,
+    borderBottomWidth: 2,
+    borderBottomColor: COLOR.ink,
+    marginBottom: -1,
+  },
+  tabLabel: { fontSize: 15, fontWeight: "700", color: COLOR.ink },
+  menuRow: { paddingVertical: 14 },
+  menuLabel: { fontSize: 16, fontWeight: "600", color: COLOR.danger },
+});

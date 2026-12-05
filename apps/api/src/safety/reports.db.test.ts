@@ -13,6 +13,7 @@ import { openPostgres } from "../adapters/postgres.ts";
 import { CONSENT_KIND, CONSENT_TEXT_VERSION } from "../account/consent.ts";
 import { createApp } from "../app.ts";
 import { expireQueuedJobs, runNextJob, type WorkerDeps } from "../generation/worker.ts";
+import { openResultToOthers } from "./open-result-fixture.ts";
 import { escalateOverdueReports } from "./worker.ts";
 
 // 신고, 결과 숨김, 신고 밀림, 운영 명령 시험. 실제 Postgres 에 붙는다.
@@ -51,6 +52,7 @@ beforeAll(async () => {
   store = createLocalResultStore({ dir: resultDir, secret: SECRET, publicUrl: "http://api.test" });
   await seedPresetTwins(store);
   await setSwitch("generate_look", true);
+  await setSwitch("lookbook_visibility", true);
   await admin.query(
     `INSERT INTO provider_configs
        (provider, model, model_version, mode, priority, country, max_concurrency, price_usd, enabled)
@@ -62,6 +64,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await setSwitch("generate_look", false);
   await setSwitch("create_share_link", false);
+  await setSwitch("lookbook_visibility", false);
   await admin.query("DELETE FROM provider_configs WHERE provider = $1", [SEED_PROVIDER]);
   await api.close();
   await admin.close();
@@ -98,7 +101,10 @@ async function login(call: Call): Promise<{ token: string; userId: string }> {
   return (await response.json()) as { token: string; userId: string };
 }
 
-/** 그 시각에 새 계정으로 완성 룩 하나를 만든다. 결과 ID 는 작업 조회 응답에서 읽는다 */
+/**
+ * 그 시각에 새 계정으로 완성 룩 하나를 만든다. 결과 ID 는 작업 조회 응답에서 읽는다.
+ * 남이 신고할 수 있게 주인 프로필을 열고 결과를 공개 룩북에 넣어 둔다.
+ */
 async function makeResult(at: Date) {
   const { call } = appAt(at);
   const owner = await login(call);
@@ -136,6 +142,7 @@ async function makeResult(at: Date) {
   expect(view.status).toBe(200);
   const { resultId } = (await view.json()) as { resultId: string | null };
   if (!resultId) throw new Error("작업 조회에 결과 ID 가 없다");
+  await openResultToOthers(admin, owner.userId, resultId, at);
   return { owner, jobId, resultId };
 }
 
@@ -207,9 +214,10 @@ describe("신고 받기", () => {
     expect(alerts.sent).toHaveLength(1);
     expect(alerts.sent[0]?.kind).toBe("report_hidden");
 
-    // 숨긴 결과도 신고 대상으로는 있다. 다른 사람의 신고는 받고, 같은 사람의 신고는 이미 신고함이다.
+    // 숨긴 결과는 남에게 더는 공개 룩이 아니라 다른 사람의 신고는 없는 결과와 같은 404 다.
+    // 같은 사람의 신고는 이미 신고함이다.
     const other = await login(call);
-    expect((await call("/v1/reports", other.token, { ...body, reason: "other" })).status).toBe(201);
+    expect((await call("/v1/reports", other.token, { ...body, reason: "other" })).status).toBe(404);
     const again = await call("/v1/reports", reporter.token, { ...body, reason: "other" });
     expect(again.status).toBe(409);
   });

@@ -1,7 +1,9 @@
 import type { ProfileDetails, ProfileEdit } from "@nuno/profile";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState, type ReactNode } from "react";
+import { PUBLIC_PROFILE_FAILED } from "@nuno/social";
 import { loadProfileDetails, saveStyleChoice, submitProfileEdit } from "../composition/profile";
+import { uploadPublicProfile } from "../composition/social";
 import { useAppToast } from "./app-toast";
 import { useProfile } from "./profile-gate";
 import { ProfileEditSheet, StyleTagsSheet, type ProfileDraft } from "./profile-sheets";
@@ -80,6 +82,13 @@ export function useProfileEditor(): ProfileEditor {
     setSheet(null);
     toast.show("프로필을 저장했어요");
     setBusy(false);
+    // 기기 저장 뒤 남에게 보이는 공개 프로필 값을 올린다. 실패하면 기기 저장은 두고 알린다.
+    void uploadPublicProfile().then(
+      (outcome) => {
+        if (outcome === "failed") toast.show(PUBLIC_PROFILE_FAILED);
+      },
+      () => toast.show(PUBLIC_PROFILE_FAILED),
+    );
     // 저장은 끝났다. 다시 읽기가 실패해도 저장을 되돌리지 않고, 읽기 실패 알림만 띄운다.
     await refresh().catch(() => undefined);
     await readDetails();
@@ -94,6 +103,12 @@ export function useProfileEditor(): ProfileEditor {
       await refresh();
       setSheet(back === "edit" ? { kind: "edit" } : null);
       toast.show("내 해시태그를 저장했어요");
+      void uploadPublicProfile().then(
+        (outcome) => {
+          if (outcome === "failed") toast.show(PUBLIC_PROFILE_FAILED);
+        },
+        () => toast.show(PUBLIC_PROFILE_FAILED),
+      );
     } catch (caught) {
       toast.show(caught instanceof Error ? caught.message : String(caught));
     } finally {

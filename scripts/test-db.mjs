@@ -162,6 +162,25 @@ const VISIBILITY_DENIED = [
   "SELECT nuno_prune_featured_looks(gen_random_uuid())",
 ];
 
+/** 출시용 DB 에서 nuno_api 가 프로필과 팔로우에 닿는 길. 함수는 부르고, 팔로우 표와 공개 프로필 칸, 열림 판정은 권한 오류다. */
+const SOCIAL_ALLOWED = [
+  "SELECT nuno_follow(gen_random_uuid(), gen_random_uuid(), now())",
+  "SELECT nuno_unfollow(gen_random_uuid(), gen_random_uuid())",
+  "SELECT * FROM nuno_social_profile(gen_random_uuid(), gen_random_uuid())",
+  "SELECT * FROM nuno_follow_list(gen_random_uuid(), gen_random_uuid(), 'followers', '', 100)",
+  "SELECT * FROM nuno_visible_worn_items(gen_random_uuid(), gen_random_uuid())",
+  "SELECT nuno_set_public_profile(gen_random_uuid(), NULL, '{}', '{}')",
+  "SELECT * FROM nuno_share_link_owner('release-check', gen_random_uuid(), now())",
+  "SELECT nuno_block_user(gen_random_uuid(), gen_random_uuid(), now())",
+];
+const SOCIAL_DENIED = [
+  "SELECT count(*) FROM follows",
+  "INSERT INTO follows (follower_id, followee_id, created_at) SELECT gen_random_uuid(), gen_random_uuid(), now() WHERE false",
+  "UPDATE users SET public_bio = 'release-check' WHERE false",
+  "SELECT nuno_social_open(gen_random_uuid(), gen_random_uuid())",
+  "SELECT nuno_social_row_visible(gen_random_uuid(), gen_random_uuid())",
+];
+
 /** nuno_api 로 SQL 한 줄을 돌려 종료 코드와 SQLSTATE 가 든 출력을 돌려준다. */
 function asApi(service, db, sql) {
   const result = spawnSync(
@@ -287,6 +306,29 @@ function releaseCheck(service) {
   console.log(`  공개 범위 함수는 부르고 공개 범위 칸과 대표 룩 표는 권한 오류: ${visibilityErrors.length === 0 ? "확인" : "어긋남"}`);
   if (visibilityErrors.length > 0)
     throw new Error(`출시 DB 꼴의 공개 범위 권한이 어긋났다: ${visibilityErrors.join(" / ")}`);
+
+  const socialErrors = [];
+  for (const sql of SOCIAL_ALLOWED) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    // 없는 사용자에 P0002 를 내는 함수도 권한 오류(42501)가 아니면 부를 수 있는 것이다.
+    if (status !== 0 && (output.includes("42501") || !output.includes("P0002")))
+      socialErrors.push(`${sql}: ${output}`);
+  }
+  for (const sql of SOCIAL_DENIED) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    if (status === 0 || !output.includes("42501")) socialErrors.push(`${sql}: ${output}`);
+  }
+  const socialSwitch = asApi(
+    service,
+    RELEASE_DB,
+    "SELECT enabled FROM feature_switches WHERE key = 'profile_follow'",
+  );
+  if (socialSwitch.output !== "f") socialErrors.push(`profile_follow 스위치: ${socialSwitch.output}`);
+  console.log(
+    `  프로필과 팔로우 함수는 부르고 팔로우 표와 공개 프로필 칸은 권한 오류, 스위치 꺼짐: ${socialErrors.length === 0 ? "확인" : "어긋남"}`,
+  );
+  if (socialErrors.length > 0)
+    throw new Error(`출시 DB 꼴의 프로필과 팔로우 권한이 어긋났다: ${socialErrors.join(" / ")}`);
 }
 
 /** NUNO_R2_* 꼴 설정 파일을 읽는다. 값은 출력하지 않는다. */

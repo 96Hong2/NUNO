@@ -22,7 +22,7 @@ function parseJson(text: string): unknown {
 }
 
 interface ApiRequest {
-  method?: "GET" | "POST" | "PUT" | "PATCH";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   token?: string | null;
   /** JSON 으로 보낼 본문 */
   body?: unknown;

@@ -118,6 +118,8 @@ interface Switches {
   /** 트윈 마켓(2차 출시). 꺼져 있으면 「트윈」 칸의 「트윈 마켓」 카드를 숨긴다 */
   twinMarketOn: boolean;
   lookbookVisibilityOn: boolean;
+  /** 남의 프로필과 팔로우(2차 출시). 꺼져 있으면 받는 화면 만든 사람 줄과 남의 프로필을 닫는다 */
+  profileFollowOn: boolean;
   /** 출시 범위 스위치 release_scope_2. 켜져 있으면 2차 출시 화면을 보인다. 못 읽으면 마지막으로 읽은 값이다 */
   releaseScope: ReleaseScope;
   /** 스위치 목록을 받지 못했다. 이때 출시 범위 밖의 값은 모두 거짓이다 */
@@ -159,6 +161,7 @@ async function loadSwitches(): Promise<Switches> {
     twinUploadOn: on("twin_reference_upload"),
     twinMarketOn: on("twin_market"),
     lookbookVisibilityOn: on("lookbook_visibility"),
+    profileFollowOn: on("profile_follow"),
     releaseScope: lastReleaseScope ?? "first",
     switchesUnread: !result.ok,
   };
@@ -211,6 +214,13 @@ export async function canOpenTwinMarket(): Promise<boolean> {
 /** 룩북 공개 범위와 대표 룩을 보일지. 서버가 없거나 스위치를 읽지 못하면 거짓이다 */
 export async function canUseLookbookVisibility(): Promise<boolean> {
   return hasApiServer() && (await loadSwitches()).lookbookVisibilityOn;
+}
+
+/** 남의 프로필, 팔로우, 받는 화면 만든 사람 줄을 보일지. 2차 출시 범위이고 profile_follow 가 켜져 있어야 한다 */
+export async function canUseProfileFollow(): Promise<boolean> {
+  if (!hasApiServer()) return false;
+  const switches = await loadSwitches();
+  return switches.releaseScope === "second" && switches.profileFollowOn;
 }
 
 /** 계정 공개 범위. 빈 값은 아직 정하지 않은 상태이고 남에게는 「나만 보기」 로 보인다 */

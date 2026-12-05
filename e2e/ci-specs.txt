@@ -37,5 +37,7 @@ twin-market.spec.ts
 account-deletion.spec.ts
 reports.spec.ts
 blocks.spec.ts
+# 남의 프로필, 팔로우, 19세 미만 기본값 보호, 프로필 차단
+profile-follow.spec.ts
 photo-retention.spec.ts
 usage-events.spec.ts
