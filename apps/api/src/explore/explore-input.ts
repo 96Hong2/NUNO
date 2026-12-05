@@ -47,3 +47,8 @@ export function readExplorePage(raw: string | undefined): number | null {
   const page = Number(raw);
   return page <= EXPLORE_PAGE_MAX ? page : null;
 }
+
+/** 「추천」 다음 쪽 번호. 이 쪽이 덜 찼거나 상한 쪽이면 null 이다(그 너머는 400 이라 앱이 더 부르지 않게 한다) */
+export function nextExplorePage(page: number, full: boolean): string | null {
+  return full && page < EXPLORE_PAGE_MAX ? String(page + 1) : null;
+}

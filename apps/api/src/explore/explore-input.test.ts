@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { PUBLIC_STYLE_TAGS } from "../social/public-profile.ts";
 import {
   EXPLORE_QUERY_MAX,
+  nextExplorePage,
   readExplorePage,
   readExploreQuery,
   readSimilarTags,
@@ -48,5 +49,13 @@ describe("탐색 주소 꼴 검사", () => {
     expect(readExplorePage("51")).toBeNull();
     expect(readExplorePage("-1")).toBeNull();
     expect(readExplorePage("abc")).toBeNull();
+  });
+
+  it("「추천」 다음 쪽은 꽉 찬 쪽에만 주고, 받을 수 있는 마지막 쪽(50)에서는 주지 않는다", () => {
+    expect(nextExplorePage(0, true)).toBe("1");
+    expect(nextExplorePage(3, false)).toBeNull();
+    expect(nextExplorePage(49, true)).toBe("50");
+    expect(nextExplorePage(50, true)).toBeNull();
+    expect(readExplorePage(nextExplorePage(49, true) ?? undefined)).toBe(50);
   });
 });

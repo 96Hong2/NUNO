@@ -108,6 +108,24 @@ export async function loadRecommended(cursor: string | null, seen: ReadonlySet<s
   return { items: mixRecommended(posts, looks), nextCursor: body.nextCursor };
 }
 
+/**
+ * 「추천」 을 첫 쪽부터 pages 쪽까지 다시 받는다. 상세에서 숨기거나 차단하고 돌아온 화면이 그 카드를 빼면서도
+ * 내려 둔 길이를 지키게 한다. 첫 쪽을 못 받으면 null, 뒤 쪽에서 실패하면 거기까지 받은 것과 그 쪽 커서를 준다.
+ */
+export async function rereadRecommended(pages: number): Promise<RecommendedPage | null> {
+  const first = await loadRecommended(null, new Set());
+  if (!first) return null;
+  const items = [...first.items];
+  let cursor = first.nextCursor;
+  for (let page = 1; page < pages && cursor; page += 1) {
+    const next = await loadRecommended(cursor, new Set(items.map(recommendedKey)));
+    if (!next) break;
+    items.push(...next.items);
+    cursor = next.nextCursor;
+  }
+  return { items, nextCursor: cursor };
+}
+
 /** 카드의 중복 판정 열쇠 */
 export function recommendedKey(item: RecommendedItem): string {
   return item.kind === "post" ? `post:${item.post.postId}` : `look:${item.look.resultId}`;
@@ -131,20 +149,46 @@ export async function findPosts(input: { query?: string; tags?: readonly string[
   return body ? { total: body.total, posts: body.posts.map(cardOf), nextCursor: body.nextCursor } : null;
 }
 
+/** 「코디」 칸과 검색 「코디」 를 첫 쪽부터 pages 쪽까지 다시 받는다. 받는 꼴은 rereadRecommended 와 같다 */
+export async function rereadPosts(
+  input: { query?: string; tags?: readonly string[] },
+  pages: number,
+): Promise<PostSearchPage | null> {
+  const first = await findPosts(input);
+  if (!first) return null;
+  const posts = [...first.posts];
+  let cursor = first.nextCursor;
+  for (let page = 1; page < pages && cursor; page += 1) {
+    const next = await findPosts({ ...input, cursor });
+    if (!next) break;
+    const known = new Set(posts.map((post) => post.postId));
+    posts.push(...next.posts.filter((post) => !known.has(post.postId)));
+    cursor = next.nextCursor;
+  }
+  return { total: first.total, posts, nextCursor: cursor };
+}
+
+export interface UserSearch {
+  users: UserFindRow[];
+  /** 서버가 한 번에 주는 사람 수로 자르기 전 맞는 사람 전체 수 */
+  total: number;
+}
+
 /** 「유저」 칸, 검색 「유저」 와 제안 줄. similar 는 기기 「내 해시태그」 다 */
 export async function findUsers(input: {
   query?: string;
   tag?: string | null;
   similar?: readonly string[] | null;
-}): Promise<UserFindRow[] | null> {
+}): Promise<UserSearch | null> {
   const params = new URLSearchParams();
   if (input.query) params.set("q", normalizeExploreQuery(input.query));
   if (input.tag) params.set("tag", input.tag);
   if (input.similar) params.set("similar", input.similar.join(","));
-  const body = await get<{ users: (Omit<UserFindRow, "name"> & { nickname: string | null })[] }>(
+  const body = await get<{ total: number; users: (Omit<UserFindRow, "name"> & { nickname: string | null })[] }>(
     `/v1/explore/users?${params.toString()}`,
   );
-  return body?.users.map(({ nickname, ...row }) => ({ ...row, name: nickname ?? UNNAMED_USER })) ?? null;
+  if (!body) return null;
+  return { total: body.total, users: body.users.map(({ nickname, ...row }) => ({ ...row, name: nickname ?? UNNAMED_USER })) };
 }
 
 /** 「요즘 많이 쓰는 태그」. 닫혔거나 읽지 못하면 빈 목록 */

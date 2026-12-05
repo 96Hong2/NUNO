@@ -34,6 +34,7 @@ import {
   findUsers,
   loadRecentSearches,
   loadTrendingTags,
+  rereadPosts,
   saveRecentSearch,
   type UserFindRow as Row,
 } from "../src/composition/explore";
@@ -56,7 +57,10 @@ interface Result {
   posts: PostCard[];
   postTotal: number;
   nextCursor: string | null;
+  /** 받은 「코디」 쪽 수. 돌아와 다시 읽을 때 이만큼 받는다 */
+  pages: number;
   users: Row[];
+  userTotal: number;
 }
 
 // 「탐색 검색」(2차 출시): 탐색 머리 검색창과 2차 출시 홈 머리글 검색창이 연다. 서버의 남의 게시물(코디)과 사용자를 찾는다.
@@ -77,14 +81,34 @@ export default function ExploreSearchScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const ticket = useRef(0);
   const loadingMore = useRef(false);
+  const shown = useRef<Result | null>(null);
+  shown.current = result;
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/explore"));
+
+  // 상세에서 숨기거나 차단하거나 신고하고 돌아오면 보던 결과도 다시 읽는다. 켜 둔 탭과 받은 쪽 수는 그대로 둔다.
+  const reread = useCallback(async (now: Result) => {
+    const mine = ++ticket.current;
+    loadingMore.current = false;
+    const [posts, users] = await Promise.all([rereadPosts({ query: now.query }, now.pages), findUsers({ query: now.query })]);
+    if (mine !== ticket.current || !posts || !users) return;
+    setResult({
+      query: now.query,
+      posts: posts.posts,
+      postTotal: posts.total ?? 0,
+      nextCursor: posts.nextCursor,
+      pages: now.pages,
+      users: users.users,
+      userTotal: users.total,
+    });
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
       void loadRecentSearches().then(setRecent, () => undefined);
       void loadTrendingTags().then(setTrending, () => undefined);
-    }, []),
+      if (shown.current) void reread(shown.current);
+    }, [reread]),
   );
 
   const typing = text.trim().length > 0 && text !== result?.query;
@@ -96,7 +120,7 @@ export default function ExploreSearchScreen() {
     let live = true;
     const timer = setTimeout(() => {
       void findUsers({ query: text }).then((rows) => {
-        if (live) setSuggestUsers((rows ?? []).slice(0, SUGGEST_USERS));
+        if (live) setSuggestUsers((rows?.users ?? []).slice(0, SUGGEST_USERS));
       });
     }, DEBOUNCE_MS);
     return () => {
@@ -110,6 +134,7 @@ export default function ExploreSearchScreen() {
     if (normalizeExploreQuery(query) === "") return;
     setText(query);
     const mine = ++ticket.current;
+    loadingMore.current = false;
     void saveRecentSearch(query).then(setRecent, () => undefined);
     const [posts, users] = await Promise.all([findPosts({ query }), findUsers({ query })]);
     if (mine !== ticket.current) return;
@@ -118,10 +143,12 @@ export default function ExploreSearchScreen() {
       posts: posts?.posts ?? [],
       postTotal: posts?.total ?? 0,
       nextCursor: posts?.nextCursor ?? null,
-      users: users ?? [],
+      pages: 1,
+      users: users?.users ?? [],
+      userTotal: users?.total ?? 0,
     };
     setResult(next);
-    setTab(firstResultTab({ posts: next.postTotal, users: next.users.length }));
+    setTab(firstResultTab({ posts: next.postTotal, users: next.userTotal }));
   };
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -131,10 +158,15 @@ export default function ExploreSearchScreen() {
     loadingMore.current = true;
     const mine = ticket.current;
     void findPosts({ query: result.query, cursor: result.nextCursor }).then((page) => {
+      if (mine !== ticket.current) return;
       loadingMore.current = false;
-      if (!page || mine !== ticket.current) return;
+      // 다음 쪽을 못 받으면 더 부르지 않는다. 다시 찾거나 돌아오면 새로 읽는다.
       setResult((now) =>
-        now ? { ...now, posts: [...now.posts, ...page.posts], nextCursor: page.nextCursor } : now,
+        now
+          ? page
+            ? { ...now, posts: [...now.posts, ...page.posts], nextCursor: page.nextCursor, pages: now.pages + 1 }
+            : { ...now, nextCursor: null }
+          : now,
       );
     });
   };
@@ -176,7 +208,7 @@ export default function ExploreSearchScreen() {
 
   const tagSuggestions = typing ? suggestTags(text, [...EXPLORE_STYLE_TAGS, ...trending]) : [];
   const cardWidth = (width - SIDE * 2 - GAP) / 2;
-  const counts = result ? { posts: result.postTotal, users: result.users.length } : { posts: 0, users: 0 };
+  const counts = result ? { posts: result.postTotal, users: result.userTotal } : { posts: 0, users: 0 };
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>

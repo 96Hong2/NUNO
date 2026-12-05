@@ -175,6 +175,7 @@ $$;
 -- p_query: 닉네임이나 공개 해시태그 가운데 하나라도 대소문자를 가리지 않는 부분 일치.
 -- p_tag: 공개 해시태그에 그 태그가 있는 사람. p_similar: 그 해시태그(보는 사람 기기의 「내 해시태그」)와 겹치는 사람.
 -- 순서는 겹치는 수(p_similar 를 줄 때만), 팔로워 수, 닉네임 순이다. 팔로워 수는 남의 프로필 수와 같은 조건으로 센다.
+-- total 은 p_limit 으로 자르기 전 맞는 사람 전체 수다.
 CREATE FUNCTION nuno_find_users(
   p_viewer_id uuid, p_query text, p_tag text, p_similar text[], p_limit integer
 ) RETURNS TABLE (
@@ -185,7 +186,8 @@ CREATE FUNCTION nuno_find_users(
   viewer_follows boolean,
   shared_count integer,
   latest_post_id uuid,
-  latest_r2_key text
+  latest_r2_key text,
+  total integer
 )
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   SELECT
@@ -196,7 +198,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
     EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = p_viewer_id AND f.followee_id = x.id),
     x.shared_count,
     lp.id,
-    lp.r2_key
+    lp.r2_key,
+    (count(*) OVER ())::int
   FROM (
     SELECT
       u.id,

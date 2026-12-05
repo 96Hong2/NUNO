@@ -212,6 +212,8 @@ interface UserRow {
 }
 const users = async (who: User, query: string) =>
   (await json<{ users: UserRow[] }>(`/v1/explore/users?${query}`, who)).users;
+const userTotal = async (who: User, query: string) =>
+  (await json<{ total: number }>(`/v1/explore/users?${query}`, who)).total;
 const q = (value: string) => encodeURIComponent(value);
 
 /** 열린 게시물 조건을 깨는 다섯 꼴: 작성자 계정 상태와 공개 범위 */
@@ -488,6 +490,18 @@ describe("탐색 「유저」 와 검색 「유저」", () => {
     for (const bad of [`tag=${q("니트")}`, `similar=${q("니트")}`, `q=${q("가".repeat(41))}`]) {
       expect((await call(`/v1/explore/users?${bad}`, viewer.token)).status).toBe(400);
     }
+  });
+
+  it("D4: 검색 「유저 N」 의 수는 한 번에 주는 50명으로 자르기 전 맞는 사람 전체 수다", async () => {
+    const viewer = await newUser("수보는이");
+    const many = `${RUN}많은`;
+    for (let i = 0; i < 52; i += 1) await newUser(`많은${i}`);
+    const hidden = await newUser("많은숨김");
+    await admin.query("UPDATE users SET profile_visibility = 'only_me' WHERE id = $1", [hidden.userId]);
+    expect(await users(viewer, `q=${q(many)}`)).toHaveLength(50);
+    expect(await userTotal(viewer, `q=${q(many)}`)).toBe(52);
+    expect(await userTotal(viewer, `q=${q(`${RUN}리`)}`)).toBe((await users(viewer, `q=${q(`${RUN}리`)}`)).length);
+    expect(await userTotal(viewer, `q=${q(`${RUN}없는사람`)}`)).toBe(0);
   });
 });
 

@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 import {
   loadRecommended,
   recommendedKey,
+  rereadRecommended,
   type ExploreLook,
   type RecommendedItem,
 } from "../composition/explore";
@@ -20,7 +21,8 @@ const LOOK_RATIO = 3 / 4;
 /**
  * 탐색 「추천」: 인기 게시물 둘마다 트윈 룩 하나를 섞은 2열 카드. 카드는 지금 더 짧은 열에 놓는다.
  * 카드는 받은 순서대로 그리고 자리만 열에 맞춰 옮긴다. 그래서 읽는 순서(접근성 순서)가 받은 순서다.
- * refresh 가 바뀌면 첫 쪽부터 다시 받고, more 가 바뀌면 다음 쪽을 붙인다.
+ * refresh 가 바뀌면(화면이 다시 보이면) 지금까지 받은 쪽 수만큼 첫 쪽부터 다시 받아 바꾼다. 숨기거나 차단한 카드는
+ * 빠지고 내려 둔 길이와 스크롤 자리는 남는다. more 가 바뀌면 다음 쪽을 붙인다. 다음 쪽을 못 받으면 더 부르지 않는다.
  */
 export function ExploreRecommended({
   width,
@@ -42,11 +44,12 @@ export function ExploreRecommended({
   const cursor = useRef<string | null>(null);
   const loading = useRef(false);
   const ticket = useRef(0);
+  const pages = useRef(1);
 
   useEffect(() => {
     const mine = ++ticket.current;
     loading.current = true;
-    void loadRecommended(null, new Set()).then((page) => {
+    void rereadRecommended(pages.current).then((page) => {
       if (mine !== ticket.current) return;
       loading.current = false;
       setFailed(page === null);
@@ -62,8 +65,9 @@ export function ExploreRecommended({
     void loadRecommended(cursor.current, new Set(items.map(recommendedKey))).then((page) => {
       if (mine !== ticket.current) return;
       loading.current = false;
+      cursor.current = page?.nextCursor ?? null;
       if (!page) return;
-      cursor.current = page.nextCursor;
+      pages.current += 1;
       setItems((now) => [...(now ?? []), ...page.items]);
     });
     // 다음 쪽은 more 신호에만 붙인다.

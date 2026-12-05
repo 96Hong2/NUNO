@@ -71,7 +71,7 @@ export function ExploreUsers({
     }).then((found) => {
       if (mine !== ticket.current) return;
       setFailed(found === null);
-      setRows(found ?? []);
+      setRows(found?.users ?? []);
     });
     // myTags 는 글자 열쇠로 본다.
   }, [refresh, query, chip, tagsKey, needsTags]);

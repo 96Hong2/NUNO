@@ -500,20 +500,50 @@ test("D14: 2차 출시 홈 검색창, 1차 「검색」, 프로필 해시태그 
 });
 
 test("D15: 19세 미만 기본값 계정, 차단, 숨긴 게시물, 아동 안전 신고 게시물이 탐색에서 빠진다", async ({ page, playwright }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const { b, c, e, ePost, bPost, cPost, tag } = world;
   const a = await signInAsA(page);
   const ids = async (path: string) => JSON.stringify(await call(page.request, a.token, "GET", path));
+  // 「추천」 은 순위 목록이라 첫 쪽만 보면 대상이 원래 밖에 있을 수 있다. 끝 쪽까지 모두 받아 본다.
+  const allRecommended = async () => {
+    const pages: unknown[] = [];
+    let cursor: string | null = null;
+    do {
+      const body: { nextCursor: string | null } = await call(
+        page.request,
+        a.token,
+        "GET",
+        `/v1/explore/recommended${cursor ? `?cursor=${cursor}` : ""}`,
+      );
+      pages.push(body);
+      cursor = body.nextCursor;
+    } while (cursor);
+    return JSON.stringify(pages);
+  };
+
+  // 다른 계정 셋이 B 를 팔로우해 B 를 「이번 주 주목받는 유저」 앞자리에 둔다. 차단 전에 B 가 있는지 먼저 본다.
+  // F 는 이번 시험에서 숨길 새 게시물을 올리고, 셋이 댓글을 달아 「추천」 앞쪽과 「코디」 맨 앞에 둔다.
+  const request = await playwright.request.newContext();
+  const fans = [
+    await person(request, uniqueNickname("팔로워하나"), "public"),
+    await person(request, uniqueNickname("팔로워둘"), "public"),
+    await person(request, uniqueNickname("팔로워셋"), "public"),
+  ];
+  for (const fan of fans) await call(request, fan.token, "PUT", `/v1/users/${b.userId}/follow`);
+  const f = await person(request, uniqueNickname(`탐색하나${tag}`), "public");
+  const fPost = await post(request, f, (await look(request, f, KNIT)).lookId, `숨길 코디 ${tag}`);
+  for (const fan of fans) {
+    await call(request, fan.token, "POST", `/v1/posts/${fPost.postId}/comments`, { body: "예뻐요" });
+  }
 
   // E(나만 보기)와 E 의 게시물은 탐색 칸 넷과 검색 결과, 제안 어디에도 없다.
-  for (const path of [
-    "/v1/explore/creators",
-    "/v1/explore/recommended",
-    `/v1/explore/posts?q=${encodeURIComponent(`니트${tag}`)}`,
-    `/v1/explore/users?q=${encodeURIComponent(`탐색열여덟${tag}`)}`,
-    `/v1/explore/users?q=${encodeURIComponent(tag)}&tag=${encodeURIComponent("오피스룩")}`,
+  for (const body of [
+    await ids("/v1/explore/creators"),
+    await allRecommended(),
+    await ids(`/v1/explore/posts?q=${encodeURIComponent(`니트${tag}`)}`),
+    await ids(`/v1/explore/users?q=${encodeURIComponent(`탐색열여덟${tag}`)}`),
+    await ids(`/v1/explore/users?q=${encodeURIComponent(tag)}&tag=${encodeURIComponent("오피스룩")}`),
   ]) {
-    const body = await ids(path);
     expect(body).not.toContain(e.userId);
     expect(body).not.toContain(ePost.postId);
   }
@@ -527,33 +557,79 @@ test("D15: 19세 미만 기본값 계정, 차단, 숨긴 게시물, 아동 안�
   await expect(page.getByText(`「탐색열여덟${tag}」 결과가 없어요. 다른 말로 찾아 보세요`)).toBeVisible();
   await page.getByRole("button", { name: "뒤로" }).click();
 
-  // A 가 상세에서 「이 게시물 숨기기」 를 누르면 「코디」 칸에서 빠진다.
-  await page.goto(`/post/${cPost.postId}`);
+  // A 가 「추천」 을 둘째 쪽까지 내린 뒤 F 게시물 상세에서 「이 게시물 숨기기」 를 누르고 돌아온다.
+  // 그 카드만 빠지고 붙여 받은 쪽은 남는다. 「코디」 칸에도 없다.
+  await exploreTab(page, "추천").click();
+  const recommended = page.getByTestId("explore-recommended");
+  const postCards = recommended.getByRole("button", { name: / 게시물 보기$/ });
+  const fCard = recommended.getByRole("button", { name: `${fPost.title} 게시물 보기` });
+  await expect(fCard).toBeVisible();
+  const firstPage = await postCards.count();
+  await page.mouse.move(195, 600);
+  await expect
+    .poll(async () => {
+      await page.mouse.wheel(0, 4000);
+      return postCards.count();
+    })
+    .toBeGreaterThan(firstPage);
+  const loaded = await postCards.count();
+  await fCard.click();
   await page.getByRole("button", { name: "더 보기" }).click();
   await page.getByRole("button", { name: "이 게시물 숨기기" }).click();
   await expect(toast(page)).toContainText("게시물을 숨겼어요");
-  expect(await ids(`/v1/explore/posts?q=${encodeURIComponent(`니트${tag}`)}`)).not.toContain(cPost.postId);
-  expect(await ids("/v1/explore/recommended")).not.toContain(cPost.postId);
+  await expect(exploreTab(page, "추천")).toHaveAttribute("aria-selected", "true");
+  await expect(fCard).toHaveCount(0);
+  expect(await postCards.count()).toBeGreaterThanOrEqual(loaded - 1);
+  await shot(page, "D15-1-hidden-back-to-recommended");
+  await exploreTab(page, "코디").click();
+  await expect(page.getByTestId("explore-coordi").getByRole("button", { name: / 게시물 보기$/ }).first()).toBeVisible();
+  await expect(page.getByTestId("explore-coordi").getByRole("button", { name: `${fPost.title} 게시물 보기` })).toHaveCount(0);
 
-  // A 가 B 를 차단하면 B, B 의 게시물, 트윈 룩이 빠진다.
-  await call(page.request, a.token, "POST", `/v1/users/${b.userId}/block`);
-  for (const path of [
+  // 탐색 검색 결과에서 C 게시물을 숨기고 돌아오면 결과에서 빠진다. 다시 찾지 않아도 바뀐다.
+  await exploreSearchButton(page).click();
+  const input = page.getByRole("textbox", { name: "검색어" });
+  await input.fill(`니트${tag}`);
+  await input.press("Enter");
+  const results = page.getByRole("tablist", { name: "검색 결과" });
+  await expect(results.getByRole("tab")).toHaveText(["코디 2", "유저 0"]);
+  await page.getByRole("button", { name: `${cPost.title} 게시물 보기` }).click();
+  await page.getByRole("button", { name: "더 보기" }).click();
+  await page.getByRole("button", { name: "이 게시물 숨기기" }).click();
+  await expect(toast(page)).toContainText("게시물을 숨겼어요");
+  await expect(results.getByRole("tab")).toHaveText(["코디 1", "유저 0"]);
+  await expect(page.getByRole("button", { name: `${cPost.title} 게시물 보기` })).toHaveCount(0);
+  expect(await ids(`/v1/explore/posts?q=${encodeURIComponent(`니트${tag}`)}`)).not.toContain(cPost.postId);
+  expect(await allRecommended()).not.toContain(cPost.postId);
+
+  // 차단 전에는 B, B 의 게시물, 트윈 룩이 A 의 탐색 칸과 검색에 있다.
+  const blockTargets = [
     "/v1/explore/creators",
     `/v1/explore/posts?q=${encodeURIComponent(`니트${tag}`)}`,
     `/v1/explore/users?q=${encodeURIComponent(`탐색리아${tag}`)}`,
-  ]) {
-    expect(await ids(path)).not.toContain(b.userId);
-  }
-  const rec = await ids("/v1/explore/recommended");
+  ];
+  for (const path of blockTargets) expect(await ids(path)).toContain(b.userId);
+  const recBefore = await allRecommended();
+  expect(recBefore).toContain(bPost.postId);
+  expect(recBefore).toContain(world.bLook.resultId);
+
+  // A 가 검색 결과의 B 게시물 상세에서 B 를 차단하고 돌아오면 결과에서 빠지고, 탐색 칸에서도 빠진다.
+  await page.getByRole("button", { name: `${bPost.title} 게시물 보기` }).click();
+  await page.getByRole("button", { name: "더 보기" }).click();
+  await page.getByRole("button", { name: "이 사용자 차단" }).click();
+  await page.getByRole("button", { name: "차단하기" }).click();
+  await expect(toast(page)).toContainText("차단했어요");
+  await expect(page.getByText(`「니트${tag}」 결과가 없어요. 다른 말로 찾아 보세요`)).toBeVisible();
+  await shot(page, "D15-2-blocked-back-to-search");
+  for (const path of blockTargets) expect(await ids(path)).not.toContain(b.userId);
+  const rec = await allRecommended();
   expect(rec).not.toContain(bPost.postId);
   expect(rec).not.toContain(world.bLook.resultId);
-  await openExplore(page);
+  await page.getByRole("button", { name: "뒤로" }).click();
   await exploreTab(page, "유저").click();
   await page.getByRole("textbox", { name: "유저 찾기" }).fill(`탐색리아${tag}`);
   await expect(page.getByText("조건에 맞는 유저가 없어요")).toBeVisible();
 
   // 다른 계정이 C 게시물을 「아동 안전이 걱정돼요」 로 신고하면 또 다른 계정의 탐색에서도 빠진다.
-  const request = await playwright.request.newContext();
   const reporter = await person(request, uniqueNickname("신고자"), "public");
   const other = await person(request, uniqueNickname("다른이"), "public");
   expect(await ids(`/v1/explore/posts?q=${encodeURIComponent(c.name)}`)).not.toContain(cPost.postId);

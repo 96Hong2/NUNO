@@ -6,6 +6,7 @@ import { badRequest } from "../http/request-body.ts";
 import { decodeCursor, encodeCursor, feedOn, postCardOf, urlSigner, type CardRow } from "../feed/post-card.ts";
 import { PUBLIC_STYLE_TAGS } from "../social/public-profile.ts";
 import {
+  nextExplorePage,
   readExplorePage,
   readExploreQuery,
   readSimilarTags,
@@ -26,7 +27,7 @@ export const EXPLORE_POSTS_PAGE = 20;
 export const EXPLORE_LOOKS_PAGE = 10;
 /** 「코디」 칸과 검색 「코디」 한 쪽 게시물 수. 앱 `FEED_PAGE_SIZE` 와 같다 */
 export const FIND_POSTS_PAGE = 20;
-/** 유저 찾기 한 번에 주는 사람 수 */
+/** 유저 찾기 한 번에 주는 사람 수. 수(total)는 자르기 전 전체 수로 준다 */
 export const USER_SEARCH_LIMIT = 50;
 /** 「요즘 많이 쓰는 태그」 칩 수와, 칩이 되려면 그 태그를 쓴 서로 다른 작성자 수 */
 export const TRENDING_TAGS_LIMIT = 8;
@@ -89,7 +90,7 @@ export function exploreRoutes({ db, now, store }: ExploreDeps): Hono<AuthEnv> {
           wornNames: row.worn_names,
         })),
       ),
-      nextCursor: more ? String(page + 1) : null,
+      nextCursor: nextExplorePage(page, more),
     });
   });
 
@@ -128,6 +129,7 @@ export function exploreRoutes({ db, now, store }: ExploreDeps): Hono<AuthEnv> {
       shared_count: number;
       latest_post_id: string | null;
       latest_r2_key: string | null;
+      total: number;
     }>("SELECT * FROM nuno_find_users($1, $2, $3, $4::text[], $5)", [
       viewer,
       query,
@@ -137,6 +139,7 @@ export function exploreRoutes({ db, now, store }: ExploreDeps): Hono<AuthEnv> {
     ]);
     const urlOf = urlSigner(store, now);
     return c.json({
+      total: rows[0]?.total ?? 0,
       users: await Promise.all(
         rows.map(async (row) => ({
           userId: row.user_id,

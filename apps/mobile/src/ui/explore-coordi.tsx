@@ -1,7 +1,7 @@
 import { BIG_VIEW, coordiCountLabel, EMPTY_COORDI, EXPLORE_LOAD_FAILED, GRID_VIEW } from "@nuno/feed";
 import { useEffect, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { EXPLORE_STYLE_TAGS, findPosts } from "../composition/explore";
+import { EXPLORE_STYLE_TAGS, findPosts, rereadPosts } from "../composition/explore";
 import type { PostCard } from "../composition/feed";
 import { FeedCard } from "./feed-card";
 import { BigViewIcon, GridViewIcon } from "./line-icon";
@@ -14,6 +14,7 @@ const BIG_GAP = 12;
 /**
  * 탐색 「코디」: 스타일 칩(여러 개 켬, 하나라도 맞으면 보임), 「코디 N개」, 「격자 보기」 와 「크게 보기」, 게시물 목록.
  * 목록은 나에게 열린 게시물 모두(내 게시물 포함)이고 최근 순이다. 고른 보기는 이 화면 안에만 둔다.
+ * 칩을 바꾸면 첫 쪽부터 받고, 화면이 다시 보이면(refresh) 지금까지 받은 쪽 수만큼 다시 받아 둘러보던 길이를 지킨다.
  */
 export function ExploreCoordi({
   width,
@@ -36,11 +37,16 @@ export function ExploreCoordi({
   const cursor = useRef<string | null>(null);
   const loading = useRef(false);
   const ticket = useRef(0);
+  const pages = useRef(1);
+  const chipsKey = useRef("");
 
   useEffect(() => {
     const mine = ++ticket.current;
+    const key = chips.join(",");
+    if (key !== chipsKey.current) pages.current = 1;
+    chipsKey.current = key;
     loading.current = true;
-    void findPosts({ tags: chips }).then((page) => {
+    void rereadPosts({ tags: chips }, pages.current).then((page) => {
       if (mine !== ticket.current) return;
       loading.current = false;
       setFailed(page === null);
@@ -57,8 +63,9 @@ export function ExploreCoordi({
     void findPosts({ tags: chips, cursor: cursor.current }).then((page) => {
       if (mine !== ticket.current) return;
       loading.current = false;
+      cursor.current = page?.nextCursor ?? null;
       if (!page) return;
-      cursor.current = page.nextCursor;
+      pages.current += 1;
       setPosts((now) => {
         const known = new Set((now ?? []).map((post) => post.postId));
         return [...(now ?? []), ...page.posts.filter((post) => !known.has(post.postId))];
