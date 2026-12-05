@@ -9,3 +9,6 @@ GRANT EXECUTE ON FUNCTION nuno_dev_add_fake_purchase(uuid, text, integer, boolea
   TO nuno_api;
 -- worker 가 사용자별 가짜 공급사 모드를 읽고, API 와 worker 가 가짜 구매 목록을 읽는다.
 GRANT SELECT ON dev_provider_modes, dev_fake_purchases TO nuno_api;
+-- 판 28: 시험 공급사 고르기와 고른 줄 읽기(설정 「생성 공급사」 시트).
+GRANT EXECUTE ON FUNCTION nuno_dev_set_provider_choice(uuid, uuid) TO nuno_api;
+GRANT SELECT ON dev_provider_choices TO nuno_api;

@@ -1,0 +1,9 @@
+{
+  "provider": "openai",
+  "model": "gpt-image-2.6-sunburst",
+  "kind": "succeeded",
+  "elapsedMs": 13242,
+  "mimeType": "image/jpeg",
+  "costUsd": 0.09,
+  "bytes": 88358
+}

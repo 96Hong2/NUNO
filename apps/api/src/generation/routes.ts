@@ -5,6 +5,7 @@ import type { SqlClient } from "../db/sql-client.ts";
 import { badRequest, readJsonObject } from "../http/request-body.ts";
 import { keepResult } from "../lookbook/keep-result.ts";
 import type { ResultStore } from "./ports.ts";
+import { catalogEntry } from "./provider-catalog.ts";
 import { requestHash } from "./request-hash.ts";
 import { manifestTwin, twinReferenceRow } from "./twin-reference.ts";
 import { hasSignableTime } from "./signed-url.ts";
@@ -51,13 +52,15 @@ interface JobRow {
   hold_status: string | null;
   hold_amount: number | null;
   hidden_at: Date | null;
+  provider: string | null;
 }
 
 const JOB_VIEW = `
   SELECT j.id, j.status, j.payment_kind, j.failure_code, r.id AS result_id, r.r2_key,
          r.storage_state, r.delete_due_at, h.status AS hold_status, h.amount AS hold_amount,
-         r.hidden_at
+         r.hidden_at, pc.provider
   FROM generation_jobs j
+  LEFT JOIN provider_configs pc ON pc.id = j.provider_config_id
   LEFT JOIN generation_results r ON r.job_id = j.id
   LEFT JOIN gold_holds h ON h.ref_kind = 'generation_job' AND h.ref_id = j.id
   WHERE j.user_id = $1`;
@@ -95,6 +98,9 @@ export function generationRoutes({ db, now, store }: GenerationDeps): Hono<AuthE
       status: row.status,
       paymentKind: row.payment_kind,
       failureCode: row.failure_code,
+      // 접수 때 고른 공급사 설정 줄의 공급사 이름. 시험 빌드의 완성 룩 화면이 작게 보인다
+      provider: row.provider,
+      providerLabel: row.provider ? (catalogEntry(row.provider)?.label ?? row.provider) : null,
       // 「신고하기」 가 대상으로 보내는 결과 ID. 결과가 없거나 주소를 주지 않는 결과면 null 이다.
       resultId: showResult ? row.result_id : null,
       result: showResult && row.r2_key ? await store.signedUrl(row.r2_key, at, notAfter) : null,
@@ -148,7 +154,7 @@ export function generationRoutes({ db, now, store }: GenerationDeps): Hono<AuthE
     }
     // 앱 번들 문구가 지금 공급사 설정 줄의 판과 다르면 동의 주소와 같은 409 를 준다.
     // 그사이 판이 바뀌면 접수 함수가 같은 코드로 한 번 더 막는다.
-    const config = await currentProviderConfig(db);
+    const config = await currentProviderConfig(db, c.get("userId"));
     if (!config) return c.json({ error: "provider_unavailable" }, 503);
     if (consentVersion !== config.consentTextVersion) {
       return c.json({ error: "consent_text_outdated" }, 409);

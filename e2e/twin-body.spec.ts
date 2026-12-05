@@ -499,13 +499,13 @@ test("치수로 맞추기: 키를 넣고 저장하면 「트윈」 칸과 「코
   const homeBefore = await homeStage.getAttribute("src");
   expect(homeBefore).toBeTruthy();
 
-  // 처음 키 162cm 는 「코디」 무대가 꾸민 트윈 대신 착장 사진을 그린다. 키 칸이 생기기 전과 같게
+  // 처음 키 162cm 는 「코디」 무대가 꾸민 트윈 대신 트윈 기본 사진을 그리고 옷 그림을 겹친다. 키 칸이 생기기 전과 같게
   // 사진을 무대 상자에 꽉 맞춰야 한다(가로 가운데, 세로 가운데, 비율 그대로). 작게 그리면 사진 바탕이 네모로 드러난다.
   await page.getByRole("tab", { name: "피팅룸" }).click();
   await fittingCell(page, "코디").click();
   const defaultStage = page.getByTestId("coordi-stage-box");
   // 웹에서는 사진 자리 상자와 그 안의 img 가 같은 이름이다. 바깥 상자가 사진을 그리는 자리다.
-  const lookPhoto = defaultStage.getByRole("img", { name: "코디를 입은 트윈 사진" }).first();
+  const lookPhoto = defaultStage.getByRole("img", { name: "트윈 기본 사진" }).first();
   await expect(lookPhoto).toBeVisible();
   // 무대 상자 크기를 잰 뒤에 사진 자리가 정해진다. 자리가 잡힐 때까지 같은 단언을 다시 잰다.
   await expect(async () => {

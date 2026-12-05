@@ -17,9 +17,12 @@
 //     앱이 받는 사진 주소는 Garage 의 서명 주소(http://localhost:<NUNO_S3_PORT, 기본 39000>)다.
 // 로컬 DB 의 시험용 준비에는 하루 전체 예산 기본값도 든다. 판은 기본값을 넣지 않아 없으면 공급사를 부르지 않는다.
 // 운영 DB 의 스위치는 운영자 몫이라 이 스크립트가 닿지 않는다.
+// 로컬 DB 에는 실제 공급사마다 시험용 설정 줄(꺼 둠, 설정 「생성 공급사」 에서만 고름)도 넣는다.
+// --dev 와 --remote 는 저장소 밖 공급사 키 파일(NUNO_PROVIDERS_ENV, 기본 ~/.config/nuno/providers.env)이 있으면 그 키를
+// API 와 worker 에 넘긴다. 없으면 가짜 공급사만 쓴다. e2e 는 키 파일을 읽지 않고 공급사 키 환경 변수도 지운다.
 // 비밀번호는 docker-compose.yml 과 scripts/test-db.mjs 의 로컬 전용 값이다.
 import { spawn, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -44,6 +47,9 @@ const LOCAL_DAILY_BUDGET_USD = 1000;
 
 // 결과 사진 서명 주소 키. 이 스크립트로 띄우는 로컬 서버에서만 쓰는 값이다.
 const FILE_URL_SECRET = "nuno-local-file-url-secret";
+
+/** 실제 공급사 키를 읽는 환경 변수. 목록은 apps/api/src/generation/provider-catalog.ts 와 같다. */
+const PROVIDER_KEY_ENVS = ["ARK_API_KEY", "OPENAI_API_KEY", "FASHN_API_KEY", "GEMINI_API_KEY"];
 
 const target = dev
   ? {
@@ -175,6 +181,7 @@ function startLocal() {
    VALUES ('total', '', ${LOCAL_DAILY_BUDGET_USD}, 'scripts/e2e-api.mjs')
    ON CONFLICT (budget_kind, provider) DO NOTHING;`,
   );
+  psql(target.db, run("node", ["apps/api/src/composition/test-provider-rows.ts"]));
 
   startServers({
     label: `DB ${target.db}`,
@@ -195,9 +202,26 @@ function storageEnv() {
   return r2Env(`http://localhost:${S3_PORT}`);
 }
 
+/** --dev, --remote 는 키 파일의 빈 칸이 아닌 키를, e2e 는 키를 모두 빈 값으로 넘긴다. */
+function providerKeyEnv() {
+  if (!dev && !remote) return Object.fromEntries(PROVIDER_KEY_ENVS.map((name) => [name, ""]));
+  const path = process.env.NUNO_PROVIDERS_ENV ?? join(homedir(), ".config/nuno/providers.env");
+  if (!existsSync(path)) return {};
+  const values = readEnvFile(path);
+  const keys = Object.fromEntries(
+    PROVIDER_KEY_ENVS.filter((name) => (values[name] ?? "").trim() !== "").map((name) => [
+      name,
+      values[name],
+    ]),
+  );
+  console.log(`공급사 키 파일 ${path}: ${Object.keys(keys).join(", ") || "키 없음"}`);
+  return keys;
+}
+
 function startServers({ label, databaseUrl, port, origins, resultDir }) {
   const serverEnv = {
     ...process.env,
+    ...providerKeyEnv(),
     DATABASE_URL: databaseUrl,
     NUNO_DEV_ROUTES: "1",
     NUNO_WEB_ORIGINS: origins,

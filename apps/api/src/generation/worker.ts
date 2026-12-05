@@ -8,6 +8,7 @@ import {
   type GenerationRequest,
   type ProviderOutcome,
 } from "./provider.ts";
+import { TRY_ON_PROMPT } from "./provider-catalog.ts";
 import { manifestTwin, readTwinReference } from "./twin-reference.ts";
 import {
   manifestStagePreviewId,
@@ -251,7 +252,7 @@ async function runClaimed(
   if (!garmentImages) return failJob(deps, job, leaseToken, "input_invalid");
   const choice = await deps.chooseProvider(job);
   // 「다시 만들기」 둘째 차례도 같은 요청을 다시 보낸다. 입력은 입력 목록의 판 번호로 한 번만 읽는다.
-  const request: GenerationRequest = { twinImage, garmentImages, prompt: "" };
+  const request: GenerationRequest = { twinImage, garmentImages, prompt: TRY_ON_PROMPT };
   if (choice.wantsStagePreview) request.stagePreview = await loadStagePreview(deps, job);
 
   for (const round of [1, 2]) {
