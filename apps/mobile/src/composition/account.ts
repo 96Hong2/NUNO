@@ -11,6 +11,7 @@ import {
   type DeletionRequestOutcome,
   type SignInOutcome,
 } from "@nuno/safety";
+import { defaultProfileVisibility, type ProfileVisibility } from "@nuno/profile";
 import { Platform } from "react-native";
 import { apiRequest, hasApiServer } from "../adapters/api-client";
 import { garmentMedia } from "../adapters/garment-media";
@@ -54,6 +55,8 @@ export interface AccountState {
   chargeOn: boolean;
   /** 서버 주소가 있고 create_share_link 스위치가 켜져 있다. 거짓이면 「공유 링크 만들기」 를 누를 수 없다 */
   shareOn: boolean;
+  /** 서버 주소가 있고 lookbook_visibility 스위치가 켜져 있다. 거짓이면 공개 범위, 대표 룩, 설정 「공개 범위」 를 숨긴다 */
+  lookbookVisibilityOn: boolean;
   /** 서버 주소가 있는데 기능 스위치를 읽지 못했다(서버에 닿지 못함 등). 무대는 「서버 연결 확인」 단추를 보인다 */
   switchesUnread: boolean;
   signedIn: boolean;
@@ -66,6 +69,7 @@ const SIGNED_OUT: AccountState = {
   generateOn: false,
   chargeOn: false,
   shareOn: false,
+  lookbookVisibilityOn: false,
   switchesUnread: false,
   signedIn: false,
   consent: null,
@@ -111,6 +115,7 @@ interface Switches {
   shareOn: boolean;
   /** 꾸민 트윈 정면 사진 올리기. 꺼져 있으면 「이대로 입히기」 는 프리셋 기본 사진 판 1 을 보낸다 */
   twinUploadOn: boolean;
+  lookbookVisibilityOn: boolean;
   /** 스위치 목록을 받지 못했다. 이때 위 값은 모두 거짓이다 */
   switchesUnread: boolean;
 }
@@ -134,6 +139,7 @@ async function loadSwitches(): Promise<Switches> {
     chargeOn: on("charge_gold") && hasPurchaseGateway(),
     shareOn: on("create_share_link"),
     twinUploadOn: on("twin_reference_upload"),
+    lookbookVisibilityOn: on("lookbook_visibility"),
     switchesUnread: !result.ok,
   };
 }
@@ -159,6 +165,52 @@ export async function canCreateShareLinks(): Promise<boolean> {
 /** 꾸민 트윈 정면 사진을 올려도 되는지. 서버가 없거나 스위치를 읽지 못하면 거짓이다 */
 export async function canUploadTwinReference(): Promise<boolean> {
   return hasApiServer() && (await loadSwitches()).twinUploadOn;
+}
+
+/** 룩북 공개 범위와 대표 룩을 보일지. 서버가 없거나 스위치를 읽지 못하면 거짓이다 */
+export async function canUseLookbookVisibility(): Promise<boolean> {
+  return hasApiServer() && (await loadSwitches()).lookbookVisibilityOn;
+}
+
+/** 계정 공개 범위. 빈 값은 아직 정하지 않은 상태이고 남에게는 「나만 보기」 로 보인다 */
+export type AccountVisibility = ProfileVisibility | null;
+
+/** 설정 「공개 범위」 줄의 값. 로그인 전이거나 읽지 못하면 undefined 다 */
+export async function loadAccountVisibility(): Promise<AccountVisibility | undefined> {
+  const token = await sessionToken();
+  if (!token) return undefined;
+  const result = await apiRequest<{ visibility: AccountVisibility }>("/v1/me/visibility", { token });
+  return result.ok ? result.data.visibility : undefined;
+}
+
+/** 설정 「공개 범위」 시트에서 고른 값을 저장한다 */
+export async function saveAccountVisibility(visibility: ProfileVisibility): Promise<boolean> {
+  const token = await sessionToken();
+  if (!token) return false;
+  const result = await apiRequest("/v1/me/visibility", {
+    method: "PUT",
+    token,
+    body: { visibility },
+  });
+  return result.ok;
+}
+
+/**
+ * 계정 공개 범위의 첫 값을 기기 생년월일로 정해 보낸다. 서버 값이 빈 값일 때만 저장되고, 지금 서버 값을 돌려준다.
+ * 생년월일이 없거나 로그인 전이거나 스위치가 꺼져 있으면 보내지 않는다. 서버 빈 값은 「나만 보기」 로 보이므로 닫힌 채다.
+ */
+export async function sendInitialAccountVisibility(
+  birthDate: string | null,
+  today: string,
+): Promise<AccountVisibility | undefined> {
+  const token = await sessionToken();
+  if (!token || birthDate === null || !(await canUseLookbookVisibility())) return undefined;
+  const result = await apiRequest<{ visibility: AccountVisibility }>("/v1/me/visibility/initial", {
+    method: "POST",
+    token,
+    body: { visibility: defaultProfileVisibility(birthDate, today) },
+  });
+  return result.ok ? result.data.visibility : undefined;
 }
 
 /** 무대 단추, 마이, 설정이 쓰는 계정 값. 서버가 없으면 모두 빈 값이다. */

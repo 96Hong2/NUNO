@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import type { BookLook } from "../composition/lookbook";
 import { BookLookImage } from "./book-look-image";
@@ -19,6 +20,7 @@ export function BookCover({
   count,
   picture,
   tags = [],
+  footer,
   onPress,
 }: {
   title: string;
@@ -26,14 +28,16 @@ export function BookCover({
   picture: CoverPicture | null;
   /** # 없이 저장한 태그. 화면에서 # 를 붙인다 */
   tags?: readonly string[];
+  /** 카드 아래 덧붙이는 줄(공개 범위 알약). 카드 누르기와 따로 눌린다 */
+  footer?: ReactNode;
   onPress: () => void;
 }) {
-  return (
+  const card = (
     <Pressable
       role="button"
       aria-label={`${title} 룩북 보기, 룩 ${count}개`}
       onPress={onPress}
-      style={styles.book}
+      style={footer ? null : styles.book}
     >
       <View style={styles.cover}>
         {picture === null ? (
@@ -46,7 +50,8 @@ export function BookCover({
           <Image source={{ uri: picture.url }} resizeMode="cover" style={styles.fill} />
         )}
       </View>
-      <View style={styles.info}>
+      {/* 알약 줄이 붙고 태그가 없으면 빈 태그 자리를 두지 않고 알약을 룩 수 바로 아래에 둔다 */}
+      <View style={footer && tags.length === 0 ? styles.infoShort : styles.info}>
         <Text style={styles.title} numberOfLines={1}>
           {title}
         </Text>
@@ -64,6 +69,13 @@ export function BookCover({
         ) : null}
       </View>
     </Pressable>
+  );
+  if (!footer) return card;
+  return (
+    <View style={styles.book}>
+      {card}
+      {footer}
+    </View>
   );
 }
 
@@ -97,6 +109,7 @@ const styles = StyleSheet.create({
   emptyText: { ...TEXT.caption, color: COLOR.sub },
   // 이름 22 + 룩 수 18 + 태그 36 으로 높이를 고정해 태그가 없는 카드도 같은 줄에서 끝난다
   info: { height: 84 },
+  infoShort: { height: 48, marginBottom: SPACE.s4 },
   title: { marginTop: SPACE.s8, fontSize: 16, lineHeight: 22, fontWeight: "600", color: COLOR.ink },
   count: { marginTop: 2, ...TEXT.caption, color: COLOR.muted },
   tags: { flexDirection: "row", gap: 6, marginTop: SPACE.s8 },

@@ -15,3 +15,11 @@ export {
   PROFILE_LINK_MAX_LENGTH,
   PROFILE_LINKS_MAX,
 } from "./profile-details";
+export type { ProfileVisibility } from "./profile-visibility";
+export {
+  ageOn,
+  defaultProfileVisibility,
+  PROFILE_PUBLIC_MIN_AGE,
+  PROFILE_VISIBILITY_OPTIONS,
+  profileVisibilityLabel,
+} from "./profile-visibility";

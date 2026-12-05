@@ -100,14 +100,15 @@ export function visibilityRoutes({ db, now, store }: VisibilityDeps): Hono<AuthE
       result_id: string;
       position: number;
       look_id: string;
+      lookbook_id: string | null;
       r2_key: string;
       worn_items: unknown[];
     }>(
-      `SELECT f.result_id, f.slot AS position, l.id AS look_id, r.r2_key, l.worn_items
+      `SELECT f.result_id, f.slot AS position, l.id AS look_id, l.lookbook_id, r.r2_key, l.worn_items
        FROM nuno_featured_looks($1) f
        JOIN generation_results r ON r.user_id = $1 AND r.id = f.result_id
        JOIN LATERAL (
-         SELECT o.id, o.worn_items FROM looks o
+         SELECT o.id, o.lookbook_id, o.worn_items FROM looks o
          WHERE o.user_id = $1 AND o.result_id = f.result_id
          ORDER BY nuno_look_row_public(o.id) DESC, o.saved_at, o.id
          LIMIT 1
@@ -121,6 +122,7 @@ export function visibilityRoutes({ db, now, store }: VisibilityDeps): Hono<AuthE
         rows.map(async (row) => ({
           resultId: row.result_id,
           lookId: row.look_id,
+          lookbookId: row.lookbook_id,
           position: row.position,
           imageUrl: (await store.signedUrl(row.r2_key, now())).url,
           wornItems: row.worn_items,

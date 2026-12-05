@@ -1,6 +1,7 @@
 // @nuno/profile 공개 면. 밖에서 쓰는 이름을 하나씩 적어 내보낸다(export * 금지).
 export type { OnboardingStep, ProfileState } from "./domain";
 export type { StyleTagToggle } from "./domain";
+export type { ProfileVisibility } from "./domain";
 export type { ProfileDetails, ProfileLinkAdd } from "./domain";
 export type {
   NicknameAvailability,
@@ -14,6 +15,9 @@ export {
   BIO_MAX,
   BIRTH_DATE_DEFAULT,
   BIRTH_DATE_MIN,
+  defaultProfileVisibility,
+  PROFILE_VISIBILITY_OPTIONS,
+  profileVisibilityLabel,
   DISPLAY_NAME_MAX,
   isValidBirthDate,
   nextOnboardingStep,

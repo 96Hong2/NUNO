@@ -19,7 +19,12 @@ import { hasApiServer } from "../adapters/api-client";
 import { fakeNicknameAvailability, serverNickname } from "../adapters/nickname-availability";
 import type { SocialProvider } from "../adapters/social-signup";
 import { systemClock } from "../adapters/system-clock";
-import { sessionToken, signInWithSocialAccount, type SocialSignInOutcome } from "./account";
+import {
+  sendInitialAccountVisibility,
+  sessionToken,
+  signInWithSocialAccount,
+  type SocialSignInOutcome,
+} from "./account";
 import { getDeviceDb } from "./device-db";
 import { recordUsage } from "./usage";
 
@@ -102,6 +107,8 @@ export async function submitBirthDate(value: string): Promise<void> {
   const { db } = await getDeviceDb();
   await saveBirthDate(db, value, todayKst());
   recordUsage({ name: "birth_date_entered", props: {} });
+  // 간편 가입 뒤 생년월일을 넣는 순간 계정 공개 범위의 첫 값을 보낸다. 실패해도 서버 빈 값은 닫힌 채다.
+  void sendInitialAccountVisibility(value, todayKst()).catch(() => undefined);
 }
 
 /** 스타일 단계 「건너뛰기」: 태그 없이 온보딩을 끝낸다. 「다음」 과 「나중에 고를게요」 는 옷 고르기 단계로 간다. */
