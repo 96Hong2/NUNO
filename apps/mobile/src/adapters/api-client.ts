@@ -28,6 +28,11 @@ interface ApiRequest {
   body?: unknown;
   /** 그대로 보낼 바이트 본문. body 와 함께 쓰지 않는다 */
   bytes?: Uint8Array<ArrayBuffer>;
+  /**
+   * 이 시간(ms) 안에 응답이 없으면 끊고 `network` 로 준다. 없으면 OS 시간 초과까지 기다린다.
+   * 서버가 패킷을 버리는 망(LTE 에서 사설 주소)에서는 OS 시간 초과가 수십 초라 화면이 그동안 멈춘다.
+   */
+  timeoutMs?: number;
 }
 
 export async function apiRequest<T>(path: string, request: ApiRequest = {}): Promise<ApiResult<T>> {
@@ -37,19 +42,26 @@ export async function apiRequest<T>(path: string, request: ApiRequest = {}): Pro
   if (request.body !== undefined) headers["Content-Type"] = "application/json";
   if (request.bytes) headers["Content-Type"] = "application/octet-stream";
   const method = request.method ?? "GET";
+  const abort = request.timeoutMs === undefined ? null : new AbortController();
+  const timer = abort ? setTimeout(() => abort.abort(), request.timeoutMs) : null;
+  const signal = abort?.signal;
   let response: Pick<Response, "ok" | "status" | "text">;
+  let text: string;
   try {
     response = request.bytes
-      ? await fetchBytes(`${BASE_URL}${path}`, { method, headers, body: request.bytes })
+      ? await fetchBytes(`${BASE_URL}${path}`, { method, headers, body: request.bytes, signal })
       : await fetch(`${BASE_URL}${path}`, {
           method,
           headers,
           body: request.body === undefined ? undefined : JSON.stringify(request.body),
+          signal,
         });
+    text = await response.text().catch(() => "");
   } catch {
     return { ok: false, status: 0, error: "network" };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-  const text = await response.text().catch(() => "");
   const data = parseJson(text);
   if (response.ok) return { ok: true, status: response.status, data: data as T };
   const code = (data as { error?: unknown } | null)?.error;

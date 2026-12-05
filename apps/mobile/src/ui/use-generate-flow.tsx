@@ -12,7 +12,7 @@ import { refKey, type Outfit } from "@nuno/outfit";
 import { isSignedIn, signInNotice } from "@nuno/safety";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   canDevSignIn,
   loadAccount,
@@ -42,10 +42,15 @@ const GOLD_UNREAD_MESSAGE = "골드를 불러오지 못했어요. 잠시 후 다
 
 const PERSON_PHOTO_MESSAGE = "사람이 함께 찍힌 옷 사진은 완성 룩으로 만들 수 없어요";
 
+const SERVER_UNREACHED_MESSAGE = "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요";
+
 type FlowSheet = "join" | "make" | null;
 
 interface GenerateFlow {
-  /** 무대 바닥 도구 줄 오른쪽 「이대로 입히기」. 자리는 그리는 쪽이 정한다. 서버가 없거나 스위치가 꺼지면 null */
+  /**
+   * 무대 바닥 도구 줄 오른쪽 「이대로 입히기」. 자리는 그리는 쪽이 정한다. 서버가 없거나 스위치가 꺼지면 null.
+   * 스위치를 읽지 못했으면 같은 자리에 「서버 연결 확인」 을 그린다.
+   */
   button: ReactNode;
   /** 화면 맨 위에 덮는 가입 시트와 「완성 룩 만들기」 시트 */
   sheets: ReactNode;
@@ -101,6 +106,13 @@ export function useGenerateFlow(
     }, [reload, reloadJobs]),
   );
   useEffect(() => onAccountChange(() => void reload()), [reload]);
+  // 앱을 다시 앞으로 가져오면 계정 값을 다시 읽는다. 그사이 서버에 닿게 됐으면 「이대로 입히기」 가 나온다.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "active") void reload();
+    });
+    return () => subscription.remove();
+  }, [reload]);
   // 무대에 머문 채로 작업이 끝나도 단추가 바로 바뀌게, 작업 감시가 끝난 작업을 적을 때 다시 읽는다.
   useEffect(() => onGenerationFinished(reloadJobs), [reloadJobs]);
 
@@ -251,6 +263,13 @@ export function useGenerateFlow(
     });
   };
 
+  // 「서버 연결 확인」: 계정 값을 다시 읽고, 여전히 스위치를 읽지 못하면 알림을 띄운다.
+  const retry = () =>
+    void run(async () => {
+      const state = await reload();
+      if (state.switchesUnread) notify(SERVER_UNREACHED_MESSAGE);
+    });
+
   const freeLooks = account ? freeLooksOf(account) : 0;
   const visible = Boolean(account?.server && account.generateOn);
   // 가입 전에는 가입하면 받을 무료 장 수, 가입 뒤 골드를 못 읽었으면 글자를 비운다.
@@ -263,9 +282,12 @@ export function useGenerateFlow(
   else if (account?.signedIn && runningJob) stage = { kind: "running", jobId: runningJob };
 
   const openJob = (jobId: string) => router.push(`/generate/${jobId}`);
-  const button = visible ? (
-    <StageGenerateButton state={stage} busy={busy} onMake={press} onOpen={openJob} />
-  ) : null;
+  let button: ReactNode = null;
+  if (visible) {
+    button = <StageGenerateButton state={stage} busy={busy} onMake={press} onOpen={openJob} />;
+  } else if (account?.server && account.switchesUnread) {
+    button = <ServerRetryButton busy={busy} onPress={retry} />;
+  }
 
   const sheets = (
     <>
@@ -376,6 +398,30 @@ function StageGenerateButton({
   );
 }
 
+/** 기능 스위치를 읽지 못했을 때 「이대로 입히기」 자리에 그리는 연결 안내 단추. 누르면 다시 읽는다 */
+function ServerRetryButton({ busy, onPress }: { busy: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      role="button"
+      aria-label="서버 연결 확인"
+      aria-busy={busy}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.base,
+        styles.full,
+        styles.running,
+        (pressed || busy) && styles.pressed,
+      ]}
+    >
+      {busy ? <ActivityIndicator size="small" color={INK} /> : null}
+      <View>
+        <Text style={styles.statusLabel}>서버 연결 확인</Text>
+        <Text style={styles.retryNote}>연결되면 입힐 수 있어요</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 /** 단추 글자 자리 가운데에 겹치는 흰 진행 표시 */
 function BusyMark() {
   return (
@@ -416,5 +462,6 @@ const styles = StyleSheet.create({
   label: { color: "#fff", fontSize: 16, lineHeight: 22, fontWeight: "600" },
   note: { color: "rgba(255,255,255,0.85)", fontSize: 13, lineHeight: 18, fontWeight: "500" },
   statusLabel: { color: INK, fontSize: 13, fontWeight: "600" },
+  retryNote: { color: "#6B6866", fontSize: 11, lineHeight: 15, fontWeight: "500" },
   statusLabelLight: { color: "#fff", fontSize: 13, fontWeight: "600" },
 });

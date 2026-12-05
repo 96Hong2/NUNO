@@ -56,7 +56,7 @@ import {
   type SheetSnap,
   type StripTab,
 } from "../../../src/ui/coordi-garment-sheet";
-import { CoordiStage, STAGE_TAP } from "../../../src/ui/coordi-stage";
+import { CoordiStage, STAGE_TAP, type PersonBox } from "../../../src/ui/coordi-stage";
 import { withObject, withTopic } from "../../../src/ui/korean-particle";
 import { MyOutfitsSheet, SavedFullSheet, SavedMenuSheet } from "../../../src/ui/my-outfits-sheet";
 import { MyTwinSheet } from "../../../src/ui/my-twin-sheet";
@@ -68,6 +68,44 @@ import { useStartGarment } from "../../../src/ui/use-start-garment";
 import { TwinFace } from "../../../src/ui/twin-face";
 
 const ZOOM = { min: 1, max: 3 } as const;
+
+/** 그림 층의 크기와, 그 안 트윈 사람 자리(층 안 픽셀). 사람 자리를 아직 모르면 null */
+type PanFrame = { width: number; height: number; person: PersonBox | null };
+
+/**
+ * 확대한 그림 층을 옮길 수 있는 범위로 옮김 값을 묶는다. 층은 옮긴 뒤 가운데를 축으로 키운다.
+ * 층 가장자리가 무대 안쪽으로 들어오지 않는 범위(키워 넘친 몫의 절반)와, 트윈 사람이 무대에서 벗어나지 않는 범위를 함께 건다.
+ * 사람은 사진 가운데 좁은 띠라 층 범위만 걸면 크게 키웠을 때 사람이 무대 밖으로 다 나간다.
+ * 키운 사람이 무대보다 크면 무대를 덮은 채로만, 작으면 무대 안에서만 옮긴다.
+ */
+function clampPan(pan: { x: number; y: number }, zoom: number, frame: PanFrame): { x: number; y: number } {
+  if (zoom <= ZOOM.min) return { x: 0, y: 0 };
+  const limit = (value: number, extent: number, start?: number, length?: number) => {
+    const edge = Math.max(0, ((zoom - 1) * extent) / 2);
+    let lo = -edge;
+    let hi = edge;
+    if (start !== undefined && length !== undefined && length > 0) {
+      // 옮김 p 일 때 키운 사람의 무대 안 시작 = extent/2 + p + zoom*(start - extent/2)
+      const base = extent / 2 + zoom * (start - extent / 2);
+      const scaled = zoom * length;
+      const personLo = scaled >= extent ? extent - base - scaled : -base;
+      const personHi = scaled >= extent ? -base : extent - base - scaled;
+      if (Math.max(lo, personLo) <= Math.min(hi, personHi)) {
+        lo = Math.max(lo, personLo);
+        hi = Math.min(hi, personHi);
+      } else {
+        lo = personLo;
+        hi = personHi;
+      }
+    }
+    return Math.min(hi, Math.max(lo, value)) || 0;
+  };
+  const { person } = frame;
+  return {
+    x: limit(pan.x, frame.width, person?.left, person?.width),
+    y: limit(pan.y, frame.height, person?.top, person?.height),
+  };
+}
 const INK = "#171517";
 /** 시트가 무대 아래를 덮는 높이. 목록 전체 상태의 무대 띠 아래는 8 만 덮는다 */
 const SHEET_OVERLAP = { stage: 20, band: 8 } as const;
@@ -363,6 +401,21 @@ export default function CoordiScreen() {
 
   // 확대한 무대는 한 손가락으로 옮기고, 두 손가락 벌리기로 키운다.
   const gesture = useRef({ startPan: { x: 0, y: 0 }, startZoom: 1, startDistance: 0 });
+  // 그림 층의 폭과 높이, 그 안 트윈 사람 자리. 옮김 범위를 계산하는 데 쓴다. 높이는 렌더마다 figureH 로 채운다.
+  const [stageWidth, setStageWidth] = useState(0);
+  const figureSize = useRef<PanFrame>({ width: 0, height: 0, person: null });
+  const [personBox, setPersonBox] = useState<PersonBox | null>(null);
+  // 이번 손가락이 무대를 끌거나 키웠는지. 그랬으면 손을 뗄 때 그 아래 옷을 누른 것으로 보지 않는다.
+  // 웹은 손을 뗀 뒤에 click 이 오므로 표시는 다음 손가락이 닿을 때 지운다.
+  const stageDragged = useRef(false);
+  const stageTouchStart = {
+    onTouchStart: (event: GestureResponderEvent) => {
+      if (event.nativeEvent.touches.length <= 1) stageDragged.current = false;
+    },
+    onPointerDown: (event: PointerEvent) => {
+      if (event.nativeEvent.isPrimary) stageDragged.current = false;
+    },
+  };
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
   const panRef = useRef(pan);
@@ -377,8 +430,9 @@ export default function CoordiScreen() {
         event.nativeEvent.touches.length === 2 ||
         (zoomRef.current > 1 && Math.abs(g.dx) + Math.abs(g.dy) > 4),
       onPanResponderGrant: (event) => {
+        stageDragged.current = true;
         gesture.current = {
-          startPan: panRef.current,
+          startPan: clampPan(panRef.current, zoomRef.current, figureSize.current),
           startZoom: zoomRef.current,
           startDistance: distance(event),
         };
@@ -389,11 +443,16 @@ export default function CoordiScreen() {
           const next = (gesture.current.startZoom * now) / gesture.current.startDistance;
           const clamped = Math.min(ZOOM.max, Math.max(ZOOM.min, next));
           setZoom(clamped);
-          if (clamped === ZOOM.min) setPan({ x: 0, y: 0 });
+          // 줄이면 옮길 수 있는 범위도 줄어든다. 지금 옮김 값을 새 배율의 범위로 다시 묶는다.
+          setPan(clampPan(panRef.current, clamped, figureSize.current));
           return;
         }
         if (zoomRef.current > 1) {
-          setPan({ x: gesture.current.startPan.x + g.dx, y: gesture.current.startPan.y + g.dy });
+          const next = {
+            x: gesture.current.startPan.x + g.dx,
+            y: gesture.current.startPan.y + g.dy,
+          };
+          setPan(clampPan(next, zoomRef.current, figureSize.current));
         }
       },
     }),
@@ -524,6 +583,9 @@ export default function CoordiScreen() {
     suggestOpen && suggestHeight > 0 ? HALF_HEAD + suggestHeight + HALF_FOOT : 0,
   );
   const figureH = Math.max(0, stageH - TOOLS.height - TOOLS.bottom);
+  figureSize.current = { width: stageWidth, height: figureH, person: personBox };
+  // 추천 칸이 열려 무대가 낮아지면 범위도 줄어든다. 그릴 때도 지금 범위로 묶는다.
+  const shownPan = clampPan(pan, zoom, figureSize.current);
   const look = todayLookOf(twinKey);
   const today = look
     ? {
@@ -586,14 +648,23 @@ export default function CoordiScreen() {
         ) : (
           <>
             {/* 확대와 옮김은 그림 층만 받는다. 무대 단추는 이 층 밖 형제라, 확대한 뒤 단추를 누르다 손가락이 조금 밀려도 무대가 누름을 가져가지 않는다. */}
-            <View style={StyleSheet.absoluteFill} {...stagePan.panHandlers}>
+            <View
+              style={StyleSheet.absoluteFill}
+              onLayout={(event) => setStageWidth(event.nativeEvent.layout.width)}
+              {...stageTouchStart}
+              {...stagePan.panHandlers}
+            >
               {/* 트윈 그림은 도구 줄 위 영역에 맞춰 전신이 다 보이게 그린다. 옷 고르기 상태에서 무대를 누르면 기본으로 돌아간다. */}
               <View
                 style={[
                   styles.stageInner,
                   {
                     height: figureH,
-                    transform: [{ translateX: pan.x }, { translateY: pan.y }, { scale: zoom }],
+                    transform: [
+                      { translateX: shownPan.x },
+                      { translateY: shownPan.y },
+                      { scale: zoom },
+                    ],
                   },
                 ]}
                 {...(snap === "half" ? stageTap : {})}
@@ -603,7 +674,10 @@ export default function CoordiScreen() {
                   outfit={outfit}
                   catalog={catalogMap}
                   twinParams={state.twinParams}
-                  onTapPiece={zoom > 1 ? undefined : takeOff}
+                  onPersonBox={setPersonBox}
+                  onTapPiece={(piece) => {
+                    if (!stageDragged.current) takeOff(piece);
+                  }}
                 />
               </View>
             </View>
