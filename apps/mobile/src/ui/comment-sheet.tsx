@@ -4,6 +4,7 @@ import {
   COMMENT_EMPTY,
   COMMENT_FAILED,
   COMMENT_HIDDEN,
+  COMMENT_LOAD_FAILED,
   COMMENT_PRIVATE_NOTE,
   COMMENT_SENT,
   commentCountLabel,
@@ -11,7 +12,17 @@ import {
 } from "@nuno/feed";
 import { EMPTY_REPORT_DRAFT, reportOutcomeMessage, type ReportDraft } from "@nuno/safety";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type TextInputInstance,
+} from "react-native";
 import {
   addComment,
   canCommentOnOthers,
@@ -47,13 +58,17 @@ export function CommentSheet({
   myPost: boolean;
   /** 목록을 읽기 전 제목에 쓰는 댓글 수 */
   count: number;
-  /** 목록을 다시 읽거나 댓글을 남기고 지울 때 보이는 댓글 수 */
+  /** 목록을 다시 읽어 받은 보이는 댓글 총수 */
   onCount: (count: number) => void;
   onAuthor: (comment: PostComment) => void;
   onClose: () => void;
 }) {
   const toast = useAppToast();
   const [rows, setRows] = useState<PostComment[] | null>(null);
+  const [total, setTotal] = useState<number | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const nextCursor = useRef<string | null>(null);
+  const loadingMore = useRef(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [canWrite, setCanWrite] = useState(true);
@@ -63,17 +78,46 @@ export function CommentSheet({
   const [draft, setDraft] = useState<ReportDraft>(EMPTY_REPORT_DRAFT);
   const input = useRef<TextInputInstance>(null);
 
+  // 첫 쪽을 다시 읽는다. 읽지 못하면 보이던 줄은 그대로 두고, 아직 줄이 없으면 읽기 실패를 보인다.
   const reload = async () => {
-    const next = await loadComments(postId);
-    if (next) {
-      setRows(next);
-      onCount(next.length);
-    } else setRows((current) => current ?? []);
+    const page = await loadComments(postId);
+    if (!page) {
+      setLoadFailed(true);
+      return;
+    }
+    nextCursor.current = page.nextCursor;
+    setLoadFailed(false);
+    setRows(page.comments);
+    setTotal(page.total);
+    onCount(page.total);
+  };
+
+  const loadMore = async () => {
+    const cursor = nextCursor.current;
+    if (!cursor || loadingMore.current) return;
+    loadingMore.current = true;
+    const page = await loadComments(postId, cursor);
+    loadingMore.current = false;
+    if (!page || nextCursor.current !== cursor) return;
+    nextCursor.current = page.nextCursor;
+    setRows((current) => {
+      const known = new Set((current ?? []).map((row) => row.commentId));
+      return [...(current ?? []), ...page.comments.filter((row) => !known.has(row.commentId))];
+    });
+    setTotal(page.total);
+  };
+
+  const onScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
+    if (contentOffset.y + layoutMeasurement.height >= contentSize.height - 200) void loadMore();
   };
 
   useEffect(() => {
     if (!visible) return;
     setRows(null);
+    setTotal(null);
+    setLoadFailed(false);
+    nextCursor.current = null;
     setText("");
     void reload();
     void canCommentOnOthers().then(setCanWrite);
@@ -144,11 +188,18 @@ export function CommentSheet({
     <>
       <OverlaySheet
         visible={visible && !reporting && !removing}
-        title={commentCountLabel(rows?.length ?? count)}
+        title={commentCountLabel(total ?? count)}
         onClose={onClose}
         maxHeight="70%"
       >
-        <ScrollView style={styles.list} contentContainerStyle={styles.listBody} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          style={styles.list}
+          contentContainerStyle={styles.listBody}
+          keyboardShouldPersistTaps="handled"
+          onScroll={onScroll}
+          scrollEventThrottle={100}
+        >
+          {rows === null && loadFailed ? <Text style={styles.empty}>{COMMENT_LOAD_FAILED}</Text> : null}
           {rows !== null && rows.length === 0 ? <Text style={styles.empty}>{COMMENT_EMPTY}</Text> : null}
           {(rows ?? []).map((comment) => (
             <View key={comment.commentId} testID="comment-row" style={styles.row}>

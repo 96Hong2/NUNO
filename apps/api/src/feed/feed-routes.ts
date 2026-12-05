@@ -55,7 +55,7 @@ interface CardRow {
 /** Postgres timestamptz 글자 꼴(「2046-03-02 03:00:00.123+00」) */
 const CURSOR_AT = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?[+-]\d{2}(:\d{2})?$/;
 
-/** 다음 쪽 커서: 만든 시각 글자와 게시물 ID */
+/** 다음 쪽 커서: 만든 시각 글자와 게시물 또는 댓글 ID */
 const encodeCursor = (at: string, id: string) => Buffer.from(JSON.stringify([at, id])).toString("base64url");
 
 function decodeCursor(raw: string | undefined): { at: string; id: string } | null | "invalid" {
@@ -197,7 +197,8 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
     });
   });
 
-  routes.delete("/v1/posts/:postId", auth, switchOn, async (c) => {
+  // 내 게시물과 내 댓글 지우기는 스위치가 꺼진 동안에도 받는다. 다시 켰을 때 지우려던 글이 보이지 않게 한다.
+  routes.delete("/v1/posts/:postId", auth, async (c) => {
     const postId = c.req.param("postId");
     if (!UUID.test(postId)) return notFound(c);
     const [row] = await db.query<{ deleted: boolean }>("SELECT nuno_delete_post($1, $2) AS deleted", [
@@ -223,9 +224,14 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
   routes.get("/v1/posts/:postId/comments", auth, switchOn, async (c) => {
     const postId = c.req.param("postId");
     if (!UUID.test(postId)) return notFound(c);
+    const cursor = decodeCursor(c.req.query("cursor"));
+    if (cursor === "invalid") return badRequest(c, "invalid_cursor");
     const viewer = c.get("userId");
-    // 닫힌 게시물은 빈 목록이 아니라 상세와 같은 404 다.
-    const [open] = await db.query("SELECT 1 FROM nuno_post_detail($1, $2)", [postId, viewer]);
+    // 닫힌 게시물은 빈 목록이 아니라 상세와 같은 404 다. 시트 제목의 수는 상세와 같은 보이는 댓글 수다.
+    const [open] = await db.query<{ comment_count: number }>(
+      "SELECT comment_count FROM nuno_post_detail($1, $2)",
+      [postId, viewer],
+    );
     if (!open) return notFound(c);
     const rows = await db.query<{
       comment_id: string;
@@ -233,9 +239,19 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
       nickname: string | null;
       body: string;
       created_at: Date;
+      cursor_at: string;
       is_post_author: boolean;
-    }>("SELECT * FROM nuno_post_comments($1, $2, $3)", [postId, viewer, COMMENT_PAGE_SIZE]);
+    }>("SELECT * FROM nuno_post_comments($1, $2, $3::timestamptz, $4, $5)", [
+      postId,
+      viewer,
+      cursor?.at ?? null,
+      cursor?.id ?? null,
+      COMMENT_PAGE_SIZE,
+    ]);
+    const last = rows.at(-1);
     return c.json({
+      total: open.comment_count,
+      nextCursor: rows.length === COMMENT_PAGE_SIZE && last ? encodeCursor(last.cursor_at, last.comment_id) : null,
       comments: rows.map((row) => ({
         commentId: row.comment_id,
         author: { userId: row.author_id, nickname: row.nickname },
@@ -265,7 +281,7 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
     return c.json({ commentId: row.comment_id }, 201);
   });
 
-  routes.delete("/v1/comments/:commentId", auth, switchOn, async (c) => {
+  routes.delete("/v1/comments/:commentId", auth, async (c) => {
     const commentId = c.req.param("commentId");
     if (!UUID.test(commentId)) return notFound(c);
     const [row] = await db.query<{ done: boolean }>("SELECT nuno_delete_comment($1, $2) AS done", [

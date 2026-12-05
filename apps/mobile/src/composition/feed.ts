@@ -182,21 +182,21 @@ export async function createPost(draft: PostDraft): Promise<CreatePostOutcome> {
 }
 
 /** 「게시물 삭제」, 「이 게시물 숨기기」. 서버가 받으면 true 다 */
+// 내 글 지우기는 피드 스위치가 꺼진 동안에도 서버가 받으므로 세션 토큰만 본다.
 export async function deletePost(postId: string): Promise<boolean> {
-  return postAction(`/v1/posts/${encodeURIComponent(postId)}`, "DELETE");
+  return postAction(`/v1/posts/${encodeURIComponent(postId)}`, "DELETE", await sessionToken());
 }
 export async function hidePost(postId: string): Promise<boolean> {
-  return postAction(`/v1/posts/${encodeURIComponent(postId)}/hide`, "POST");
+  return postAction(`/v1/posts/${encodeURIComponent(postId)}/hide`, "POST", await feedToken());
 }
 export async function deleteComment(commentId: string): Promise<boolean> {
-  return postAction(`/v1/comments/${encodeURIComponent(commentId)}`, "DELETE");
+  return postAction(`/v1/comments/${encodeURIComponent(commentId)}`, "DELETE", await sessionToken());
 }
 export async function hideComment(commentId: string): Promise<boolean> {
-  return postAction(`/v1/comments/${encodeURIComponent(commentId)}/hide`, "POST");
+  return postAction(`/v1/comments/${encodeURIComponent(commentId)}/hide`, "POST", await feedToken());
 }
 
-async function postAction(path: string, method: "POST" | "DELETE"): Promise<boolean> {
-  const token = await feedToken();
+async function postAction(path: string, method: "POST" | "DELETE", token: string | null): Promise<boolean> {
   if (!token) return false;
   const result = await apiRequest(path, { method, token });
   if (!result.ok) await signedOutOn401(result.status);
@@ -213,20 +213,35 @@ export interface PostComment {
 }
 
 /** 댓글 목록. 닫혔거나 읽지 못하면 null */
-export async function loadComments(postId: string): Promise<PostComment[] | null> {
+export interface CommentPage {
+  comments: PostComment[];
+  /** 보는 사람에게 보이는 댓글 총수. 상세의 댓글 수와 같다 */
+  total: number;
+  nextCursor: string | null;
+}
+
+/** 댓글 한 쪽(최근 순). 닫혔거나 읽지 못하면 null */
+export async function loadComments(postId: string, cursor: string | null = null): Promise<CommentPage | null> {
   const token = await feedToken();
   if (!token) return null;
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
   const result = await apiRequest<{
+    total: number;
+    nextCursor: string | null;
     comments: (Omit<PostComment, "author"> & { author: { userId: string; nickname: string | null } })[];
-  }>(`/v1/posts/${encodeURIComponent(postId)}/comments`, { token });
+  }>(`/v1/posts/${encodeURIComponent(postId)}/comments${query}`, { token });
   if (!result.ok) {
     await signedOutOn401(result.status);
     return null;
   }
-  return result.data.comments.map((row) => ({
-    ...row,
-    author: { userId: row.author.userId, name: row.author.nickname ?? UNNAMED_USER },
-  }));
+  return {
+    total: result.data.total,
+    nextCursor: result.data.nextCursor,
+    comments: result.data.comments.map((row) => ({
+      ...row,
+      author: { userId: row.author.userId, name: row.author.nickname ?? UNNAMED_USER },
+    })),
+  };
 }
 
 export type AddCommentOutcome = "sent" | "private" | "failed";

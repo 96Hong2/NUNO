@@ -162,11 +162,11 @@
     - 신고자에게 열린 게시물(댓글은 열린 게시물의 보이는 댓글)만 받는다. 이미 신고했으면 닫혔어도 `already_reported` 다.
     - 바로 숨기는 사유(`child_safety`, `sexual`)면 게시물은 `posts.hidden_at` 과 그 결과의 `generation_results.hidden_at`, 공유 링크 중지까지 결과 신고와 같이 한다. 댓글은 `post_comments.hidden_at` 만 적는다.
   - 모든 함수는 `REVOKE EXECUTE ... FROM PUBLIC` 뒤 쓰는 것만 `nuno_api` 에 준다. `nuno_post_visible`, `nuno_feed_on` 은 주지 않는다.
-- 결정 5. 주소(`apps/api/src/feed/`, ADR 0002). 모두 로그인 필요, 스위치 꺼짐은 503 `switch_off`.
+- 결정 5. 주소(`apps/api/src/feed/`, ADR 0002). 모두 로그인 필요, 스위치 꺼짐은 503 `switch_off`. 내 게시물과 내 댓글 삭제만 스위치와 상관없이 받는다.
   - `GET /v1/feed?tab=recommended|following&cursor=` → `{ posts: [PostCard], nextCursor }`. `PostCard` 는 `{ postId, author: { userId, nickname, following, isMe }, imageUrl, title, createdAt, commentCount, sponsored }` 다. T20, T21, T23 이 같은 카드 꼴을 쓴다.
   - `POST /v1/posts` 본문 `{ lookId, body, tags, sponsored, visibility, clientRequestId }` → 201 `{ postId }`, 같은 요청 다시 보내기는 200. 꼴이 틀리면 400 `invalid_body`, 내 룩이 아니면 404, 상한이면 429 `too_many`, 계정 상태면 403 `account_inactive`.
   - `GET /v1/posts/:postId` → `PostCard` 에 `{ body, tags, visibility, wornItems }`. `DELETE /v1/posts/:postId` → 204. `POST /v1/posts/:postId/hide` → 204.
-  - `GET /v1/posts/:postId/comments` → `{ comments: [{ commentId, author: { userId, nickname }, body, createdAt, isPostAuthor, isMine }] }`. `POST /v1/posts/:postId/comments` `{ body }` → 201 `{ commentId }`, 403 `account_private`, 429 `too_many`.
+  - `GET /v1/posts/:postId/comments?cursor=` → `{ total, nextCursor, comments: [{ commentId, author: { userId, nickname }, body, createdAt, isPostAuthor, isMine }] }`. 100줄씩 주고, `total` 은 상세의 댓글 수와 같다. `POST /v1/posts/:postId/comments` `{ body }` → 201 `{ commentId }`, 403 `account_private`, 429 `too_many`.
   - `DELETE /v1/comments/:commentId` → 204. `POST /v1/comments/:commentId/hide` → 204.
   - `GET /v1/users/:userId/posts` → `{ count, posts: [PostCard] }`(최근 30건). 남의 프로필이 쓴다. 프로필이 닫혀 있으면(T18 의 `nuno_social_open`) 404.
   - `POST /v1/reports` 가 `targetKind` `post`, `comment` 를 더 받는다. 결과 신고(`generation_result`)는 그대로다.
@@ -281,7 +281,7 @@
 - [ ] D4 [DB] `POST /v1/reports` 의 `targetKind: post` 와 `comment` 는 201 이고 다시 보내면 409 다. 신고자에게 보이지 않는 게시물과 댓글은 404 이고 줄이 생기지 않는다. `child_safety` 나 `sexual` 로 게시물을 신고하면 그 게시물, 결과, 공유 링크가 함께 닫히고 다른 계정 피드에서도 빠진다. 댓글은 그 댓글만 빠진다. 기존 결과 신고 DB 시험은 그대로 통과한다.
 - [ ] D5 [DB] `POST /v1/posts/:id/hide` 뒤 그 게시물은 내 두 피드에서 빠지고 다른 계정 피드에는 남는다. 내 게시물 삭제는 204 이고 댓글 줄도 0건이며 룩북의 룩은 남는다. 남의 게시물 삭제는 404 다. 계정 삭제 확정 뒤 그 사용자의 게시물, 댓글, 숨김 줄은 0건이다. `deletion.db.test.ts` 외래 키 목록 시험이 새 키를 CASCADE 나 SET NULL 로 확인한다.
 - [ ] D6 [DB] 출시 DB 꼴(`test:db` 의 dev-grants 없는 DB)에서 `nuno_api` 가 `posts`, `post_comments`, `hidden_posts` 를 SELECT, INSERT 하면 권한 오류다. 새 함수 가운데 `nuno_api` 에 준 것은 부를 수 있고 `nuno_post_visible` 은 권한 오류다.
-- [ ] D7 [명령] 판만 적용한 DB 의 `/v1/feature-switches` 에 `feed_posts` 가 꺼져 있고, 꺼진 동안 피드, 게시물, 댓글, 프로필 게시물 주소와 게시물, 댓글 신고는 503 `switch_off` 다. `feed_posts` 가 켜져 있어도 `profile_follow` 가 꺼지면 503 이다. `pnpm api:dev` 와 e2e DB 는 켠다.
+- [ ] D7 [명령] 판만 적용한 DB 의 `/v1/feature-switches` 에 `feed_posts` 가 꺼져 있고, 꺼진 동안 피드, 게시물, 댓글, 프로필 게시물 주소와 게시물, 댓글 신고는 503 `switch_off` 다. 내 게시물과 내 댓글 삭제는 꺼진 동안에도 받는다. `feed_posts` 가 켜져 있어도 `profile_follow` 가 꺼지면 503 이다. `pnpm api:dev` 와 e2e DB 는 켠다.
 - [ ] D8 [웹화면] e2e 가 출시 범위를 `first` 로 주거나 `feed_posts` 를 꺼짐으로 주면 홈 시트 탭은 「최근 저장한 룩」, 「최근 추가한 옷」 그대로이고 시트를 올린 단추는 「+ 코디하기」 다. `/post/<ID>` 와 `/post/new` 를 직접 열면 「볼 수 없는 게시물이에요」 다.
 - [ ] D9 [웹화면] 2차 출시 범위에서 홈 시트 탭이 「추천」, 「팔로잉」 이고, 「추천」 에 큰 판(「1/5」, 제목, 작성자), 「내 룩북」 과 팔로우한 사람 얼굴 줄, 2열 카드(사진, 「AI 생성」, 이름 첫 글자 원, 이름, 제목)가 그 순서로 보인다. 시트를 올리면 오른쪽 아래 「+」 가 보인다. 큰 판은 4초 뒤 「2/5」 로 넘어간다. `wf-02-home-feed-rec.png` 와 나란히 놓고 결정 6, 7, 16 의 차이 말고는 같다.
 - [ ] D10 [웹화면] 「팔로잉」 을 누르면 팔로우한 B 의 게시물과 내 게시물만 보이고, 팔로우한 사람이 없는 계정은 「팔로우한 사람의 게시물이 여기에 모여요」 다. 얼굴 줄의 B 원은 체리 테두리이고, 누르면 B 의 최근 게시물이 열리며, 돌아오면 회색 테두리이고 새로 고침 뒤에도 회색이다. 끝까지 내리면 다음 쪽 카드가 붙는다(게시물 21건 이상).
@@ -411,6 +411,12 @@
 - 큰 판 사진에도 「AI 생성」 배지를 붙였다. 와이어프레임 큰 판에는 없지만 남의 결과 사진은 모두 배지를 단다(T18 위험 10).
 - 기기 판은 쓰지 않았다(리뷰 반영 3).
 - T24 가 먼저 머지되어 main 을 합쳤다. 서버 판 0033 이 main 에 있어 0034 가 이어진다. `home-look` e2e 는 홈 「최근 저장한 룩」 을 보는 단계 앞에서 피드 스위치만 끈 응답을 준다.
+- PR 리뷰 반영
+  - 상세 본문 「더 보기」 는 글자 수가 아니라 실제로 그려진 줄 수로 정한다. 두 줄을 넘을 때만 붙는다.
+  - 1차 출시 범위를 이미 읽었으면 홈은 피드 판정을 기다리지 않고 바로 1차 출시 탭을 그린다.
+  - 댓글 목록을 읽지 못하면 시트에 「댓글을 불러오지 못했어요」 를 보이고, 제목은 상세의 댓글 수 그대로다.
+  - 댓글 시트 제목과 상세 댓글 수는 서버 총수(`total`)를 쓰고, 목록 끝까지 내리면 다음 100줄을 붙인다.
+  - 내 게시물과 내 댓글 삭제는 피드 스위치가 꺼진 동안에도 받는다. D7 의 503 목록에서 두 삭제 주소를 뺐다.
 - 와이어프레임 v34 2차 마이 화면(`wf-16`)은 다시 찍지 않았다. 「게시물 저장」 바로가기는 이번 범위가 아니라 문장만 고쳤다(리뷰 반영 8).
 
 ## DoD 판정

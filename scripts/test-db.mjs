@@ -193,7 +193,7 @@ const FEED_ALLOWED = [
   "SELECT * FROM nuno_user_posts(gen_random_uuid(), gen_random_uuid(), 30)",
   "SELECT nuno_delete_post(gen_random_uuid(), gen_random_uuid())",
   "SELECT nuno_hide_post(gen_random_uuid(), gen_random_uuid(), now())",
-  "SELECT * FROM nuno_post_comments(gen_random_uuid(), gen_random_uuid(), 100)",
+  "SELECT * FROM nuno_post_comments(gen_random_uuid(), gen_random_uuid(), NULL, NULL, 100)",
   "SELECT * FROM nuno_add_comment(gen_random_uuid(), gen_random_uuid(), 'x', now())",
   "SELECT nuno_delete_comment(gen_random_uuid(), gen_random_uuid())",
   "SELECT nuno_hide_comment(gen_random_uuid(), gen_random_uuid(), now())",

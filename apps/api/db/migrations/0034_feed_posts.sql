@@ -403,24 +403,28 @@ BEGIN
 END;
 $$;
 
--- 댓글 목록. 게시물이 열려 있어야 하고, 숨긴 댓글과 보는 사람에게 닫힌 작성자의 댓글을 뺀다. 최근 순이다.
-CREATE FUNCTION nuno_post_comments(p_post_id uuid, p_viewer_id uuid, p_limit integer)
-RETURNS TABLE (
+-- 댓글 목록. 게시물이 열려 있어야 하고, 숨긴 댓글과 보는 사람에게 닫힌 작성자의 댓글을 뺀다.
+-- 최근 순이고 커서는 (만든 시각, ID) 다. cursor_at 은 다음 쪽 요청에 그대로 돌려줄 만든 시각 글자다.
+CREATE FUNCTION nuno_post_comments(
+  p_post_id uuid, p_viewer_id uuid, p_before_at timestamptz, p_before_id uuid, p_limit integer
+) RETURNS TABLE (
   comment_id uuid,
   author_id uuid,
   nickname text,
   body text,
   created_at timestamptz,
+  cursor_at text,
   is_post_author boolean
 )
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT c.id, c.user_id, u.nickname, c.body, c.created_at, c.user_id = p.user_id
+  SELECT c.id, c.user_id, u.nickname, c.body, c.created_at, c.created_at::text, c.user_id = p.user_id
   FROM post_comments c
   JOIN posts p ON p.id = c.post_id
   JOIN users u ON u.id = c.user_id
   WHERE c.post_id = p_post_id
     AND nuno_post_visible(p_post_id, p_viewer_id)
     AND nuno_comment_row_visible(c.user_id, c.hidden_at, p_viewer_id)
+    AND (p_before_at IS NULL OR (c.created_at, c.id) < (p_before_at, p_before_id))
   ORDER BY c.created_at DESC, c.id DESC
   LIMIT p_limit;
 $$;
@@ -674,7 +678,7 @@ REVOKE EXECUTE ON FUNCTION nuno_post_detail(uuid, uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION nuno_user_posts(uuid, uuid, integer) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION nuno_delete_post(uuid, uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION nuno_hide_post(uuid, uuid, timestamptz) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION nuno_post_comments(uuid, uuid, integer) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION nuno_post_comments(uuid, uuid, timestamptz, uuid, integer) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION nuno_add_comment(uuid, uuid, text, timestamptz) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION nuno_delete_comment(uuid, uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION nuno_hide_comment(uuid, uuid, timestamptz) FROM PUBLIC;
@@ -690,7 +694,7 @@ GRANT EXECUTE ON FUNCTION nuno_post_detail(uuid, uuid) TO nuno_api;
 GRANT EXECUTE ON FUNCTION nuno_user_posts(uuid, uuid, integer) TO nuno_api;
 GRANT EXECUTE ON FUNCTION nuno_delete_post(uuid, uuid) TO nuno_api;
 GRANT EXECUTE ON FUNCTION nuno_hide_post(uuid, uuid, timestamptz) TO nuno_api;
-GRANT EXECUTE ON FUNCTION nuno_post_comments(uuid, uuid, integer) TO nuno_api;
+GRANT EXECUTE ON FUNCTION nuno_post_comments(uuid, uuid, timestamptz, uuid, integer) TO nuno_api;
 GRANT EXECUTE ON FUNCTION nuno_add_comment(uuid, uuid, text, timestamptz) TO nuno_api;
 GRANT EXECUTE ON FUNCTION nuno_delete_comment(uuid, uuid) TO nuno_api;
 GRANT EXECUTE ON FUNCTION nuno_hide_comment(uuid, uuid, timestamptz) TO nuno_api;

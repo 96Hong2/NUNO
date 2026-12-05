@@ -39,6 +39,9 @@ import { usePublicWornSheet } from "../../src/ui/public-worn-sheet";
 import { ReportSheet } from "../../src/ui/report-sheet";
 import { COLOR, SPACE } from "../../src/ui/theme";
 
+const BODY_CLAMP_LINES = 2;
+const BODY_LINE_HEIGHT = 22;
+
 type State = { kind: "loading" } | { kind: "ready" } | { kind: "closed" } | { kind: "failed" };
 
 // 게시물 상세(2차 출시). 머리 줄 「게시물」 과 「더 보기」, 작성자 줄(원, 이름, 날짜, 「팔로우」), 사진(「AI 생성」,
@@ -56,6 +59,8 @@ export default function PostDetailScreen() {
   const [following, setFollowingState] = useState(false);
   const [followBusy, setFollowBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  // 본문을 자르지 않고 그렸을 때의 줄 수. 두 줄을 넘을 때만 「더 보기」 를 붙인다.
+  const [bodyLines, setBodyLines] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
@@ -180,7 +185,7 @@ export default function PostDetailScreen() {
   };
 
   const photoHeight = Math.round((width * 4) / 3);
-  const longBody = (post?.body.length ?? 0) > 60 || (post?.body.split("\n").length ?? 0) > 2;
+  const longBody = bodyLines > BODY_CLAMP_LINES;
 
   return (
     <View style={styles.screen}>
@@ -275,9 +280,21 @@ export default function PostDetailScreen() {
             </Text>
             {post.body ? (
               <View style={styles.bodyRow}>
-                <Text style={styles.bodyText} numberOfLines={expanded ? undefined : 2}>
-                  {post.body}
-                </Text>
+                <View>
+                  <Text style={styles.bodyText} numberOfLines={expanded ? undefined : BODY_CLAMP_LINES}>
+                    {post.body}
+                  </Text>
+                  <Text
+                    aria-hidden
+                    pointerEvents="none"
+                    style={[styles.bodyText, styles.bodyMeasure]}
+                    onLayout={(event) =>
+                      setBodyLines(Math.round(event.nativeEvent.layout.height / BODY_LINE_HEIGHT))
+                    }
+                  >
+                    {post.body}
+                  </Text>
+                </View>
                 {longBody ? (
                   <Pressable role="button" onPress={() => setExpanded((now) => !now)}>
                     <Text style={styles.moreText}>{expanded ? "접기" : "더 보기"}</Text>
@@ -437,7 +454,8 @@ const styles = StyleSheet.create({
   countValue: { fontSize: 15, fontWeight: "600", color: COLOR.ink },
   title: { marginTop: 8, paddingHorizontal: SPACE.gutter, fontSize: 17, fontWeight: "700", color: COLOR.ink },
   bodyRow: { marginTop: 6, paddingHorizontal: SPACE.gutter, gap: 2 },
-  bodyText: { fontSize: 15, lineHeight: 22, color: COLOR.ink },
+  bodyText: { fontSize: 15, lineHeight: BODY_LINE_HEIGHT, color: COLOR.ink },
+  bodyMeasure: { position: "absolute", top: 0, left: 0, right: 0, opacity: 0 },
   moreText: { fontSize: 14, color: COLOR.muted, alignSelf: "flex-end" },
   tags: { marginTop: 8, paddingHorizontal: SPACE.gutter, fontSize: 14, color: COLOR.sub },
   commentLink: { marginTop: 10, paddingHorizontal: SPACE.gutter, paddingVertical: 4, alignSelf: "flex-start" },

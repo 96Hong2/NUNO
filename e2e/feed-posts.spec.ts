@@ -130,6 +130,7 @@ interface World {
   e: Person;
   suede: Post;
   coat: Post;
+  midBody: Post;
   followersOnly: Post;
   directOnly: Post;
   toHide: Post;
@@ -166,12 +167,20 @@ test.beforeAll(async ({ playwright }) => {
     `스웨이드 데이트룩 ${tag}. 무스탕 자켓에 크림 니트와 시폰 스커트를 맞췄어요. 바람이 불어도 따뜻하고 걷기 편한 하루였어요`,
     { tags: ["데이트룩", "무스탕"] },
   );
+  // 글자 수는 60자 아래지만 휴대폰 폭에서 세 줄로 그려지는 본문. 아무도 팔로우하지 않은 F 가 올려 피드 건수는 그대로다.
+  const f = await person(request, "하윤", "public");
+  const midBody = await post(
+    request,
+    f,
+    await look(request, f, DUFFLE),
+    "주말 니트룩. 오버핏 니트에 와이드 데님을 맞추고 흰 운동화와 크로스백으로 산뜻하게 마무리한 나들이 코디예요",
+  );
   const ePost = await post(request, e, eLook, `열여덟 게시물 ${tag}`);
   const cPost = await post(request, c, cLook, `채원 게시물 ${tag}`);
   await comment(request, b, suede.postId, "정보는 입은 옷에 모두 적어 뒀어요");
   await comment(request, b, cPost.postId, "리아가 남긴 댓글");
   await request.dispose();
-  world = { b, c, d, e, suede, coat, followersOnly, directOnly, toHide, ePost, cPost, eLook };
+  world = { b, c, d, e, suede, coat, midBody, followersOnly, directOnly, toHide, ePost, cPost, eLook };
 });
 
 async function setSession(page: Page, token: string) {
@@ -356,8 +365,13 @@ test("D11: 「+」 로 게시물 올리기, 룩이 없으면 안내, 올리면 �
   const wear = { key: "w25", name: "베이지 스웨이드 무스탕 자켓", category: "outer" };
   await keepResult(page, token, await makeResult(page, token, wear), wear);
   await openHomeFeed(page);
-  await feedTab(page, "추천").click();
-  await page.getByRole("button", { name: "게시물 올리기" }).click();
+  // 피드 카드가 다 붙기 전에 탭을 누르면 시트를 끝까지 올리지 못한다. 시트가 올라가 「+」 가 보일 때까지 다시 누른다.
+  const plus = page.getByRole("button", { name: "게시물 올리기" });
+  await expect(async () => {
+    await feedTab(page, "추천").click();
+    await expect(plus).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
+  await plus.click();
   await expect(page.getByRole("heading", { name: "사진 고르기", level: 2 })).toBeVisible();
   const cells = page.getByRole("checkbox", { name: /^완성 룩 \d+ 고르기$/ });
   // 서버 완성 룩만 보인다(기기 견본 룩 없음).
@@ -387,7 +401,7 @@ test("D11: 「+」 로 게시물 올리기, 룩이 없으면 안내, 올리면 �
 test("D12~D14: 게시물 상세, 이 사진의 옷 시트, 「트윈에 입혀 보기」", async ({ page }) => {
   test.setTimeout(240_000);
   await signInAsA(page, [world.b.userId]);
-  const { b, coat, suede, directOnly } = world;
+  const { b, coat, suede, midBody, directOnly } = world;
   const stagePiece = (name: string) =>
     page.getByTestId("stage-piece").and(page.locator(`[aria-label^="무대의 ${name}"]`));
 
@@ -406,7 +420,21 @@ test("D12~D14: 게시물 상세, 이 사진의 옷 시트, 「트윈에 입혀 �
   await expect(detail.getByRole("heading", { name: coat.title, level: 2 })).toBeVisible();
   await expect(detail.getByRole("button", { name: "댓글 0", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "트윈에 입혀 보기", exact: true })).toBeVisible();
+  // 두 줄 안에 드는 짧은 본문은 「더 보기」 가 없다.
+  await expect(detail.getByRole("button", { name: "더 보기", exact: true })).toHaveCount(0);
   await shot(page, "D12-1-detail-sponsored");
+
+  // 60자 이하라도 좁은 휴대폰(320 폭)에서 세 줄로 그려지는 본문은 「더 보기」 로 펼친다.
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openPost(page, midBody.postId);
+  await expect(detail.getByRole("heading", { name: midBody.title, level: 2 })).toBeVisible();
+  await expect(detail.getByRole("button", { name: "더 보기", exact: true })).toBeVisible();
+  await detail.getByRole("button", { name: "더 보기", exact: true }).scrollIntoViewIfNeeded();
+  await shot(page, "D12-3-narrow-more");
+  await detail.getByRole("button", { name: "더 보기", exact: true }).click();
+  await expect(detail.getByRole("button", { name: "접기" })).toBeVisible();
+  if (viewport) await page.setViewportSize(viewport);
 
   await openPost(page, suede.postId);
   await expect(detail.getByText("#데이트룩 #무스탕")).toBeVisible();
@@ -489,7 +517,21 @@ test("D15: 댓글 시트에서 남기기, 답글, 삭제, 숨기기, 다시 신�
   await shot(page, "D15-0-empty");
   await sheet.getByRole("button", { name: "닫기" }).last().click();
 
+  // 목록을 읽지 못하면 빈 목록 안내 대신 읽기 실패를 보이고, 제목은 상세의 댓글 수 그대로다.
+  const commentsUrl = `**/v1/posts/${suede.postId}/comments`;
+  await page.route(commentsUrl, (route) =>
+    route.request().method() === "GET" ? route.fulfill({ status: 500, json: { error: "x" } }) : route.continue(),
+  );
   await openPost(page, suede.postId);
+  await page.getByRole("button", { name: "댓글 1", exact: true }).click();
+  sheet = page.getByRole("dialog", { name: "댓글 1" });
+  await expect(sheet.getByText("댓글을 불러오지 못했어요")).toBeVisible();
+  await expect(sheet.getByText("첫 댓글을 남겨 보세요")).toHaveCount(0);
+  await shot(page, "D15-0-load-failed");
+  await sheet.getByRole("button", { name: "닫기" }).last().click();
+  await page.unroute(commentsUrl);
+  await expect(page.getByRole("button", { name: "댓글 1", exact: true })).toBeVisible();
+
   await page.getByRole("button", { name: "댓글 1", exact: true }).click();
   sheet = page.getByRole("dialog", { name: "댓글 1" });
   await expect(sheet.getByTestId("comment-row").first()).toContainText("작성자");

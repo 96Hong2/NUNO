@@ -41,6 +41,7 @@ export const COMMENT_DELETED = "댓글을 삭제했어요";
 export const COMMENT_HIDDEN = "댓글을 숨겼어요";
 export const COMMENT_FAILED = "댓글을 남기지 못했어요. 다시 시도해 주세요";
 export const COMMENT_EMPTY = "첫 댓글을 남겨 보세요";
+export const COMMENT_LOAD_FAILED = "댓글을 불러오지 못했어요";
 export const COMMENT_PRIVATE_NOTE = "댓글은 계정 공개 범위가 「전체 공개」일 때 남길 수 있어요";
 export const ACCOUNT_PRIVATE_POST_NOTE = "계정 공개 범위가 「나만 보기」라 이 게시물은 나만 볼 수 있어요";
 export const PRIVATE_LOOK_POST_NOTE = "게시물로 올리면 룩북 공개 범위와 상관없이 이 룩이 보여요";

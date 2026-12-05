@@ -516,6 +516,40 @@ describe("댓글", () => {
     expect(feedCard?.commentCount).toBe(after.length);
   });
 
+  it("D3: 댓글 목록은 100줄씩 나눠 주고, 총수는 상세의 댓글 수와 같다", async () => {
+    const author = await newUser("public", "작성자");
+    const a = await newUser("public", "에이");
+    const { postId } = await newPost(author);
+    const written: string[] = [];
+    // 같은 시각에 단 댓글도 커서가 ID 로 이어 준다.
+    for (let i = 0; i < 102; i += 1) {
+      const response = await call(`/v1/posts/${postId}/comments`, a.token, { method: "POST", body: { body: `댓글 ${i}` } });
+      expect(response.status).toBe(201);
+      written.push(((await response.json()) as { commentId: string }).commentId);
+    }
+    type Page = { total: number; nextCursor: string | null; comments: { commentId: string }[] };
+    const page = async (cursor?: string) => {
+      const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+      const response = await call(`/v1/posts/${postId}/comments${query}`, author.token);
+      expect(response.status).toBe(200);
+      return (await response.json()) as Page;
+    };
+    const first = await page();
+    expect(first.total).toBe(102);
+    expect(first.comments).toHaveLength(100);
+    expect(first.nextCursor).not.toBeNull();
+    const second = await page(first.nextCursor ?? undefined);
+    expect(second.total).toBe(102);
+    expect(second.comments).toHaveLength(2);
+    expect(second.nextCursor).toBeNull();
+    const seen = [...first.comments, ...second.comments].map((row) => row.commentId);
+    expect(new Set(seen).size).toBe(102);
+    expect([...seen].sort()).toEqual([...written].sort());
+    const shown = (await (await detail(author, postId)).json()) as { commentCount: number };
+    expect(shown.commentCount).toBe(102);
+    expect((await call(`/v1/posts/${postId}/comments?cursor=nope`, author.token)).status).toBe(400);
+  });
+
   it("D3: 나만 보기 계정은 남의 게시물에 403 account_private, 내 게시물에는 단다. 닫힌 게시물은 404 다", async () => {
     const author = await newUser();
     const { postId } = await newPost(author);
@@ -805,21 +839,25 @@ describe("남의 프로필 게시물", () => {
 });
 
 describe("스위치", () => {
-  it("D7: feed_posts, profile_follow, lookbook_visibility 가운데 하나라도 꺼지면 피드, 게시물, 댓글, 신고 주소는 503 이다", async () => {
+  it("D7: feed_posts, profile_follow, lookbook_visibility 가운데 하나라도 꺼지면 피드, 게시물, 댓글, 신고 주소는 503 이고, 내 글 삭제는 받는다", async () => {
     const a = await newUser();
     const author = await newUser();
     const post = await newPost(author);
+    const mine = await newPost(author);
     const look = await savedLook(a);
+    const myComment = (
+      (await (
+        await call(`/v1/posts/${post.postId}/comments`, author.token, { method: "POST", body: { body: "지울 댓글" } })
+      ).json()) as { commentId: string }
+    ).commentId;
     const paths: [string, string, unknown?][] = [
       ["GET", "/v1/feed"],
       ["GET", "/v1/feed/stories"],
       ["POST", "/v1/posts", { lookId: look.lookId, visibility: "public", clientRequestId: randomUUID() }],
       ["GET", `/v1/posts/${post.postId}`],
-      ["DELETE", `/v1/posts/${post.postId}`],
       ["POST", `/v1/posts/${post.postId}/hide`],
       ["GET", `/v1/posts/${post.postId}/comments`],
       ["POST", `/v1/posts/${post.postId}/comments`, { body: "x" }],
-      ["DELETE", `/v1/comments/${randomUUID()}`],
       ["POST", `/v1/comments/${randomUUID()}/hide`],
       ["GET", `/v1/users/${author.userId}/posts`],
       ["POST", "/v1/reports", { targetKind: "post", targetId: post.postId, reason: "other" }],
@@ -835,6 +873,14 @@ describe("스위치", () => {
           expect(await response.json()).toEqual({ error: "switch_off" });
         }
       }
+      // 내 게시물과 내 댓글 지우기는 스위치가 꺼진 동안에도 받는다. 남의 것은 그대로 404 다.
+      await setSwitch("feed_posts", false);
+      expect((await call(`/v1/posts/${mine.postId}`, a.token, { method: "DELETE" })).status).toBe(404);
+      expect((await call(`/v1/comments/${myComment}`, a.token, { method: "DELETE" })).status).toBe(404);
+      expect((await call(`/v1/posts/${mine.postId}`, author.token, { method: "DELETE" })).status).toBe(204);
+      expect((await call(`/v1/comments/${myComment}`, author.token, { method: "DELETE" })).status).toBe(204);
+      expect(await count("SELECT count(*)::int AS n FROM posts WHERE id = $1", [mine.postId])).toBe(0);
+      expect(await count("SELECT count(*)::int AS n FROM post_comments WHERE id = $1", [myComment])).toBe(0);
       // 결과 신고는 피드 스위치와 상관없다.
       const result = await call("/v1/reports", a.token, {
         method: "POST",

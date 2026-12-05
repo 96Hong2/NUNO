@@ -254,9 +254,13 @@ export async function canUseFeed(): Promise<boolean> {
   return lastFeedOn;
 }
 
-/** 이 앱 실행에서 마지막으로 판정한 홈 피드 열림. 아직 판정하지 않았으면 null */
+/**
+ * 이 앱 실행에서 마지막으로 판정한 홈 피드 열림. 아직 판정하지 않았으면 null 이다.
+ * 피드를 판정하기 전이라도 출시 범위를 1차로 읽었으면 피드가 열릴 수 없으므로 거짓이다.
+ */
 export function lastReadFeedOn(): boolean | null {
-  return lastFeedOn;
+  if (lastFeedOn !== null) return lastFeedOn;
+  return releaseScopeKnown() && lastReadReleaseScope() === "first" ? false : null;
 }
 
 /** 계정 공개 범위. 빈 값은 아직 정하지 않은 상태이고 남에게는 「나만 보기」 로 보인다 */
