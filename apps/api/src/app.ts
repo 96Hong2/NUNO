@@ -20,6 +20,7 @@ import {
 import { UPLOAD_CONTENT_PATH, uploadRoutes } from "./generation/upload-routes.ts";
 import { devGoldRoutes, goldRoutes } from "./gold/routes.ts";
 import { lookbookRoutes } from "./lookbook/routes.ts";
+import { visibilityRoutes } from "./lookbook/visibility-routes.ts";
 import { blockRoutes } from "./safety/block-routes.ts";
 import type { OperatorAlert } from "./safety/ports.ts";
 import { reportRoutes } from "./safety/report-routes.ts";
@@ -148,6 +149,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
       app.route("/", twinReferenceRoutes({ db, now, store: results, check: imageCheck }));
     }
     app.route("/", lookbookRoutes({ db, now, store: results }));
+    app.route("/", visibilityRoutes({ db, now, store: results }));
     if (share) {
       app.route("/", shareRoutes({ ...share, db, now, store: results }));
       // 받는 화면 HTML 은 /v1 밖 /l 에 둔다. 링크 주소가 짧고 앱 API 와 섞이지 않는다.

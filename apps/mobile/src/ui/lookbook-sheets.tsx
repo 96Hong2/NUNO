@@ -270,6 +270,7 @@ export function PutLookSheet({
   onCopy,
   onMove,
   onClose,
+  followNote = null,
 }: {
   visible: boolean;
   lookTitle: string;
@@ -281,6 +282,8 @@ export function PutLookSheet({
   onCopy: () => void;
   onMove: () => void;
   onClose: () => void;
+  /** 안내 끝에 붙이는 「옮긴 룩은 「<룩북>」의 공개 범위를 따라요」. 없으면 null */
+  followNote?: string | null;
 }) {
   return (
     <OverlaySheet visible={visible} title="룩북에 추가" onClose={onClose}>
@@ -318,7 +321,9 @@ export function PutLookSheet({
         </Pressable>
       </ScrollView>
       <View style={styles.divider} />
-      <Text style={styles.note}>{state.note}</Text>
+      <Text style={styles.note}>
+        {followNote ? `${state.note}. ${followNote}` : state.note}
+      </Text>
       <View style={styles.buttons}>
         <Pressable
           role="button"

@@ -126,6 +126,30 @@ const NICKNAME_DENIED = [
   "UPDATE users SET nickname = 'release-check' WHERE false",
 ];
 
+/** 출시용 DB 에서 nuno_api 가 공개 범위에 닿는 길. 함수는 부르고, 공개 범위 칸과 대표 룩 표는 직접 쓰거나 읽지 못한다. */
+const VISIBILITY_ALLOWED = [
+  "SELECT * FROM nuno_set_lookbook_visibility(gen_random_uuid(), gen_random_uuid(), 'public', '{}')",
+  "SELECT * FROM nuno_set_look_public(gen_random_uuid(), gen_random_uuid(), true)",
+  "SELECT * FROM nuno_publish_look(gen_random_uuid(), gen_random_uuid())",
+  "SELECT * FROM nuno_move_look(gen_random_uuid(), gen_random_uuid(), gen_random_uuid())",
+  "SELECT * FROM nuno_featured_looks(gen_random_uuid())",
+  "SELECT nuno_set_featured_looks(gen_random_uuid(), '{}', 3)",
+  "SELECT nuno_user_visibility(gen_random_uuid())",
+  "SELECT nuno_init_user_visibility(gen_random_uuid(), 'public')",
+  "SELECT * FROM nuno_visible_lookbook_looks(gen_random_uuid(), NULL)",
+  "SELECT * FROM nuno_visible_featured_looks(gen_random_uuid(), NULL)",
+];
+const VISIBILITY_DENIED = [
+  "UPDATE lookbooks SET visibility = 'public' WHERE false",
+  "INSERT INTO lookbooks (user_id, title, created_at, visibility) SELECT gen_random_uuid(), 'x', now(), 'public' WHERE false",
+  "UPDATE looks SET is_public = true WHERE false",
+  "UPDATE looks SET lookbook_id = NULL WHERE false",
+  "INSERT INTO looks (user_id, result_id, saved_at, is_public) SELECT gen_random_uuid(), gen_random_uuid(), now(), true WHERE false",
+  "UPDATE users SET profile_visibility = 'public' WHERE false",
+  "SELECT count(*) FROM featured_looks",
+  "SELECT nuno_prune_featured_looks(gen_random_uuid())",
+];
+
 /** nuno_api 로 SQL 한 줄을 돌려 종료 코드와 SQLSTATE 가 든 출력을 돌려준다. */
 function asApi(service, db, sql) {
   const result = spawnSync(
@@ -215,6 +239,20 @@ function releaseCheck(service) {
   console.log(`  닉네임 함수 셋은 부르고 사용자 표는 권한 오류: ${nicknameErrors.length === 0 ? "확인" : "어긋남"}`);
   if (nicknameErrors.length > 0)
     throw new Error(`출시 DB 꼴의 닉네임 권한이 어긋났다: ${nicknameErrors.join(" / ")}`);
+  const visibilityErrors = [];
+  for (const sql of VISIBILITY_ALLOWED) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    // 없는 사용자에 P0002 를 내는 함수도 권한 오류(42501)가 아니면 부를 수 있는 것이다.
+    if (status !== 0 && (output.includes("42501") || !output.includes("P0002")))
+      visibilityErrors.push(`${sql}: ${output}`);
+  }
+  for (const sql of VISIBILITY_DENIED) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    if (status === 0 || !output.includes("42501")) visibilityErrors.push(`${sql}: ${output}`);
+  }
+  console.log(`  공개 범위 함수는 부르고 공개 범위 칸과 대표 룩 표는 권한 오류: ${visibilityErrors.length === 0 ? "확인" : "어긋남"}`);
+  if (visibilityErrors.length > 0)
+    throw new Error(`출시 DB 꼴의 공개 범위 권한이 어긋났다: ${visibilityErrors.join(" / ")}`);
 }
 
 /** NUNO_R2_* 꼴 설정 파일을 읽는다. 값은 출력하지 않는다. */
