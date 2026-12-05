@@ -25,6 +25,8 @@ share-web.spec.ts
 # 출시 설정과 공격
 release-flow.spec.ts
 release-attacks.spec.ts
+# 출시 범위 스위치 켜짐과 꺼짐(액세서리 착용 위치)
+accessory-spot.spec.ts
 
 # 돈
 gold-charge.spec.ts

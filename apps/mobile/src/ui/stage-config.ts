@@ -1,4 +1,5 @@
-import type { OutfitCategory, OutfitPiece } from "@nuno/outfit";
+import { refKey, type OutfitCategory, type OutfitPiece } from "@nuno/outfit";
+import type { CatalogItem } from "./coordi-catalog";
 
 /** 무대 분홍 바탕. 트윈 기본 사진 가장자리 색(여섯 트윈 평균)이다. */
 export const STAGE_PINK = "#CDB7B9";
@@ -17,12 +18,15 @@ export function stageHidden(category: OutfitCategory): boolean {
 }
 
 /**
- * 무대에 그리는 옷인지. 겹치지 않는 분류와, 두르는 자리 값이 아직 없는 옷장 액세서리는 그리지 않는다.
+ * 무대에 그리는 옷인지. 옷 목록에 없는 옷, 겹치지 않는 분류, 착용 위치가 없는 옷장 액세서리는 그리지 않는다.
  * 그리지 않는 옷은 카드 테두리만 붙고 무대 아래 안내 줄에 이름이 뜬다.
  */
-export function drawnOnStage(piece: OutfitPiece): boolean {
+export function drawnOnStage(
+  piece: OutfitPiece,
+  catalog: ReadonlyMap<string, Pick<CatalogItem, "onStage">>,
+): boolean {
   if (stageHidden(piece.category)) return false;
-  return !(piece.category === "acc" && piece.ref.kind === "garment");
+  return catalog.get(refKey(piece.ref))?.onStage ?? false;
 }
 
 export function showLandmarks(): boolean {

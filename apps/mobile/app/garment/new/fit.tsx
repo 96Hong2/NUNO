@@ -158,6 +158,8 @@ export default function FitScreen() {
           Object.entries(garment.measurements).map(([key, value]) => [key, String(value)]),
         ),
         placement: garment.placement ?? DEFAULT_PLACEMENT,
+        // 저장한 착용 위치의 상자를 기준으로 맞춘다. 머리 상자로 맞춘 값이 목 상자에 들어가지 않게 한다.
+        accessorySpot: garment.accessorySpot,
       });
     });
   }, [edit]);
@@ -223,10 +225,12 @@ export default function FitScreen() {
   const photoHeight = photoWidth / photoAspect;
   const photoLeft = (stage.width - photoWidth) / 2;
   const photoTop = (stage.height - photoHeight) / 2;
+  // 액세서리는 고른 착용 위치의 상자를 기준으로 놓는다. 착용 위치가 없으면 머리 상자다.
+  const slot = slotOf(form.category, form.accessorySpot ?? undefined);
   const garmentBox = landmarks
     ? garmentFrame(
         form.category,
-        slotOf(form.category),
+        slot,
         landmarks,
         { placement: form.placement },
         garmentAspect ?? null,
@@ -234,9 +238,7 @@ export default function FitScreen() {
     : null;
   live.current = {
     placement: form.placement,
-    boxHeight: landmarks
-      ? slotBox(form.category, slotOf(form.category), landmarks.pose).height * photoHeight
-      : 0,
+    boxHeight: landmarks ? slotBox(form.category, slot, landmarks.pose).height * photoHeight : 0,
     apply: (placement) => change({ placement }),
   };
 

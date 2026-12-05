@@ -1,5 +1,6 @@
 import type { Migration, SqlExecutor, SqlValue } from "@nuno/device-db";
 import {
+  isAccessorySpot,
   isClosetKey,
   isGarmentCategory,
   isGarmentColor,
@@ -60,6 +61,17 @@ export const addGarmentSampleKey: Omit<Migration, "version"> = {
   },
 };
 
+/**
+ * 옷 표에 액세서리 착용 위치 칸을 더하는 옮기기 단계. 이 판 전에 넣은 옷은 빈 값으로 남는다.
+ * 빈 값인 액세서리는 착용 위치를 모르는 옷이라 코디 무대에 그리지 않는다.
+ */
+export const addGarmentAccessorySpot: Omit<Migration, "version"> = {
+  name: "add-garment-accessory-spot",
+  async up(tx) {
+    await tx.exec("ALTER TABLE garments ADD COLUMN accessory_spot TEXT");
+  },
+};
+
 /** 옷 넣기 마지막 단추가 넘기는 값. id 는 사진을 고를 때 정해져 담기를 연타해도 같다. */
 export interface NewGarment extends Omit<Garment, "isFavorite" | "createdAt" | "updatedAt"> {
   method: GarmentMethod;
@@ -84,6 +96,7 @@ interface GarmentRow {
   placement_x: number | null;
   placement_y: number | null;
   placement_scale: number | null;
+  accessory_spot: string | null;
   cutout_source: string;
   mask_edited: number;
   original_path: string;
@@ -94,7 +107,7 @@ interface GarmentRow {
 }
 
 const COLUMNS =
-  "id, closet, is_favorite, category, color, name, brand, season, price_krw, link_url, size_label, measurements, placement_x, placement_y, placement_scale, cutout_source, mask_edited, original_path, cutout_path, thumb_path, created_at, updated_at";
+  "id, closet, is_favorite, category, color, name, brand, season, price_krw, link_url, size_label, measurements, placement_x, placement_y, placement_scale, accessory_spot, cutout_source, mask_edited, original_path, cutout_path, thumb_path, created_at, updated_at";
 
 function toGarment(row: GarmentRow): Garment {
   if (!isClosetKey(row.closet) || !isGarmentCategory(row.category) || !isGarmentColor(row.color)) {
@@ -119,6 +132,8 @@ function toGarment(row: GarmentRow): Garment {
     sizeLabel: isSizeLabel(row.size_label) ? row.size_label : null,
     measurements: JSON.parse(row.measurements) as Record<string, number>,
     placement,
+    accessorySpot:
+      row.category === "acc" && isAccessorySpot(row.accessory_spot) ? row.accessory_spot : null,
     cutoutSource: row.cutout_source as CutoutSource,
     maskEdited: row.mask_edited === 1,
     originalPath: row.original_path,
@@ -153,6 +168,7 @@ export async function insertGarment(
     garment.placement?.x ?? null,
     garment.placement?.y ?? null,
     garment.placement?.scale ?? null,
+    garment.category === "acc" ? garment.accessorySpot : null,
     garment.cutoutSource,
     garment.maskEdited ? 1 : 0,
     garment.originalPath,
@@ -162,8 +178,8 @@ export async function insertGarment(
     now,
   ];
   const result = await db.run(
-    `INSERT INTO garments (id, closet, category, color, name, brand, season, price_krw, link_url, size_label, measurements, placement_x, placement_y, placement_scale, cutout_source, mask_edited, original_path, cutout_path, thumb_path, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
+    `INSERT INTO garments (id, closet, category, color, name, brand, season, price_krw, link_url, size_label, measurements, placement_x, placement_y, placement_scale, accessory_spot, cutout_source, mask_edited, original_path, cutout_path, thumb_path, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
     params,
   );
   if (result.changes === 0) return false;

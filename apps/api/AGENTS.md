@@ -102,6 +102,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   가짜 공급사 무대 그림 되돌리기(`generation/stage-preview.db.test.ts`)는 2038년이다.
   T22 배정: 트윈 마켓(`market/market.db.test.ts`)은 2041년이다.
   시험 공급사 고르기(`generation/provider-choice.db.test.ts`)는 2042년이다.
+  T16 배정: 2039년. 출시 범위 스위치 시험은 시각을 쓰지 않아 `db/api-db.db.test.ts` 에 더했다.
   사용 이벤트(`usage/events.db.test.ts`)는 2019 다. 확정 단계를 부르므로 다른 시험의 삭제 대기 사용자보다 이른 해를 쓴다.
   확정 단계는 기한이 지난 모든 삭제 대기 사용자를 훑는다. 계정 삭제 시험은 사용자별로 단언하고, 덤프 복원본(test-b)에 남은 앞선 기록은 빼고 센다.
 

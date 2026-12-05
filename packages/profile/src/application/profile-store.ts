@@ -80,3 +80,8 @@ export async function saveStyleTags(db: SqlExecutor, tags: readonly string[]): P
 export async function markTourSeen(db: SqlExecutor): Promise<void> {
   await db.run("UPDATE profile SET tour_seen = 1 WHERE id = 1");
 }
+
+/** 설정 「사용법 다시 보기」: 본 표시를 지워 홈이 처음 둘러보기를 다시 연다. */
+export async function resetTourSeen(db: SqlExecutor): Promise<void> {
+  await db.run("UPDATE profile SET tour_seen = 0 WHERE id = 1");
+}

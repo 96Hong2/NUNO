@@ -107,7 +107,7 @@ export default function OutfitAdjustScreen() {
   const pieces = useMemo(
     () =>
       layered(draft)
-        .filter((piece) => loaded?.catalog.has(refKey(piece.ref)) && drawnOnStage(piece))
+        .filter((piece) => loaded !== null && drawnOnStage(piece, loaded.catalog))
         .reverse(),
     [draft, loaded],
   );
@@ -257,8 +257,7 @@ export default function OutfitAdjustScreen() {
 
   if (!loaded) return <View style={styles.screen} />;
   // 겹침 순서는 무대에 그리는 옷만으로 센다.
-  const drawn = (piece: OutfitPiece) =>
-    loaded.catalog.has(refKey(piece.ref)) && drawnOnStage(piece);
+  const drawn = (piece: OutfitPiece) => drawnOnStage(piece, loaded.catalog);
   const ends = current ? layerEnds(draft, current.ref, drawn) : { front: true, back: true };
   const move = (where: LayerMove) => {
     if (current) setDraft((outfit) => moveLayer(outfit, current.ref, where, drawn));

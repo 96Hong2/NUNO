@@ -1,4 +1,6 @@
 import {
+  ACCESSORY_SPOTS,
+  asksAccessorySpot,
   defaultGarmentName,
   DEFAULT_PLACEMENT,
   followGarmentName,
@@ -9,6 +11,7 @@ import {
   pickGarmentColor,
   SEASONS,
   colorLabel,
+  shownAccessorySpot,
 } from "@nuno/wardrobe";
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
@@ -21,6 +24,7 @@ import {
 } from "../../../src/composition/wardrobe";
 import { useAppToast } from "../../../src/ui/app-toast";
 import { FlowScreen, PrimaryButton } from "../../../src/ui/flow-screen";
+import { useReleaseScope } from "../../../src/ui/use-release-scope";
 
 const OWNERSHIP = [
   { closet: "wanted", label: "사고 싶은 옷", hint: "옷장의 담은 옷에 추가해요" },
@@ -39,7 +43,7 @@ const MORE_FIELDS = [
   { key: "link", label: "판매처 링크" },
 ] as const;
 
-// 3 / 4 「어떤 옷인가요?」: 종류, 가진 옷인지, 색(사진에서 미리 고름), 계절, 이름.
+// 3 / 4 「어떤 옷인가요?」: 종류, 2차 출시 범위의 액세서리 「착용 위치」, 가진 옷인지, 색(사진에서 미리 고름), 계절, 이름.
 // 브랜드, 가격, 판매처 링크는 접힌 「추가 정보 입력」 안에 둔다.
 export default function InfoScreen() {
   const router = useRouter();
@@ -64,8 +68,10 @@ export default function InfoScreen() {
       sizeLabel: null,
       measurements: {},
       placement: DEFAULT_PLACEMENT,
+      accessorySpot: null,
     };
   });
+  const { scope: releaseScope, confirm: confirmReleaseScope } = useReleaseScope();
   // 고른 종류 칩을 다시 누르면 종류가 비고, 다른 칩을 고를 때까지 「다음」 으로 넘어가지 못한다.
   const [categoryPicked, setCategoryPicked] = useState(true);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -109,6 +115,12 @@ export default function InfoScreen() {
         : [...form.seasons, key],
     });
 
+  const spotShown = asksAccessorySpot(
+    categoryPicked ? form.category : null,
+    releaseScope === "second",
+  );
+  const spot = shownAccessorySpot(form.accessorySpot);
+
   const nameEmpty = form.name.trim() === "";
   const categoryError = triedNext && !categoryPicked;
   const nameError = triedNext && nameEmpty;
@@ -130,9 +142,20 @@ export default function InfoScreen() {
     }
     if (leaving.current) return;
     leaving.current = true;
-    setTimeout(() => (leaving.current = false), 600);
-    change({});
-    router.push({ pathname: "/garment/new/fit", params: { from: from ?? "mine" } });
+    void (async () => {
+      // 출시 범위를 아직 못 읽은 채 액세서리를 넘기면 착용 위치 없이 저장돼 무대에 영영 그리지 않는다.
+      // 읽을 때까지 기다리고, 2차 출시 범위로 드러나면 넘어가지 않고 「착용 위치」 칸을 보인다.
+      if (!spotShown && form.category === "acc") {
+        const scope = await confirmReleaseScope();
+        if (asksAccessorySpot(form.category, scope === "second")) {
+          leaving.current = false;
+          return;
+        }
+      }
+      setTimeout(() => (leaving.current = false), 600);
+      change(spotShown ? { accessorySpot: spot } : {});
+      router.push({ pathname: "/garment/new/fit", params: { from: from ?? "mine" } });
+    })();
   };
 
   return (
@@ -173,6 +196,22 @@ export default function InfoScreen() {
           </ScrollView>
           {categoryError ? <Text style={styles.error}>종류를 골라 주세요</Text> : null}
         </View>
+
+        {spotShown ? (
+          <View style={styles.section}>
+            <Text style={styles.label}>착용 위치</Text>
+            <View role="group" aria-label="착용 위치" style={styles.chipRow}>
+              {ACCESSORY_SPOTS.map((item) => (
+                <Chip
+                  key={item.key}
+                  label={item.label}
+                  on={spot === item.key}
+                  onPress={() => change({ accessorySpot: item.key })}
+                />
+              ))}
+            </View>
+          </View>
+        ) : null}
 
         <View style={styles.section}>
           <Text style={styles.label}>이 옷을 가지고 있나요?</Text>

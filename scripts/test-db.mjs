@@ -193,6 +193,15 @@ function releaseCheck(service) {
   if (control.status !== 0)
     throw new Error(`nuno_api 로 기능 스위치를 읽지 못했다: ${control.output}`);
   console.log(`출시 DB 꼴 ${RELEASE_DB}: nuno_api 로 기능 스위치 ${control.output}줄을 읽음`);
+  // 출시 범위 스위치는 꺼진 채 시작해야 1차 출시 화면만 보인다.
+  const scope = asApi(
+    service,
+    RELEASE_DB,
+    "SELECT enabled FROM feature_switches WHERE key = 'release_scope_2'",
+  );
+  if (scope.status !== 0 || scope.output.trim() !== "f")
+    throw new Error(`출시 DB 꼴에서 release_scope_2 가 꺼짐이 아니다: ${scope.output}`);
+  console.log(`  출시 범위 스위치 release_scope_2: 꺼짐`);
   const leaks = [];
   for (const sql of TEST_ONLY) {
     const { status, output } = asApi(service, RELEASE_DB, sql);
