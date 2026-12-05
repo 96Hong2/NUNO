@@ -8,11 +8,9 @@ import {
   parseHeightCm,
   presetTwin,
   pickTwinItems,
-  resetTwinItems,
   sameTwinParams,
   STRETCH_STEP,
   twinEditPart,
-  TWIN_EDIT_PARTS,
   TWIN_PARAM_RANGES,
   type BodyPreset,
   type PresetTwinKey,
@@ -59,9 +57,6 @@ const BODY_ITEMS = twinEditPart("body").items;
 const HEIGHT_RANGE = TWIN_PARAM_RANGES.heightCm;
 const HEIGHT_GUIDE = `키는 ${HEIGHT_RANGE.min}~${HEIGHT_RANGE.max}cm 사이 숫자로 넣어 주세요`;
 
-/** 「처음과 비교」 의 처음 모습. 「트윈 꾸미기」 의 비교와 같이 체형을 포함한 모든 항목이 처음 값이다 */
-const ALL_ITEMS = TWIN_EDIT_PARTS.flatMap((part) => part.items);
-const originalLook = (params: TwinParams): TwinParams => resetTwinItems(params, ALL_ITEMS);
 
 interface Loaded {
   twinKey: PresetTwinKey;
@@ -179,7 +174,7 @@ export default function TwinBodyScreen() {
     setSaving(true);
     try {
       await saveTwinLook(loaded.twinKey, pickTwinItems(draft, BODY_ITEMS));
-      setLoaded({ ...loaded, saved: draft });
+      setLoaded({ ...loaded, saved: { ...loaded.saved, ...pickTwinItems(draft, BODY_ITEMS) } });
       setHistory([]);
       setHeightText(null);
       toast.show("체형을 저장했어요. 옷 핏 미리보기에 바로 써요");
@@ -217,7 +212,11 @@ export default function TwinBodyScreen() {
   }, [landmarks, pose, stage.width, stage.height, draft]);
 
   // 그림에 넘기는 값은 같은 객체를 유지한다. 매번 새로 만들면 그림이 다시 그려지며 onPose 가 이어 불린다.
-  const shown = useMemo(() => (comparing ? originalLook(draft) : draft), [comparing, draft]);
+  // 「처음과 비교」 의 처음 모습은 마지막으로 저장한 트윈이다(꾸미던 얼굴 값도 저장 전 값으로 돌아간다).
+  const shown = useMemo(
+    () => (comparing && loaded ? loaded.saved : draft),
+    [comparing, loaded, draft],
+  );
 
   const stageHeight = Math.min(360, Math.max(260, screenHeight * 0.42));
 

@@ -6,6 +6,7 @@ import { saveLooks, signInWithGold } from "./server-looks";
 test.use({ viewport: { width: 390, height: 844 } });
 
 const EVIDENCE = "docs/plans/evidence/UX5/F";
+const W11_EVIDENCE = "docs/plans/evidence/UX6/D";
 const DEFAULT_LABEL =
   "얼굴 폭 0, 눈 크기 0, 처음 체형, 어깨 폭 0, 좌우 100%, 위아래 100%, 키 162cm";
 const TWINS = ["yuna", "harin", "serin", "moa", "lulu", "noel"] as const;
@@ -201,7 +202,7 @@ test("V1: 「트윈 바꾸기」, 「내 트윈」, 트윈 칸 목록, 마이, �
   expect(errors).toEqual([]);
 });
 
-test("V3, V4: 꾸미던 모습이 저장 전에도 체형 화면으로 이어지고 돌아와도 남으며, 두 화면 「처음과 비교」 는 모든 항목이 처음 값이다", async ({
+test("V3, V4: 꾸미던 모습이 저장 전에도 체형 화면으로 이어지고 돌아와도 남으며, 두 화면 「처음과 비교」 는 마지막으로 저장한 모습이다(UX6 W11)", async ({
   page,
 }) => {
   test.setTimeout(150_000);
@@ -258,7 +259,7 @@ test("V3, V4: 꾸미던 모습이 저장 전에도 체형 화면으로 이어지
     "얼굴 폭 5, 눈 크기 0, 헤어 일자 앞머리, 곡선 체형, 어깨 폭 1, 좌우 102%, 위아래 102%, 키 163cm";
   await expect(body).toHaveAttribute("aria-label", changed);
 
-  // 체형 화면 「처음과 비교」: 누르는 동안 체형, 어깨 폭, 키, 늘리기가 모두 처음 값인 처음 모습이다.
+  // 체형 화면 「처음과 비교」: 누르는 동안 마지막으로 저장한 모습이다. 아직 아무것도 저장하지 않아 처음 값이다.
   await holdCompare(page);
   await expect(body).toHaveAttribute("aria-label", DEFAULT_LABEL);
   await expect(page.getByText("키 162cm", { exact: true })).toBeVisible();
@@ -272,9 +273,10 @@ test("V3, V4: 꾸미던 모습이 저장 전에도 체형 화면으로 이어지
   await expect(edit).toHaveAttribute("aria-label", changed);
   await page.screenshot({ path: `${EVIDENCE}/v3-web-back-to-edit.png` });
 
-  // 꾸미기 화면 「처음과 비교」 도 저장한 체형이 아니라 모든 항목이 처음 값이다.
+  // 꾸미기 화면 「처음과 비교」 는 방금 저장한 체형에, 저장하지 않은 얼굴은 저장 전 값인 모습이다.
+  const savedOnly = "얼굴 폭 0, 눈 크기 0, 곡선 체형, 어깨 폭 1, 좌우 102%, 위아래 102%, 키 163cm";
   await holdCompare(page);
-  await expect(edit).toHaveAttribute("aria-label", DEFAULT_LABEL);
+  await expect(edit).toHaveAttribute("aria-label", savedOnly);
   await page.screenshot({ path: `${EVIDENCE}/v4-web-edit-compare.png` });
   await page.mouse.up();
   await expect(edit).toHaveAttribute("aria-label", changed);
@@ -288,7 +290,6 @@ test("V3, V4: 꾸미던 모습이 저장 전에도 체형 화면으로 이어지
   await expect(edit).toHaveAttribute("aria-label", changed);
 
   // 꾸미기를 「나가기」 로 저장하지 않고 나가 다시 열면, 체형 저장은 체형 칸만 적어 얼굴 폭 0, 처음 헤어다.
-  const savedOnly = "얼굴 폭 0, 눈 크기 0, 곡선 체형, 어깨 폭 1, 좌우 102%, 위아래 102%, 키 163cm";
   await page.getByRole("button", { name: "뒤로" }).and(page.locator(":not([inert] *)")).click();
   await page.getByRole("button", { name: "나가기", exact: true }).click();
   await expect(page).toHaveURL("/fitting/twin");
@@ -308,6 +309,34 @@ test("V3, V4: 꾸미던 모습이 저장 전에도 체형 화면으로 이어지
     savedOnly,
   );
   await page.screenshot({ path: `${EVIDENCE}/v3-web-reopen-saved-body-only.png` });
+
+  mkdirSync(W11_EVIDENCE, { recursive: true });
+  // 꾸미기를 저장하면 그 모습이 새 처음 모습이다. 저장 뒤 더 바꾸고 비교하면 저장한 모습이 보인다.
+  const reopened = await readyFigure(page, "twin-edit-figure");
+  await editTab(page, "얼굴형").click();
+  await dragSlider(page, page.getByRole("slider", { name: "얼굴 폭" }), 1);
+  const savedFace = "얼굴 폭 5, 눈 크기 0, 곡선 체형, 어깨 폭 1, 좌우 102%, 위아래 102%, 키 163cm";
+  await expect(reopened).toHaveAttribute("aria-label", savedFace);
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("트윈을 저장했어요");
+  await dragSlider(page, page.getByRole("slider", { name: "얼굴 폭" }), 0);
+  const afterSave = "얼굴 폭 -5, 눈 크기 0, 곡선 체형, 어깨 폭 1, 좌우 102%, 위아래 102%, 키 163cm";
+  await expect(reopened).toHaveAttribute("aria-label", afterSave);
+  await holdCompare(page);
+  await expect(reopened).toHaveAttribute("aria-label", savedFace);
+  await page.screenshot({ path: `${W11_EVIDENCE}/w11-web-edit-compare-saved.png` });
+  await page.mouse.up();
+  await expect(reopened).toHaveAttribute("aria-label", afterSave);
+
+  // 체형 화면 「처음과 비교」 도 저장한 얼굴 폭 5 를 보이고, 저장하지 않은 얼굴 폭 -5 는 저장 전 값으로 돌아간다.
+  await editTab(page, "체형").click();
+  await expect(page).toHaveURL("/twin/body?twin=harin");
+  const bodyAgain = await readyFigure(page, "twin-body-figure");
+  await expect(bodyAgain).toHaveAttribute("aria-label", afterSave);
+  await holdCompare(page);
+  await expect(bodyAgain).toHaveAttribute("aria-label", savedFace);
+  await page.screenshot({ path: `${W11_EVIDENCE}/w11-web-body-compare-saved.png` });
+  await page.mouse.up();
   expect(errors).toEqual([]);
 });
 
