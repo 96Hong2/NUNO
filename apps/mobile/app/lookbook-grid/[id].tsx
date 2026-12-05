@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { loadBook, type BookView } from "../../src/composition/lookbook";
 import { BookLookImage } from "../../src/ui/book-look-image";
+import { HomeLookBadge } from "../../src/ui/home-look-picture";
 import { OverlayHeader } from "../../src/ui/overlay-screen";
 
 /** 칸의 가장 좁은 가로 폭과 칸 사이. 390 폭에서 4열이다 */
@@ -85,6 +86,9 @@ export default function LookbookGridScreen() {
                       void reload();
                     }}
                   />
+                  {index === 0 && look.key === view.homeLookKey ? (
+                    <HomeLookBadge variant="tile" />
+                  ) : null}
                 </Pressable>
               ))
             : null}

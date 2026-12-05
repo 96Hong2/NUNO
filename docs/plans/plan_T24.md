@@ -1,6 +1,6 @@
 # plan_T24: 홈 화면 룩(룩북에서 고른 룩을 홈 무대에 흰 배경으로)
 
-> 작성 2026-12-05, 상태: 계획, 리뷰 전
+> 작성 2026-12-05, 상태: 구현 끝, D11 과 D11b 는 확인 못 함
 
 ## 목표
 
@@ -88,8 +88,8 @@
 - 결정 9. 「룩북」 칸 맨 위 자리. 홈 화면 룩 카드를 맨 위에 늘 둔다. `lookbook_visibility` 가 켜져 대표 룩 무대가 보이면 카드 아래, 태그 필터 위에 둔다.
   - 까닭: 와이어프레임 v34 1차 출시 화면은 카드만 있고, 대표 룩 무대는 2차 출시 숨김 층이다. 둘 다 보이는 2차 출시 화면의 순서는 와이어프레임에 없다. 홈 무대와 바로 이어지는 카드를 위에 둔다. 기획자 확인 항목이다.
   - 룩이 하나도 없으면(빈 책장) 카드를 그리지 않는다. 지금 빈 상태 그대로다.
-  - 홈 화면 룩을 고르지 않았으면 카드는 대표 트윈 기본 코디(`TwinOutfitPhoto`), 제목 「기본 코디」, 트윈 이름이다. 와이어프레임은 대표 트윈의 기본 룩을 같은 자리에 보인다. 시트에는 체크 칸이 없다.
-  - 시트에 「기본 코디로 되돌리기」 는 두지 않는다. 와이어프레임에 없다. 되돌리는 길은 대표 트윈 바꾸기뿐이다. 기획자 확인 항목이다.
+  - 홈 화면 룩을 고르지 않았으면 카드는 대표 트윈 기본 코디(`TwinOutfitPhoto`), 제목 「기본 코디」, 트윈 이름이다. 와이어프레임은 대표 트윈의 기본 룩을 같은 자리에 보인다. 그림 접근 이름은 「홈 화면 룩, 기본 코디」 다.
+  - 시트 격자 첫 칸은 「기본 코디」 칸이다. 홈 화면 룩이 없으면 이 칸에 체크가 있다. 누르면 홈 화면 룩을 풀고 「홈 화면 룩을 바꿨어요」 를 띄운다.
 - 결정 10. 룩북 크게 보기 칩과 배지.
   - 칩 줄 맨 앞 「홈 화면 룩으로 설정」. 지금 홈 화면 룩이면 체크와 「홈 화면 룩」(분홍 바탕, `aria-disabled`). 기기 견본 룩에도 칩 줄을 두고 이 칩 하나만 보인다.
   - 지금 장이 홈 화면 룩이면 쪽수 알약 오른쪽에 「홈 화면」 배지.
@@ -100,7 +100,7 @@
   - `packages/lookbook` application 새 `home-look-store.ts`: 판 18, 읽기, 저장, 지우기, `cutout_path` 적기. node sqlite 시험.
   - 잇기는 `composition/lookbook.ts`(읽기, 고르기, 오리기, 알림)와 `composition/twin.ts`(`switchTwin` 에서 지우기), `composition/account.ts`(`deleteDeviceRecords` 에서 폴더 지우기)다. 새 컨텍스트 패키지는 만들지 않는다.
   - `look-cutout` 어댑터는 `expo-file-system` 과 `modules/garment-vision` 을 쓴다. 이미 들인 것이라 새 의존성이 없다.
-- 결정 13. 서버 DB 시험은 2043년 시각을 쓴다. `apps/api/AGENTS.md` 해 배정 줄에 T24 2043 을 더한다. 다른 갈래가 같은 해를 잡으면 머지 때 옮긴다.
+- 결정 13. 서버 DB 시험은 2045년 시각을 쓴다. 2043 은 main 에 들어온 기본 제공 옷 입력 시험, 2044 는 T18 몫이다. `apps/api/AGENTS.md` 해 배정 줄에 T24 2045 를 더한다.
 
 버린 안
 - 홈 화면 룩을 서버 계정 값(`users` 칸이나 새 표)으로 두는 방식: 판과 권한, 계정 삭제 정리가 늘고, 다른 기기에서는 어차피 그림을 다시 오려야 한다. 대표 트윈도 기기 값이라 짝이 맞지 않는다.
@@ -112,25 +112,26 @@
 
 ## DoD
 
-- [ ] D1 [명령] 단위 시험: `homeLookFirst` 는 홈 화면 룩 하나만 1번째로 옮기고 나머지 순서를 지킨다(없으면 그대로, 같은 결과 줄이 둘이면 첫 줄만). `resolveHomeLook` 은 목록에 있으면 그 룩, 목록을 다 읽었는데 없으면 「풀림」, 대표 트윈이 다르면 「풀림」, 서버 룩을 읽지 못했으면 행을 지키는 「읽기 실패」 다. 기기 판 18 저장소 시험(저장, 덮어쓰기, 지우기, `cutout_path`). `pnpm verify:fast` 통과.
-- [ ] D2 [DB] 판 0033 뒤 `GET /v1/looks` 줄의 `twinKey` 가 그 결과를 만든 작업의 프리셋 키다. 입력 목록 트윈이 프리셋 여섯이 아니면 빈 값이다. `nuno_result_twin_preset` 은 남의 결과에 빈 값이다. 출시 DB 꼴(dev-grants 없음)에서 `nuno_api` 가 `generation_jobs.input_manifest` 를 직접 읽으면 권한 오류이고 함수는 부를 수 있다. 기존 룩북 DB 시험은 그대로 통과한다.
-- [ ] D3 [웹화면] 서버 룩이 둘 이상인 계정으로 피팅룸 「룩북」 칸을 열면 「룩북」 머리 줄 아래, 태그 필터 위에 「홈 화면 룩」 카드가 있다. 고르기 전에는 대표 트윈 기본 코디 그림, 「기본 코디」, 트윈 이름, 「다른 룩으로 바꾸기」 다. 출시 범위 스위치 `release_scope_2` 와 `lookbook_visibility` 를 끈 서버에서도 카드가 보인다. 룩이 하나도 없으면 카드가 없다.
-- [ ] D4 [웹화면] 「다른 룩으로 바꾸기」 를 누르면 「홈 화면 룩」 시트에 「홈 화면 무대에 보일 룩을 골라요. 배경은 흰색으로 보여요」 와 「모든 룩」 3열 격자가 보인다. 둘째 룩을 누르면 시트가 닫히고 「홈 화면 룩을 바꿨어요」 가 뜬다. 카드가 그 룩의 그림, 제목, 만든 트윈 이름(서버 `twinKey`)으로 바뀐다. 시트를 다시 열면 그 룩이 1번째 칸이고 체리색 테두리와 체크가 있다. 카드 사진을 누르면 「모든 룩」 크게 보기가 「1 / N」 으로 그 룩을 연다.
-- [ ] D5 [웹화면] 룩북 크게 보기에서 홈 화면 룩이 아닌 룩의 칩 줄 맨 앞이 「홈 화면 룩으로 설정」 이다. 누르면 「홈 화면 룩으로 설정했어요. 홈 무대에 이 룩이 보여요」 가 뜨고, 보던 룩이 그대로 보이면서 쪽수가 「1 / N」, 쪽수 옆에 「홈 화면」 배지, 칩이 누를 수 없는 「홈 화면 룩」 이 된다. 다음 장으로 넘기면 배지가 없고 칩이 다시 「홈 화면 룩으로 설정」 이다. 기기 견본 룩(온보딩 「첫 코디」)에도 이 칩이 있다.
-- [ ] D6 [웹화면] 홈 화면 룩이 든 서버 룩북과 「모든 룩」 을 열면 그 룩이 1번째 장이고, 「목록 보기」 격자의 맨 앞 칸에 「홈 화면」 배지가 있다. 책장에서 「모든 룩」 과 그 룩북 표지 첫 그림이 홈 화면 룩이다. 홈 「최근 저장한 룩」 은 최근 저장 순 그대로다. 새로고침 뒤에도 같다.
-- [ ] D7 [웹화면] 홈 화면 룩을 고른 뒤 홈을 열면 무대에 접근 이름 「홈 화면 룩, <제목>」 그림이 흰 무대 위에 비율 그대로 보이고 「<트윈> 기본 코디」 그림은 없다. 「트윈 바꾸기」 얼굴 원은 대표 트윈 그대로다. 시트를 끝까지 올리면 머리글 코디 이름 자리가 그 룩 제목이다. 새로고침 뒤에도 같다.
-- [ ] D8 [웹화면] 홈 「트윈 바꾸기」 에서 다른 트윈을 고르면 무대가 그 트윈의 기본 코디이고, 「룩북」 칸 카드가 「기본 코디」 로 돌아간다. 같은 트윈을 고르면 홈 화면 룩이 남는다. 「트윈」 칸 「대표로 설정」 으로 바꿔도 풀린다.
-- [ ] D9 [웹화면] 홈 화면 룩으로 고른 서버 룩을 「모든 룩」 에서 볼 수 없게 되면(e2e 가 관리자로 그 결과를 숨김) 홈은 기본 코디이고 카드는 「기본 코디」 다. 다른 계정으로 바꾸면 홈은 그 계정 대표 트윈의 기본 코디다. 서버에 닿지 못하는 동안(e2e 가 `/v1/looks` 를 끊음) 홈 화면 룩 행이 지워지지 않아, 다시 닿으면 그 룩이 홈 무대에 돌아온다.
-- [ ] D10 [웹화면] 「앱 초기화」 뒤 다시 시작하면 홈 화면 룩이 없다(기본 코디).
-- [ ] D11 [iOS] 아이폰 시뮬레이터 빌드에서 분홍 배경 완성 룩을 홈 화면 룩으로 고르면, 잠시 뒤 홈 무대와 카드 사진이 배경을 지운 트윈만 흰 바탕에 보인다. 앱을 다시 켜도 오린 그림이 남는다. 다른 룩으로 바꾸면 이전 `home-look/<키>/` 폴더가 없고, 「앱 초기화」 뒤 `home-look` 폴더가 없다.
-- [ ] D12 [명령] 바꾼 화면과 이웃 화면 e2e(새 `home-look.spec.ts`, `lookbook*.spec.ts`, `home-reco`, `home-recent-looks`, `tabs`, `shell-v27`, `ux1`, `ux3-frame`, `account-switch`, `app-reset`, `twin-style`, `twin-body`, `fitting-menu`, `share-links`, `share-list`, `worn-garment-detail`, `garment-look-count`, `closet-slots`, `release-scope` 를 쓰는 시험) 로컬 통과, `pnpm test:db` 통과, PR CI verify 통과.
+- [x] D1 [명령] 단위 시험: `homeLookFirst` 는 홈 화면 룩 하나만 1번째로 옮기고 나머지 순서를 지킨다(없으면 그대로, 같은 결과 줄이 둘이면 첫 줄만). `resolveHomeLook` 은 목록에 있으면 그 룩, 목록을 다 읽었는데 없으면 「풀림」, 대표 트윈이 다르면 「풀림」, 서버 룩을 읽지 못했으면 행을 지키는 「읽기 실패」 다. 기기 판 18 저장소 시험(저장, 덮어쓰기, 지우기, `cutout_path`). `pnpm verify:fast` 통과.
+- [x] D2 [DB] 판 0033 뒤 `GET /v1/looks` 줄의 `twinKey` 가 그 결과를 만든 작업의 프리셋 키다. 입력 목록 트윈이 프리셋 여섯이 아니면 빈 값이다. `nuno_result_twin_preset` 은 남의 결과에 빈 값이다. 출시 DB 꼴(dev-grants 없음)에서 `nuno_api` 가 `generation_jobs.input_manifest` 를 직접 읽으면 권한 오류이고 함수는 부를 수 있다. 기존 룩북 DB 시험은 그대로 통과한다.
+- [x] D3 [웹화면] 서버 룩이 둘 이상인 계정으로 피팅룸 「룩북」 칸을 열면 「룩북」 머리 줄 아래, 태그 필터 위에 「홈 화면 룩」 카드가 있다. 고르기 전에는 대표 트윈 기본 코디 그림, 「기본 코디」, 트윈 이름, 「다른 룩으로 바꾸기」 다. 출시 범위 스위치 `release_scope_2` 와 `lookbook_visibility` 를 끈 서버에서도 카드가 보인다. 룩이 하나도 없으면 카드가 없다.
+- [x] D4 [웹화면] 「다른 룩으로 바꾸기」 를 누르면 「홈 화면 룩」 시트에 「홈 화면 무대에 보일 룩을 골라요. 배경은 흰색으로 보여요」 와 첫 칸 「기본 코디」(체크) 뒤 「모든 룩」 3열 격자가 보인다. 둘째 룩을 누르면 시트가 닫히고 「홈 화면 룩을 바꿨어요」 가 뜬다. 카드가 그 룩의 그림, 제목, 만든 트윈 이름(서버 `twinKey`)으로 바뀐다. 시트를 다시 열면 그 룩이 1번째 칸이고 체리색 테두리와 체크가 있다. 카드 사진을 누르면 「모든 룩」 크게 보기가 「1 / N」 으로 그 룩을 연다. 시트 첫 칸 「기본 코디」 를 누르면 카드와 홈 무대가 기본 코디로 돌아간다.
+- [x] D5 [웹화면] 룩북 크게 보기에서 홈 화면 룩이 아닌 룩의 칩 줄 맨 앞이 「홈 화면 룩으로 설정」 이다. 누르면 「홈 화면 룩으로 설정했어요. 홈 무대에 이 룩이 보여요」 가 뜨고, 보던 룩이 그대로 보이면서 쪽수가 「1 / N」, 쪽수 옆에 「홈 화면」 배지, 칩이 누를 수 없는 「홈 화면 룩」 이 된다. 다음 장으로 넘기면 배지가 없고 칩이 다시 「홈 화면 룩으로 설정」 이다. 기기 견본 룩(온보딩 「첫 코디」)에도 이 칩이 있다. 홈 화면 룩을 즐겨찾기한 뒤 「즐겨찾기만」 을 누르면 그 룩이 1번째 장이다.
+- [x] D6 [웹화면] 홈 화면 룩이 든 서버 룩북과 「모든 룩」 을 열면 그 룩이 1번째 장이고, 「목록 보기」 격자의 맨 앞 칸에 「홈 화면」 배지가 있다. 홈 화면 룩이 없는 룩북의 목록 보기에는 배지가 없다. 책장에서 「모든 룩」 과 그 룩북 표지 첫 그림이 홈 화면 룩이다. 홈 「최근 저장한 룩」 은 최근 저장 순 그대로다. 새로고침 뒤에도 같다.
+- [x] D7 [웹화면] 홈 화면 룩을 고른 뒤 홈을 열면 무대에 접근 이름 「홈 화면 룩, <제목>」 그림이 흰 무대 위에 비율 그대로 보이고 「<트윈> 기본 코디」 그림은 없다. 「트윈 바꾸기」 얼굴 원은 대표 트윈 그대로다. 시트를 끝까지 올리면 머리글 코디 이름 자리가 그 룩 제목이다. 새로고침 뒤에도 같다.
+- [x] D8 [웹화면] 홈 「트윈 바꾸기」 에서 다른 트윈을 고르면 무대가 그 트윈의 기본 코디이고, 「룩북」 칸 카드가 「기본 코디」 로 돌아간다. 같은 트윈을 고르면 홈 화면 룩이 남는다. 「트윈」 칸 「대표로 설정」 으로 바꿔도 풀린다.
+- [x] D9 [웹화면] 홈 화면 룩으로 고른 서버 룩을 「모든 룩」 에서 볼 수 없게 되면(e2e 가 관리자로 그 결과를 숨김) 홈은 기본 코디이고 카드는 「기본 코디」 다. 다른 계정으로 바꾸면 홈은 대표 트윈의 기본 코디다. 로그아웃 직후 서버에 닿지 못하는 상태에서도 앞 계정의 홈 화면 룩 그림이 없다. 서버에 닿지 못하는 동안(e2e 가 `/v1/looks` 를 끊음) 홈 화면 룩 행이 지워지지 않아, 다시 닿으면 그 룩이 홈 무대에 돌아온다.
+- [x] D10 [웹화면] 「앱 초기화」 뒤 다시 시작하면 홈 화면 룩이 없다(기본 코디).
+- [ ] D11 [iOS] 아이폰 시뮬레이터 빌드에서 완성 룩을 홈 화면 룩으로 고르면 홈 무대에 그 룩 그림이 흰 무대 위에 비율 그대로 보인다(시뮬레이터에서 Vision 이 못 지우면 `cutoutSource: "none"` 이라 원본). 다른 룩으로 바꾸면 이전 `home-look/<결과 ID>/` 폴더가 없고, 「앱 초기화」 뒤 `home-look` 폴더가 없다.
+- [ ] D11b [실기기] 분홍 배경 완성 룩을 홈 화면 룩으로 고르면 잠시 뒤 홈 무대와 카드 사진이 배경을 지운 트윈만 흰 바탕에 보이고, 앱을 다시 켜도 남는다.
+- [x] D12 [명령] 바꾼 화면과 이웃 화면 e2e(새 `home-look.spec.ts`, `lookbook*.spec.ts`, `home-reco`, `home-recent-looks`, `tabs`, `shell-v27`, `ux1`, `ux3-frame`, `account-switch`, `app-reset`, `twin-style`, `twin-body`, `fitting-menu`, `share-links`, `share-list`, `worn-garment-detail`, `garment-look-count`, `closet-slots`, `release-scope`, 홈 무대 이름 「<트윈> 기본 코디」 를 쓰는 `twin-reference`, `onboarding`, `release-flow`) 로컬 통과, `pnpm test:db` 통과, PR CI verify 통과.
 
 ## 바꿀 파일과 새 파일
 
-- 서버(T24-1): 새 판 `apps/api/db/migrations/0033_look_twin_preset.sql`, `apps/api/src/lookbook/routes.ts`(`LOOK_COLUMNS`, `LookRow`, `lookView` 의 `twinKey`), 새 DB 시험 `apps/api/src/lookbook/twin-preset.db.test.ts`(2043년), `scripts/test-db.mjs`(출시 DB 꼴 권한 확인 줄), `apps/api/AGENTS.md`(해 배정, 주소 칸).
+- 서버(T24-1): 새 판 `apps/api/db/migrations/0033_look_twin_preset.sql`, `apps/api/src/lookbook/routes.ts`(`LOOK_COLUMNS`, `LookRow`, `lookView` 의 `twinKey`), 새 DB 시험 `apps/api/src/lookbook/twin-preset.db.test.ts`(2045년), `scripts/test-db.mjs`(출시 DB 꼴 권한 확인 줄), `apps/api/AGENTS.md`(해 배정, 주소 칸).
 - 패키지(T24-2): `packages/lookbook/src/domain/home-look.ts` 와 시험, `packages/lookbook/src/domain/index.ts`, `packages/lookbook/src/application/home-look-store.ts` 와 시험, `packages/lookbook/src/application/index.ts`, `packages/lookbook/src/index.ts`, `apps/mobile/src/composition/migrations.ts`(판 18).
 - 앱 잇기(T24-2): 새 `apps/mobile/src/adapters/look-cutout.ts`, `look-cutout.web.ts`, `apps/mobile/src/composition/lookbook.ts`(`ServerLook.twinKey`, `ShelfView.serverRead`, `loadHomeLook`, `setHomeLook`, `onHomeLookChange`, `loadBook` 순서, 책장 표지), `composition/twin.ts`(`switchTwin`), `composition/account.ts`(`deleteDeviceRecords`).
-- 앱 화면(T24-3): 새 `apps/mobile/src/ui/home-look-card.tsx`, 새 `src/ui/home-look-picker-sheet.tsx`, 새 `src/ui/home-look-picture.tsx`, `app/(tabs)/fitting/lookbook.tsx`(카드, 시트, 표지), `app/lookbook/[id].tsx`(칩, 배지), `app/lookbook-grid/[id].tsx`(배지), `app/(tabs)/home.tsx`(무대, 머리글), `src/ui/line-icon.tsx`(집 아이콘), `GLOSSARY.md`.
+- 앱 화면(T24-3): 새 `apps/mobile/src/ui/home-look-card.tsx`, 새 `src/ui/home-look-picker-sheet.tsx`, 새 `src/ui/home-look-picture.tsx`, `app/(tabs)/fitting/lookbook.tsx`(카드, 시트, 표지), `app/lookbook/[id].tsx`(칩, 배지), `app/lookbook-grid/[id].tsx`(배지), `app/(tabs)/home.tsx`(무대, 머리글), `GLOSSARY.md`.
 - e2e: 새 `e2e/home-look.spec.ts`, `e2e/server-looks.ts`(결과 숨김 도우미가 없으면 더한다). 증거 `docs/plans/evidence/T24/`.
 
 GLOSSARY 에 먼저 더할 이름: 「홈 화면 룩」 `homeLook`, `home_look`, 「홈 화면 룩」 카드 `HomeLookCard`, 「다른 룩으로 바꾸기」 와 「홈 화면 룩」 시트 `HomeLookPickerSheet`, 「홈 화면 룩으로 설정」 과 체크 「홈 화면 룩」 칩 `setHomeLook`, 「홈 화면」 배지 `HomeLookBadge`, 홈 무대 홈 화면 룩 그림 `HomeLookPicture`, 룩 누끼 어댑터 `lookCutout`. 「홈 무대」 줄(`homeStage`) 설명에 「홈 화면 룩을 골랐으면 그 룩」 을 더한다.
@@ -164,6 +165,8 @@ GLOSSARY 에 먼저 더할 이름: 「홈 화면 룩」 `homeLook`, `home_look`,
 - 웹과 개발 가짜 공급사에서는 홈 무대에 분홍 배경 사진이 그대로 보인다. 지시가 허락한 범위다. e2e 판정은 그림 주소와 접근 이름으로 하고 배경색은 보지 않는다.
 - 다른 기기에서는 홈 화면 룩이 없다(기기 저장). 기획자 확인 항목이다.
 - 대표 트윈을 바꾸는 모든 길이 홈 화면 룩을 푼다. 완성 룩 화면이 다른 트윈 결과로 대표 트윈을 바꿀 때도 풀린다. 와이어프레임 규칙과 같지만 사용자가 놀랄 수 있다. 기획자 확인 항목이다.
+- 코디 「내 트윈」 시트와 「같은 코디로 다시 만들기」 도 `switchTwin` 을 불러 홈 화면 룩이 풀린다. 와이어프레임은 코디 트윈을 대표 트윈과 따로 둬서 풀리지 않는다.
+- 신고로 숨긴 결과의 오린 그림은 서버에 닿지 못하는 동안 홈에 남는다. 다시 닿으면 풀린다.
 - 되돌리기: 화면은 카드와 칩을 빼면 이전과 같다. 판 18 표와 판 0033 함수는 남겨도 해가 없다.
 - 다른 worktree 와 e2e 를 함께 돌릴 때 위 포트와 `COMPOSE_PROJECT_NAME=nuno-t24` 를 반드시 붙인다. e2e 가 덮어쓴 다른 Task 증거 그림은 `git checkout` 으로 되돌린다.
 
@@ -172,16 +175,59 @@ GLOSSARY 에 먼저 더할 이름: 「홈 화면 룩」 `homeLook`, `home_look`,
 - 지시의 「대표 룩」 을 홈 화면 룩으로 읽은 것.
 - 홈 화면 룩이 다른 트윈의 룩일 때 「트윈 바꾸기」 얼굴 원을 대표 트윈 그대로 둔 것.
 - 2차 출시 화면에서 홈 화면 룩 카드를 대표 룩 무대 위에 둔 것.
-- 시트에 「기본 코디로 되돌리기」 가 없는 것.
 - 홈 화면 룩을 기기에만 저장해 다른 기기에서는 보이지 않는 것.
+- 홈 화면 룩을 고르지 않은 카드의 제목을 「기본 코디」 로 둔 것(와이어프레임은 기본 룩의 실제 제목).
+- 코디 「내 트윈」 시트에서 다른 트윈을 입혀 보기만 해도 대표 트윈이 바뀌어 홈 화면 룩이 풀리는 것.
+- 홈 무대에 서버 완성 룩이 설 때 「AI 생성」 표시를 달지(와이어프레임 06 에는 없다).
 
 ## 리뷰 반영
 
-(리뷰 뒤 채운다)
+- 계정 바꾸기: 로그아웃(`clearDeviceSession`)과 `forgetSession` 이 홈 화면 룩 행과 `home-look` 폴더를 함께 지운다. 다음 로그인이 다른 계정일 수 있어서다. D9 에 로그아웃 직후 망 끊김 줄을 더했다.
+- D11 은 시뮬레이터 판정(원본 contain, 폴더 지우기)과 실기기 판정(배경 지운 그림, D11b)으로 나눴다.
+- D9 의 「그 계정 대표 트윈」 을 「대표 트윈」 으로 고쳤다. 대표 트윈은 기기 값이다.
+- D12 에 홈 무대 이름을 쓰는 `twin-reference`, `onboarding`, `release-flow` 를 더했다. 카드의 기본 코디 그림 접근 이름은 「홈 화면 룩, 기본 코디」 로 홈 무대와 다르게 둔다.
+- 결정 9 를 바꿨다. 시트 격자 첫 칸에 「기본 코디」 칸을 둔다. 홈 화면 룩이 없으면 이 칸에 체크가 있고, 누르면 홈 화면 룩을 풀고 「홈 화면 룩을 바꿨어요」 를 띄운다. 와이어프레임은 기본 룩이 「모든 룩」 안에 있어 같은 동작이 된다. D4 에 더했다.
+- 기본 상태 카드 제목 「기본 코디」 는 앱에서 정한 차이다(와이어프레임은 기본 룩의 실제 제목). 기획자 확인 항목에 더했다.
+- 목록 보기 「홈 화면」 배지는 홈 화면 룩이 든 룩북에서만 단다. D6 에 「없는 룩북에는 배지가 없다」 를 더했다.
+- 코디 「내 트윈」 시트와 「같은 코디로 다시 만들기」 도 `switchTwin` 이라 홈 화면 룩이 풀린다. 위험 절과 기획자 확인 항목에 더했다.
+- 결정 8 에 더한다: 홈은 포커스와 `onTwinChange`, `onHomeLookChange` 에서 대표 트윈과 홈 화면 룩을 함께 다시 읽는다. 지금 홈은 대표 트윈을 마운트할 때 한 번만 읽는다. 고치기 전에 화면으로 재현한다.
+- 판 0032 는 T18 몫이다. T24 는 0033 이다. 로컬 `test:db` 와 e2e 는 커밋하지 않는 빈 0032 를 잠시 두고 돈다. 커밋 전에 `git status` 로 빈 판이 없는지 본다. DB 시험 해는 2045 로 옮겼다(2043 은 그사이 main 에 들어온 기본 제공 옷 입력 시험).
+- 집 아이콘은 `line-icon.tsx` 의 `HomeIcon` 을 쓴다. 바꿀 파일에서 뺐다.
+- 결정 5 에 더한다: `prepare` 가 쓴 `original.png` 는 오린 뒤 지운다. 못 오렸으면(`none`) 폴더를 지우고 서명 주소 원본을 그대로 보인다. 내려받은 캐시 파일도 오린 뒤 지운다. 오리기는 앱을 켠 동안 룩마다 한 번만 다시 시도한다.
+- 룩 키: 기기 룩은 지금 `BookLook.key`(`device:<룩 ID>`)를 그대로 쓰고, 서버 룩만 `r:<결과 ID>` 를 쓴다. 폴더 이름은 결과 ID 나 룩 ID 만 쓴다.
+- 판 0033 주석에 프리셋 여섯이 판 0022 `preset_key` CHECK 와 같다고 적는다.
+- 홈은 `loadShelf` 를 한 번만 부르고 그 결과에서 최근 룩과 홈 화면 룩을 함께 뽑는다(`loadHomeView`).
+- `serverRead`: 가입 전이거나 서버 주소가 없으면 서버 룩이 원래 없으므로 참이다. 요청이 실패했을 때만 거짓이다.
+- `HomeLookPicture` 는 그림을 못 열면 한 번 다시 읽어 새 서명 주소를 받는다.
+- 홈 무대의 서버 완성 룩에 「AI 생성」 표시를 달지 기획자 확인 항목에 더했다(와이어프레임 06 에는 없다).
+- 신고로 숨긴 결과의 오린 그림은 망이 끊긴 동안 홈에 남는다. 위험 절에 적었다.
+- 「즐겨찾기만」 에서도 홈 화면 룩이 1번째인지 D5 에 더했다.
 
 ## 구현 중 바뀐 것
+
+- DB 시험 해는 2045 다. 계획을 쓴 뒤 main 에 들어온 기본 제공 옷 입력 시험이 2043 을 잡았다.
+- 서버를 읽지 못해 룩을 찾지 못했고 오린 그림이 있을 때, 홈 무대 접근 이름은 「홈 화면 룩, 홈 화면 룩」 이다. 제목은 서버 룩 줄에만 있어서다. 기기 표에 제목 칸을 더하지 않았다.
+- 기기 저장 룩의 누끼는 고를 때 한 번만 시도한다. 착장 사진은 화면 쪽 그림 모듈이라 composition 이 다시 읽을 수 없다.
+- 「코디 메뉴」 의 「다른 트윈에 입히기」(`wearOutfitOnTwin`)는 `switchTwin` 을 거치지 않는다. 이 길은 `rep_twin` 안전망이 다음 읽기에서 홈 화면 룩을 푼다.
+- 홈 무대 그림을 찾는 e2e 는 홈 무대(`home-stage`) 안에서 찾는다. 피팅룸 칸이 화면 뒤에 남아 카드의 「홈 화면 룩, 기본 코디」 와 함께 잡힌다.
+- 리뷰 9 의 재현: 새 e2e 의 D8 마지막 단계(「트윈」 칸 「대표로 설정」 뒤 홈 무대가 모아 기본 코디)를 홈의 대표 트윈 다시 읽기 없이 돌리면 「모아 기본 코디」 를 찾지 못해 실패했다. 고친 뒤 통과한다.
+- 루트 `AGENTS.md` 「무엇을 바꾸려면」 표에 홈 화면 룩 줄을 더했다.
 
 ## DoD 판정
 
 | 번호 | 판정 | 증거 |
 | --- | --- | --- |
+| D1 | 통과 | `pnpm verify:fast` 통과(단위 시험 79파일 461건). `home-look.test.ts` 9건, `home-look-store.test.ts` 4건 |
+| D2 | 통과 | `evidence/T24/D2-test-db.txt`: test:db 39파일 351건 두 번 통과, 출시 DB 꼴 「트윈 키 함수는 부르고 작업 입력 목록은 권한 오류: 확인」. 로컬은 커밋하지 않은 빈 판 0032 를 두고 돌렸다 |
+| D3 | 통과 | `D3-shelf-card-default.png`, `D3-shelf-card-switches-off.png`. 와이어프레임 shots34/02 와 자리, 알약, 단추가 같다. 빈 책장 카드 없음은 코드(`allLooks.length > 0`)로만 확인 |
+| D4 | 통과 | `D4-picker-default.png`, `D4-picker-checked.png`, `D4-shelf-card-after-pick.png`. shots34/03 과 같은 3열, 체리색 테두리와 체크. 첫 칸 「기본 코디」 는 리뷰 반영 |
+| D5 | 통과 | `D5-book-after-set.png`(shots34/05 와 같은 「1 / 2」, 「홈 화면」 배지, 체크 칩), `D5-book-next.png`, `D5-favorites-only.png`, `D5-device-look.png` |
+| D6 | 통과 | `D6-grid-badge.png`, `D6-shelf-covers.png`(표지 그림 주소에 홈 화면 룩 결과 ID), 「주말」 목록 보기 배지 0, 홈 최근 룩 순서 그대로 |
+| D7 | 통과 | `D7-home-stage.png`(shots34/06 과 같은 자리, 웹이라 분홍 원본), `D7-home-raised-header.png`, 새로고침 뒤 같음 |
+| D8 | 통과 | `D8-home-after-switch.png`, `D8-home-after-twin-cell.png`. 같은 트윈은 남음 |
+| D9 | 통과 | `D9-hidden-released.png`, `D9-offline-default.png`, `D9-online-back.png`, `D9-signed-out-offline.png` |
+| D10 | 통과 | `D10-after-reset.png` |
+| D11 | 확인 못 함 | 이 Mac 시뮬레이터의 NUNO 빌드는 JS 를 넣어 구운 빌드라 이 갈래 코드를 실을 수 없다. 새 시뮬레이터 빌드를 굽지 않았다 |
+| D11b | 확인 못 함 | 실기기 확인 항목. 기획자 확인이 필요하다 |
+| D12 | 통과(PR CI 제외) | `D12-e2e.txt`: 새 `home-look` 4건과 관련 e2e 27파일 105건 통과. PR CI 는 판 0032 가 main 에 없어 판 적용에서 멈출 수 있다 |
+

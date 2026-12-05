@@ -41,6 +41,7 @@ interface LookRow {
   is_public: boolean;
   result_public: boolean;
   featured: boolean;
+  twin_key: string | null;
 }
 
 interface MoveRow {
@@ -57,7 +58,8 @@ const LOOK_COLUMNS = `
    WHERE o.user_id = l.user_id AND o.result_id = l.result_id AND o.lookbook_id IS NOT NULL
   ) AS in_lookbooks,
   l.is_public, nuno_result_public(l.user_id, l.result_id) AS result_public,
-  EXISTS (SELECT 1 FROM nuno_featured_looks(l.user_id) f WHERE f.result_id = l.result_id) AS featured`;
+  EXISTS (SELECT 1 FROM nuno_featured_looks(l.user_id) f WHERE f.result_id = l.result_id) AS featured,
+  nuno_result_twin_preset(l.user_id, l.result_id) AS twin_key`;
 const LOOK_JOIN = `
   JOIN generation_results r ON r.id = l.result_id AND r.user_id = l.user_id
     AND r.storage_state <> 'deleted' AND r.hidden_at IS NULL`;
@@ -117,6 +119,8 @@ export function lookbookRoutes({ db, now, store }: LookbookDeps): Hono<AuthEnv> 
       isPublic: row.is_public,
       resultPublic: row.result_public,
       featured: row.featured,
+      // 그 결과를 만든 트윈의 프리셋 키. 프리셋 여섯이 아니면 빈 값이다.
+      twinKey: row.twin_key,
     };
   }
 
