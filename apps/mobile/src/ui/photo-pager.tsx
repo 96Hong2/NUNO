@@ -26,6 +26,7 @@ export function PhotoPager({
   nextLabel,
   label,
   overlay,
+  pageBadge = true,
 }: {
   count: number;
   index: number;
@@ -39,6 +40,8 @@ export function PhotoPager({
   label: string;
   /** 사진 위에 얹을 것(입은 옷 단추, 점 표시 등) */
   overlay?: ReactNode;
+  /** 오른쪽 위 「n / N」. 한 장만 보는 화면은 끈다 */
+  pageBadge?: boolean;
 }) {
   const scroll = useRef<ScrollViewInstance>(null);
   const shown = useRef(index);
@@ -78,11 +81,13 @@ export function PhotoPager({
         ))}
       </ScrollView>
       {overlay}
-      <View style={styles.pageBadge} pointerEvents="none">
-        <Text style={styles.pageLabel}>
-          {index + 1} / {count}
-        </Text>
-      </View>
+      {pageBadge ? (
+        <View style={styles.pageBadge} pointerEvents="none">
+          <Text style={styles.pageLabel}>
+            {index + 1} / {count}
+          </Text>
+        </View>
+      ) : null}
       {count > 1 ? (
         <>
           <Pressable

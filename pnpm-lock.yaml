@@ -391,6 +391,9 @@ importers:
       '@nuno/clock':
         specifier: workspace:*
         version: link:../clock
+      '@nuno/device-db':
+        specifier: workspace:*
+        version: link:../device-db
 
   packages/generation:
     dependencies:

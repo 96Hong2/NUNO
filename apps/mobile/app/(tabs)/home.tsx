@@ -9,7 +9,7 @@ import {
 import { HOME_LOOK_LABEL } from "@nuno/lookbook";
 import { DEFAULT_PRESET_TWIN, presetTwin, type PresetTwinKey, type TwinParams } from "@nuno/twin";
 import { categoryLabel, type GarmentMethod } from "@nuno/wardrobe";
-import { FEED_TABS, type FeedTab } from "@nuno/feed";
+import { FEED_TABS, HOME_SEARCH_PLACEHOLDER, type FeedTab } from "@nuno/feed";
 import { Tabs, useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
@@ -58,7 +58,7 @@ import { buildCatalog } from "../../src/ui/coordi-catalog";
 import { FirstTour } from "../../src/ui/first-tour";
 import { FeedMineMenu, HomeFeedSheet } from "../../src/ui/home-feed-sheet";
 import { HomeRecoStrip } from "../../src/ui/home-reco-strip";
-import { BellIcon } from "../../src/ui/line-icon";
+import { BellIcon, SearchIcon } from "../../src/ui/line-icon";
 import { LookCard } from "../../src/ui/look-card";
 import { LOOK_PHOTOS } from "../../src/ui/sample-assets";
 import { GarmentCard } from "../../src/ui/garment-card";
@@ -416,7 +416,12 @@ export default function HomeScreen() {
                 ),
           headerTitleAlign: "left",
           headerTitleContainerStyle: styles.wordmarkBox,
-          headerStyle: StyleSheet.flatten([styles.header, { height: HEADER_HEIGHT + insets.top }]),
+          // 2차 출시 홈은 머리글 아래 검색창이 이어지므로 머리글 밑줄을 뺀다(와이어프레임 「S02 홈」).
+          headerStyle: StyleSheet.flatten([
+            styles.header,
+            feedOn === true && styles.headerFlat,
+            { height: HEADER_HEIGHT + insets.top },
+          ]),
           headerShadowVisible: false,
           headerRight: () => (
             <Pressable
@@ -431,6 +436,20 @@ export default function HomeScreen() {
           ),
         }}
       />
+      {/* 2차 출시 홈(피드가 열림)은 머리글 아래 검색창이 「탐색 검색」 을 연다. 1차 출시 홈에는 없다. */}
+      {feedOn === true ? (
+        <View style={styles.searchRow}>
+          <Pressable
+            role="button"
+            aria-label="탐색 검색 열기"
+            onPress={() => router.push("/explore-search")}
+            style={styles.searchBar}
+          >
+            <SearchIcon color={SUB} />
+            <Text style={styles.searchPlaceholder}>{HOME_SEARCH_PLACEHOLDER}</Text>
+          </Pressable>
+        </View>
+      ) : null}
       <ScrollView
         ref={scroll}
         scrollEventThrottle={16}
@@ -728,6 +747,18 @@ const icon = StyleSheet.create({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
   header: { backgroundColor: "#fff", borderBottomWidth: 1, borderBottomColor: LINE },
+  headerFlat: { borderBottomWidth: 0 },
+  searchRow: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8, backgroundColor: "#fff" },
+  searchBar: {
+    height: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: "#F2F1EF",
+  },
+  searchPlaceholder: { fontSize: 14, color: "#8A8682" },
   // 시트를 내린 머리 줄 왼쪽 「NUNO」 20px 800. 시트를 올리면 트윈 얼굴과 이름으로 바뀐다.
   // 로고 「NUNO.」: 검정 글자 뒤 주색 점. 점은 글자가 아니라서 머리글 이름은 「NUNO」 그대로다.
   wordmarkRow: { flexDirection: "row", alignItems: "flex-end" },

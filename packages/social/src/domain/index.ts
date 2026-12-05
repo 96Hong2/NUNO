@@ -16,3 +16,4 @@ export {
   tryOnMessage,
   UNVIEWABLE_PROFILE,
 } from "./social";
+export { isMatchedTag, orderStyleChips, userFindMeta, visibleTags } from "./user-find";

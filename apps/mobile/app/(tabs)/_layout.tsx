@@ -11,8 +11,9 @@ import {
 } from "../../src/composition/twin";
 import { useSheetOpen } from "../../src/ui/app-toast";
 import { FittingPlusMenu, PLUS_BADGE_COLOR, PlusMark } from "../../src/ui/fitting-plus-menu";
-import { HomeIcon, PersonIcon } from "../../src/ui/line-icon";
+import { CompassIcon, HomeIcon, PersonIcon } from "../../src/ui/line-icon";
 import { TwinFace } from "../../src/ui/twin-face";
+import { useFeedOn } from "../../src/ui/use-feed-on";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -32,7 +33,16 @@ const BADGE_TOP_OUT = 12;
 /** 「피팅룸 + 메뉴」 카드 아랫변을 탭 막대 윗변에서 띄울 거리 */
 const MENU_ABOVE_BAR = 39;
 
-// 하단 탭은 홈, 피팅룸, 마이 셋이다. 이름은 GLOSSARY.md 「탭과 칸」 을 따른다.
+/**
+ * 2차 출시 범위에서만 보이는 하단 탭을 칸마다 고른다. 탭 배열은 이 한 곳에서 정한다.
+ * 「탐색」 은 피드가 열렸을 때(2차 출시 범위, 로그인, 피드 스위치)만 보인다. 「찜」 은 뒤 Task 가 같은 자리에 더한다.
+ */
+function useSecondTabs(recheck: unknown): { explore: boolean } {
+  return { explore: useFeedOn(recheck) === true };
+}
+
+// 하단 탭은 1차 출시 범위에서 홈, 피팅룸, 마이 셋이고, 2차 출시 범위에서 홈과 피팅룸 사이에 「탐색」 이 더해진다.
+// 이름은 GLOSSARY.md 「탭과 칸」 을 따른다.
 // 홈과 마이는 선 아이콘, 피팅룸은 고른 트윈의 얼굴 원이다. 트윈은 화면을 옮기거나 트윈을 바꿀 때마다 다시 읽는다.
 // 아이콘을 비워 두면 빈 아이콘 글자(⏷)가 탭 이름에 붙으므로 세 탭 모두 아이콘을 준다.
 // 피팅룸 얼굴 원은 늘 「코디」 칸을 연다. 피팅룸에 있는 동안 원 오른쪽 위에 + 배지를 두고, 누르면 「피팅룸 + 메뉴」 가 뜬다.
@@ -50,6 +60,7 @@ export default function TabsLayout() {
   const rootRef = useRef<ComponentRef<typeof View>>(null);
   const faceRef = useRef<ComponentRef<typeof View>>(null);
   const inFitting = pathname.startsWith("/fitting");
+  const secondTabs = useSecondTabs(pathname);
 
   useEffect(() => {
     void loadFace().then(setFace, () => undefined);
@@ -60,7 +71,7 @@ export default function TabsLayout() {
     if (!inFitting) setMenuOpen(false);
   }, [inFitting]);
 
-  // 얼굴 원 자리를 이 화면 기준으로 잰다. 창 크기나 탭이 바뀌면 다시 잰다.
+  // 얼굴 원 자리를 이 화면 기준으로 잰다. 창 크기, 지금 탭, 탭 수가 바뀌면 다시 잰다.
   const measureFace = useCallback(() => {
     rootRef.current?.measureInWindow((rootX, rootY, _w, rootHeight) => {
       faceRef.current?.measureInWindow((x, y, faceWidth) => {
@@ -71,7 +82,7 @@ export default function TabsLayout() {
   useEffect(() => {
     const frame = requestAnimationFrame(measureFace);
     return () => cancelAnimationFrame(frame);
-  }, [measureFace, width, height, pathname]);
+  }, [measureFace, width, height, pathname, secondTabs.explore]);
 
   const closeMenu = () => setMenuOpen(false);
   const addGarment = () => {
@@ -101,6 +112,24 @@ export default function TabsLayout() {
           options={{
             title: "홈",
             tabBarIcon: ({ color }) => <HomeIcon color={color} testID="홈 아이콘" />,
+          }}
+        />
+        <Tabs.Screen
+          name="explore"
+          listeners={{
+            // 하단 「탐색」 을 누르면 늘 「추천」 칸부터다. 탭 화면은 마운트된 채 남아 새 reset 값으로 처음 칸을 알린다.
+            tabPress: (event) => {
+              event.preventDefault();
+              router.navigate({ pathname: "/explore", params: { reset: String(Date.now()) } });
+            },
+          }}
+          options={{
+            title: "탐색",
+            // 와이어프레임처럼 머리 줄 없이 검색창이 맨 위다. 화면 이름은 탐색 화면의 숨은 제목이 맡는다.
+            headerShown: false,
+            // href: null 은 숨긴 탭 주소를 홈으로 돌린다. 주소는 남겨 탐색 화면이 「지금은 탐색을 볼 수 없어요」 를 그리게 단추만 뺀다.
+            ...(secondTabs.explore ? {} : { tabBarButton: () => null, tabBarItemStyle: { display: "none" as const } }),
+            tabBarIcon: ({ color }) => <CompassIcon color={color} testID="탐색 아이콘" />,
           }}
         />
         <Tabs.Screen

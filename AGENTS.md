@@ -37,6 +37,7 @@
 | 홈 피드, 게시물 올리기와 상세, 댓글의 문구와 글, 태그 규칙 | 규칙 `packages/feed`(T19 에서 new:context 로 만들었다), 잇기 `apps/mobile/src/composition/feed.ts`, 서버 `apps/api/src/feed` 와 판 `0034_feed_posts.sql` |
 | 골드 원장, 묶음 | `apps/api/src/gold`(서버 업무 코드 자리, ADR 0002) |
 | 트윈 마켓 상품과 값, 구매 / 장바구니 규칙과 화면 문구 | 서버 `apps/api/src/market` 와 판 `0031_market.sql` / `packages/market`, 잇기 `apps/mobile/src/composition/market.ts` |
+| 하단 탭 「탐색」(추천, 코디, 유저)과 탐색 검색, 최근 검색 기기 표 | 서버 `apps/api/src/explore` 와 판 `0035_explore.sql`, 규칙 `packages/feed` 의 `explore.ts` 와 `packages/social` 의 `user-find.ts`, 잇기 `apps/mobile/src/composition/explore.ts` |
 | 「검색」 맞춤 규칙, 「유사 상품」 점수 | 규칙은 `packages/wardrobe`, `packages/outfit`, `packages/lookbook` 도메인, 잇기는 `apps/mobile/src/composition/search.ts` |
 | 옷장 칸 상한과 「옷장 칸 추가」 | 문구와 자리 검사 `packages/wardrobe`, 주소 `apps/api/src/gold`, 시트 `apps/mobile/src/ui/closet-slot-sheets.tsx` |
 | 실제 생성 공급사 목록과 어댑터, 설정 「생성 공급사」 | 목록 `apps/api/src/generation/provider-catalog.ts`, 어댑터 `apps/api/src/adapters/*-provider.ts`, 열기 `composition/providers.ts`, 시트 `apps/mobile/src/ui/test-provider-sheet.tsx` |

@@ -1,0 +1,121 @@
+import { EMPTY_RECOMMENDED, EXPLORE_LOAD_FAILED, placeInColumns } from "@nuno/feed";
+import { useEffect, useRef, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import {
+  loadRecommended,
+  recommendedKey,
+  type ExploreLook,
+  type RecommendedItem,
+} from "../composition/explore";
+import type { PostCard } from "../composition/feed";
+import { EXPLORE_CARD_TEXT, ExploreLookCard } from "./explore-look-card";
+import { FeedCard } from "./feed-card";
+import { COLOR } from "./theme";
+
+const GAP = 12;
+const SIDE = 16;
+const POST_RATIO = 4 / 5;
+const LOOK_RATIO = 3 / 4;
+
+/**
+ * 탐색 「추천」: 인기 게시물 둘마다 트윈 룩 하나를 섞은 2열 카드. 카드는 지금 더 짧은 열에 놓는다.
+ * 카드는 받은 순서대로 그리고 자리만 열에 맞춰 옮긴다. 그래서 읽는 순서(접근성 순서)가 받은 순서다.
+ * refresh 가 바뀌면 첫 쪽부터 다시 받고, more 가 바뀌면 다음 쪽을 붙인다.
+ */
+export function ExploreRecommended({
+  width,
+  refresh,
+  more,
+  onPost,
+  onLook,
+  onAuthor,
+}: {
+  width: number;
+  refresh: number;
+  more: number;
+  onPost: (post: PostCard) => void;
+  onLook: (look: ExploreLook) => void;
+  onAuthor: (userId: string, isMe: boolean) => void;
+}) {
+  const [items, setItems] = useState<RecommendedItem[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const cursor = useRef<string | null>(null);
+  const loading = useRef(false);
+  const ticket = useRef(0);
+
+  useEffect(() => {
+    const mine = ++ticket.current;
+    loading.current = true;
+    void loadRecommended(null, new Set()).then((page) => {
+      if (mine !== ticket.current) return;
+      loading.current = false;
+      setFailed(page === null);
+      setItems(page?.items ?? []);
+      cursor.current = page?.nextCursor ?? null;
+    });
+  }, [refresh]);
+
+  useEffect(() => {
+    if (more === 0 || loading.current || !cursor.current || items === null) return;
+    const mine = ticket.current;
+    loading.current = true;
+    void loadRecommended(cursor.current, new Set(items.map(recommendedKey))).then((page) => {
+      if (mine !== ticket.current) return;
+      loading.current = false;
+      if (!page) return;
+      cursor.current = page.nextCursor;
+      setItems((now) => [...(now ?? []), ...page.items]);
+    });
+    // 다음 쪽은 more 신호에만 붙인다.
+  }, [more]);
+
+  if (items === null) return null;
+  if (items.length === 0) {
+    return <Text style={styles.empty}>{failed ? EXPLORE_LOAD_FAILED : EMPTY_RECOMMENDED}</Text>;
+  }
+
+  const cardWidth = (width - SIDE * 2 - GAP) / 2;
+  const heights = items.map(
+    (item) => cardWidth / (item.kind === "post" ? POST_RATIO : LOOK_RATIO) + EXPLORE_CARD_TEXT + GAP + 8,
+  );
+  const columns = placeInColumns(heights);
+  const tops = [0, 0];
+  const placed = items.map((item, index) => {
+    const column = columns[index] ?? 0;
+    const top = tops[column] ?? 0;
+    tops[column] = top + (heights[index] ?? 0);
+    return { item, left: SIDE + column * (cardWidth + GAP), top };
+  });
+
+  return (
+    <View testID="explore-recommended" style={[styles.board, { height: Math.max(...tops) + 8 }]}>
+      {placed.map(({ item, left, top }) => (
+        <View key={recommendedKey(item)} style={[styles.slot, { left, top }]}>
+          {item.kind === "post" ? (
+            <FeedCard
+              post={item.post}
+              width={cardWidth}
+              aspectRatio={POST_RATIO}
+              titleFirst
+              onOpen={() => onPost(item.post)}
+              onAuthor={() => onAuthor(item.post.author.userId, item.post.author.isMe)}
+            />
+          ) : (
+            <ExploreLookCard
+              look={item.look}
+              width={cardWidth}
+              onOpen={() => onLook(item.look)}
+              onAuthor={() => onAuthor(item.look.ownerId, false)}
+            />
+          )}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  board: { position: "relative", marginTop: 16 },
+  slot: { position: "absolute" },
+  empty: { marginTop: 32, textAlign: "center", fontSize: 14, color: COLOR.sub },
+});

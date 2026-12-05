@@ -1,0 +1,47 @@
+import { CREATORS_TITLE } from "@nuno/feed";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import type { ExploreCreator } from "../composition/explore";
+import { COLOR } from "./theme";
+
+/** 「이번 주 주목받는 유저」: 최근 게시물 사진 원(56)과 이름을 옆으로 민다. 누르면 그 사람 프로필이다 */
+export function ExploreCreatorsRow({
+  creators,
+  onOpen,
+}: {
+  creators: ExploreCreator[];
+  onOpen: (userId: string) => void;
+}) {
+  if (creators.length === 0) return null;
+  return (
+    <View style={styles.wrap}>
+      <Text role="heading" aria-level={2} style={styles.title}>
+        {CREATORS_TITLE}
+      </Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+        {creators.map((creator) => (
+          <Pressable
+            key={creator.userId}
+            role="button"
+            aria-label={`${creator.name} 프로필 보기`}
+            onPress={() => onOpen(creator.userId)}
+            style={styles.item}
+          >
+            <Image source={{ uri: creator.imageUrl }} resizeMode="cover" style={styles.photo} />
+            <Text style={styles.name} numberOfLines={1}>
+              {creator.name}
+            </Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { paddingTop: 16 },
+  title: { paddingHorizontal: 16, fontSize: 16, fontWeight: "700", color: COLOR.ink },
+  row: { gap: 16, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 },
+  item: { width: 56, alignItems: "center", gap: 6 },
+  photo: { width: 56, height: 56, borderRadius: 28, backgroundColor: COLOR.stage },
+  name: { maxWidth: 64, fontSize: 12, fontWeight: "500", color: COLOR.ink },
+});

@@ -69,6 +69,47 @@ export function SearchIcon({ color, testID }: LineIconProps) {
   );
 }
 
+/** 하단 탭 「탐색」 의 나침반: 동그라미 안 기운 마름모 */
+export function CompassIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={styles.box} aria-hidden>
+      <View style={[styles.compassRing, { borderColor: color }]} />
+      <View style={[styles.compassNeedle, { borderColor: color }]} />
+    </View>
+  );
+}
+
+/** 탐색 검색 「최근 검색」 줄의 시계 */
+export function ClockIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={styles.box} aria-hidden>
+      <View style={[styles.clockRing, { borderColor: color }]} />
+      <View style={[styles.clockHour, { backgroundColor: color }]} />
+      <View style={[styles.clockMinute, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
+/** 탐색 「코디」 의 「격자 보기」(네 칸)와 「크게 보기」(두 칸) */
+export function GridViewIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={[styles.box, styles.viewIcon]} aria-hidden>
+      {[0, 1, 2, 3].map((cell) => (
+        <View key={cell} style={[styles.viewCell, { backgroundColor: color }]} />
+      ))}
+    </View>
+  );
+}
+export function BigViewIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={[styles.box, styles.viewIcon]} aria-hidden>
+      {[0, 1].map((cell) => (
+        <View key={cell} style={[styles.viewColumn, { backgroundColor: color }]} />
+      ))}
+    </View>
+  );
+}
+
 /** 「담은 옷」 알약 안 10 칸 가격표. 선 굵기 1.25 */
 export function TagIcon({ color, testID }: LineIconProps) {
   return (
@@ -527,4 +568,37 @@ const styles = StyleSheet.create({
     borderBottomWidth: STROKE,
     transform: [{ rotate: "45deg" }],
   },
+  compassRing: {
+    position: "absolute",
+    left: 2.5,
+    top: 2.5,
+    width: 19,
+    height: 19,
+    borderRadius: 9.5,
+    borderWidth: STROKE,
+  },
+  compassNeedle: {
+    position: "absolute",
+    left: 8.5,
+    top: 6,
+    width: 7,
+    height: 12,
+    borderWidth: STROKE,
+    borderRadius: 1,
+    transform: [{ rotate: "45deg" }, { scaleX: 0.8 }],
+  },
+  clockRing: {
+    position: "absolute",
+    left: 3,
+    top: 3,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: STROKE,
+  },
+  clockHour: { position: "absolute", left: 11.1, top: 7, width: STROKE, height: 6, borderRadius: 1 },
+  clockMinute: { position: "absolute", left: 11.5, top: 11.6, width: 4.5, height: STROKE, borderRadius: 1 },
+  viewIcon: { flexDirection: "row", flexWrap: "wrap", alignContent: "center", justifyContent: "center", gap: 2, padding: 4 },
+  viewCell: { width: 7, height: 7, borderRadius: 1 },
+  viewColumn: { width: 6.5, height: 15, borderRadius: 1 },
 });
