@@ -3,7 +3,7 @@ import { requireUser, type AuthEnv } from "../account/require-user.ts";
 import type { SqlClient } from "../db/sql-client.ts";
 import type { ResultStore } from "../generation/ports.ts";
 import { kstWeekStart } from "./challenge-week.ts";
-import { feedOn } from "./feed-routes.ts";
+import { feedOn } from "./post-card.ts";
 
 export interface ChallengeDeps {
   db: SqlClient;
