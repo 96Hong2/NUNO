@@ -17,13 +17,30 @@ export interface LegRun {
 }
 
 /**
- * 다리 맞춤 결과. 옷 그림을 split(그림 폭 비율)에서 둘로 갈라 왼쪽 절반은 left 만큼, 오른쪽 절반은 right 만큼
- * 가로로 옮겨 그린다. left, right 는 옷 상자 폭에 대한 비율이다(오른쪽이 +).
+ * 다리 맞춤 결과. 옷 그림을 split(그림 폭 비율)에서 둘로 갈라 무릎 줄에서 왼쪽 절반은 left 만큼, 오른쪽 절반은
+ * right 만큼 가로로 옮긴다. left, right 는 옷 상자 폭에 대한 비율이다(오른쪽이 +).
+ * crotch(가랑이 줄)와 knee(무릎 줄)는 그림 높이 비율이다. 가랑이 위는 옮기지 않고, 가랑이에서 무릎까지 점점 옮긴다.
  */
 export interface LegFit {
   split: number;
   left: number;
   right: number;
+  crotch: number;
+  knee: number;
+}
+
+/** 띠 한쪽 절반을 옮기는 거리. 띠 위 끝 줄에서 from, 아래 끝 줄에서 to 이고 그 사이는 고르게 늘어난다 */
+export interface LegShift {
+  from: number;
+  to: number;
+}
+
+/** 옷 그림의 가로 띠 하나. top, bottom 은 그림 높이 비율, left, right 는 두 절반을 옮기는 거리(상자 폭 비율)다 */
+export interface LegBand {
+  top: number;
+  bottom: number;
+  left: LegShift;
+  right: LegShift;
 }
 
 /** 이 값보다 불투명한 칸을 옷으로 본다 */
@@ -91,9 +108,46 @@ export function fitLegs(frame: Rect, grid: AlphaGrid, pose: PosePoints): LegFit 
   if (Math.max(a.width, b.width) * frame.width > (twinRight - twinLeft) * WIDE_LEG) return null;
   const limit = (b.center - a.center) * MAX_SHIFT;
   const clamp = (value: number) => Math.min(limit, Math.max(-limit, value));
+  const knee = (y - frame.y) / frame.height;
   return {
     split: (a.center + a.width / 2 + b.center - b.width / 2) / 2,
     left: clamp((twinLeft - frame.x) / frame.width - a.center),
     right: clamp((twinRight - frame.x) / frame.width - b.center),
+    crotch: crotchRow(grid, knee),
+    knee,
   };
+}
+
+/** 무릎 줄에서 위로 올라가며 덩어리가 둘인 줄이 끊기는 곳. 그 줄의 위 끝(그림 높이 비율)이다 */
+function crotchRow(grid: AlphaGrid, knee: number): number {
+  let y = Math.min(grid.height - 1, Math.round(knee * (grid.height - 1)));
+  while (y > 0 && legRuns(grid, (y - 1) / (grid.height - 1)).length === 2) y -= 1;
+  return y / grid.height;
+}
+
+/**
+ * 그리기에 쓸 가로 띠들. 위부터 가랑이 위, 가랑이에서 무릎, 무릎 아래다. 높이가 0 인 띠는 뺀다.
+ * 가랑이 위 띠는 옮기지 않아 허리와 골반이 제자리에 남고 두 절반 사이에 틈이 없다.
+ * 가랑이에서 무릎까지는 줄마다 옮기는 거리를 고르게 늘리고(기울여 그린다), 무릎 아래는 left, right 를 다 옮긴다.
+ */
+export function legBands(fit: LegFit): LegBand[] {
+  const crotch = Math.max(0, Math.min(fit.crotch, fit.knee));
+  const knee = Math.min(1, fit.knee);
+  const still = { from: 0, to: 0 };
+  const bands: LegBand[] = [
+    { top: 0, bottom: crotch, left: still, right: still },
+    {
+      top: crotch,
+      bottom: knee,
+      left: { from: 0, to: fit.left },
+      right: { from: 0, to: fit.right },
+    },
+    {
+      top: knee,
+      bottom: 1,
+      left: { from: fit.left, to: fit.left },
+      right: { from: fit.right, to: fit.right },
+    },
+  ];
+  return bands.filter((band) => band.bottom > band.top);
 }

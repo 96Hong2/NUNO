@@ -2,6 +2,9 @@ import type { AlphaGrid } from "@nuno/wardrobe";
 import { useEffect, useState } from "react";
 import type { ImageSourcePropType } from "react-native";
 
+/** 읽기가 이만큼(ms) 끝나지 않으면 null 로 두고 다리 맞춤 없이 그린다. 하의가 계속 숨겨지지 않게 한다 */
+const READ_TIMEOUT_MS = 5000;
+
 const cache = new Map<number | string, Promise<AlphaGrid | null>>();
 
 /** 옷 그림 소스. 화면 그림 소스이거나 그 캐시 열쇠다 */
@@ -15,7 +18,7 @@ export function alphaSourceKey(source: AlphaSource): number | string | null {
 }
 
 /**
- * 같은 그림은 한 번만 읽는다. 읽기가 던지면(다른 출처 그림, 깨진 파일) null 로 두고 지금 상자로 그린다.
+ * 같은 그림은 한 번만 읽는다. 읽기가 던지거나(다른 출처 그림, 깨진 파일) 끝나지 않으면 null 로 두고 지금 상자로 그린다.
  */
 export function cachedAlpha(
   key: number | string,
@@ -23,7 +26,10 @@ export function cachedAlpha(
 ): Promise<AlphaGrid | null> {
   const found = cache.get(key);
   if (found) return found;
-  const reading = read().catch(() => null);
+  const reading = Promise.race([
+    read().catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), READ_TIMEOUT_MS)),
+  ]);
   cache.set(key, reading);
   return reading;
 }

@@ -31,10 +31,10 @@ const GLOVES_BEFORE: Record<string, PhotoRect> = {
   harin: { x: 0.4125, y: 0.4471, width: 0.1653, height: 0.1 },
   moa: { x: 0.4184, y: 0.4657, width: 0.1653, height: 0.1 },
 };
-/** 고치기 전 레깅스 한 벌 무대: 두 무릎 사이 띠와 골반 아래 다리 띠의 비치는 몸 비율 */
+/** 고치기 전 레깅스 한 벌 무대: 두 무릎 사이 띠, 골반 아래 다리 띠, 허리와 골반 띠의 비치는 몸 비율 */
 const LEGGINGS_BEFORE = {
-  w38: { inner: 0.1974, legs: 0.3034 },
-  w43: { inner: 0.1785, legs: 0.3261 },
+  w38: { inner: 0.1974, legs: 0.3034, upper: 0.3148 },
+  w43: { inner: 0.1785, legs: 0.3261, upper: 0.335 },
 } as const;
 /** 고치기 전 T15 옷 다섯 벌 무대의 다리 띠 비율 */
 const OUTFIT_LEGS_BEFORE = 0.1283;
@@ -372,10 +372,19 @@ test.describe("처음 체형 무대를 3배 화소로 잰다", () => {
         `${EVIDENCE}/L1-${file}-after.png`,
       );
       const legs = await measureMaskedExposure(page, "harin", { top: hip, bottom: 1 });
-      console.log(`L1 ${file}: 두 무릎 사이 ${inner.toFixed(4)}, 다리 띠 ${legs.toFixed(4)}`);
+      // 허리와 골반 띠: 레깅스 위 끝부터 골반과 무릎 사이 30% 줄까지, 사진 폭 전체. 다리를 맞춰도 늘면 안 된다.
+      const knee = (py(pose, 25) + py(pose, 26)) / 2;
+      const upper = await measureMaskedExposure(page, "harin", {
+        top: rect.y,
+        bottom: hip + (knee - hip) * 0.3,
+      });
+      console.log(
+        `L1 ${file}: 두 무릎 사이 ${inner.toFixed(4)}, 다리 띠 ${legs.toFixed(4)}, 허리와 골반 ${upper.toFixed(4)}`,
+      );
       const before = LEGGINGS_BEFORE[file];
       expect(inner).toBeLessThanOrEqual(before.inner / 2);
       expect(legs).toBeLessThanOrEqual(before.legs);
+      expect(upper).toBeLessThanOrEqual(before.upper + 0.005);
     });
   }
 

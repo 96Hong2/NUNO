@@ -76,7 +76,16 @@ export {
   type SizeLabel,
 } from "./garment-attributes";
 export { placeOnBody, type BodySpot } from "./body-spot";
-export { fitLegs, legRuns, type AlphaGrid, type LegFit, type LegRun } from "./leg-fit";
+export {
+  fitLegs,
+  legBands,
+  legRuns,
+  type AlphaGrid,
+  type LegBand,
+  type LegFit,
+  type LegRun,
+  type LegShift,
+} from "./leg-fit";
 export {
   searchGarments,
   SIMILAR_MAX,

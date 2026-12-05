@@ -6,6 +6,7 @@ import {
   type TwinLandmarks,
   type TwinParams,
 } from "@nuno/twin";
+import { legBands } from "@nuno/wardrobe";
 import { ImageFormat, loadData, Skia, type SkImage } from "@shopify/react-native-skia";
 import type { ImageSourcePropType } from "react-native";
 import { lookPhotoOf, type CatalogItem } from "./coordi-catalog";
@@ -145,7 +146,7 @@ export async function drawStagePreview(
       const alpha = legFitCandidate(piece.category, piece.slot)
         ? await readGarmentAlpha(item.image)
         : null;
-      const legs = garmentLegs(piece.category, piece.slot, plain, landmarks, alpha);
+      const legs = garmentLegs(piece.category, piece.slot, landmarks, item, aspect, alpha);
       const base = warp ? warp(plain) : plain;
       // 체형 변형이 자리를 바꿨을 때만 옷 그림을 상자에 늘려 맞춘다.
       const stretched =
@@ -167,30 +168,32 @@ export async function drawStagePreview(
         ? Skia.XYWHRect(target.x, target.y, target.width, target.height)
         : contain(target, { width: image.width(), height: image.height() });
       if (legs) {
-        // 무대처럼 두 다리 사이 틈에서 갈라 왼쪽 절반, 오른쪽 절반 차례로 옮겨 그린다.
+        // 무대와 같은 띠로 나눠 두 절반을 옮겨 그린다. 가랑이에서 무릎까지 띠는 기울여 옮기는 거리를 고르게 늘린다.
         const cut = image.width() * legs.split;
-        canvas.drawImageRect(
-          image,
-          Skia.XYWHRect(0, 0, cut, image.height()),
-          Skia.XYWHRect(
-            drawn.x + legs.left * drawn.width,
-            drawn.y,
-            legs.split * drawn.width,
-            drawn.height,
-          ),
-          paint,
-        );
-        canvas.drawImageRect(
-          image,
-          Skia.XYWHRect(cut, 0, image.width() - cut, image.height()),
-          Skia.XYWHRect(
-            drawn.x + (legs.split + legs.right) * drawn.width,
-            drawn.y,
-            (1 - legs.split) * drawn.width,
-            drawn.height,
-          ),
-          paint,
-        );
+        for (const band of legBands(legs)) {
+          const srcY = image.height() * band.top;
+          const srcH = image.height() * (band.bottom - band.top);
+          const dstH = (band.bottom - band.top) * drawn.height;
+          for (const [shift, sx, sw, dx, dw] of [
+            [band.left, 0, cut, 0, legs.split],
+            [band.right, cut, image.width() - cut, legs.split, 1 - legs.split],
+          ] as const) {
+            canvas.save();
+            canvas.translate(
+              drawn.x + (dx + shift.from) * drawn.width,
+              drawn.y + band.top * drawn.height,
+            );
+            const lean = (shift.to - shift.from) * drawn.width;
+            if (lean !== 0) canvas.skew(lean / dstH, 0);
+            canvas.drawImageRect(
+              image,
+              Skia.XYWHRect(sx, srcY, sw, srcH),
+              Skia.XYWHRect(0, 0, dw * drawn.width, dstH),
+              paint,
+            );
+            canvas.restore();
+          }
+        }
       } else {
         canvas.drawImageRect(
           image,

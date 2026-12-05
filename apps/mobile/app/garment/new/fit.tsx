@@ -250,10 +250,16 @@ export default function FitScreen() {
         garmentAspect ?? null,
       )
     : null;
-  const garmentLegFit =
-    garmentBox && landmarks
-      ? garmentLegs(form.category, slot, garmentBox, landmarks, garmentAlpha)
-      : null;
+  const garmentLegFit = landmarks
+    ? garmentLegs(
+        form.category,
+        slot,
+        landmarks,
+        { placement: form.placement },
+        garmentAspect ?? null,
+        garmentAlpha,
+      )
+    : null;
   live.current = {
     placement: form.placement,
     boxHeight: landmarks ? slotBox(form.category, slot, landmarks.pose).height * photoHeight : 0,

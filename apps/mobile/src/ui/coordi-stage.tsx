@@ -305,7 +305,7 @@ function StagePiece({
   // 하의와 다리 액세서리는 그림 알파로 두 다리를 트윈 다리에 맞춘다. 읽기 전에는 숨겨 자리가 튀지 않게 한다.
   const alpha = useGarmentAlpha(item.image, legFitCandidate(piece.category, piece.slot));
   const plain = garmentFrame(piece.category, piece.slot, landmarks, item, aspect ?? null);
-  const legs = garmentLegs(piece.category, piece.slot, plain, landmarks, alpha);
+  const legs = garmentLegs(piece.category, piece.slot, landmarks, item, aspect ?? null, alpha);
   const base = warp ? warp(plain) : plain;
   // 체형 변형이 자리를 바꿨을 때만 늘려 맞춘다. 그대로면 처음 값과 같은 그리기로 화소까지 같게 둔다.
   const stretched =
