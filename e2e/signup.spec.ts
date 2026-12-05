@@ -1,4 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { takeNickname } from "./social-accounts";
+import { uniqueNickname } from "./signup";
 
 // 기대값은 docs/plans/plan_UX3.md 의 Y26~Y28 과 시안 v3 frame.css(좌우 16, 제목 22/700, 버튼 50, 모서리 12)에서 가져온다.
 test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 402, height: 874 } });
@@ -19,6 +21,10 @@ test("Y26, Y27: 새 기기는 간편 가입, 닉네임 중복 확인을 거쳐 �
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
+
+  // 다른 서버 계정이 먼저 가져간 닉네임과 이 시험이 쓸 새 닉네임.
+  const takenName = await takeNickname(page);
+  const nickname = uniqueNickname();
 
   await page.goto("/");
   const kakao = page.getByRole("button", { name: "카카오로 시작하기" });
@@ -54,7 +60,7 @@ test("Y26, Y27: 새 기기는 간편 가입, 닉네임 중복 확인을 거쳐 �
   await expect(page.getByText("1 / 6", { exact: true })).toBeVisible();
   await expect(next).toHaveAttribute("aria-disabled", "true");
 
-  await field.fill("taken");
+  await field.fill(takenName);
   await check.click();
   const taken = page.getByText("이미 사용 중인 닉네임이에요", { exact: true });
   await expect(taken).toHaveCSS("color", "rgb(196, 49, 75)");
@@ -66,7 +72,7 @@ test("Y26, Y27: 새 기기는 간편 가입, 닉네임 중복 확인을 거쳐 �
   await check.click();
   await expect(page.getByText("닉네임은 1~20자로 입력해 주세요", { exact: true })).toBeVisible();
 
-  await field.fill("은홍2");
+  await field.fill(nickname);
   await check.click();
   const available = page.getByText("사용할 수 있는 닉네임이에요", { exact: true });
   await expect(available).toHaveCSS("color", "rgb(30, 123, 79)");
@@ -74,10 +80,10 @@ test("Y26, Y27: 새 기기는 간편 가입, 닉네임 중복 확인을 거쳐 �
   await page.screenshot({ path: `${EVIDENCE}/e2e-y27-available.png` });
 
   // 칸을 고치면 다시 확인해야 「다음」 이 눌린다.
-  await field.fill("은홍23");
+  await field.fill(`${nickname}3`);
   await expect(available).toHaveCount(0);
   await expect(next).toHaveAttribute("aria-disabled", "true");
-  await field.fill("은홍2");
+  await field.fill(nickname);
   await check.click();
   await next.click();
 
@@ -100,10 +106,10 @@ test("Y26, Y27: 새 기기는 간편 가입, 닉네임 중복 확인을 거쳐 �
     .click();
 
   await page.getByRole("tab", { name: "마이" }).click();
-  await expect(page.getByText("은홍2", { exact: true })).toBeVisible();
+  await expect(page.getByText(nickname, { exact: true })).toBeVisible();
   // 다시 열어도 가입 화면은 뜨지 않는다.
   await page.reload();
-  await expect(page.getByText("은홍2", { exact: true })).toBeVisible();
+  await expect(page.getByText(nickname, { exact: true })).toBeVisible();
   await expect(kakao).toHaveCount(0);
   expect(errors).toEqual([]);
 });

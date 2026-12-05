@@ -1,4 +1,4 @@
-import { deleteItemAsync, getItem, getItemAsync, setItemAsync } from "expo-secure-store";
+import { deleteItemAsync, getItem, getItemAsync, setItem, setItemAsync } from "expo-secure-store";
 
 // 서버 세션 토큰과 계정 삭제 신청 기록을 기기 보안 저장소(iOS 키체인, 안드로이드 키스토어)에 둔다.
 // 웹은 session-store.web.ts 다.
@@ -10,6 +10,8 @@ const DELETION_KEY = "nuno.deletion-request";
 /** 기기 시험 빌드의 시험 로그인 subject. 없으면 처음부터 쓰던 고정 값 「ios-dev」 다 */
 const DEV_SUBJECT_KEY = "nuno.dev-subject";
 const LEGACY_DEV_SUBJECT = "ios-dev";
+/** 간편 가입 시험 토큰의 subject. 기기마다 한 번 만들고 「앱 초기화」 와 로그아웃이 지우지 않는다 */
+const SOCIAL_SUBJECT_KEY = "nuno.social-dev-subject";
 
 export interface SessionStore {
   read(): Promise<string | null>;
@@ -21,6 +23,11 @@ export interface SessionStore {
   writePurchaseAttemptAt(at: string): Promise<void>;
   /** 시험 로그인 subject 를 지운다. 다음 시험 로그인은 새 사용자다 */
   clearDevSubject(): Promise<void>;
+  /**
+   * 간편 가입 시험 토큰(`dev-kakao:<subject>`)의 subject. 처음 부를 때 만들어 둔다.
+   * 같은 기기는 같은 카카오 계정처럼 늘 같은 서버 사용자로 들어간다.
+   */
+  socialSubject(): string;
   /** 계정 삭제 신청 기록(글 하나). 없으면 null */
   readDeletionRecord(): Promise<string | null>;
   writeDeletionRecord(text: string): Promise<void>;
@@ -42,6 +49,13 @@ export const sessionStore: SessionStore = {
   clearDevSubject: () => {
     const next = `ios-dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     return setItemAsync(DEV_SUBJECT_KEY, next);
+  },
+  socialSubject: () => {
+    const saved = getItem(SOCIAL_SUBJECT_KEY);
+    if (saved) return saved;
+    const subject = `ios-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    setItem(SOCIAL_SUBJECT_KEY, subject);
+    return subject;
   },
   readDeletionRecord: () => getItemAsync(DELETION_KEY),
   writeDeletionRecord: (text) => setItemAsync(DELETION_KEY, text),

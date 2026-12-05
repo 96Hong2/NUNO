@@ -114,15 +114,15 @@ test("D18 웹 몫: 빈 기기에서 생년월일, 트윈 고르기, 옷 추가, 
   await expect(page.getByRole("button", { name: `무대의 ${KNIT}` })).toBeVisible();
   await shot(page, "coordi");
 
-  // 5. 가입과 동의
+  // 5. 동의: 간편 가입으로 서버 계정에 로그인돼 있어 가입 시트 없이 동의 화면으로 간다.
   await page.getByRole("button", { name: "이대로 입히기" }).click();
-  const join = page.getByRole("dialog", { name: "완성 룩을 만들려면 가입이 필요해요" });
-  await expect(join).toBeVisible();
-  await shot(page, "join-sheet");
-  await join.getByRole("button", { name: "시험 계정으로 계속하기" }).click();
   await expect(
     page.getByRole("heading", { name: "완성 룩을 만들기 전에 확인해 주세요" }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "완성 룩을 만들려면 가입이 필요해요" }),
+  ).toHaveCount(0);
+  await shot(page, "signed-in-consent");
   await page.getByRole("button", { name: "모두 동의하기" }).click();
   await shot(page, "consent");
   await page.getByRole("button", { name: "동의하고 만들기" }).click();
@@ -136,9 +136,10 @@ test("D18 웹 몫: 빈 기기에서 생년월일, 트윈 고르기, 옷 추가, 
   });
   await expect(page.getByRole("img", { name: "완성 룩 사진" }).first()).toBeVisible();
   await shot(page, "result");
-  const subject = await page.evaluate(() => localStorage.getItem("nuno.dev-subject") ?? "");
+  // 「카카오로 시작하기」 의 시험 계정은 서버에 `dev` 신원 `kakao:<subject>` 로 있다.
+  const subject = await page.evaluate(() => localStorage.getItem("nuno.social-dev-subject") ?? "");
   const userId = sql(
-    `SELECT user_id FROM auth_identities WHERE provider = 'dev' AND subject = '${subject}'`,
+    `SELECT user_id FROM auth_identities WHERE provider = 'dev' AND subject = 'kakao:${subject}'`,
   );
   expect(
     sql(`SELECT status || ' ' || payment_kind FROM generation_jobs WHERE user_id = '${userId}'`),

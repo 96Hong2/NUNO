@@ -10,5 +10,10 @@ export {
 } from "./profile-store";
 export type { ProfileEdit } from "./profile-details-store";
 export { addProfileDetails, readProfileDetails, saveProfileEdit } from "./profile-details-store";
-export type { NicknameAvailability, NicknameCheck } from "./nickname-availability";
-export { checkNickname } from "./nickname-availability";
+export type {
+  NicknameAvailability,
+  NicknameCheck,
+  NicknameSave,
+  ServerNickname,
+} from "./nickname-availability";
+export { checkNickname, saveNickname, saveProfileEditWithNickname } from "./nickname-availability";

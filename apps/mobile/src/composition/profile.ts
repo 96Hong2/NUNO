@@ -6,17 +6,20 @@ import {
   readProfile,
   readProfileDetails,
   saveBirthDate,
-  saveDisplayName,
-  saveProfileEdit,
+  saveNickname,
+  saveProfileEditWithNickname,
   saveStyleTags,
   type NicknameCheck,
+  type NicknameSave,
   type ProfileDetails,
   type ProfileEdit,
   type ProfileState,
 } from "@nuno/profile";
-import { fakeNicknameAvailability } from "../adapters/nickname-availability";
-import { fakeSocialSignup, type SocialProvider } from "../adapters/social-signup";
+import { hasApiServer } from "../adapters/api-client";
+import { fakeNicknameAvailability, serverNickname } from "../adapters/nickname-availability";
+import type { SocialProvider } from "../adapters/social-signup";
 import { systemClock } from "../adapters/system-clock";
+import { sessionToken, signInWithSocialAccount, type SocialSignInOutcome } from "./account";
 import { getDeviceDb } from "./device-db";
 import { recordUsage } from "./usage";
 
@@ -34,32 +37,65 @@ export type { SocialProvider };
 
 // 간편 가입 버튼을 눌렀는지는 이 실행 동안만 기억한다. 닉네임을 저장하기 전에 앱을 다시 열면 가입 화면부터 다시 본다.
 let signedUp = false;
+// 간편 가입으로 들어간 서버 계정에 이미 있던 닉네임. 닉네임 화면 칸을 처음 채울 때 쓴다.
+let serverNicknameOnSignup: string | null = null;
 
 /** 온보딩 단계를 정할 때 넘기는 간편 가입 여부. */
 export function isSignedUp(): boolean {
   return signedUp;
 }
 
-/** 「카카오로 시작하기」, 「Google로 시작하기」. 가짜 어댑터라 언제나 성공한다. */
-export async function startSocialSignup(provider: SocialProvider): Promise<void> {
-  await fakeSocialSignup(provider);
+/**
+ * 「카카오로 시작하기」, 「Google로 시작하기」. 서버 주소가 있는 빌드는 서버 계정으로 로그인하고,
+ * 그 계정에 닉네임이 있으면 기억해 둔다. 서버 주소가 없는 빌드는 서버 계정 없이 다음 화면으로 간다.
+ * 로그인하지 못하면 결과만 돌려주고 간편 가입 화면에 머문다.
+ */
+export async function startSocialSignup(provider: SocialProvider): Promise<SocialSignInOutcome> {
+  serverNicknameOnSignup = null;
+  if (!hasApiServer()) {
+    signedUp = true;
+    return "signedIn";
+  }
+  const outcome = await signInWithSocialAccount(provider);
+  if (outcome !== "signedIn" && outcome !== "deletionCancelled") return outcome;
+  const token = await sessionToken();
+  // 닉네임을 읽지 못해도 가입은 이어 간다. 칸이 비어 있을 뿐이다.
+  serverNicknameOnSignup = token
+    ? await serverNickname(token)
+        .read()
+        .catch(() => null)
+    : null;
   signedUp = true;
+  return outcome;
+}
+
+/** 닉네임 화면 칸의 처음 값. 다시 가입한 서버 계정이면 그 계정의 닉네임이다. */
+export function signupNickname(): string {
+  return serverNicknameOnSignup ?? "";
 }
 
 /** 닉네임 화면 「‹」 와 설정 「앱 초기화」: 간편 가입 기억을 비워 간편 가입 화면부터 다시 본다. */
 export function cancelSocialSignup(): void {
   signedUp = false;
+  serverNicknameOnSignup = null;
 }
 
-/** 닉네임 화면 「중복 확인」. */
-export function checkNicknameAvailability(value: string): Promise<NicknameCheck> {
-  return checkNickname(fakeNicknameAvailability, value);
+/** 로그인한 서버 계정의 닉네임 주소. 서버 주소가 없거나 로그인 전이면 null 이다. */
+async function openServerNickname() {
+  if (!hasApiServer()) return null;
+  const token = await sessionToken();
+  return token ? serverNickname(token) : null;
 }
 
-/** 닉네임 화면 「다음」: 닉네임을 마이 프로필 이름으로 저장한다. */
-export async function submitNickname(value: string): Promise<void> {
+/** 닉네임 화면 「중복 확인」. 로그인 전이면 기기 안 가짜 목록으로 본다. */
+export async function checkNicknameAvailability(value: string): Promise<NicknameCheck> {
+  return checkNickname((await openServerNickname()) ?? fakeNicknameAvailability, value);
+}
+
+/** 닉네임 화면 「다음」: 서버 계정 닉네임과 마이 프로필 이름으로 저장한다. */
+export async function submitNickname(value: string): Promise<NicknameSave> {
   const { db } = await getDeviceDb();
-  await saveDisplayName(db, value);
+  return saveNickname(db, await openServerNickname(), value);
 }
 
 export async function submitBirthDate(value: string): Promise<void> {
@@ -92,8 +128,8 @@ export async function loadProfileDetails(): Promise<ProfileDetails> {
   return readProfileDetails(db);
 }
 
-/** 「프로필 편집」 의 「저장」. */
-export async function submitProfileEdit(edit: ProfileEdit): Promise<void> {
+/** 「프로필 편집」 의 「저장」. 이름을 바꾸면 서버 계정 닉네임도 바꾼다. */
+export async function submitProfileEdit(edit: ProfileEdit): Promise<NicknameSave> {
   const { db } = await getDeviceDb();
-  await saveProfileEdit(db, edit);
+  return saveProfileEditWithNickname(db, await openServerNickname(), edit);
 }

@@ -15,6 +15,7 @@ import { Platform } from "react-native";
 import { apiRequest, hasApiServer } from "../adapters/api-client";
 import { garmentMedia } from "../adapters/garment-media";
 import { sessionStore } from "../adapters/session-store";
+import { socialSignIn, type SocialProvider } from "../adapters/social-signup";
 import { systemClock } from "../adapters/system-clock";
 import { deviceInstallMarker, getDeviceDb, resetDeviceStorage } from "./device-db";
 
@@ -212,6 +213,25 @@ export async function signInWithTestAccount(): Promise<SignInOutcome> {
   await clearDeletionRecordIfAny();
   accountChanged();
   return result.data.deletionCancelled === true ? "deletionCancelled" : "signedIn";
+}
+
+export type SocialSignInOutcome = SignInOutcome | "unreachable";
+
+/**
+ * 「카카오로 시작하기」, 「Google로 시작하기」 의 서버 로그인. 받은 세션 토큰을 기기 세션 저장소에 둔다.
+ * 지금은 기기마다 하나인 시험 subject 로 로그인해, 같은 기기는 늘 같은 서버 사용자다.
+ */
+export async function signInWithSocialAccount(
+  provider: SocialProvider,
+): Promise<SocialSignInOutcome> {
+  const result = await socialSignIn(provider, sessionStore.socialSubject());
+  if (result.kind === "unreachable") return "unreachable";
+  if (result.kind === "accountDeleted") return "accountDeleted";
+  if (result.kind === "failed") return "failed";
+  await sessionStore.write(result.token);
+  await clearDeletionRecordIfAny();
+  accountChanged();
+  return result.deletionCancelled ? "deletionCancelled" : "signedIn";
 }
 
 async function clearDeletionRecordIfAny(): Promise<void> {
