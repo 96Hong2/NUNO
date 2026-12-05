@@ -48,7 +48,7 @@
 ## 결정
 
 - 결정 1. 출시 범위 스위치 키는 `release_scope_2` 다. 켜면 2차 출시 범위, 끄면 1차 출시 범위다.
-  - 새 판 `0028_release_scope_switch.sql` 이 `enabled false` 로 행을 더한다. 출시 DB 는 꺼진 채 시작한다.
+  - 새 판 `0029_release_scope_switch.sql` 이 `enabled false` 로 행을 더한다. 출시 DB 는 꺼진 채 시작한다.
   - 로컬 개발 DB 와 e2e DB 는 `scripts/e2e-api.mjs` 시험용 준비의 켜는 키 목록에 더해 켠다.
   - DB 시험 DB 는 판 기본값(꺼짐)을 그대로 두고 그 값을 시험한다. 시험 자리는 기존 `api-db.db.test.ts` 의 기능 스위치 조회 시험과 `scripts/test-db.mjs` 의 `releaseCheck` 한 줄이다.
   - 개발 서버 RDS 는 머지 뒤 메인 세션이 운영 명령 `pnpm --filter api ops switch release_scope_2 on --reason 개발 서버 2차 화면 확인` 으로 한 번 켠다. 기록이 남는다.
@@ -98,7 +98,7 @@
 
 ## DoD
 
-- [x] D1 [DB] 판 0028 을 적용한 DB 에서 `GET /v1/feature-switches` 응답에 `{ key: "release_scope_2", enabled: false }` 가 든다(`api-db.db.test.ts` 기능 스위치 조회 시험). 출시 DB 꼴에서 `nuno_api` 로 읽은 그 행이 꺼짐이다(`scripts/test-db.mjs` `releaseCheck` 한 줄). `nuno_api` 가 그 행을 바꾸지 못하는 것은 판 0001 의 칸 단위 GRANT 와 기존 시험(`api-db.db.test.ts` UPDATE, INSERT 권한 없음)이 지킨다.
+- [x] D1 [DB] 판 0029 을 적용한 DB 에서 `GET /v1/feature-switches` 응답에 `{ key: "release_scope_2", enabled: false }` 가 든다(`api-db.db.test.ts` 기능 스위치 조회 시험). 출시 DB 꼴에서 `nuno_api` 로 읽은 그 행이 꺼짐이다(`scripts/test-db.mjs` `releaseCheck` 한 줄). `nuno_api` 가 그 행을 바꾸지 못하는 것은 판 0001 의 칸 단위 GRANT 와 기존 시험(`api-db.db.test.ts` UPDATE, INSERT 권한 없음)이 지킨다.
 - [x] D2 [명령] `scripts/e2e-api.mjs` 로 만든 로컬 e2e DB 와 `nuno_dev` 에서 `SELECT enabled FROM feature_switches WHERE key = 'release_scope_2'` 가 참이다.
 - [x] D3 [웹화면] 서버 스위치가 켜져 있으면 옷 넣기 3 / 4 에서 종류 「액세서리」 를 고를 때 「착용 위치」 칸이 보인다. e2e 가 스위치 응답을 꺼짐으로 바꾸거나 `/v1/feature-switches` 요청을 끊으면 같은 화면에 그 칸이 없다.
 - [x] D4 [웹화면] 로그인한 사용자가 마이에서 「설정」 을 열고 「사용법 다시 보기」 를 누르면 홈으로 가고 처음 둘러보기 「1 / 3」 장이 열린다. 온보딩에서 룩을 저장한 사용자도 「첫 코디를 룩북에 저장했어요」 장 없이 「1 / 3」 부터다.
@@ -112,14 +112,14 @@
 
 ## 바꿀 파일과 새 파일
 
-- 서버(T16-1): 새 판 `apps/api/db/migrations/0028_release_scope_switch.sql`, `scripts/e2e-api.mjs`(켜는 키 목록과 머리 주석), `apps/api/src/db/api-db.db.test.ts`(기대 행 하나), `scripts/test-db.mjs`(`releaseCheck` 한 줄), `apps/api/AGENTS.md`(해 배정 한 줄).
+- 서버(T16-1): 새 판 `apps/api/db/migrations/0029_release_scope_switch.sql`, `scripts/e2e-api.mjs`(켜는 키 목록과 머리 주석), `apps/api/src/db/api-db.db.test.ts`(기대 행 하나), `scripts/test-db.mjs`(`releaseCheck` 한 줄), `apps/api/AGENTS.md`(해 배정 한 줄).
 - 앱 범위 읽기(T16-1): `apps/mobile/src/composition/account.ts`(`releaseScope`, `loadReleaseScope`), 새 `apps/mobile/src/ui/use-release-scope.ts`, `GLOSSARY.md`(「출시 범위」 코드 이름 `releaseScope`, 스위치 키).
 - 사용법 다시 보기(T16-2): `packages/profile/src/application/profile-store.ts`(`resetTourSeen`)와 시험, `packages/profile/src/index.ts`, `apps/mobile/src/composition/profile.ts`(`replayTour`), `apps/mobile/app/settings.tsx`(프로필 카드 아래 줄), `apps/mobile/app/(tabs)/home.tsx`(`tour=replay`), `apps/mobile/src/ui/first-tour.tsx`(장 되돌리기), `GLOSSARY.md`, 새 e2e `e2e/tour-replay.spec.ts`.
 - 착용 위치(T16-3): `packages/wardrobe` 도메인 `garment.ts`(`AccessorySpot`), `garment-attributes.ts`(칩 이름 표), `garment-draft.ts`(`form.accessorySpot`), application `garment-store.ts`(판 16 단계, 읽기와 쓰기), `index.ts`, 시험. `apps/mobile/src/composition/migrations.ts`(판 16), `composition/outfit.ts`(`garmentPiece`), `composition/wardrobe.ts`(담기), `composition/lookbook.ts`(견본 옷 담기 NULL), `ui/coordi-catalog.ts`(`onStage`), `ui/stage-config.ts`(`drawnOnStage`)와 그 호출 넷(`coordi-stage.tsx`, `stage-preview-drawing.tsx`, `outfit-adjust.tsx`, `coordi.tsx`), `app/generate/[jobId].tsx`, `app/garment/new/info.tsx`, `app/garment/new/fit.tsx`(새로 넣기와 「치수 수정」), `GLOSSARY.md`(「착용 위치」), 새 e2e `e2e/accessory-spot.spec.ts`, 시험 도우미 `e2e/release-scope.ts`, `e2e/ux1.spec.ts` U27(1차 범위로 열기), `e2e/ci-specs.txt`.
 
 ## subtask 순서
 
-- T16-1 서버 판 0028, 로컬 DB 켜기, DB 시험, 앱 출시 범위 읽기 한 곳 (D1, D2)
+- T16-1 서버 판 0029, 로컬 DB 켜기, DB 시험, 앱 출시 범위 읽기 한 곳 (D1, D2)
 - T16-2 설정 「사용법 다시 보기」 (D4, D5)
 - T16-3 기기 판 16 착용 위치, 옷 넣기 3 / 4 와 4 / 4, 무대 자리, 범위 스위치 뒤에 두기 (D3, D6~D10)
 - D11 은 PR 마다 본다.
@@ -140,10 +140,10 @@
 - e2e DB 가 2차 범위로 켜지면 다른 e2e 의 액세서리 넣기 화면에 칸이 하나 더 생기고, 담은 액세서리가 「머리」 로 무대에 그려진다. 액세서리를 넣는 기존 e2e 는 `ux1.spec.ts` U27 하나이고, 「미리보기에 안 보여요」 를 보려는 시험이라 1차 범위로 연다.
 - 앱을 켜고 처음 3 / 4 를 열 때만 범위 값이 서버 응답 뒤 2차로 바뀌어 칸이 늦게 나타날 수 있다. 그 뒤로는 마지막으로 읽은 값으로 그린다.
 - 범위를 아직 못 읽은 채 액세서리로 「다음」 을 누르면 착용 위치 없이 저장돼 되돌릴 길이 없다. 그래서 「다음」 은 범위를 읽을 때까지 기다리고, 2차로 드러나면 넘어가지 않고 칸을 보인다. 한 번 읽은 뒤에는 읽기가 실패해도 1차로 되돌리지 않는다. 앱을 켠 뒤 한 번도 읽지 못한 망에서는 1차로 저장한다.
-- 서버 판 0028 은 열린 PR #142 의 `0028_dev_provider_choices.sql` 과 번호가 겹친다. 나중에 머지하는 쪽이 번호를 올린다. 같은 번호의 다른 판이 이미 적용된 DB 에서는 `migrate` 가 건너뛰지 않고 멈춘다(`renamedMigration`).
+- 서버 판은 #142 가 0028(`0028_dev_provider_choices.sql`)을 먼저 머지해 0029 로 올렸다. T17, T22 가 같은 번호를 쓰면 나중에 머지하는 쪽이 올린다. 같은 번호의 다른 판이 이미 적용된 DB 에서는 `migrate` 가 건너뛰지 않고 멈춘다(`renamedMigration`).
 - 기기 판 16 은 T22 계획(`plan_T22.md`)도 쓴다. 먼저 머지한 쪽이 16 을 갖고 나중 쪽이 번호를 올린다. 메인 세션에 알린다.
 - 심사를 마친 빌드에서 서버 스위치로 피드, 마켓 같은 큰 기능을 여는 것은 App Store 심사 지침 2.3.1(숨긴 기능 금지)에 걸릴 수 있다. 2차를 열 때는 그 기능이 든 새 빌드를 심사에 내거나 심사 메모로 스위치와 2차 화면을 알린다.
-- 판 0028 은 행 하나를 더할 뿐이다. 되돌리려면 운영 명령으로 끈다. 행을 지우지 않는다(`moderation_events` 가 키를 참조한다).
+- 판 0029 은 행 하나를 더할 뿐이다. 되돌리려면 운영 명령으로 끈다. 행을 지우지 않는다(`moderation_events` 가 키를 참조한다).
 
 ## 리뷰 반영
 
@@ -159,7 +159,7 @@
 - 10 `onAccountChange` 다시 읽기: 반영. 뺐다.
 - 11 저장 규칙 하나로: 반영. 늘 초안 값을 담는다. 다만 1차 범위에서 NULL 로 담아야 하므로 초안 처음 값은 null 이고, 2차 범위에서 칸이 보일 때 「머리」 로 채운다.
 - 12 깜빡임: 반영. composition 의 마지막 값으로 시작한다.
-- 13 판 0028 권한, 기기 판 16 겹침: 반영. GRANT 를 더하지 않았다. T22 와 판 16 이 겹치는 일은 위험에 적고 메인 세션에 알린다.
+- 13 판 0029 권한, 기기 판 16 겹침: 반영. GRANT 를 더하지 않았다. T22 와 판 16 이 겹치는 일은 위험에 적고 메인 세션에 알린다.
 - 14 스위치 묶기 문장: 반영(결정 2).
 - 15 설정에서 홈으로 가는 방식: 반영. `dismissAll` 뒤 `navigate` 다.
 - 16 착용 위치 칸 근거: 반영. 기획자 확인 항목으로 남겼다(결정 6).
@@ -187,4 +187,4 @@
 | D8 | 통과 | `accessory-spot.spec.ts` D8 둘, `D8-stage-head-neck-hands.png`, `D8-stage-saved-reloaded.png`, `D8-stage-legwear.png`, 만드는 중 화면 `D8-making-neck.png`, 「치수 수정」 `D8-fit-edit-neck.png` |
 | D9 | 통과 | `accessory-spot.spec.ts` D9 둘과 `ux1.spec.ts` U27, `D9-scope-first-hidden.png`, `D9-spot-kept-after-back.png` |
 | D10 | 확인 못 함 | 시뮬레이터 빌드를 돌리지 않았다. 기기 판 16 옮기기는 D6 단위 시험이 같은 SQL 로 본다 |
-| D11 | 통과(로컬) | 리뷰 반영 뒤 `verify:fast` 통과(단위 408건), `test:db` 316건 두 번 통과, 관련 e2e 30개 파일 125건 통과. CI 결과는 PR 에서 본다 |
+| D11 | 통과(로컬) | 리뷰 반영과 main(#142) 위로 다시 올린 뒤 `verify:fast` 통과(단위 427건), `test:db` 321건 두 번 통과, 관련 e2e 31개 파일 127건 통과. CI 결과는 PR 에서 본다 |
