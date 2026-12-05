@@ -30,6 +30,8 @@ import { shareRoutes, type ShareDeps } from "./share/routes.ts";
 import { socialRoutes } from "./social/profile-routes.ts";
 import { feedRoutes } from "./feed/feed-routes.ts";
 import { exploreRoutes } from "./explore/explore-routes.ts";
+import { likeRoutes } from "./feed/like-routes.ts";
+import { wishlistRoutes } from "./wishlist/wishlist-routes.ts";
 import type { PurchaseSource } from "./purchase/ports.ts";
 import type { WebhookSecrets } from "./purchase/webhook-auth.ts";
 import { devPurchaseRoutes, purchaseRoutes } from "./purchase/routes.ts";
@@ -141,6 +143,8 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
   app.route("/", accountRoutes({ db, now, apple, kakao, google, alerts: alerts ?? NO_ALERTS }));
   app.route("/", goldRoutes({ db, now }));
   app.route("/", marketRoutes({ db, now }));
+  app.route("/", wishlistRoutes({ db, now }));
+  app.route("/", likeRoutes({ db, now }));
   app.route("/", notificationRoutes({ db, now }));
   app.route("/", blockRoutes({ db, now }));
   app.route("/", reportRoutes({ db, now, alerts: alerts ?? NO_ALERTS }));

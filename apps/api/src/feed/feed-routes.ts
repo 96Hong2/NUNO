@@ -5,6 +5,7 @@ import { UUID } from "../generation/routes.ts";
 import type { ResultStore } from "../generation/ports.ts";
 import { badRequest, readJsonObject } from "../http/request-body.ts";
 import { decodeCursor, encodeCursor, feedOn, postCardOf, urlSigner, type CardRow } from "./post-card.ts";
+import { withCommentLikes, withPostLikes } from "./likes.ts";
 import { readCommentBody, readPostInput } from "./post-input.ts";
 
 export interface FeedDeps {
@@ -60,7 +61,7 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
     const urlOf = signer();
     const last = rows.at(-1);
     return c.json({
-      posts: await Promise.all(rows.map((row) => cardOf(row, viewer, urlOf))),
+      posts: await withPostLikes(db, viewer, await Promise.all(rows.map((row) => cardOf(row, viewer, urlOf)))),
       nextCursor: rows.length === FEED_PAGE_SIZE && last ? encodeCursor(last.cursor_at, last.post_id) : null,
     });
   });
@@ -119,8 +120,9 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
       CardRow & { body: string; tags: string[]; visibility: string; worn_items: unknown[] }
     >("SELECT * FROM nuno_post_detail($1, $2)", [postId, viewer]);
     if (!row) return notFound(c);
+    const [card] = await withPostLikes(db, viewer, [await cardOf(row, viewer, signer())]);
     return c.json({
-      ...(await cardOf(row, viewer, signer())),
+      ...card,
       body: row.body,
       tags: row.tags,
       visibility: row.visibility,
@@ -183,14 +185,18 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
     return c.json({
       total: open.comment_count,
       nextCursor: rows.length === COMMENT_PAGE_SIZE && last ? encodeCursor(last.cursor_at, last.comment_id) : null,
-      comments: rows.map((row) => ({
-        commentId: row.comment_id,
-        author: { userId: row.author_id, nickname: row.nickname },
-        body: row.body,
-        createdAt: new Date(row.created_at).toISOString(),
-        isPostAuthor: row.is_post_author,
-        isMine: row.author_id === viewer,
-      })),
+      comments: await withCommentLikes(
+        db,
+        viewer,
+        rows.map((row) => ({
+          commentId: row.comment_id,
+          author: { userId: row.author_id, nickname: row.nickname },
+          body: row.body,
+          createdAt: new Date(row.created_at).toISOString(),
+          isPostAuthor: row.is_post_author,
+          isMine: row.author_id === viewer,
+        })),
+      ),
     });
   });
 
@@ -255,15 +261,19 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
     const urlOf = signer();
     return c.json({
       count,
-      posts: await Promise.all(
-        rows.map(async (row) => ({
-          postId: row.post_id,
-          imageUrl: await urlOf(row.r2_key),
-          title: row.title,
-          createdAt: new Date(row.created_at).toISOString(),
-          commentCount: row.comment_count,
-          sponsored: row.sponsored,
-        })),
+      posts: await withPostLikes(
+        db,
+        viewer,
+        await Promise.all(
+          rows.map(async (row) => ({
+            postId: row.post_id,
+            imageUrl: await urlOf(row.r2_key),
+            title: row.title,
+            createdAt: new Date(row.created_at).toISOString(),
+            commentCount: row.comment_count,
+            sponsored: row.sponsored,
+          })),
+        ),
       ),
     });
   });

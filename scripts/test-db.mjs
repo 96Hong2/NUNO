@@ -225,6 +225,28 @@ const EXPLORE_DENIED = [
   "SELECT count(*) FROM follows",
   "SELECT nuno_post_listable(gen_random_uuid(), gen_random_uuid())",
   "SELECT nuno_post_commenters(gen_random_uuid(), gen_random_uuid(), gen_random_uuid())",
+/** 출시용 DB 에서 nuno_api 가 찜과 좋아요에 닿는 길. 함수는 부르고, 세 표와 스위치 판정은 권한 오류다. */
+const WISH_LIKE_ALLOWED = [
+  "SELECT nuno_wish_add(gen_random_uuid(), 'sample', 'w01', now())",
+  "SELECT * FROM nuno_wish_batch(gen_random_uuid(), '{w01}', now())",
+  "SELECT nuno_wish_remove(gen_random_uuid(), 'sample', 'w01')",
+  "SELECT * FROM nuno_wishlist(gen_random_uuid())",
+  "SELECT * FROM nuno_wish_state(gen_random_uuid(), 'sample', 'w01')",
+  "SELECT nuno_like_post(gen_random_uuid(), gen_random_uuid(), now())",
+  "SELECT nuno_unlike_post(gen_random_uuid(), gen_random_uuid())",
+  "SELECT nuno_like_comment(gen_random_uuid(), gen_random_uuid(), now())",
+  "SELECT nuno_unlike_comment(gen_random_uuid(), gen_random_uuid())",
+  "SELECT * FROM nuno_post_like_states(gen_random_uuid(), ARRAY[gen_random_uuid()])",
+  "SELECT * FROM nuno_comment_like_states(gen_random_uuid(), ARRAY[gen_random_uuid()])",
+];
+const WISH_LIKE_DENIED = [
+  "SELECT count(*) FROM wishlist_items",
+  "INSERT INTO wishlist_items (user_id, item_kind, item_key, created_at) SELECT gen_random_uuid(), 'sample', 'w01', now() WHERE false",
+  "SELECT count(*) FROM post_likes",
+  "INSERT INTO post_likes (user_id, post_id, created_at) SELECT gen_random_uuid(), gen_random_uuid(), now() WHERE false",
+  "SELECT count(*) FROM comment_likes",
+  "INSERT INTO comment_likes (user_id, comment_id, created_at) SELECT gen_random_uuid(), gen_random_uuid(), now() WHERE false",
+  "SELECT nuno_wish_kind_open('sample')",
 ];
 
 /** nuno_api 로 SQL 한 줄을 돌려 종료 코드와 SQLSTATE 가 든 출력을 돌려준다. */
@@ -418,6 +440,22 @@ function releaseCheck(service) {
     `  탐색 읽기 함수는 부르고 사용자, 팔로우 표와 내부 판정 함수는 권한 오류: ${exploreErrors.length === 0 ? "확인" : "어긋남"}`,
   );
   if (exploreErrors.length > 0) throw new Error(`출시 DB 꼴의 탐색 권한이 어긋났다: ${exploreErrors.join(" / ")}`);
+  const wishLikeErrors = [];
+  for (const sql of WISH_LIKE_ALLOWED) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    if (status !== 0) wishLikeErrors.push(`${sql}: ${output}`);
+  }
+  for (const sql of WISH_LIKE_DENIED) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    if (status === 0 || !output.includes("42501")) wishLikeErrors.push(`${sql}: ${output}`);
+  }
+  const wishSwitch = asApi(service, RELEASE_DB, "SELECT enabled FROM feature_switches WHERE key = 'wishlist'");
+  if (wishSwitch.output !== "f") wishLikeErrors.push(`wishlist 스위치: ${wishSwitch.output}`);
+  console.log(
+    `  찜과 좋아요 함수는 부르고 찜, 좋아요 표와 스위치 판정은 권한 오류, 스위치 꺼짐: ${wishLikeErrors.length === 0 ? "확인" : "어긋남"}`,
+  );
+  if (wishLikeErrors.length > 0)
+    throw new Error(`출시 DB 꼴의 찜과 좋아요 권한이 어긋났다: ${wishLikeErrors.join(" / ")}`);
 }
 
 /** NUNO_R2_* 꼴 설정 파일을 읽는다. 값은 출력하지 않는다. */

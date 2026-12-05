@@ -247,7 +247,42 @@
 
 ## 리뷰 반영
 
-(리뷰 뒤 채운다)
+리뷰 22건을 근거 코드로 다시 확인하고 모두 받았다. 아래 문장이 위 결정, DoD, 위험의 같은 번호 문장을 대신한다.
+
+- 리뷰 1. 좋아요 수는 카드 목록을 받은 뒤 한 함수 `withPostLikes(db, viewer, cards)`(`apps/api/src/feed/likes.ts`)가 붙인다.
+  - `feed-routes.ts` 의 피드, 상세, 남의 프로필 게시물이 이 함수를 부른다. T20 의 `post-card.ts` 와 탐색 주소도 같은 함수를 부르면 된다.
+  - 탐색 카드의 `likeCount` 와 하트, 「인기」 순서에 좋아요 수를 더하는 일은 T20 과 T21 가운데 늦게 머지하는 PR 이 맡는다. 두 PR 본문에 같은 문장을 적는다.
+  - 결정 7의 겹칠 수 있는 곳에 `feed-routes.ts`, `app.ts`, `composition/feed.ts`, T20 이 정한 홈 `secondTabs` 줄을 더한다.
+- 리뷰 2. 쓰는 함수는 모두 SECURITY DEFINER 이고 `nuno_api` 에만 EXECUTE 를 준다.
+  - 찜: `nuno_wish_add(user, kind, key, now)`, `nuno_wish_batch(user, keys, now)`, `nuno_wish_remove(user, kind, key)`, 읽기 `nuno_wishlist(user)`, `nuno_wish_state(viewer, kind, key)`.
+  - 좋아요: `nuno_like_post`, `nuno_unlike_post`, `nuno_like_comment`, `nuno_unlike_comment`, 읽기 `nuno_post_like_states`, `nuno_comment_like_states`.
+  - 확인 순서는 판 32, 34 와 같다. 자기 `users` 행을 `FOR NO KEY UPDATE` 로 잠그고, 계정 상태, 스위치, 쌍 잠금(좋아요만), 열림 순으로 본다.
+- 리뷰 3. 좋아요 함수는 게시물 작성자(댓글 좋아요는 댓글 작성자)와 `nuno_follow_pair_lock` 을 잡은 뒤 열림을 본다.
+  - 차단 트리거 `nuno_blocks_drop_likes` 도 같은 잠금을 잡고 지운다. 그래서 동시에 들어와도 차단된 사이에 좋아요 줄이 남지 않는다(결정 6에 더함).
+- 리뷰 4. D4의 외래 키 문장을 고친다. `deletion.db.test.ts` 목록 시험은 `wishlist_items.user_id`, `post_likes.user_id`, `comment_likes.user_id` 셋을 CASCADE 로 확인한다. `post_likes.post_id`, `comment_likes.comment_id` 의 CASCADE 는 `like.db.test.ts` 가 게시물과 댓글을 지워 확인한다.
+- 리뷰 5. 「꾸미기」 찜은 트윈 마켓 스위치(`twin_market`)도 본다.
+  - 서버: `twin_market` 이 꺼지면 `market` 찜 넣기와 찜한 사람 수 주소가 503 `switch_off` 이고, 찜 목록에서 `market` 줄이 빠진다. 지우기는 받는다.
+  - 앱: `twinMarketOn` 이 거짓이면 찜 탭 「꾸미기」 칸, 트윈 마켓 하트를 그리지 않는다. D6, D7에 이 경우를 더한다.
+- 리뷰 6. 장바구니는 기기 DB(`addCartItem`, `listCartItems`)다. 결정 3의 까닭은 「찜한 사람 수를 세려면 서버가 알아야 한다. 꾸미기 상품도 서버 목록이다」 로 고친다. 결정 8의 「담기」 는 기기 장바구니를 바꾼다.
+- 리뷰 7. 좋아요 404 는 「신고로 숨긴 게시물」(`posts.hidden_at`)이다. 내가 「이 게시물 숨기기」 를 누른 게시물은 상세가 열리므로 좋아요도 된다. D2에 둘을 따로 적는다.
+- 리뷰 8. D11의 끝 문장은 「계정 B 로 같은 옷을 찜한 뒤 A 로 상세를 다시 열면 수가 2다」 로 고친다.
+- 리뷰 9. D20의 CI 문장은 「PR CI `verify` 에서 실패한 단계가 판 번호 검사 하나뿐이다」 로 고친다. 앞 판(0034 T19, 0035 T20)이 main 에 머지되면 rebase 해서 `verify` 가 통과해야 머지한다.
+- 리뷰 10. e2e 도우미 `pinSwitch(page, key, enabled)` 를 `e2e/release-scope.ts` 에 더한다. 스위치 하나를 응답에서만 바꾼다. D7의 `wishlist` 꺼짐과 `twin_market` 꺼짐이 쓴다.
+- 리뷰 11. 탭 깜빡임과 계정 전환.
+  - `composition/account.ts` 에 `lastReadWishlistOn()` 을 두고, 하단 탭은 새 훅 `useWishlistOn()`(`src/ui/use-wishlist-on.ts`)으로 그린다.
+  - 훅은 마지막 판정 값으로 먼저 그리고, 화면을 옮길 때와 `onAccountChange` 때 다시 읽는다.
+  - 찜 탭을 보는 동안 판정이 거짓이 되면(로그아웃, 계정 전환, 스위치 꺼짐) 홈으로 옮긴다.
+- 리뷰 12. 찜 탭 화면도 열릴 때 `canUseWishlist()` 를 본다. 거짓이면 그리지 않고 홈으로 옮긴다. 1차 출시와 로그아웃 상태에서 `/wish` 주소로 들어와도 열리지 않는다.
+- 리뷰 13. `scripts/e2e-api.mjs` 가 e2e DB 에서 `wishlist` 를 켜므로 로그인한 e2e 는 탭이 넷, 입은 옷 시트 단추가 셋이다. `tabs.spec.ts` 의 「「찜」 탭이 없고 탭은 셋뿐이다」 는 로그인하지 않은 채 돌아 그대로 통과한다. 1차 출시 DoD 라 기대값을 고치지 않는다. 위험 4의 「기대값을 고친다」 는 2차 범위에서 로그인한 시험에만 해당한다.
+- 리뷰 14. 새 `e2e/wishlist-likes.spec.ts` 를 `e2e/ci-specs.txt` 의 「개인정보와 안전」 묶음에 더한다. 차단 뒤 좋아요가 지워지는지(D16)가 CI 에서 돈다.
+- 리뷰 15. `nuno_post_like_states`, `nuno_comment_like_states` 는 함수 안에서 `nuno_post_visible`, `nuno_comment_row_visible` 로 걸러, 볼 수 없는 줄은 내지 않는다.
+- 리뷰 16. 「나만 보기」 계정의 좋아요 허용은 PRD 근거 문장이 없다. 위험 7의 기획자 확인 항목에 올린다.
+- 리뷰 17. 와이어프레임 `wf-11` 에서는 게시자가 직접 등록한 옷도 찜한다. 앱은 기본 제공 옷만 찜해 「찜 N」 이 작게 나온다. PR 본문 「와이어프레임과 다른 점」 맨 위에 적는다.
+- 리뷰 18. 찜 해제 알림은 찜 탭 두 칸, 트윈 마켓, 기본 제공 옷 상세 모두 「찜을 해제했어요」(PRD C64) 하나로 맞춘다.
+- 리뷰 19. 판매를 내린 꾸미기 상품은 `nuno_market_items` 에 없으므로 찜 탭 「꾸미기」 에 그리지 않고 「꾸미기 N」 에도 세지 않는다. 다시 판매하면 다시 보인다.
+- 리뷰 20. 찜 탭 「꾸미기」 카드의 「기본」 과 그림은 대표 트윈(`loadCurrentTwin`) 기준이다.
+- 리뷰 21. 트윈 마켓이 주소 값 `kind`(`hair`, `makeup`)를 받아 그 칩을 켠 채 연다.
+- 리뷰 22. 워크플로가 Task 하나에 PR 하나를 받으므로 PR 은 하나로 둔다. 대신 커밋을 서버, 찜 앱, 좋아요 앱 셋으로 나눠 리뷰와 되돌리기를 쉽게 하고, PR 본문에 까닭을 쓴다.
 
 ## 구현 중 바뀐 것
 
