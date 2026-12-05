@@ -8,7 +8,7 @@ import {
 } from "@nuno/outfit";
 import { DEFAULT_PRESET_TWIN, presetTwin, type PresetTwinKey, type TwinParams } from "@nuno/twin";
 import { categoryLabel, type GarmentMethod } from "@nuno/wardrobe";
-import { Tabs, useFocusEffect, useRouter } from "expo-router";
+import { Tabs, useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   Pressable,
@@ -90,6 +90,8 @@ const GARMENT_GAP = 8;
 // 홈 무대: 고른 트윈의 기본 코디 완성 사진이 흰 바탕 위에 선다. 꾸민 얼굴과 입힌 옷은 반영하지 않는다.
 export default function HomeScreen() {
   const { profile, refresh } = useProfile();
+  // 처음 둘러보기는 홈이 보일 때만 띄운다. 다른 탭으로 가면 그 탭 위에 남지 않는다.
+  const focused = useIsFocused();
   const toast = useAppToast();
   const { show } = toast;
   const [twin, setTwin] = useState<PresetTwinKey | null>(null);
@@ -454,7 +456,7 @@ export default function HomeScreen() {
       {/* 룩 목록을 다 읽은 뒤에 연다. 읽기 전에 열면 「첫 코디를 룩북에 저장했어요」 장이 늦게 끼어들어,
           보고 있던 1 / 2 장이 바뀌고 그 장에서 누른 「건너뛰기」 가 사라진다. */}
       <FirstTour
-        visible={!profile.tourSeen && (looks !== null || failed.recentLooks)}
+        visible={focused && !profile.tourSeen && (looks !== null || failed.recentLooks)}
         lead={looks !== null && looks.length > 0}
         anchorRef={coordiButton}
         photo={tourPhoto(twin)}
