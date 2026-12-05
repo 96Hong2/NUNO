@@ -56,7 +56,7 @@ import {
   type SheetSnap,
   type StripTab,
 } from "../../../src/ui/coordi-garment-sheet";
-import { CoordiStage, STAGE_TAP } from "../../../src/ui/coordi-stage";
+import { CoordiStage, STAGE_TAP, type PersonBox } from "../../../src/ui/coordi-stage";
 import { withObject, withTopic } from "../../../src/ui/korean-particle";
 import { MyOutfitsSheet, SavedFullSheet, SavedMenuSheet } from "../../../src/ui/my-outfits-sheet";
 import { MyTwinSheet } from "../../../src/ui/my-twin-sheet";
@@ -69,20 +69,42 @@ import { TwinFace } from "../../../src/ui/twin-face";
 
 const ZOOM = { min: 1, max: 3 } as const;
 
+/** 그림 층의 크기와, 그 안 트윈 사람 자리(층 안 픽셀). 사람 자리를 아직 모르면 null */
+type PanFrame = { width: number; height: number; person: PersonBox | null };
+
 /**
- * 확대한 그림 층을 옮길 수 있는 범위로 옮김 값을 묶는다. 그림 층은 옮긴 뒤 가운데를 축으로 키우므로,
- * 키워 무대 밖으로 넘친 폭과 높이의 절반까지만 옮기면 그림 가장자리가 무대 가장자리 안쪽으로 들어오지 않는다.
+ * 확대한 그림 층을 옮길 수 있는 범위로 옮김 값을 묶는다. 층은 옮긴 뒤 가운데를 축으로 키운다.
+ * 층 가장자리가 무대 안쪽으로 들어오지 않는 범위(키워 넘친 몫의 절반)와, 트윈 사람이 무대에서 벗어나지 않는 범위를 함께 건다.
+ * 사람은 사진 가운데 좁은 띠라 층 범위만 걸면 크게 키웠을 때 사람이 무대 밖으로 다 나간다.
+ * 키운 사람이 무대보다 크면 무대를 덮은 채로만, 작으면 무대 안에서만 옮긴다.
  */
-function clampPan(
-  pan: { x: number; y: number },
-  zoom: number,
-  size: { width: number; height: number },
-): { x: number; y: number } {
-  const limit = (value: number, extent: number) => {
-    const max = Math.max(0, ((zoom - 1) * extent) / 2);
-    return Math.min(max, Math.max(-max, value)) || 0;
+function clampPan(pan: { x: number; y: number }, zoom: number, frame: PanFrame): { x: number; y: number } {
+  if (zoom <= ZOOM.min) return { x: 0, y: 0 };
+  const limit = (value: number, extent: number, start?: number, length?: number) => {
+    const edge = Math.max(0, ((zoom - 1) * extent) / 2);
+    let lo = -edge;
+    let hi = edge;
+    if (start !== undefined && length !== undefined && length > 0) {
+      // 옮김 p 일 때 키운 사람의 무대 안 시작 = extent/2 + p + zoom*(start - extent/2)
+      const base = extent / 2 + zoom * (start - extent / 2);
+      const scaled = zoom * length;
+      const personLo = scaled >= extent ? extent - base - scaled : -base;
+      const personHi = scaled >= extent ? -base : extent - base - scaled;
+      if (Math.max(lo, personLo) <= Math.min(hi, personHi)) {
+        lo = Math.max(lo, personLo);
+        hi = Math.min(hi, personHi);
+      } else {
+        lo = personLo;
+        hi = personHi;
+      }
+    }
+    return Math.min(hi, Math.max(lo, value)) || 0;
   };
-  return { x: limit(pan.x, size.width), y: limit(pan.y, size.height) };
+  const { person } = frame;
+  return {
+    x: limit(pan.x, frame.width, person?.left, person?.width),
+    y: limit(pan.y, frame.height, person?.top, person?.height),
+  };
 }
 const INK = "#171517";
 /** 시트가 무대 아래를 덮는 높이. 목록 전체 상태의 무대 띠 아래는 8 만 덮는다 */
@@ -379,9 +401,10 @@ export default function CoordiScreen() {
 
   // 확대한 무대는 한 손가락으로 옮기고, 두 손가락 벌리기로 키운다.
   const gesture = useRef({ startPan: { x: 0, y: 0 }, startZoom: 1, startDistance: 0 });
-  // 그림 층의 폭과 높이. 옮김 범위를 계산하는 데 쓴다. 높이는 렌더마다 figureH 로 채운다.
+  // 그림 층의 폭과 높이, 그 안 트윈 사람 자리. 옮김 범위를 계산하는 데 쓴다. 높이는 렌더마다 figureH 로 채운다.
   const [stageWidth, setStageWidth] = useState(0);
-  const figureSize = useRef({ width: 0, height: 0 });
+  const figureSize = useRef<PanFrame>({ width: 0, height: 0, person: null });
+  const [personBox, setPersonBox] = useState<PersonBox | null>(null);
   // 이번 손가락이 무대를 끌거나 키웠는지. 그랬으면 손을 뗄 때 그 아래 옷을 누른 것으로 보지 않는다.
   // 웹은 손을 뗀 뒤에 click 이 오므로 표시는 다음 손가락이 닿을 때 지운다.
   const stageDragged = useRef(false);
@@ -560,7 +583,7 @@ export default function CoordiScreen() {
     suggestOpen && suggestHeight > 0 ? HALF_HEAD + suggestHeight + HALF_FOOT : 0,
   );
   const figureH = Math.max(0, stageH - TOOLS.height - TOOLS.bottom);
-  figureSize.current = { width: stageWidth, height: figureH };
+  figureSize.current = { width: stageWidth, height: figureH, person: personBox };
   // 추천 칸이 열려 무대가 낮아지면 범위도 줄어든다. 그릴 때도 지금 범위로 묶는다.
   const shownPan = clampPan(pan, zoom, figureSize.current);
   const look = todayLookOf(twinKey);
@@ -651,6 +674,7 @@ export default function CoordiScreen() {
                   outfit={outfit}
                   catalog={catalogMap}
                   twinParams={state.twinParams}
+                  onPersonBox={setPersonBox}
                   onTapPiece={(piece) => {
                     if (!stageDragged.current) takeOff(piece);
                   }}

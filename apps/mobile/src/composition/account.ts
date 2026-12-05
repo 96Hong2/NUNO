@@ -114,10 +114,17 @@ interface Switches {
   switchesUnread: boolean;
 }
 
+/**
+ * 계정 값 읽기(기능 스위치, 계정, 골드)를 기다리는 한도. 서버에 닿지 못하는 망에서도
+ * 이 안에 「서버 연결 확인」 단추가 나오고, 단추를 눌렀을 때 진행 표시도 이만큼만 돈다.
+ */
+const ACCOUNT_READ_TIMEOUT_MS = 8_000;
+
 /** 켜진 기능 스위치. 읽지 못하면 모두 꺼진 것으로 보고 switchesUnread 로 알린다 */
 async function loadSwitches(): Promise<Switches> {
   const result = await apiRequest<{ switches: { key: string; enabled: boolean }[] }>(
     "/v1/feature-switches",
+    { timeoutMs: ACCOUNT_READ_TIMEOUT_MS },
   );
   const on = (key: string) =>
     result.ok && result.data.switches.some((row) => row.key === key && row.enabled);
@@ -160,8 +167,8 @@ export async function loadAccount(): Promise<AccountState> {
   const switchesLoad = loadSwitches();
   if (!token) return { ...SIGNED_OUT, server: true, ...(await switchesLoad) };
   const [me, gold, switches] = await Promise.all([
-    apiRequest<{ consent: ConsentState }>("/v1/me", { token }),
-    apiRequest<GoldSummary>("/v1/gold", { token }),
+    apiRequest<{ consent: ConsentState }>("/v1/me", { token, timeoutMs: ACCOUNT_READ_TIMEOUT_MS }),
+    apiRequest<GoldSummary>("/v1/gold", { token, timeoutMs: ACCOUNT_READ_TIMEOUT_MS }),
     switchesLoad,
   ]);
   if (!me.ok && me.status === 401) {

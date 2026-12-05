@@ -97,6 +97,31 @@ interface CoordiStageProps {
   handles?: { corner: GestureResponderHandlers; rotate: GestureResponderHandlers };
   /** 무대에 그린 옷마다 자리가 바뀔 때 부른다(refKey). 옷이 무대에서 빠지면 null 로 부른다 */
   onPieceFrame?: (key: string, frame: StagePieceFrame | null) => void;
+  /** 트윈 사람(몸 점을 감싼 상자)의 자리가 바뀔 때 부른다. 무대 상자 안 픽셀 값이다 */
+  onPersonBox?: (box: PersonBox) => void;
+}
+
+/** 무대 상자 안 트윈 사람 자리(픽셀) */
+export interface PersonBox {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** 몸 점 상자 밖으로 더 잡는 몫(사진 대비). 몸 점 맨 위는 눈이라 머리 윗부분만큼 위를 더 잡는다 */
+const PERSON_PAD = { x: 0.04, top: 0.08, bottom: 0.02 } as const;
+
+/** 몸 점을 모두 감싼 상자(사진 대비 0~1). 점이 없으면 사진 전체다 */
+function personBoxOf(landmarks: Landmarks): Box {
+  const xs = landmarks.pose.map((point) => point[0]).filter((v): v is number => v !== undefined);
+  const ys = landmarks.pose.map((point) => point[1]).filter((v): v is number => v !== undefined);
+  if (xs.length === 0 || ys.length === 0) return { x: 0, y: 0, width: 1, height: 1 };
+  const left = Math.max(0, Math.min(...xs) - PERSON_PAD.x);
+  const right = Math.min(1, Math.max(...xs) + PERSON_PAD.x);
+  const top = Math.max(0, Math.min(...ys) - PERSON_PAD.top);
+  const bottom = Math.min(1, Math.max(...ys) + PERSON_PAD.bottom);
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
 /**
@@ -115,6 +140,7 @@ export function CoordiStage({
   onSelection,
   handles,
   onPieceFrame,
+  onPersonBox,
 }: CoordiStageProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [warped, setWarped] = useState<number[][] | null>(null);
@@ -140,6 +166,15 @@ export function CoordiStage({
     width: box.width * photoWidth,
     height: box.height * photoHeight,
   });
+
+  const person = size.width > 0 ? toPx(personBoxOf(landmarks)) : null;
+  const personKey = person
+    ? [person.left, person.top, person.width, person.height].map(Math.round).join(",")
+    : "";
+  useEffect(() => {
+    if (person && onPersonBox) onPersonBox(person);
+    // person 은 렌더마다 새 객체라 반올림한 자리 값이 바뀔 때만 알린다.
+  }, [personKey, onPersonBox]);
 
   const lookPhoto = custom || arrange ? null : lookPhotoOf(twinKey, outfit);
   const pieces = lookPhoto
@@ -195,6 +230,14 @@ export function CoordiStage({
               />
             );
           })}
+          {person && onPersonBox ? (
+            <View
+              testID="coordi-stage-person"
+              aria-hidden
+              pointerEvents="none"
+              style={[styles.abs, person]}
+            />
+          ) : null}
           {!thumbnail && showLandmarks() ? (
             <LandmarkOverlay landmarks={landmarks} outfit={outfit} toPx={toPx} />
           ) : null}

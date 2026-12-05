@@ -1,7 +1,7 @@
 import { expect, test, type CDPSession, type Locator, type Page } from "@playwright/test";
 
 // 코디 무대 확대 상태의 옮김 범위와 옷 벗기, 기능 스위치를 읽지 못했을 때의 「서버 연결 확인」.
-// 기대값은 plan_UX6 W1~W3: 확대 배율만큼만 옮겨지고 줄이면 그 안으로 돌아온다,
+// 기대값은 plan_UX6 W1~W3: 끝까지 끌어도 트윈 사람이 무대에 남고 줄이면 그 안으로 돌아온다,
 // 확대해도 입힌 옷을 짧게 누르면 벗겨지고 끌다 뗀 손가락은 벗기지 않는다,
 // 서버에 닿지 못하면 「이대로 입히기」 대신 연결 안내 단추가 보이고 누르거나 앱을 다시 앞으로 가져오면 다시 읽는다.
 test.use({ viewport: { width: 402, height: 874 } });
@@ -105,9 +105,10 @@ async function topPieceCenter(page: Page): Promise<Point> {
 test.describe("터치 화면", () => {
   test.use({ hasTouch: true });
 
-  test("W1: 확대한 무대를 끌어도 트윈 그림이 무대 밖으로 다 나가지 않고, 줄이면 옮김도 그 안으로 돌아온다", async ({
+  test("W1: 확대한 무대를 끝까지 끌어도 트윈 사람이 무대에서 벗어나지 않고, 줄이면 옮김도 그 안으로 돌아온다", async ({
     page,
   }) => {
+    // 옷 고르기 시트를 반쯤 올려 무대가 낮아진 상태(사진 폭이 가장 좁다)에서 확인한다.
     await openCoordi(page);
     await handle(page).click();
     await expect(page.getByRole("button", { name: "전체", exact: true })).toBeVisible();
@@ -116,50 +117,50 @@ test.describe("터치 화면", () => {
     const cdp = await page.context().newCDPSession(page);
     const worn = await pieces(page).count();
 
-    // 두 배 넘게 키운다(두 손가락이 처음 움직인 뒤부터 배율을 잰다).
+    // 두 번 벌려 끝까지(3배) 키운다. 한 번은 두 손가락이 처음 움직인 뒤부터 재므로 두 배 남짓이다.
+    await pinch(cdp, mid, 20, 70);
     await pinch(cdp, mid, 20, 70);
     await expect(layer(page)).not.toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
     const zoomed = await box(layer(page));
-    expect(zoomed.width).toBeGreaterThan(stageBox.width * 1.8);
+    expect(zoomed.width).toBeGreaterThan(stageBox.width * 2.8);
 
-    // 오른쪽 아래로 화면 안에서 여러 번 끈다(모두 합쳐 키운 폭보다 멀리).
-    // 그림 층 왼쪽 위 모서리가 무대 왼쪽 위에서 멈춘다.
+    // 트윈 사람 상자가 무대의 그림 칸(무대에서 바닥 도구 줄 76 을 뺀 높이)과 겹치는 폭과 높이.
+    // 키운 사람이 칸보다 크면 칸을 다 덮고, 작으면 사람 전체가 칸 안에 있어야 한다.
+    const expectPersonInside = async (shot: string) => {
+      // 시험 브라우저는 두 손가락 벌리기로 페이지 자체도 조금 확대해 옮길 수 있어, 무대 자리를 매번 다시 잰다.
+      const view = await box(stage(page));
+      const area = { x: view.x, y: view.y, width: view.width, height: view.height - 76 };
+      const person = await box(page.getByTestId("coordi-stage-person"));
+      const overlapX =
+        Math.min(person.x + person.width, area.x + area.width) - Math.max(person.x, area.x);
+      const overlapY =
+        Math.min(person.y + person.height, area.y + area.height) - Math.max(person.y, area.y);
+      expect(overlapX).toBeGreaterThanOrEqual(Math.min(person.width, area.width) - 1);
+      expect(overlapY).toBeGreaterThanOrEqual(Math.min(person.height, area.height) - 1);
+      await page.screenshot({ path: `${EVIDENCE}/${shot}.png` });
+      return person;
+    };
+    const centered = await expectPersonInside("W1-zoomed-centered");
+
+    // 오른쪽 아래로 화면 안에서 여러 번 끈다(모두 합쳐 키운 폭보다 멀리). 사람이 따라 움직이되 무대에 남는다.
     for (let round = 0; round < 4; round += 1) await drag(cdp, mid, 150, 150);
-    // 시험 브라우저는 두 손가락 벌리기로 페이지 자체도 조금 확대해 옮길 수 있어, 무대 자리를 매번 다시 잰다.
-    const downRight = await box(layer(page));
-    const stageAfterDown = await box(stage(page));
-    expect(Math.abs(downRight.x - stageAfterDown.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(downRight.y - stageAfterDown.y)).toBeLessThanOrEqual(1);
-    const figure = await box(
-      page
-        .getByRole("img", { name: "트윈 기본 사진" })
-        .or(page.getByRole("img", { name: "코디를 입은 트윈 사진" }))
-        .first(),
-    );
-    expect(figure.x).toBeLessThan(stageAfterDown.x + stageAfterDown.width);
-    expect(figure.y).toBeLessThan(stageAfterDown.y + stageAfterDown.height);
-    await page.screenshot({ path: `${EVIDENCE}/W1-drag-down-right-stops.png` });
+    const downRight = await expectPersonInside("W1-drag-down-right-stops");
+    expect(downRight.x).toBeGreaterThan(centered.x + 10);
 
-    // 왼쪽 위로 여러 번 끈다: 그림 층 오른쪽 모서리가 무대 오른쪽에서 멈춘다.
+    // 왼쪽 위로 여러 번 끈다.
     for (let round = 0; round < 6; round += 1) await drag(cdp, mid, -150, -100);
-    const upLeft = await box(layer(page));
-    const stageAfterUp = await box(stage(page));
-    expect(
-      Math.abs(upLeft.x + upLeft.width - (stageAfterUp.x + stageAfterUp.width)),
-    ).toBeLessThanOrEqual(1);
-    expect(upLeft.y + upLeft.height).toBeGreaterThan(stageAfterUp.y + 100);
-    await page.screenshot({ path: `${EVIDENCE}/W1-drag-up-left-stops.png` });
+    const upLeft = await expectPersonInside("W1-drag-up-left-stops");
+    expect(upLeft.x).toBeLessThan(downRight.x - 10);
+    const upLeftLayer = await box(layer(page));
 
-    // 오므려 줄이면 옮김 범위도 줄어 그림 층 오른쪽 모서리가 여전히 무대 오른쪽에 붙는다.
-    await pinch(cdp, mid, 70, 55);
+    // 오므려 줄이면 옮김 범위도 줄어 사람이 여전히 무대에 남는다.
+    // 시험 브라우저가 앞의 두 손가락 벌리기로 키운 페이지 배율을 되돌려, 오므리기가 페이지 축소로 새지 않게 한다.
+    await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+    await pinch(cdp, mid, 70, 45);
     const smaller = await box(layer(page));
-    const stageAfterPinch = await box(stage(page));
-    expect(smaller.width).toBeLessThan(upLeft.width - 10);
-    expect(smaller.width).toBeGreaterThan(stageAfterPinch.width + 10);
-    expect(
-      Math.abs(smaller.x + smaller.width - (stageAfterPinch.x + stageAfterPinch.width)),
-    ).toBeLessThanOrEqual(1);
-    await page.screenshot({ path: `${EVIDENCE}/W1-pinch-in-pulls-back.png` });
+    expect(smaller.width).toBeLessThan(upLeftLayer.width - 10);
+    expect(smaller.width).toBeGreaterThan(stageBox.width + 10);
+    await expectPersonInside("W1-pinch-in-pulls-back");
 
     // 끌다 뗀 손가락은 옷을 벗기지 않았다.
     await expect(pieces(page)).toHaveCount(worn);
@@ -263,6 +264,14 @@ test("W3: 기능 스위치를 읽지 못한 뒤 앱을 다시 앞으로 가져�
   await setVisibility("visible");
   await expect(make(page)).toBeVisible();
   await expect(retry(page)).toHaveCount(0);
+});
+
+test("W3: 서버가 응답하지 않아도 10초 안에 「서버 연결 확인」 이 보인다", async ({ page }) => {
+  // 사설 주소로 보낸 요청을 LTE 망이 버리는 경우처럼 응답이 오지 않게 붙잡아 둔다.
+  await page.route("**/v1/feature-switches", () => undefined);
+  await openCoordi(page);
+  await expect(retry(page)).toBeVisible({ timeout: 10_000 });
+  await expect(make(page)).toHaveCount(0);
 });
 
 test("W3: 서버가 「이대로 입히기」 스위치를 끈 정상 응답이면 두 단추 모두 보이지 않는다", async ({
