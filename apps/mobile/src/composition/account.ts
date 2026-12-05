@@ -11,10 +11,12 @@ import {
   type DeletionRequestOutcome,
   type SignInOutcome,
 } from "@nuno/safety";
+import { clearHomeLook } from "@nuno/lookbook";
 import { defaultProfileVisibility, type ProfileVisibility } from "@nuno/profile";
 import { Platform } from "react-native";
 import { apiRequest, hasApiServer } from "../adapters/api-client";
 import { garmentMedia } from "../adapters/garment-media";
+import { lookCutout } from "../adapters/look-cutout";
 import { sessionStore } from "../adapters/session-store";
 import { socialSignIn, type SocialProvider } from "../adapters/social-signup";
 import { systemClock } from "../adapters/system-clock";
@@ -99,13 +101,17 @@ export function sessionToken(): Promise<string | null> {
 
 /**
  * 서버가 토큰을 받지 않으면(만료, 철회) 기기 토큰을 지워 가입 전으로 돌린다.
- * 다음 로그인이 다른 계정일 수 있어 읽은 알림 표시도 지운다.
+ * 다음 로그인이 다른 계정일 수 있어 읽은 알림 표시와 홈 화면 룩도 지운다.
  */
 export async function forgetSession(): Promise<void> {
   await sessionStore.clear().catch(() => undefined);
   await getDeviceDb()
-    .then(({ db }) => deleteAllNotificationReads(db))
+    .then(async ({ db }) => {
+      await deleteAllNotificationReads(db);
+      await clearHomeLook(db);
+    })
     .catch(() => undefined);
+  lookCutout.removeAll();
   accountChanged();
 }
 
@@ -372,12 +378,17 @@ async function clearDeletionRecordIfAny(): Promise<void> {
   if (text !== null) await sessionStore.clearDeletionRecord().catch(() => undefined);
 }
 
-/** 기기 토큰, 생성 요청, 읽은 알림 표시를 지운다. 옷장, 「내 코디」, 견본 룩은 그대로다. */
+/**
+ * 기기 토큰, 생성 요청, 읽은 알림 표시, 홈 화면 룩과 그 오린 그림을 지운다. 옷장, 「내 코디」, 견본 룩은 그대로다.
+ * 다음 로그인이 다른 계정일 수 있어, 서버에 닿지 못한 채 앞 계정의 룩 그림이 홈에 남지 않게 한다.
+ */
 async function clearDeviceSession(): Promise<void> {
   await sessionStore.clear();
   const { db } = await getDeviceDb();
   await deleteAllGenerationRequests(db);
   await deleteAllNotificationReads(db);
+  await clearHomeLook(db);
+  lookCutout.removeAll();
 }
 
 /**
@@ -473,12 +484,13 @@ export async function keepDeviceRecords(): Promise<void> {
 }
 
 /**
- * 「이 휴대폰에서도 삭제」: 옷 그림 파일, 기기 DB 의 모든 표, 세션 토큰, 웹의 시험 로그인 subject, 신청 기록을 지운다.
+ * 「이 휴대폰에서도 삭제」: 옷 그림 파일, 홈 화면 룩 오린 그림, 기기 DB 의 모든 표, 세션 토큰, 웹의 시험 로그인 subject, 신청 기록을 지운다.
  * 파일을 먼저 지운다. DB 를 먼저 비우고 끊기면 파일 경로를 아는 곳이 없어 남은 파일을 지울 수 없다.
  * 신청 기록은 맨 끝에 지운다. 중간에 실패하면 다음에 앱을 열 때 시트가 다시 뜬다.
  */
 export async function deleteDeviceRecords(): Promise<void> {
   await garmentMedia.removeAll();
+  lookCutout.removeAll();
   await resetDeviceStorage();
   await sessionStore.clear();
   await sessionStore.clearDevSubject();

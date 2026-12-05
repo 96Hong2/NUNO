@@ -1,12 +1,20 @@
 import { toKstDateString } from "@nuno/clock";
 import {
+  clearHomeLook,
+  homeLookFirst,
+  homeLookKey,
   listLooks,
   lookTitleFromNames,
+  readHomeLook,
+  resolveHomeLook,
+  saveHomeLook,
+  setHomeLookCutout,
   type Look,
   type LookbookSummary,
   type LookbookVisibility,
 } from "@nuno/lookbook";
 import { isSampleGarmentKey, SAMPLE_GARMENTS } from "@nuno/outfit";
+import type { PresetTwinKey, TwinParams } from "@nuno/twin";
 import {
   closetIdsInLook,
   countLooksByGarment,
@@ -22,11 +30,12 @@ import { apiRequest, hasApiServer } from "../adapters/api-client";
 import { assetFileUri } from "../adapters/asset-file";
 import { exposeDevHook } from "../adapters/dev-hooks";
 import { garmentMedia } from "../adapters/garment-media";
+import { lookCutout } from "../adapters/look-cutout";
 import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
 import { canUseLookbookVisibility, sessionToken } from "./account";
 import { getDeviceDb } from "./device-db";
-import { loadCurrentTwin } from "./twin";
+import { loadCurrentTwin, loadTwinParams } from "./twin";
 import { notifyClosetChanged } from "./wardrobe";
 
 // 룩북: 저장한 룩을 읽고, 룩의 입은 옷(견본 옷)을 「담은 옷」 칸에 담는다.
@@ -229,6 +238,8 @@ export interface ServerLook {
   resultPublic: boolean;
   /** 그 결과가 대표 룩이다 */
   featured: boolean;
+  /** 그 결과를 만든 트윈의 프리셋 키. 판 0033 전 서버이거나 프리셋이 아니면 비어 있다 */
+  twinKey?: string | null;
 }
 
 /** 대표 룩 하나(`GET /v1/featured-looks`). 무대가 순서대로 보인다 */
@@ -261,9 +272,32 @@ export interface ShelfBook extends LookbookSummary {
   visibility: LookbookVisibility;
 }
 
+/** 홈 화면 룩. 오린 그림이 있으면 cutoutUri 다 */
+export interface ChosenHomeLook {
+  /** 룩북 순서를 맞출 홈 화면 룩 키 */
+  key: string;
+  /** 서버를 읽지 못해 룩을 찾지 못했으면 null 이다. 그때는 오린 그림만 보인다 */
+  look: BookLook | null;
+  cutoutUri: string | null;
+  /** 그 룩을 만든 트윈. 모르면 null */
+  twinKey: string | null;
+}
+
+/** 홈 무대와 「홈 화면 룩」 카드가 그릴 것 */
+export interface HomeLookView {
+  /** 대표 트윈과 저장한 헤어, 메이크업. 홈 화면 룩이 없을 때 기본 코디를 그린다 */
+  rep: PresetTwinKey;
+  repLook: Pick<TwinParams, "hair" | "makeup">;
+  /** 고른 홈 화면 룩. 고르지 않았거나 풀렸으면 null */
+  chosen: ChosenHomeLook | null;
+}
+
 export interface ShelfView {
   /** 가입해서 서버 룩북을 쓸 수 있다(「새 룩북」 카드) */
   signedIn: boolean;
+  /** 서버 룩을 다 읽었다. 가입 전이나 서버 없는 빌드는 참이고, 요청이 실패했을 때만 거짓이다 */
+  serverRead: boolean;
+  home: HomeLookView;
   /** 「모든 룩」: 기기 견본 룩과 서버 완성 룩, 최근 저장 순 */
   allLooks: BookLook[];
   books: ShelfBook[];
@@ -288,6 +322,8 @@ export interface BookView {
   visibilityOn: boolean;
   /** 대표 룩 결과 ID, 순서대로 */
   featured: string[];
+  /** 홈 화면 룩의 룩 키(`BookLook.key`). 이 룩북에 없거나 고르지 않았으면 null */
+  homeLookKey: string | null;
 }
 
 const deviceLook = (look: Look): BookLook => ({
@@ -336,6 +372,86 @@ async function serverShelf(
   return { looks: looks.data.looks, books };
 }
 
+/** 룩의 홈 화면 룩 키. 서버 완성 룩은 결과 하나로 본다 */
+export function bookLookHomeKey(look: BookLook): string {
+  return look.kind === "server"
+    ? homeLookKey({ kind: "server", resultId: look.look.resultId })
+    : homeLookKey({ kind: "device", key: look.key });
+}
+
+/** 오린 그림 폴더 이름: 결과 ID 나 기기 룩 ID */
+const cutoutFolder = (look: BookLook) =>
+  look.kind === "server" ? look.look.resultId : look.look.id;
+
+const homeListeners = new Set<() => void>();
+
+/** 홈 화면 룩이 바뀌면(고르기, 풀기, 오린 그림 다 씀) 부른다. 홈 무대와 카드가 다시 읽는다 */
+export function onHomeLookChange(listener: () => void): () => void {
+  homeListeners.add(listener);
+  return () => homeListeners.delete(listener);
+}
+
+function homeLookChanged(): void {
+  for (const listener of homeListeners) listener();
+}
+
+/** 앱을 켠 동안 오리기를 이미 시도한 홈 화면 룩 키. 못 오린 룩을 읽을 때마다 다시 내려받지 않는다 */
+const cutoutTried = new Set<string>();
+
+/** 뒤에서 그림을 오린다. 다 쓰면 경로를 적고 홈과 카드가 다시 읽게 한다 */
+function cutInBackground(look: BookLook, key: string, source: string | null): void {
+  if (!lookCutout.supported || !source || cutoutTried.has(key)) return;
+  cutoutTried.add(key);
+  const folder = cutoutFolder(look);
+  void lookCutout
+    .cut(folder, source)
+    .then(async (path) => {
+      if (!path) return;
+      const { db } = await getDeviceDb();
+      if (await setHomeLookCutout(db, key, path)) homeLookChanged();
+      else lookCutout.remove(folder);
+    })
+    .catch(() => undefined);
+}
+
+/** 저장한 홈 화면 룩을 지금 룩 목록에서 찾는다. 풀렸으면 저장 값과 오린 그림을 지운다 */
+async function resolveHome(allLooks: BookLook[], serverRead: boolean): Promise<HomeLookView> {
+  const { db } = await getDeviceDb();
+  const rep = await loadCurrentTwin();
+  const [saved, params] = await Promise.all([readHomeLook(db), loadTwinParams(rep)]);
+  const repLook = { hair: params.hair, makeup: params.makeup };
+  const state = resolveHomeLook(saved, allLooks, bookLookHomeKey, rep, serverRead);
+  if (state.state === "released") {
+    await clearHomeLook(db);
+    lookCutout.removeAll();
+  }
+  if (!saved || state.state === "none" || state.state === "released") {
+    return { rep, repLook, chosen: null };
+  }
+  const cutoutUri = saved.cutoutPath ? lookCutout.resolve(saved.cutoutPath) : null;
+  if (state.state === "unread") {
+    // 서버에 닿지 못했다. 오린 그림이 있을 때만 홈 화면 룩을 보인다
+    return {
+      rep,
+      repLook,
+      chosen: cutoutUri ? { key: saved.lookKey, look: null, cutoutUri, twinKey: null } : null,
+    };
+  }
+  const look = state.look;
+  if (!saved.cutoutPath && look.kind === "server")
+    cutInBackground(look, saved.lookKey, look.look.imageUrl);
+  return {
+    rep,
+    repLook,
+    chosen: {
+      key: saved.lookKey,
+      look,
+      cutoutUri,
+      twinKey: look.kind === "server" ? (look.look.twinKey ?? null) : look.look.twinKey,
+    },
+  };
+}
+
 /** 피팅룸 「룩북」 책장 */
 export async function loadShelf(): Promise<ShelfView> {
   const { db } = await getDeviceDb();
@@ -344,25 +460,60 @@ export async function loadShelf(): Promise<ShelfView> {
     ? await Promise.all([serverShelf(token), canUseLookbookVisibility()])
     : [null, false];
   const featured = token && visibilityOn ? await loadFeaturedLooks(token) : [];
+  const allLooks = [...device.map(deviceLook), ...(server?.looks ?? []).map(serverLook)].sort(
+    newestFirst,
+  );
+  const serverRead = token === null || server !== null;
   return {
     signedIn: token !== null,
-    allLooks: [...device.map(deviceLook), ...(server?.looks ?? []).map(serverLook)].sort(
-      newestFirst,
-    ),
+    serverRead,
+    home: await resolveHome(allLooks, serverRead),
+    allLooks,
     books: server?.books ?? [],
     visibilityOn: token !== null && visibilityOn,
     featured,
   };
 }
 
+/**
+ * 홈 화면 룩으로 고른다. 저장을 먼저 하고, 아이폰이면 뒤에서 그림을 오린다.
+ * photo 는 기기 저장 룩의 착장 사진(설치 파일 그림 모듈)이다. 서버 완성 룩은 서명 주소를 쓴다.
+ */
+export async function setHomeLook(look: BookLook, photo?: unknown): Promise<void> {
+  const { db } = await getDeviceDb();
+  const key = bookLookHomeKey(look);
+  const repTwin = await loadCurrentTwin();
+  await saveHomeLook(db, { lookKey: key, repTwin }, nowIso());
+  // 앞 룩의 오린 그림은 지운다. 새로 고른 룩도 다시 오린다
+  lookCutout.removeAll();
+  cutoutTried.delete(key);
+  homeLookChanged();
+  const source =
+    look.kind === "server"
+      ? look.look.imageUrl
+      : lookCutout.supported && photo
+        ? await assetFileUri(photo).catch(() => null)
+        : null;
+  cutInBackground(look, key, source);
+}
+
+/** 「홈 화면 룩」 시트의 「기본 코디」: 홈 화면 룩을 풀어 대표 트윈의 기본 코디로 돌아간다 */
+export async function clearHomeLookChoice(): Promise<void> {
+  const { db } = await getDeviceDb();
+  await clearHomeLook(db);
+  lookCutout.removeAll();
+  homeLookChanged();
+}
+
+/** 홈: 「최근 저장한 룩」(최근 저장 순 그대로)과 홈 무대를 책장 한 번 읽기로 함께 준다 */
+export async function loadHomeView(): Promise<{ recent: BookLook[]; home: HomeLookView }> {
+  const shelf = await loadShelf();
+  return { recent: shelf.allLooks, home: shelf.home };
+}
+
 async function loadFeaturedLooks(token: string): Promise<FeaturedLook[]> {
   const result = await apiRequest<{ looks: FeaturedLook[] }>("/v1/featured-looks", { token });
   return result.ok ? result.data.looks : [];
-}
-
-/** 홈 「최근 저장한 룩」: 기기 견본 룩과 서버 완성 룩을 최근 저장 순으로 */
-export async function loadRecentLooks(): Promise<BookLook[]> {
-  return (await loadShelf()).allLooks;
 }
 
 /**
@@ -403,12 +554,22 @@ export async function loadBook(id: string): Promise<BookView | null> {
   const books = shelf.books;
   const visibilityOn = shelf.visibilityOn;
   const featured = shelf.featured.map((look) => look.resultId);
+  const homeKey = shelf.home.chosen?.key ?? null;
+  // 홈 화면 룩이 든 룩북은 그 룩이 1번째다. 크게 보기와 목록 보기가 같은 순서를 쓴다
+  const ordered = (looks: BookLook[]) => {
+    const next = homeLookFirst(looks, bookLookHomeKey, homeKey);
+    const first = next[0];
+    return {
+      looks: next,
+      homeLookKey: first && bookLookHomeKey(first) === homeKey ? first.key : null,
+    };
+  };
   if (id === "all") {
     return {
       id: null,
       title: "모든 룩",
       tags: [],
-      looks: shelf.allLooks,
+      ...ordered(shelf.allLooks),
       books,
       visibility: null,
       visibilityOn,
@@ -427,7 +588,7 @@ export async function loadBook(id: string): Promise<BookView | null> {
     id,
     title: book.title,
     tags: book.tags,
-    looks: result.data.looks.map(serverLook),
+    ...ordered(result.data.looks.map(serverLook)),
     books,
     visibility: book.visibility,
     visibilityOn,

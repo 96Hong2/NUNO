@@ -109,6 +109,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   T19 피드와 게시물(`feed/feed.db.test.ts`)은 2046년이다.
   T16 배정: 2039년. 출시 범위 스위치 시험은 시각을 쓰지 않아 `db/api-db.db.test.ts` 에 더했다.
   기본 제공 옷 입력(`generation/sample-garment.db.test.ts`)은 2043년이다.
+  T24 룩의 트윈 키(`lookbook/twin-preset.db.test.ts`)는 2045년이다.
   사용 이벤트(`usage/events.db.test.ts`)는 2019 다. 확정 단계를 부르므로 다른 시험의 삭제 대기 사용자보다 이른 해를 쓴다.
   확정 단계는 기한이 지난 모든 삭제 대기 사용자를 훑는다. 계정 삭제 시험은 사용자별로 단언하고, 덤프 복원본(test-b)에 남은 앞선 기록은 빼고 센다.
 
@@ -130,6 +131,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 - 룩이 남에게 보이는 조건은 `nuno_look_row_public` 한 곳이다. 남에게 보일 룩은 `nuno_visible_lookbook_looks`,
   `nuno_visible_featured_looks` 가 고른다. 계정 범위가 `public` 이 아니거나(빈 값 포함) 차단, 정지, 스위치 꺼짐이면 빈 결과다.
 - 대표 룩 상한은 `FEATURED_LOOKS_MAX`(`lookbook/visibility-routes.ts`)다. 숨긴 결과의 대표 룩 줄은 남기고 읽을 때 거른다.
+- 룩 줄의 `twinKey` 는 판 33 `nuno_result_twin_preset` 이 작업 입력 목록에서 읽는다. `nuno_api` 는 입력 목록 칸을 읽지 못한다.
 
 ## 트윈 마켓
 

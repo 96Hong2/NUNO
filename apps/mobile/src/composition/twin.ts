@@ -1,3 +1,4 @@
+import { clearHomeLook } from "@nuno/lookbook";
 import { finishOnboarding } from "@nuno/profile";
 import {
   chooseTwin,
@@ -11,9 +12,9 @@ import {
   type TwinHair,
   type TwinParams,
 } from "@nuno/twin";
+import { lookCutout } from "../adapters/look-cutout";
 import { systemClock } from "../adapters/system-clock";
 import { getDeviceDb } from "./device-db";
-import { uploadTwinReferenceAfterSave } from "./generation";
 import { recordUsage } from "./usage";
 
 const twinListeners = new Set<() => void>();
@@ -68,10 +69,19 @@ export async function skipTwinPick(): Promise<void> {
   twinChanged();
 }
 
-/** 홈 「트윈 바꾸기」 시트에서 다른 프리셋을 고를 때. */
+/**
+ * 대표 트윈을 바꾼다(홈 「트윈 바꾸기」, 「트윈」 칸 「대표로 설정」, 코디 「내 트윈」 시트, 완성 룩 화면).
+ * 다른 트윈이면 홈 화면 룩을 같은 트랜잭션에서 풀고 오린 그림을 지운다. 홈 무대는 새 트윈의 기본 코디다.
+ */
 export async function switchTwin(key: PresetTwinKey): Promise<void> {
   const { db } = await getDeviceDb();
-  await chooseTwin(db, key);
+  const changed = await db.transaction(async (tx) => {
+    if ((await currentTwin(tx)) === key) return false;
+    await chooseTwin(tx, key);
+    await clearHomeLook(tx);
+    return true;
+  });
+  if (changed) lookCutout.removeAll();
   twinChanged();
 }
 
@@ -99,7 +109,11 @@ export async function saveTwinLook(key: PresetTwinKey, patch: Partial<TwinParams
     await saveTwinParams(tx, key, { ...current, ...patch }, now);
   });
   for (const listener of lookListeners) listener();
-  uploadTwinReferenceAfterSave(key);
+  // generation 은 무대 그림을 거쳐 outfit 을 부르고 outfit 은 이 파일을 부른다. 정적 import 로 두면 아이폰 출시 번들에서
+  // 이 파일의 듣는 쪽 목록이 만들어지기 전에 outfit 이 onTwinChange 를 불러 앱이 시작하자마자 멈춘다.
+  void import("./generation").then(({ uploadTwinReferenceAfterSave }) =>
+    uploadTwinReferenceAfterSave(key),
+  );
 }
 
 /** 프리셋 여섯의 저장한 헤어. 얼굴 원이 그 트윈의 저장한 머리로 보이게 쓴다 */

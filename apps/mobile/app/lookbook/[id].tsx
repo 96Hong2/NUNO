@@ -3,6 +3,9 @@ import {
   closetSavedMessage,
   FEATURED_LOOKS_MAX,
   featuredLimitMessage,
+  HOME_LOOK_LABEL,
+  HOME_LOOK_SET,
+  HOME_LOOK_SET_MESSAGE,
   lookbookRenamedMessage,
   lookPublicMessage,
   moveFollowsMessage,
@@ -34,6 +37,7 @@ import {
   moveLook,
   publishLook,
   saveFeaturedLooks,
+  setHomeLook,
   setLookFavorite,
   setLookPublic,
   updateLookbook,
@@ -47,12 +51,13 @@ import { useAppToast, type ToastAction } from "../../src/ui/app-toast";
 import { useClosetSlotGuard } from "../../src/ui/closet-slot-sheets";
 import { BookLookImage } from "../../src/ui/book-look-image";
 import { CHERRY } from "../../src/ui/garment-card";
+import { HomeLookBadge } from "../../src/ui/home-look-picture";
 import { withRo } from "../../src/ui/korean-particle";
 import { LookbookEditSheet, NewLookbookSheet, PutLookSheet } from "../../src/ui/lookbook-sheets";
 import { useVisibilitySheet, VisibilityPill } from "../../src/ui/lookbook-visibility-sheet";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { COLOR, SIZE } from "../../src/ui/theme";
-import { SAMPLE_GARMENT_IMAGES } from "../../src/ui/sample-assets";
+import { ONBOARDING_LOOK_PHOTOS, SAMPLE_GARMENT_IMAGES } from "../../src/ui/sample-assets";
 import { ShareLinkButton } from "../../src/ui/share-link-button";
 import { WearTwinSheet } from "../../src/ui/wear-twin-sheet";
 import { WornItemsSheet, type WornSheetRow } from "../../src/ui/worn-items-sheet";
@@ -178,6 +183,28 @@ export default function LookbookBookScreen() {
   const sheetState = putSheetState(book.id === null ? null : book.title, pickedRow !== null);
 
   const notify = (message: string, actions?: ToastAction[]) => toast.show(message, actions);
+
+  const isHome = current !== undefined && current.key === book.homeLookKey;
+
+  /** 「홈 화면 룩으로 설정」. 다시 읽으면 그 룩이 1번째 장이 되고, 보던 룩 키가 같아 그 룩에 머문다 */
+  const chooseHome = async () => {
+    if (!current || busy || isHome) return;
+    setBusy(true);
+    try {
+      const photo =
+        current.kind === "device" && current.look.photoKey
+          ? ONBOARDING_LOOK_PHOTOS[current.look.photoKey]
+          : undefined;
+      await setHomeLook(current, photo);
+      setCurrentKey(current.key);
+      await reload();
+      notify(HOME_LOOK_SET_MESSAGE);
+    } catch {
+      notify(SAVE_FAILED_MESSAGE);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   /** 지금 룩이 목록에서 빠진 뒤 같은 자리의 룩을 연다 */
   const keepPosition = (next: readonly BookLook[]) =>
@@ -330,9 +357,7 @@ export default function LookbookBookScreen() {
       notify(SAVE_FAILED_MESSAGE);
       return;
     }
-    notify(
-      publishedTitle ? publishedAndFeaturedMessage(publishedTitle) : "대표 룩에 추가했어요",
-    );
+    notify(publishedTitle ? publishedAndFeaturedMessage(publishedTitle) : "대표 룩에 추가했어요");
     void reload();
   };
 
@@ -629,6 +654,7 @@ export default function LookbookBookScreen() {
               <View style={styles.pill}>
                 <Text style={styles.pillLabel}>{edge ?? `${index + 1} / ${pages.length}`}</Text>
               </View>
+              {isHome ? <HomeLookBadge variant="page" /> : null}
             </View>
             {server ? (
               <Pressable
@@ -679,48 +705,66 @@ export default function LookbookBookScreen() {
           </View>
           {server ? <Text style={styles.aiNote}>{AI_IMAGE_NOTE}</Text> : null}
           <Text style={styles.title}>{current.title}</Text>
-          {server ? (
-            <View style={styles.actions}>
-              <Pressable role="button" onPress={openPut} style={styles.action}>
-                <Text style={styles.actionLabel}>룩북에 추가</Text>
-              </Pressable>
-              <ShareLinkButton lookId={server.key} variant="chip" />
-              {book.visibilityOn ? (
-                <Pressable
-                  role="button"
-                  aria-disabled={book.featured.includes(server.look.resultId)}
-                  onPress={() => void featureLook()}
-                  style={[
-                    styles.action,
-                    book.featured.includes(server.look.resultId) && styles.actionOn,
-                  ]}
-                >
-                  <Text
+          <View style={styles.actions}>
+            <Pressable
+              role="button"
+              disabled={isHome}
+              aria-label={isHome ? HOME_LOOK_LABEL : HOME_LOOK_SET}
+              onPress={() => void chooseHome()}
+              style={[styles.action, styles.homeAction, isHome && styles.actionOn]}
+            >
+              {isHome ? <Text style={[styles.actionLabel, styles.actionLabelOn]}>✓</Text> : null}
+              <Text style={[styles.actionLabel, isHome && styles.actionLabelOn]}>
+                {isHome ? HOME_LOOK_LABEL : HOME_LOOK_SET}
+              </Text>
+            </Pressable>
+            {server ? (
+              <>
+                <Pressable role="button" onPress={openPut} style={styles.action}>
+                  <Text style={styles.actionLabel}>룩북에 추가</Text>
+                </Pressable>
+                <ShareLinkButton lookId={server.key} variant="chip" />
+                {book.visibilityOn ? (
+                  <Pressable
+                    role="button"
+                    aria-disabled={book.featured.includes(server.look.resultId)}
+                    onPress={() => void featureLook()}
                     style={[
-                      styles.actionLabel,
-                      book.featured.includes(server.look.resultId) && styles.actionLabelOn,
+                      styles.action,
+                      book.featured.includes(server.look.resultId) && styles.actionOn,
                     ]}
                   >
-                    {book.featured.includes(server.look.resultId) ? "대표 룩이에요" : "대표 룩에 추가"}
-                  </Text>
-                </Pressable>
-              ) : null}
-              {book.visibilityOn &&
-              book.visibility === "partial" &&
-              server.look.lookbookId === book.id ? (
-                <Pressable
-                  role="button"
-                  aria-pressed={server.look.isPublic}
-                  onPress={() => void toggleLookPublic()}
-                  style={[styles.action, server.look.isPublic && styles.actionOn]}
-                >
-                  <Text style={[styles.actionLabel, server.look.isPublic && styles.actionLabelOn]}>
-                    {server.look.isPublic ? "이 룩 공개 중" : "이 룩 비공개"}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ) : null}
+                    <Text
+                      style={[
+                        styles.actionLabel,
+                        book.featured.includes(server.look.resultId) && styles.actionLabelOn,
+                      ]}
+                    >
+                      {book.featured.includes(server.look.resultId)
+                        ? "대표 룩이에요"
+                        : "대표 룩에 추가"}
+                    </Text>
+                  </Pressable>
+                ) : null}
+                {book.visibilityOn &&
+                book.visibility === "partial" &&
+                server.look.lookbookId === book.id ? (
+                  <Pressable
+                    role="button"
+                    aria-pressed={server.look.isPublic}
+                    onPress={() => void toggleLookPublic()}
+                    style={[styles.action, server.look.isPublic && styles.actionOn]}
+                  >
+                    <Text
+                      style={[styles.actionLabel, server.look.isPublic && styles.actionLabelOn]}
+                    >
+                      {server.look.isPublic ? "이 룩 공개 중" : "이 룩 비공개"}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </>
+            ) : null}
+          </View>
         </ScrollView>
       )}
 
@@ -891,6 +935,7 @@ const styles = StyleSheet.create({
   },
   actionLabel: { fontSize: 14, fontWeight: "600", color: "#151314" },
   actionOn: { backgroundColor: "#FBE9EC" },
+  homeAction: { flexDirection: "row", alignItems: "center", gap: 4 },
   actionLabelOn: { color: CHERRY },
   muted: { fontSize: 14, color: "#5F5C56", textAlign: "center" },
   link: { fontSize: 14, fontWeight: "700", color: "#151314" },

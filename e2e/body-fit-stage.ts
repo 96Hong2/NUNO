@@ -252,3 +252,56 @@ export function changedShare(a: Pixels, b: Pixels, threshold = 8): number {
   }
   return changed / (a.width * a.height);
 }
+
+/** 사진 위 띠(사진 대비 0~1). 비우면 사진 폭 전체다 */
+export interface PhotoBand {
+  top: number;
+  bottom: number;
+  left?: number;
+  right?: number;
+}
+
+/**
+ * 처음 체형 무대(트윈 기본 사진)에서 띠 안의 몸 화소 가운데 옷 밖으로 비치는 비율.
+ * 기본 사진은 바탕이 무대색과 달라 몸을 그 트윈 mask.png 로 가린다. 옷 그림만 숨긴 무대와 입은 무대를 견준다.
+ */
+export async function measureMaskedExposure(
+  page: Page,
+  twin: string,
+  band: PhotoBand,
+  evidence?: string,
+): Promise<number> {
+  const stage = page.getByTestId("coordi-stage-box");
+  const photo = stage.getByRole("img", { name: "트윈 기본 사진" }).locator("img");
+  const [stageBox, photoBox] = [await stage.boundingBox(), await photo.boundingBox()];
+  if (!stageBox || !photoBox) throw new Error("무대나 트윈 사진이 그려지지 않았어요");
+  const dressed = decodePng(await stage.screenshot(evidence ? { path: evidence } : {}));
+  await page.getByTestId("stage-piece").evaluateAll((elements) => {
+    for (const element of elements) (element as unknown as Styled).style.visibility = "hidden";
+  });
+  const bare = decodePng(await stage.screenshot());
+  await page.getByTestId("stage-piece").evaluateAll((elements) => {
+    for (const element of elements) (element as unknown as Styled).style.visibility = "";
+  });
+  const mask = decodePng(readFileSync(`apps/mobile/assets/twins/${twin}/mask.png`));
+  const scale = dressed.width / stageBox.width;
+  const toX = (x: number) => Math.round((photoBox.x - stageBox.x + x * photoBox.width) * scale);
+  const toY = (y: number) => Math.round((photoBox.y - stageBox.y + y * photoBox.height) * scale);
+  let body = 0;
+  let exposed = 0;
+  for (let y = Math.max(0, toY(band.top)); y < Math.min(bare.height, toY(band.bottom)); y += 1) {
+    const my = Math.floor(((y / scale - (photoBox.y - stageBox.y)) / photoBox.height) * mask.height);
+    for (let x = Math.max(0, toX(band.left ?? 0)); x < Math.min(bare.width, toX(band.right ?? 1)); x += 1) {
+      const mx = Math.floor(((x / scale - (photoBox.x - stageBox.x)) / photoBox.width) * mask.width);
+      if (mx < 0 || my < 0 || mx >= mask.width || my >= mask.height) continue;
+      if ((mask.rgba[(my * mask.width + mx) * 4] ?? 0) <= 127) continue;
+      body += 1;
+      const i = (y * bare.width + x) * 4;
+      const same = [0, 1, 2].every(
+        (c) => Math.abs((bare.rgba[i + c] ?? 0) - (dressed.rgba[i + c] ?? 0)) <= 10,
+      );
+      if (same) exposed += 1;
+    }
+  }
+  return body === 0 ? 0 : exposed / body;
+}

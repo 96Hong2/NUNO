@@ -1,10 +1,14 @@
 import type { OutfitCategory, OutfitSlot } from "@nuno/outfit";
 import {
   anchorOf,
+  fitLegs,
   placeGarment,
   placeOnBody,
   referenceBox,
+  type AlphaGrid,
   type BodySpot,
+  type GarmentAnchor,
+  type LegFit,
   type Placement,
   type PosePoints,
   type Rect,
@@ -13,7 +17,7 @@ import {
 // 코디 무대에서 옷 그림을 놓을 자리(트윈 사진 대비 0~1 비율).
 // 옷장 옷은 「트윈에 맞춰 보세요」 와 같은 기준 상자와 placement 로 놓는다.
 // 견본 옷은 와이어프레임 무대 자리 값(spot)을 그 트윈 몸 점에 맞춰 옮겨 놓는다.
-// 액세서리는 두르는 자리마다 상자를 따로 잡는다. 머리 자리는 옷장의 액세서리 상자를 쓴다.
+// 액세서리는 두르는 자리마다 상자를 따로 잡는다. 머리, 목, 손 상자는 견본 모자, 목도리, 가방이 놓이는 몸 자리에 맞췄다.
 
 /** 트윈 몸 점 자료(assets/twins/<키>/landmarks.json) */
 export interface Landmarks {
@@ -33,7 +37,20 @@ const centered = (cx: number, top: number, width: number, height: number): Rect 
   height,
 });
 
-function accessoryBox(slot: OutfitSlot, pose: PosePoints): Rect {
+/**
+ * 머리 상자. 인형 트윈은 몸보다 머리가 커서 두 귀 사이 폭으로 크기를 잡는다.
+ * 아래 끝은 견본 베레모 상자 아래 끝 줄(코에서 귀 사이 폭 0.42배 위)이라 눈을 덮지 않는다.
+ * 높이는 그 줄에서 정수리 언저리까지다. 더 높으면 키 큰 모자 그림이 사진 위로 잘린다.
+ */
+function headBox(pose: PosePoints): Rect {
+  const nose = at(pose, 0);
+  const ear = Math.abs(at(pose, 7).x - at(pose, 8).x);
+  const bottom = nose.y - ear * 0.42;
+  const height = ear * 1.2;
+  return centered(nose.x, bottom - height, ear * 2.2, height);
+}
+
+function accessoryBox(slot: OutfitSlot, pose: PosePoints, pair: boolean): Rect {
   const ls = at(pose, 11);
   const rs = at(pose, 12);
   const lw = at(pose, 15);
@@ -49,24 +66,57 @@ function accessoryBox(slot: OutfitSlot, pose: PosePoints): Rect {
   switch (slot) {
     case "legwear":
       return centered((lh.x + rh.x) / 2, hipY - 0.02, shoulderWidth * 1.2, ankleY - hipY + 0.06);
-    case "neck":
-      return centered((ls.x + rs.x) / 2, shoulderY - 0.08, shoulderWidth * 1.3, 0.14);
-    case "hands":
-      return centered(
-        (lw.x + rw.x) / 2,
-        Math.min(lw.y, rw.y) - 0.04,
-        Math.abs(lw.x - rw.x) * 1.25,
-        0.1,
-      );
+    case "neck": {
+      // 턱 선은 입 높이에서 코와 입 높이 차만큼 아래다. 목도리는 턱 아래에서 어깨를 덮는다.
+      const noseY = at(pose, 0).y;
+      const mouthY = (at(pose, 9).y + at(pose, 10).y) / 2;
+      const chinY = mouthY + (mouthY - noseY);
+      const bottom = (shoulderY + hipY) / 2;
+      return centered((ls.x + rs.x) / 2, chinY, shoulderWidth * 1.3, bottom - chinY);
+    }
+    case "hands": {
+      // 견본 장갑 한 켤레 그림은 두 손을 덮는다.
+      if (pair) {
+        return centered(
+          (lw.x + rw.x) / 2,
+          Math.min(lw.y, rw.y) - 0.04,
+          Math.abs(lw.x - rw.x) * 1.25,
+          0.1,
+        );
+      }
+      // 한 손에 드는 것은 견본 가방(사진 오른쪽 손 바깥)과 같은 폭으로 사진 왼쪽 손목 바깥에 둔다.
+      const wrist = lw.x < rw.x ? lw : rw;
+      return centered(wrist.x - shoulderWidth * 0.27, wrist.y - 0.03, shoulderWidth * 0.8, 0.14);
+    }
     default:
-      return referenceBox("acc", pose);
+      return headBox(pose);
   }
 }
 
-/** 기준 상자. 옷장 종류와 코디 종류는 같은 글자다. */
-export function slotBox(category: OutfitCategory, slot: OutfitSlot, pose: PosePoints): Rect {
-  if (category === "acc") return accessoryBox(slot, pose);
+/** 기준 상자. 옷장 종류와 코디 종류는 같은 글자다. pair 는 견본 장갑처럼 두 손을 덮는 그림이다 */
+export function slotBox(
+  category: OutfitCategory,
+  slot: OutfitSlot,
+  pose: PosePoints,
+  pair = false,
+): Rect {
+  if (category === "acc") return accessoryBox(slot, pose, pair);
   return referenceBox(category, pose);
+}
+
+/** 그림을 상자의 어느 쪽에 붙이나. 모자는 이마 선에 아래 끝을, 목도리와 손에 든 것은 위 끝을 붙인다 */
+function anchorFor(category: OutfitCategory, slot: OutfitSlot): GarmentAnchor {
+  if (category !== "acc") return anchorOf(category);
+  if (slot === "head") return "bottom";
+  return slot === "neck" || slot === "hands" ? "top" : "center";
+}
+
+/** 무대에 놓을 옷의 자리 재료. 무대 카탈로그 옷(CatalogItem)이 이 꼴을 갖는다 */
+export interface GarmentFit {
+  placement: Placement;
+  spot?: BodySpot;
+  /** 설치 파일 견본 옷. 견본 손 액세서리는 장갑 한 켤레 그림이라 두 손 상자를 쓴다 */
+  sample?: boolean;
 }
 
 /**
@@ -79,14 +129,41 @@ export function garmentFrame(
   category: OutfitCategory,
   slot: OutfitSlot,
   landmarks: Landmarks,
-  fit: { placement: Placement; spot?: BodySpot },
+  fit: GarmentFit,
   imageAspect: number | null,
 ): Rect {
   const photoAspect = landmarks.image.width / landmarks.image.height;
-  const box = slotBox(category, slot, landmarks.pose);
+  const box = slotBox(category, slot, landmarks.pose, fit.sample === true);
   const aspect = imageAspect ? imageAspect / photoAspect : box.width / box.height;
   if (fit.spot) {
     return placeOnBody(fit.spot, landmarks.pose, aspect, category === "shoes" ? "bottom" : "top");
   }
-  return placeGarment(box, fit.placement, aspect, anchorOf(category));
+  return placeGarment(box, fit.placement, aspect, anchorFor(category, slot));
+}
+
+/** 두 다리를 트윈 다리에 맞춰 볼 옷: 하의와 다리 액세서리 */
+export function legFitCandidate(category: OutfitCategory, slot: OutfitSlot): boolean {
+  return category === "bottom" || slot === "legwear";
+}
+
+/**
+ * 다리 맞춤. 재료는 garmentFrame 과 같고, landmarks 는 꾸미지 않은 사진 몸 점이다.
+ * 사용자가 옆으로 옮긴 거리(placement.x)는 빼고 잰다. 그래야 옮긴 만큼 그림 전체가 따라 움직인다.
+ * 꾸민 트윈도 이 값을 그대로 쓰고 체형 변형은 상자에만 건다. 옮기는 거리는 상자 폭 비율이라 상자와 같이 늘어난다.
+ */
+export function garmentLegs(
+  category: OutfitCategory,
+  slot: OutfitSlot,
+  landmarks: Landmarks,
+  fit: GarmentFit,
+  imageAspect: number | null,
+  alpha: AlphaGrid | null | undefined,
+): LegFit | null {
+  if (!alpha || !legFitCandidate(category, slot)) return null;
+  const centered = { ...fit, placement: { ...fit.placement, x: 0 } };
+  return fitLegs(
+    garmentFrame(category, slot, landmarks, centered, imageAspect),
+    alpha,
+    landmarks.pose,
+  );
 }

@@ -6,6 +6,7 @@ import {
   type OutfitPiece,
   type RecommendedLook,
 } from "@nuno/outfit";
+import { HOME_LOOK_LABEL } from "@nuno/lookbook";
 import { DEFAULT_PRESET_TWIN, presetTwin, type PresetTwinKey, type TwinParams } from "@nuno/twin";
 import { categoryLabel, type GarmentMethod } from "@nuno/wardrobe";
 import { FEED_TABS, type FeedTab } from "@nuno/feed";
@@ -30,7 +31,12 @@ import {
 } from "../../src/composition/outfit";
 import { onAccountChange } from "../../src/composition/account";
 import { canUseFeed, lastReadFeedOn } from "../../src/composition/feed";
-import { loadRecentLooks, type BookLook } from "../../src/composition/lookbook";
+import {
+  loadHomeView,
+  onHomeLookChange,
+  type BookLook,
+  type HomeLookView,
+} from "../../src/composition/lookbook";
 import { hasUnreadNotifications } from "../../src/composition/notifications";
 import { completeTour } from "../../src/composition/profile";
 import {
@@ -56,6 +62,8 @@ import { BellIcon } from "../../src/ui/line-icon";
 import { LookCard } from "../../src/ui/look-card";
 import { LOOK_PHOTOS } from "../../src/ui/sample-assets";
 import { GarmentCard } from "../../src/ui/garment-card";
+import { homeLookTitle } from "../../src/ui/home-look-card";
+import { HomeLookPicture } from "../../src/ui/home-look-picture";
 import { useProfile } from "../../src/ui/profile-gate";
 import { useAppToast } from "../../src/ui/app-toast";
 import { TwinOutfitPhoto } from "../../src/ui/twin-outfit-photo";
@@ -91,7 +99,8 @@ const SIDE = 16;
 const LOOK_GAP = 16;
 const GARMENT_GAP = 8;
 
-// 홈 무대: 고른 트윈의 기본 코디 완성 사진이 흰 바탕 위에 선다. 꾸민 얼굴과 입힌 옷은 반영하지 않는다.
+// 홈 무대: 홈 화면 룩을 골랐으면 그 룩이, 아니면 대표 트윈의 기본 코디 완성 사진이 흰 바탕 위에 선다.
+// 기본 코디는 꾸민 헤어와 메이크업을 반영하고 입힌 옷은 반영하지 않는다.
 export default function HomeScreen() {
   const { profile, refresh } = useProfile();
   // 설정 「사용법 다시 보기」 로 왔으면 「첫 코디를 룩북에 저장했어요」 장 없이 안내 첫 장부터 연다.
@@ -120,6 +129,9 @@ export default function HomeScreen() {
   // 두 칸 목록은 읽기 전 null 이다. 다 읽고 0건일 때만 추천 코디 줄을 보인다.
   const [recent, setRecent] = useState<ClosetView | null>(null);
   const [looks, setLooks] = useState<BookLook[] | null>(null);
+  // 홈 화면 룩. 「최근 저장한 룩」 과 같은 책장 읽기에서 함께 받는다
+  const [home, setHome] = useState<HomeLookView | null>(null);
+  const homeRefetched = useRef(false);
   const [failed, setFailed] = useState<Record<CellKey, boolean>>({
     recentLooks: false,
     recentGarments: false,
@@ -157,8 +169,14 @@ export default function HomeScreen() {
           (next) => (setRecent(next), ok("recentGarments")),
           () => fail("recentGarments"),
         );
-        loadRecentLooks().then(
-          (next) => (setLooks(next), ok("recentLooks")),
+        loadHomeView().then(
+          (next) => {
+            setLooks(next.recent);
+            setHome(next.home);
+            // 다른 화면(「트윈」 칸 「대표로 설정」, 코디 「내 트윈」)에서 바꾼 대표 트윈도 받는다
+            setTwin(next.home.rep);
+            ok("recentLooks");
+          },
           () => fail("recentLooks"),
         );
         loadOutfitName();
@@ -166,9 +184,15 @@ export default function HomeScreen() {
       load();
       const offCloset = onClosetChange(load);
       const offCoordi = onCoordiChange(loadOutfitName);
+      const offTwin = onTwinChange(load);
+      const offHome = onHomeLookChange(load);
+      const offAccount = onAccountChange(load);
       return () => {
         offCloset();
         offCoordi();
+        offTwin();
+        offHome();
+        offAccount();
       };
     }, [loadOutfitName]),
   );
@@ -198,6 +222,13 @@ export default function HomeScreen() {
   useEffect(() => {
     loadCurrentTwin().then(setTwin, (caught: unknown) => show(String(caught)));
   }, [show]);
+  useEffect(
+    () =>
+      onTwinChange(() => {
+        loadCurrentTwin().then(setTwin, () => undefined);
+      }),
+    [],
+  );
 
   const loadLook = useCallback(() => {
     if (!twin) return;
@@ -260,6 +291,8 @@ export default function HomeScreen() {
   const lookWidth = (inner - LOOK_GAP) / 2;
   const garmentWidth = (inner - GARMENT_GAP * 2) / 3;
 
+  // 대표 트윈을 막 바꿔 아직 다시 읽기 전이면 앞 트윈의 홈 화면 룩을 그리지 않는다
+  const chosen = home && home.rep === twin ? home.chosen : null;
   const looksEmpty = looks !== null && looks.length === 0;
   const garmentsEmpty = recent !== null && recent.garments.length === 0;
   const cellEmpty = cell === "recentLooks" ? looksEmpty : garmentsEmpty;
@@ -368,7 +401,7 @@ export default function HomeScreen() {
                         {presetTwin(twin).name}
                       </Text>
                       <Text numberOfLines={1} style={styles.headOutfit}>
-                        {outfitName}
+                        {chosen && home ? homeLookTitle(home) : outfitName}
                       </Text>
                     </View>
                   </View>
@@ -414,8 +447,20 @@ export default function HomeScreen() {
           nearEnd.current = atEnd;
         }}
       >
-        <View style={styles.stage}>
-          {twin ? (
+        <View testID="home-stage" style={styles.stage}>
+          {chosen && home ? (
+            <HomeLookPicture
+              chosen={chosen}
+              label={`${HOME_LOOK_LABEL}, ${homeLookTitle(home)}`}
+              fit="contain"
+              style={styles.stageImage}
+              onError={() => {
+                if (homeRefetched.current) return;
+                homeRefetched.current = true;
+                void loadHomeView().then((next) => setHome(next.home), () => undefined);
+              }}
+            />
+          ) : twin ? (
             <TwinOutfitPhoto
               twinKey={twin}
               look={look}

@@ -377,7 +377,7 @@ export default function GenerateJobScreen() {
               role="img"
               aria-label="완성 룩 사진"
               source={{ uri: job.result.url }}
-              resizeMode="cover"
+              resizeMode="contain"
               style={styles.fill}
             />
           ) : null}

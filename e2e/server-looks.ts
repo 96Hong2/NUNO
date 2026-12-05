@@ -13,6 +13,8 @@ export interface SampleWear {
   key: string;
   name: string;
   category: string;
+  /** 입힐 프리셋 트윈. 없으면 하린이다 */
+  twin?: string;
 }
 
 async function api<T>(
@@ -81,7 +83,7 @@ export async function makeResult(page: Page, token: string, wear: SampleWear): P
   );
   const { jobId } = await api<{ jobId: string }>(page, token, "POST", "/v1/generation-jobs", {
     requestId: `e2e-${crypto.randomUUID()}`,
-    manifest: { twin: { preset: "harin", version: 1 }, items: [item], promptVersion: 1 },
+    manifest: { twin: { preset: wear.twin ?? "harin", version: 1 }, items: [item], promptVersion: 1 },
     consentVersion: currentVersion,
     payWith: "gold",
   });

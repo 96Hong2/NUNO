@@ -23,7 +23,7 @@ export function BookLookImage({
     <View role="img" aria-label={label} style={styles.frame}>
       <Image
         source={{ uri: look.look.imageUrl }}
-        resizeMode="cover"
+        resizeMode="contain"
         style={styles.fill}
         onLoad={onLoad}
         onError={onError}
