@@ -201,6 +201,7 @@ const FEED_ALLOWED = [
   "SELECT nuno_hide_comment(gen_random_uuid(), gen_random_uuid(), now())",
   "SELECT * FROM nuno_report_post(gen_random_uuid(), gen_random_uuid(), 'other', NULL, now())",
   "SELECT * FROM nuno_report_comment(gen_random_uuid(), gen_random_uuid(), 'other', NULL, now())",
+  "SELECT nuno_my_result_post(gen_random_uuid(), gen_random_uuid())",
 ];
 const FEED_DENIED = [
   "SELECT count(*) FROM posts",
@@ -217,6 +218,9 @@ const FEED_DENIED = [
   "SELECT nuno_ops_add_challenge(current_date, 't')",
   "SELECT nuno_ops_remove_challenge(gen_random_uuid())",
   "SELECT nuno_ops_restore_challenge(gen_random_uuid())",
+  "SELECT nuno_post_like_count(gen_random_uuid())",
+  "SELECT nuno_blocks_hide_comments()",
+  "SELECT nuno_comments_block_guard()",
 ];
 /** 판 37 이 지운 9인자 「올리기」 함수. 없어야 한다(42883) */
 const FEED_REMOVED = [

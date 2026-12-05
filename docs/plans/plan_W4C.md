@@ -1,6 +1,6 @@
 # plan_W4C: 게시물, 댓글, 탐색 손보기와 차단한 사이의 기존 댓글 숨기기
 
-> 작성 2026-12-06, 상태: 계획, 리뷰 전
+> 작성 2026-12-06, 상태: 구현 완료, 리뷰 반영
 
 ## 목표
 
@@ -119,6 +119,7 @@ worktree `NUNO-w4c`, 브랜치 `app/w4c-post-explore`, 바탕 origin/main 229517
    - 트리거는 `nuno_blocks_drop_likes` 와 같이 먼저 쌍 잠금을 쥔다.
    - 그다음 두 사람 사이의 댓글을 `hidden_at = 차단 시각`, `hidden_reason = 'block'` 으로 바꾼다. 대상은 차단한 사람이 차단당한 사람의 게시물에 단 댓글, 차단당한 사람이 차단한 사람의 게시물에 단 댓글이다. 이미 숨긴 댓글은 그대로 둔다.
    - `post_comments_hidden_reason_check` 를 지우고 `('report', 'owner', 'block')` 로 다시 건다.
+   - 판 0039 를 적용할 때 이미 있던 차단 쌍의 댓글도 트리거와 같은 조건의 `UPDATE` 로 한 번 숨긴다. 숨김 시각은 그 차단 줄의 `created_at` 이다. 트리거는 판 뒤에 생기는 차단 줄에만 걸려, 개발 서버처럼 2차 자료가 있는 DB 에서 판 전 차단 쌍의 댓글이 남기 때문이다.
    - 까닭: 댓글을 읽는 함수 다섯이 모두 `hidden_at` 을 이미 본다. 숨김 칸을 쓰면 목록, 수, 「인기」, 댓글 좋아요가 한 번에 따라온다.
 2. 버린 안: 판정 함수에 게시물 작성자 기준 차단을 더하기. `nuno_comment_row_visible` 이 게시물 작성자를 받지 않아 인자를 바꿔야 한다. 그러면 부르는 함수 다섯을 모두 다시 만들어야 하고, 다른 묶음이 같은 함수를 고치면 판끼리 덮어쓸 위험이 크다.
 3. 차단을 풀어도 숨긴 댓글은 되살아나지 않는다.
@@ -152,7 +153,7 @@ worktree `NUNO-w4c`, 브랜치 `app/w4c-post-explore`, 바탕 origin/main 229517
     - 까닭: 같은 결과가 「룩북에 추가」 로 여러 룩북 줄에 들어간다. 룩 줄이 지워지면 `posts.look_id` 는 비지만 게시물은 결과를 가리킨 채 남는다.
     - 버린 안: 남은 차이 조사의 「룩 ID 로 찾기」. 다른 룩북에 넣은 같은 사진에서는 단추가 안 보인다.
 11. 판 0039 에 `nuno_my_result_post(p_user_id, p_result_id)` 를 더한다. 내 게시물 가운데 그 결과이고 `nuno_post_visible(게시물, 나)` 가 참인 것 중 가장 최근 ID 를 돌려준다. 없으면 NULL 이다. 신고로 숨긴 게시물과 피드 스위치가 꺼진 때는 NULL 이다.
-12. 주소는 `GET /v1/me/posts/by-result/:resultId` 다. 답은 200 `{ postId: string | null }` 이다. 피드 스위치가 꺼지면 다른 피드 주소처럼 503 이다. 결과 ID 꼴이 틀리면 400 `invalid_body` 다.
+12. 주소는 `GET /v1/me/posts/by-result/:resultId` 다. 답은 200 `{ postId: string | null }` 이다. 피드 스위치가 꺼지면 다른 피드 주소처럼 503 이다. 결과 ID 꼴이 틀리면 다른 피드 주소처럼 404 `not_found` 다.
 13. 앱 `composition/feed.ts` 에 `findMyPostForResult(resultId)` 를 더한다. `feedToken` 을 거치므로 1차 출시 범위, 로그인 전, 스위치 꺼짐에는 부르지 않고 null 이다.
 14. `app/lookbook/[id].tsx` 는 지금 보는 서버 룩의 결과 ID 가 바뀔 때와 화면에 돌아올 때 다시 묻는다. 답이 있으면 단추 줄 맨 끝(「이 룩 공개 중」 뒤)에 「게시물 보기」 를 둔다. 누르면 `/post/<postId>` 를 연다. 모양은 기존 `styles.action` 이다.
     - 앞 룩의 답이 늦게 와도 지금 룩에 붙지 않게 결과 ID 로 맞춰 본다.
@@ -194,7 +195,7 @@ worktree `NUNO-w4c`, 브랜치 `app/w4c-post-explore`, 바탕 origin/main 229517
 - [ ] D2 [DB] D1 뒤 차단을 풀어도 C 가 받는 두 목록과 수는 그대로이고, 숨긴 두 줄의 `hidden_reason` 은 `block` 이다. 풀고 난 뒤 B 가 A 의 게시물에 새로 단 댓글은 C 에게 보인다. 공유 링크 `nuno_block` 으로 만든 차단도 같은 줄을 숨긴다.
 - [ ] D3 [DB] 차단 줄이 있는 두 사람 사이에서 관리 계정이 `post_comments` 에 직접 줄을 넣으면 그 줄은 `hidden_reason = 'block'` 으로 들어간다. 차단이 없는 사이의 줄은 `hidden_at` 이 비어 있다.
 - [ ] D4 [DB] 작성자 A 가 C 의 댓글에 좋아요를 누르면 `GET /v1/posts/:id/comments` 의 그 줄 `authorLiked` 가 참이고, 좋아요를 끄면 거짓이다. A 가 자기 댓글에 누른 좋아요와 C 가 남의 댓글에 누른 좋아요는 `authorLiked` 를 바꾸지 않는다.
-- [ ] D5 [DB] `GET /v1/me/posts/by-result/:resultId` 는 그 결과로 올린 내 게시물 가운데 가장 최근 ID 를 준다. 게시물이 없거나, 신고로 숨겼거나, 남의 결과면 `postId: null` 이다. 꼴이 틀린 ID 는 400, 피드 스위치가 꺼지면 503 이다.
+- [ ] D5 [DB] `GET /v1/me/posts/by-result/:resultId` 는 그 결과로 올린 내 게시물 가운데 가장 최근 ID 를 준다. 게시물이 없거나, 신고로 숨겼거나, 남의 결과면 `postId: null` 이다. 꼴이 틀린 ID 는 404, 피드 스위치가 꺼지면 503 이다.
 - [ ] D6 [DB] 「추천」 은 최근 30일 게시물을 활성 계정 좋아요 수 많은 순, 같으면 최근 순으로 주고 30일보다 오래된 게시물은 뒤에 최근 순으로 준다. 정지 계정의 좋아요는 세지 않는다. `explore.db.test.ts` D2 를 이 기준으로 고친 단언이 통과한다.
 - [ ] D7 [DB] 출시 DB 꼴(dev-grants 없는 DB)에서 `nuno_api` 는 `nuno_my_result_post`, 다시 만든 `nuno_post_comments` 를 부를 수 있고, `nuno_post_like_count`, `nuno_blocks_hide_comments`, `nuno_comments_block_guard` 는 권한 오류다.
 - [ ] D8 [웹화면] 계정 A 로 남의 게시물 상세 「옷 정보 N」 을 눌러 시트를 열면 견본 옷 줄 끝에 「›」 가 보인다. 그 줄을 누르면 기본 제공 옷 상세가 그 옷 이름으로 열린다. 직접 등록한 옷 줄에는 「›」 가 없고 눌러도 열리지 않는다. 남의 대표 룩 화면과 남의 프로필 「룩북」 탭의 입은 옷 시트에서도 같다.
@@ -267,3 +268,22 @@ worktree `NUNO-w4c`, 브랜치 `app/w4c-post-explore`, 바탕 origin/main 229517
 - 6. 와이어프레임과 다른 점: 내 얼굴 원과 작성자 원이 트윈 얼굴이 아니라 이름 첫 글자, 남의 입은 옷 시트의 열기가 줄 끝 따로 단추가 아니라 줄 몸통 단추와 「›」, 「추천」 의 30일 틀. PR 본문에 목록으로 적는다.
 - 7. 숨긴 댓글에 달린 신고 줄은 남는다. 운영자가 미처리 신고를 볼 때 `comment_hidden_reason = 'block'` 줄이 섞여 보인다.
 - 8. 문제가 나면 피드 스위치를 `ops switch feed_posts off` 로 끄면 「게시물 보기」, 댓글 시트, 탐색이 모두 닫힌다.
+
+## 리뷰 반영
+
+계획 리뷰(2026-12-06) 지적을 아래와 같이 반영한다. 위 본문과 어긋나면 이 절을 따른다.
+
+- 다른 묶음과 겹치는 파일(위험 2, 3 보강)
+  - `src/ui/public-worn-sheet.tsx` 와 `app/post/[postId].tsx` 는 묶음 D 도 고친다. `app/post/[postId].tsx` 는 C, D, E 셋이 고친다. 이 묶음은 `postAuthorName` 한 줄만 더한다.
+  - `feed-routes.ts`, `composition/feed.ts` 는 E 와, `scripts/test-db.mjs` 는 B 와, `apps/api/AGENTS.md` 해 배정 줄은 B, E 와, `GLOSSARY.md` 는 모든 묶음과 겹친다. 각 파일에서 줄을 더하기만 하고 기존 줄은 고치지 않는다.
+  - `feed-card.tsx` 의 `footerAccessory` 는 plan_W4E 도 지운다. 같은 줄을 둘이 지우므로 머지 충돌이 난다. 이 묶음은 그대로 지우고, 나중에 머지하는 PR 이 충돌을 풀 때 E 의 `BookmarkButton` 줄만 남긴다. PR 본문에 적는다.
+- 결정 12 와 D5 고침: 결과 ID 꼴이 틀리면 다른 피드 주소(`/v1/posts/:id`, `/v1/users/:id/posts`)처럼 404 `not_found` 다. 본문 결정 12 와 D5 문장을 404 로 고쳤다.
+- D9 범위 고침: 와이어프레임과의 비교는 입력 줄(내 얼굴 원 28px, 「댓글 달기」, 「보내기」)만 본다. 등급 배지, 답글 스레드, 「고정」 은 이번 범위 밖이다.
+- D7 고침: `scripts/test-db.mjs` 의 출시 DB 꼴 목록에 확정으로 더한다. `FEED_ALLOWED` 에 `nuno_my_result_post`, `FEED_DENIED` 에 `nuno_post_like_count`, `nuno_blocks_hide_comments()`, `nuno_comments_block_guard()` 다. 두 트리거 함수와 `nuno_post_like_count` 는 판 0039 에서 `REVOKE EXECUTE … FROM PUBLIC` 한다.
+- 트리거 이름 고침(결정 1, 4): 트리거는 `blocks_hide_comments`, `comments_block_guard`, 함수는 `nuno_blocks_hide_comments()`, `nuno_comments_block_guard()` 다.
+- D13 과 explore e2e: 로컬 DB 에 앞 실행의 좋아요 받은 게시물이 쌓여도 흔들리지 않게, 첫 쪽 화면 대신 API 전체 쪽에서 두 게시물의 앞뒤를 비교하고, 화면은 「추천」 탭에 두 카드가 보이는지만 본다. 「코디」 맨 앞 주석은 최근 순이라 그대로 둔다.
+- D10 시나리오 보강: B 가 자기 게시물에 댓글을 달고 자기 댓글 하트를 누른다. 그 줄에는 작성자 좋아요 표시가 없어야 한다.
+- 결정 7 근거 고침: `displayName` 은 `string | null` 이다. 원에 넣는 이름은 기기 프로필 `displayName` 이고, 비어 있으면 `InitialAvatar` 가 「?」 를 그린다. 댓글 줄 이름은 서버 `users.nickname` 이라 기기 이름과 다를 수 있다.
+- 위험 6 보강: 와이어프레임은 트윈 룩도 좋아요 순이고 내 게시물도 「추천」 에 섞는다. 앱은 트윈 룩에 좋아요가 없어 최근 저장 순 그대로이고, 내 게시물은 「추천」 에서 뺀다(`p.user_id <> p_viewer_id`).
+- 착수 실측 고침: 판정 함수를 부르는 곳은 `nuno_report_comment`(판 34)까지 여섯이다. 숨긴 댓글 신고는 `not_found` 다.
+- 위험 2 고침: 묶음 B 는 차단 때 `blocks_drop_notifications` 로 두 사람 사이 알림을 지우고, 읽을 때도 `hidden_at IS NULL` 과 `nuno_social_row_visible` 로 거른다. 가드가 숨긴 채 넣은 댓글은 알림에 남지 않는다.

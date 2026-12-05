@@ -528,7 +528,8 @@ test("D15: 19세 미만 기본값 계정, 차단, 숨긴 게시물, 아동 안�
   };
 
   // 다른 계정 셋이 B 를 팔로우해 B 를 「이번 주 주목받는 유저」 앞자리에 둔다. 차단 전에 B 가 있는지 먼저 본다.
-  // F 는 이번 시험에서 숨길 새 게시물을 올리고, 셋이 댓글을 달아 「추천」 앞쪽과 「코디」 맨 앞에 둔다.
+  // F 는 이번 시험에서 숨길 새 게시물을 올린다. 「추천」 은 좋아요 순이라 여섯이 좋아요를 눌러 첫 쪽에 둔다.
+  // 같은 DB 에 앞선 실행의 좋아요 받은 게시물이 남아도 좋아요 수가 같으면 최근 게시물이 앞이다. 「코디」 는 최근 순이라 맨 앞이다.
   const request = await playwright.request.newContext();
   const fans = [
     await person(request, uniqueNickname("팔로워하나"), "public"),
@@ -538,9 +539,13 @@ test("D15: 19세 미만 기본값 계정, 차단, 숨긴 게시물, 아동 안�
   for (const fan of fans) await call(request, fan.token, "PUT", `/v1/users/${b.userId}/follow`);
   const f = await person(request, uniqueNickname(`탐색하나${tag}`), "public");
   const fPost = await post(request, f, (await look(request, f, KNIT)).lookId, `숨길 코디 ${tag}`);
-  for (const fan of fans) {
-    await call(request, fan.token, "POST", `/v1/posts/${fPost.postId}/comments`, { body: "예뻐요" });
-  }
+  const likers = [
+    ...fans,
+    await person(request, uniqueNickname("좋아요넷"), "public"),
+    await person(request, uniqueNickname("좋아요다섯"), "public"),
+    await person(request, uniqueNickname("좋아요여섯"), "public"),
+  ];
+  for (const liker of likers) await call(request, liker.token, "PUT", `/v1/posts/${fPost.postId}/like`);
 
   // E(나만 보기)와 E 의 게시물은 탐색 칸 넷과 검색 결과, 제안 어디에도 없다.
   for (const body of [

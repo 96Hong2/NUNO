@@ -111,7 +111,8 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   T20 탐색(`explore/explore.db.test.ts`)은 2047년이다.
   T21 찜(`wishlist/wishlist.db.test.ts`)은 2048년 1~6월, 좋아요(`feed/like.db.test.ts`)는 7~12월이다.
   T23 챌린지(`feed/challenge.db.test.ts`)는 2049년이다.
-  소셜 알림(`social/notification.db.test.ts`)은 2050년이다. 다른 묶음은 2051년부터 받는다.
+  소셜 알림(`social/notification.db.test.ts`)은 2050년이다.
+  W4C 게시물과 댓글 손보기(`feed/post-touchups.db.test.ts`)는 2051년이다. 다른 묶음은 2052년부터 받는다.
   T16 배정: 2039년. 출시 범위 스위치 시험은 시각을 쓰지 않아 `db/api-db.db.test.ts` 에 더했다.
   기본 제공 옷 입력(`generation/sample-garment.db.test.ts`)은 2043년이다.
   T24 룩의 트윈 키(`lookbook/twin-preset.db.test.ts`)는 2045년이다.
@@ -254,11 +255,15 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 - 주는 한국 날짜 월요일이고 API 가 `feed/challenge-week.ts` 로 구해 DB 함수에 넘긴다. SQL 에 주 계산을 두지 않는다.
 - 참여 수와 작은 사진은 `nuno_challenge_open_posts` 한 곳을 거친다. 보는 사람에게 열린 꼬리표 게시물만 센다.
 - 챌린지는 지우지 않고 내린다(`removed_at`). 넣기, 내리기, 되살리기는 운영 명령 `ops challenge` 만 한다.
+- 판 39: 차단 줄이 생기면 두 사람이 서로의 게시물에 단 댓글을 `hidden_reason = 'block'` 으로 숨긴다. 차단을 풀어도 되살리지 않는다.
+  차단한 사이에 새로 들어오는 댓글은 `comments_block_guard` 가 숨긴 채 넣는다. 둘 다 쌍 잠금(`nuno_follow_pair_lock`)을 쥔다.
+- 룩북 크게 보기 「게시물 보기」 는 결과 ID 로 내 게시물을 찾는다(`nuno_my_result_post`, `GET /v1/me/posts/by-result/:resultId`).
 
 ## 탐색
 
 - 판 35 는 표 없이 읽기 함수만 더했다. 주소는 `explore/explore-routes.ts`, 꼴 검사는 `explore/explore-input.ts`.
 - 탐색 목록의 게시물은 `nuno_post_listable`(판 34 `nuno_post_visible` 에 내가 숨긴 게시물 빼기) 하나로 거른다. 사용자 줄은 `nuno_social_row_visible` 이다.
 - 따로 스위치가 없다. 피드 스위치(`feedOn`)가 꺼지면 탐색 주소도 503 이다.
+- 「추천」 게시물은 최근 30일 안을 활성 계정 좋아요 수(`nuno_post_like_count`) 순으로, 그 뒤 오래된 것을 최근 순으로 둔다.
 - 게시물 카드 꼴, 서명 주소 묶음, 시각 커서는 `feed/post-card.ts` 한 곳이다. 피드와 탐색이 같이 쓴다.
 - 해시태그 목록은 `social/public-profile.ts` 의 `PUBLIC_STYLE_TAGS` 다. 새 목록을 만들지 않는다.

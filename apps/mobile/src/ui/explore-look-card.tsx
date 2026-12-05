@@ -6,7 +6,7 @@ import { COLOR } from "./theme";
 
 /**
  * 「추천」 의 트윈 룩 카드: 사진(3:4), 왼쪽 위 「트윈 룩」 배지, 제목, 이름 첫 글자 원과 이름.
- * 사진을 누르면 그 룩만 보는 화면, 이름을 누르면 주인 프로필이다. 하트 자리는 뒤 Task 가 footerAccessory 로 꽂는다.
+ * 사진을 누르면 그 룩만 보는 화면, 이름을 누르면 주인 프로필이다.
  */
 export function ExploreLookCard({
   look,
