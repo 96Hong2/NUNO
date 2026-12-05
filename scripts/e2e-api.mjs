@@ -44,8 +44,6 @@ const LOCAL_DAILY_BUDGET_USD = 1000;
 
 // 결과 사진 서명 주소 키. 이 스크립트로 띄우는 로컬 서버에서만 쓰는 값이다.
 const FILE_URL_SECRET = "nuno-local-file-url-secret";
-// 가짜 공급사가 결과로 주는 그림: 하린 트윈 사진 한 장. 공유 사본은 JPEG 원본만 만들어 JPEG 를 쓴다.
-const FAKE_RESULT_IMAGE = join(root, "apps/mobile/assets/twins/harin/base.jpg");
 
 const target = dev
   ? {
@@ -208,7 +206,6 @@ function startServers({ label, databaseUrl, port, origins, resultDir }) {
     NUNO_PUBLIC_API_URL: process.env.NUNO_PUBLIC_API_URL ?? `http://localhost:${port}`,
     NUNO_RESULT_DIR: resultDir,
     NUNO_FILE_URL_SECRET: FILE_URL_SECRET,
-    NUNO_FAKE_RESULT_IMAGE: FAKE_RESULT_IMAGE,
     ...storageEnv(),
   };
 

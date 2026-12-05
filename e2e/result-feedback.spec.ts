@@ -187,3 +187,47 @@ for (const gone of [
     expect(sql(`SELECT count(*) FROM result_feedback WHERE result_id = '${resultId}'`)).toBe("0");
   });
 }
+
+test("「기타」 를 고르면 글 칸(0/200)이 나오고, 적은 글이 의견 줄에 사유 other 와 함께 저장된다", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const token = await signInWithGold(page, 4);
+  const jobId = await makeResult(page, token, COAT);
+  await page.goto(`/generate/${jobId}`);
+  await expect(resultPhoto(page)).toBeVisible();
+
+  await page.getByRole("button", { name: "결과가 이상해요" }).click();
+  const sheet = feedbackSheet(page);
+  const note = sheet.getByRole("textbox", { name: "기타 내용" });
+  await expect(note).toHaveCount(0);
+  await sheet.getByRole("radio", { name: "몸이나 얼굴이 이상해요" }).click();
+  await expect(note).toHaveCount(0);
+
+  await sheet.getByRole("radio", { name: "기타" }).click();
+  await expect(note).toBeVisible();
+  await expect(note).toHaveAttribute("placeholder", "어떤 점이 이상한지 적어 주세요");
+  await expect(note).toHaveAttribute("maxlength", "200");
+  await expect(sheet.getByText("0/200", { exact: true })).toBeVisible();
+  await page.screenshot({ path: "docs/plans/evidence/UX5/G/v9-e2e-1-note-field.png" });
+
+  await note.fill("  가방 끈 색이 무대와 달라요 ");
+  await expect(sheet.getByText("18/200", { exact: true })).toBeVisible();
+  await page.screenshot({ path: "docs/plans/evidence/UX5/G/v9-e2e-2-note-typed.png" });
+  await sheet.getByRole("button", { name: "보내기" }).click();
+  await expect(toast(page)).toHaveText("의견을 보냈어요");
+  await expect(sheet).toHaveCount(0);
+
+  const view = await page.request.get(`${API_URL}/v1/generation-jobs/${jobId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const { resultId } = (await view.json()) as { resultId: string };
+  expect(
+    sql(`SELECT reason || '|' || note FROM result_feedback WHERE result_id = '${resultId}'`),
+  ).toBe("other|가방 끈 색이 무대와 달라요");
+
+  // 시트를 다시 열면 글 칸은 비어 있다.
+  await page.getByRole("button", { name: "결과가 이상해요" }).click();
+  await sheet.getByRole("radio", { name: "기타" }).click();
+  await expect(note).toHaveValue("");
+});

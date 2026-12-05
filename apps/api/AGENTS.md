@@ -80,6 +80,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   - 프리셋 기본 사진이 없으면 판 1 작업이 모두 `input_invalid` 다. worker 를 돌리는 DB 시험은 결과 폴더에 `seedPresetTwins` 를 먼저 넣는다.
     `scripts/e2e-api.mjs` 는 띄우기 전에 넣는다.
 - 「결과가 이상해요」 의견은 판 0023 `result_feedback` 이다. `nuno_submit_result_feedback` 로만 쓰고 결과를 숨기지 않는다.
+- 「기타」 글(판 0026 `note`)은 개인정보가 들 수 있다. 운영자 조회는 `ops/sql/result-feedback.sql` 로만 한다.
 - 숨긴 결과(`generation_results.hidden_at`)는 룩북, 룩 상세, 작업 조회, 알림 목록에서 빠지고 저장과 복사가 404 다.
   결과를 읽는 조회를 더할 때는 같은 조건을 건다. 신고 대상으로는 숨긴 결과도 있는 것으로 본다.
 - 실제 공급사 어댑터는 트윈 기준 사진과 앱의 옷 사진 올리기가 갖춰지기 전에는 worker 에 꽂지 않는다.
@@ -92,6 +93,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   출시 전 공격 시험의 노출 옷 출력 검사(`generation/output-check.db.test.ts`)는 2033년 1월이다.
   T10 배정: 트윈 기준 사진(`generation/twin-reference.db.test.ts`)은 2034년이다.
   T11 배정: 「결과가 이상해요」 의견(`generation/result-feedback.db.test.ts`)은 2035년이다.
+  가짜 공급사 무대 그림 되돌리기(`generation/stage-preview.db.test.ts`)는 2038년이다.
   사용 이벤트(`usage/events.db.test.ts`)는 2019 다. 확정 단계를 부르므로 다른 시험의 삭제 대기 사용자보다 이른 해를 쓴다.
   확정 단계는 기한이 지난 모든 삭제 대기 사용자를 훑는다. 계정 삭제 시험은 사용자별로 단언하고, 덤프 복원본(test-b)에 남은 앞선 기록은 빼고 센다.
 
@@ -164,6 +166,6 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 | `NUNO_RESULT_DIR` | 로컬 결과 사진 폴더. 없으면 `apps/api/.local-results` |
 | `NUNO_PUBLIC_API_URL` | 서명 주소와 공유 링크 주소(`/l/<토큰>`)의 앞부분. 없으면 `http://localhost:<PORT>` |
 | `NUNO_APP_INTRO_URL` | 웹 받는 화면 「NUNO 에서 나도 입어 보기」 와 「NUNO 둘러보기」 가 가는 주소. 없으면 앱 주소 방식 `nuno://` |
-| `NUNO_FAKE_RESULT_IMAGE` | 가짜 공급사가 결과로 줄 그림 파일. 없으면 1x1 흰 JPEG. 공유 사본은 JPEG 원본만 만든다 |
+| `NUNO_FAKE_RESULT_IMAGE` | 가짜 공급사가 결과로 줄 그림 파일. 없으면 앱이 올린 무대 그림(입력 목록 `stagePreview`), 그것도 없으면 요청한 트윈 사진을 돌려준다. 공유 사본은 JPEG 원본만 만든다 |
 | `REVENUECAT_SECRET_KEY` | RevenueCat 비밀 키. 구매 대조가 고객 구매 목록을 읽는다. `NUNO_DEV_ROUTES=1` 이면 가짜 구매 기록을 쓴다. 둘 다 없으면 `/v1/purchases/reconcile` 이 503 `purchases_not_configured`. worker 의 하루 구매 대조도 같은 값을 읽는다 |
 | `REVENUECAT_WEBHOOK_AUTH`, `REVENUECAT_WEBHOOK_HMAC_SECRET` | RevenueCat 웹훅의 Authorization 값과 HMAC 서명 비밀(선택). 인증 값이 없으면 `/v1/purchases/webhook` 이 503 `webhook_not_configured` |

@@ -3,6 +3,11 @@ export interface GenerationRequest {
   twinImage: Uint8Array;
   garmentImages: Uint8Array[];
   prompt: string;
+  /**
+   * 앱 시험 빌드가 함께 올린 무대 그림(트윈에 옷을 겹친 모습). 가짜 공급사만 결과로 쓴다.
+   * 실제 공급사는 이 값을 보내지 않는다. worker 는 공급사가 원할 때(`ProviderChoice.wantsStagePreview`)만 읽는다.
+   */
+  stagePreview?: { image: Uint8Array; mimeType: string };
 }
 
 /** 공급사가 직접 돌려주는 답: 그림을 주거나, 안전 검사로 거절한다. */

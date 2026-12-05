@@ -9,7 +9,12 @@ import {
   type ProviderOutcome,
 } from "./provider.ts";
 import { manifestTwin, readTwinReference } from "./twin-reference.ts";
-import { manifestUploadIds, sha256Hex } from "./upload-check.ts";
+import {
+  manifestStagePreviewId,
+  manifestUploadIds,
+  sha256Hex,
+  uploadFormat,
+} from "./upload-check.ts";
 
 /** 선점 기한. 공급사 시한에 결과 저장과 검사 몫 30초를 더한다. 넘기면 예약 작업이 실패와 풀기로 정리한다. */
 export const LEASE_SECONDS = PROVIDER_TIMEOUT_MS / 1000 + 30;
@@ -47,6 +52,8 @@ export interface ProviderChoice {
   model: string;
   /** 개발 전용: 첫 회차 검사를 떨어뜨려 다시 만들기를 본다. */
   failCheckOnce: boolean;
+  /** 개발 전용: 앱이 올린 무대 그림을 요청에 싣는다. 가짜 공급사만 켠다 */
+  wantsStagePreview?: boolean;
 }
 
 export interface WorkerDeps {
@@ -200,6 +207,28 @@ async function loadGarmentImages(deps: WorkerDeps, job: ClaimedJob): Promise<Uin
 }
 
 /**
+ * 앱 시험 빌드가 입력 목록 `stagePreview` 에 적은 무대 그림을 읽는다. 옷 그림과 같은 규칙으로
+ * 그 사용자의 확정 줄이고 해시가 같을 때만 준다. 없거나 맞지 않으면 작업을 실패시키지 않고 undefined 다.
+ */
+async function loadStagePreview(
+  deps: WorkerDeps,
+  job: ClaimedJob,
+): Promise<GenerationRequest["stagePreview"]> {
+  const id = manifestStagePreviewId(job.manifest);
+  if (!id) return undefined;
+  const [row] = await deps.db.query<UploadRow>("SELECT * FROM nuno_job_uploads($1, $2, $3)", [
+    job.userId,
+    [id],
+    deps.now(),
+  ]);
+  if (!row) return undefined;
+  const bytes = await deps.store.read(row.r2_key);
+  if (!bytes || sha256Hex(bytes) !== row.sha256) return undefined;
+  const format = uploadFormat(bytes);
+  return format ? { image: bytes, mimeType: format.contentType } : undefined;
+}
+
+/**
  * 공급사에 보낼 트윈 사진을 입력 목록의 `twin {preset, version}` 으로 읽는다. 사용자는 작업 행의 것만 쓴다.
  * 트윈 칸이 없거나 틀렸거나, 그 판의 행이나 파일이 없거나, 사용자 판의 해시가 올릴 때와 다르면 null 이다.
  */
@@ -223,6 +252,7 @@ async function runClaimed(
   const choice = await deps.chooseProvider(job);
   // 「다시 만들기」 둘째 차례도 같은 요청을 다시 보낸다. 입력은 입력 목록의 판 번호로 한 번만 읽는다.
   const request: GenerationRequest = { twinImage, garmentImages, prompt: "" };
+  if (choice.wantsStagePreview) request.stagePreview = await loadStagePreview(deps, job);
 
   for (const round of [1, 2]) {
     const [attempt] = await db.query<{ id: string | null }>(

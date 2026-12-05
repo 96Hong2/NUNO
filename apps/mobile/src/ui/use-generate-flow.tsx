@@ -198,7 +198,12 @@ export function useGenerateFlow(
 
   const submit = (payWith: PaymentKind) =>
     void run(async () => {
-      const outcome = await submitGeneration(twinKey, items, payWith);
+      const outcome = await submitGeneration(
+        twinKey,
+        items,
+        payWith,
+        outfit ? { outfit, catalog } : undefined,
+      );
       if (outcome.kind === "job") {
         setSheet(null);
         setRunningJob(outcome.jobId);

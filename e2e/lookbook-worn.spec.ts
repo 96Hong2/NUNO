@@ -108,7 +108,7 @@ test("무대에 머물러도 「완성된 룩 보기」 가 남고, 알림은 �
   await expect(page.getByTestId("lookbook-book").getByText(COAT, { exact: true })).toBeVisible();
   await expect(bookButton(page, "목록 보기")).toBeVisible();
   await bookButton(page, "입은 옷 1벌 보기").click();
-  const worn = page.getByRole("dialog", { name: "입은 옷 1개" });
+  const worn = page.getByRole("dialog", { name: "입은 옷 1벌" });
   await expect(worn).toContainText(COAT);
   await worn.getByRole("checkbox", { name: `${COAT} 고르기` }).click();
   await worn.getByRole("button", { name: "옷장에 담기 1" }).click();

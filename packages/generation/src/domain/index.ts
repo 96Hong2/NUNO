@@ -76,10 +76,15 @@ export {
   AI_IMAGE_NOTE,
   RESULT_FEEDBACK_BUTTON,
   RESULT_FEEDBACK_FAILED,
+  RESULT_FEEDBACK_NOTE_LABEL,
+  RESULT_FEEDBACK_NOTE_MAX,
+  RESULT_FEEDBACK_NOTE_PLACEHOLDER,
   RESULT_FEEDBACK_REASONS,
   RESULT_FEEDBACK_SEND,
   RESULT_FEEDBACK_SENT,
   RESULT_FEEDBACK_TITLE,
+  resultFeedbackNote,
+  resultFeedbackNoteCount,
   resultFeedbackRoute,
 } from "./result-feedback";
 export type { ResultFeedbackChoice, ResultFeedbackReason } from "./result-feedback";

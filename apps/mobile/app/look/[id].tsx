@@ -139,7 +139,7 @@ export default function LookScreen() {
         >
           <LookImage look={look} label={look.title} />
           <View style={styles.wornPill}>
-            <Text style={styles.wornPillLabel}>입은 옷 {look.items.length}</Text>
+            <Text style={styles.wornPillLabel}>입은 옷 {look.items.length}벌</Text>
           </View>
         </Pressable>
         <View style={styles.titleRow}>
@@ -148,7 +148,7 @@ export default function LookScreen() {
             {index + 1} / {looks.length}
           </Text>
         </View>
-        <Text style={styles.section}>입은 옷 {look.items.length}개</Text>
+        <Text style={styles.section}>입은 옷 {look.items.length}벌</Text>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}

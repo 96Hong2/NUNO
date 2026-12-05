@@ -153,7 +153,7 @@ test("D31, T3 D17: 100칸이 찬 옷장은 옷을 받지 않고, 「4골드 사�
     .getByTestId("lookbook-book")
     .getByRole("button", { name: "입은 옷 1벌 보기", exact: true })
     .click();
-  const worn = page.getByRole("dialog", { name: "입은 옷 1개" });
+  const worn = page.getByRole("dialog", { name: "입은 옷 1벌" });
   await worn.getByRole("checkbox", { name: `${COAT.name} 고르기` }).click();
   await worn.getByRole("button", { name: "옷장에 담기 1" }).click();
   await expect(full.getByText("내 옷장 100 / 100칸", { exact: true })).toBeVisible();

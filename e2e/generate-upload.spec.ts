@@ -69,18 +69,29 @@ interface UploadLog {
   confirmed: { pathId: string; uploadId: string; sha256: string }[];
   /** `POST /v1/generation-jobs` 본문의 옷 목록 */
   jobs: ManifestItem[][];
+  /** 접수 본문 `stagePreview` 의 올리기 ID. 웹 개발 빌드는 접수마다 무대 그림을 한 장 올린다 */
+  previews: string[];
 }
+
+/** 옷 그림 올리기만 센 발급 수(무대 그림 올리기를 뺀다) */
+const garmentIssued = (log: UploadLog) => log.issued - log.previews.length;
+/** 옷 그림 올리기만 남긴 확정 목록 */
+const garmentConfirmed = (log: UploadLog) =>
+  log.confirmed.filter((upload) => !log.previews.includes(upload.uploadId));
 
 /** 이 페이지의 올리기와 접수 요청을 적는다 */
 function watchUploads(page: Page): UploadLog {
-  const log: UploadLog = { issued: 0, confirmed: [], jobs: [] };
+  const log: UploadLog = { issued: 0, confirmed: [], jobs: [], previews: [] };
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
     if (request.method() !== "POST") return;
     if (path === "/v1/uploads") log.issued += 1;
     if (path === "/v1/generation-jobs") {
-      const body = request.postDataJSON() as { manifest: { items: ManifestItem[] } };
+      const body = request.postDataJSON() as {
+        manifest: { items: ManifestItem[]; stagePreview?: { uploadId: string } };
+      };
       log.jobs.push(body.manifest.items);
+      if (body.manifest.stagePreview) log.previews.push(body.manifest.stagePreview.uploadId);
     }
   });
   page.on("response", async (response) => {
@@ -168,9 +179,10 @@ test("U1, U2: 내 옷을 입혀 접수하면 그 옷 그림을 올려 올리기 
   const [first] = myItems(log.jobs[0] ?? []);
   expect(first).toBeDefined();
   expect(myItems(log.jobs[0] ?? [])).toHaveLength(1);
-  expect(log.issued).toBe(1);
-  await expect.poll(() => log.confirmed.length).toBe(1);
-  const upload = log.confirmed[0];
+  expect(log.previews).toHaveLength(1);
+  expect(garmentIssued(log)).toBe(1);
+  await expect.poll(() => garmentConfirmed(log).length).toBe(1);
+  const upload = garmentConfirmed(log)[0];
   expect(upload?.pathId).toBe(upload?.uploadId);
   expect(first?.uploadId).toBe(upload?.uploadId);
   expect(first?.imageHash).toBe(upload?.sha256);
@@ -200,13 +212,17 @@ test("U1, U2: 내 옷을 입혀 접수하면 그 옷 그림을 올려 올리기 
 
   expect(log.jobs).toHaveLength(2);
   const [second] = myItems(log.jobs[1] ?? []);
-  expect(log.issued).toBe(2);
-  await expect.poll(() => log.confirmed.length).toBe(2);
-  expect(second?.uploadId).toBe(log.confirmed[1]?.uploadId);
+  expect(log.previews).toHaveLength(2);
+  expect(garmentIssued(log)).toBe(2);
+  await expect.poll(() => garmentConfirmed(log).length).toBe(2);
+  expect(second?.uploadId).toBe(garmentConfirmed(log)[1]?.uploadId);
   expect(second?.uploadId).not.toBe(first?.uploadId);
   expect(second?.imageHash).toBe(first?.imageHash);
   expect(
-    sql(`SELECT count(*) FROM uploads WHERE user_id = '${userId}' AND status = 'confirmed'`),
+    sql(
+      `SELECT count(*) FROM uploads WHERE user_id = '${userId}' AND status = 'confirmed'
+       AND id NOT IN ('${log.previews.join("', '")}')`,
+    ),
   ).toBe("2");
 });
 
@@ -219,8 +235,8 @@ test("U3: 기본 제공 옷만 입힌 코디는 올리기 없이 접수되고 �
     timeout: 20_000,
   });
 
-  expect(log.issued).toBe(0);
-  expect(log.confirmed).toHaveLength(0);
+  expect(garmentIssued(log)).toBe(0);
+  expect(garmentConfirmed(log)).toHaveLength(0);
   expect(log.jobs).toHaveLength(1);
   expect(myItems(log.jobs[0] ?? [])).toHaveLength(0);
   for (const item of log.jobs[0] ?? []) expect(item.uploadId).toBeUndefined();

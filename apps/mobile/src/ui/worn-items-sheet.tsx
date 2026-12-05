@@ -55,7 +55,7 @@ export function WornItemsSheet(props: WornItemsSheetProps) {
   return (
     <OverlaySheet
       visible={props.visible}
-      title={`입은 옷 ${rows.length}개`}
+      title={`입은 옷 ${rows.length}벌`}
       onClose={props.onClose}
       headerAction={
         <Pressable

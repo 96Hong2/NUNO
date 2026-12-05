@@ -351,6 +351,8 @@ export interface GenerationManifest {
   twin: { preset: string; version: number };
   items: ManifestGarment[];
   promptVersion: number;
+  /** 시험 빌드만 올리는 무대 그림(입힌 모습). 개발 서버 가짜 공급사가 결과로 돌려준다 */
+  stagePreview?: { uploadId: string; imageHash: string };
 }
 
 /** twinVersion 은 서버 트윈 판 번호다. 꾸미지 않았거나 올리지 않은 트윈은 프리셋 기본 사진 판 1 이다 */

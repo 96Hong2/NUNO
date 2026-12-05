@@ -69,7 +69,7 @@ test.describe("빈 저장소", () => {
     // 기기 견본 룩 「첫 코디」 의 입은 옷 시트에서 케이프 코트 하나만 옷장에 담는다.
     await page.getByRole("button", { name: "첫 코디 룩 보기" }).click();
     await page.getByRole("button", { name: "첫 코디, 입은 옷 2벌 보기" }).click();
-    const worn = page.getByRole("dialog", { name: "입은 옷 2개" });
+    const worn = page.getByRole("dialog", { name: "입은 옷 2벌" });
     await worn.getByRole("checkbox", { name: `${CAPE} 고르기` }).click();
     await worn.getByRole("button", { name: "옷장에 담기 1" }).click();
     await expect(toast(page)).toContainText("1벌을 옷장에 담았어요");
@@ -169,7 +169,7 @@ test("완성 룩을 만들면 무대 단추가 「완성된 룩 보기」 이고
   );
   await page.screenshot({ path: "docs/plans/evidence/UX3/C1/Y16-1-single-look-no-arrows.png" });
   await book.getByRole("button", { name: "입은 옷 1벌 보기", exact: true }).click();
-  const worn = page.getByRole("dialog", { name: "입은 옷 1개" });
+  const worn = page.getByRole("dialog", { name: "입은 옷 1벌" });
   // 고르기 전 단추 위 안내 문장이 없다(UX3 Y16).
   await expect(worn.getByText("옷을 골라 한꺼번에 입혀 보거나 옷장에 담아요")).toHaveCount(0);
   await page.screenshot({ path: "docs/plans/evidence/UX3/C1/Y16-2-worn-sheet-no-hint.png" });
