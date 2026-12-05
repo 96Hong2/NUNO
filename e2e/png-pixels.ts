@@ -7,7 +7,7 @@ export interface Pixels {
   rgba: Uint8Array;
 }
 
-/** Playwright 스크린숏(8비트 RGB 나 RGBA, 비월 없음 PNG)을 화소 배열로 푼다. */
+/** Playwright 스크린숏(8비트 RGB 나 RGBA, 비월 없음 PNG)과 8비트 회색조 PNG 를 화소 배열로 푼다. 회색조는 R, G, B 에 같은 값을 넣는다. */
 export function decodePng(png: Buffer): Pixels {
   let offset = 8;
   let width = 0;
@@ -22,10 +22,14 @@ export function decodePng(png: Buffer): Pixels {
       width = body.readUInt32BE(0);
       height = body.readUInt32BE(4);
       const colorType = body[9];
-      if (body[8] !== 8 || body[12] !== 0 || (colorType !== 2 && colorType !== 6)) {
-        throw new Error("8비트 RGB, RGBA 가 아닌 PNG 는 풀지 못해요");
+      if (
+        body[8] !== 8 ||
+        body[12] !== 0 ||
+        (colorType !== 0 && colorType !== 2 && colorType !== 6)
+      ) {
+        throw new Error("8비트 회색조, RGB, RGBA 가 아닌 PNG 는 풀지 못해요");
       }
-      channels = colorType === 6 ? 4 : 3;
+      channels = colorType === 6 ? 4 : colorType === 2 ? 3 : 1;
     } else if (type === "IDAT") {
       chunks.push(body);
     }
@@ -57,8 +61,9 @@ export function decodePng(png: Buffer): Pixels {
     }
     for (let x = 0; x < width; x += 1) {
       for (let c = 0; c < 4; c += 1) {
+        const source = channels === 1 && c < 3 ? 0 : c;
         rgba[(y * width + x) * 4 + c] =
-          c < channels ? (rows[y * stride + x * channels + c] ?? 0) : 255;
+          source < channels ? (rows[y * stride + x * channels + source] ?? 0) : 255;
       }
     }
   }
