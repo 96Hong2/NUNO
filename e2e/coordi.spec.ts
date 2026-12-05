@@ -22,7 +22,9 @@ test("기본 제공 아우터를 누르면 입고 다시 누르면 벗고, 옷 �
   await page.getByRole("button", { name: "옷 비우기" }).click();
   await expect(page.getByRole("alert")).toContainText("옷을 모두 비웠어요");
   await page.getByRole("alert").getByRole("button", { name: "되돌리기" }).click();
-  await expect(page.getByRole("img", { name: "코디를 입은 트윈 사진" }).first()).toBeVisible();
+  // 코디 무대는 추천 코디와 같은 조합이어도 착장 사진이 아니라 옷 그림을 겹쳐 그린다.
+  await expect(page.getByTestId("stage-piece").first()).toBeVisible();
+  await expect(page.getByRole("img", { name: "코디를 입은 트윈 사진" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "옷 비우기" }).click();
   const coat = card(page, "그레이 더블 울 하프코트");

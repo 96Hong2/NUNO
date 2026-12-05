@@ -57,7 +57,7 @@ test("룩이 없으면 「최근 저장한 룩」 칸에 추천 코디 줄이 �
   ).toHaveCount(0);
   await expect(cards.first()).toContainText("그레이 더블 코트와 블랙 초미니");
 
-  // 첫 카드를 누르면 피팅룸 코디 탭이 열리고 그 코디 사진이 무대에 선다. 「되돌리기」 로 기본 코디에 돌아온다.
+  // 첫 카드를 누르면 피팅룸 코디 탭이 열리고 그 코디의 옷이 무대에 겹쳐 입혀진다. 「되돌리기」 로 기본 코디에 돌아온다.
   // 알림은 코디 탭 「추천 코디」 카드를 누를 때처럼 옷 목록 위, 무대 아래쪽에 뜬다.
   await cards.first().click();
   await expect(page).toHaveURL(/\/fitting\/coordi$/);
@@ -66,13 +66,13 @@ test("룩이 없으면 「최근 저장한 룩」 칸에 추천 코디 줄이 �
   const alertBox = await box(alert);
   const listBox = await box(page.getByRole("list", { name: "옷 목록" }));
   expect(alertBox.y + alertBox.height).toBeLessThanOrEqual(listBox.y);
-  const stagePhoto = page
-    .getByRole("img", { name: "코디를 입은 트윈 사진" })
-    .first()
-    .locator("img");
-  await expect(stagePhoto).toHaveAttribute("src", /harin-co/);
+  // 코디 무대는 착장 사진이 아니라 옷 그림을 겹친다. 옷을 눌러 빼고 바꿀 수 있어야 해서다.
+  await expect(page.getByRole("img", { name: "코디를 입은 트윈 사진" })).toHaveCount(0);
+  const grayCoat = page.getByTestId("stage-piece").and(page.locator('[aria-label^="무대의 그레이 더블"]'));
+  await expect(grayCoat).toHaveCount(1);
   await alert.getByRole("button", { name: "되돌리기" }).click();
-  await expect(stagePhoto).toHaveAttribute("src", /harin-p07/);
+  await expect(grayCoat).toHaveCount(0);
+  await expect(page.getByTestId("stage-piece").first()).toBeVisible();
 });
 
 test("옷이 없으면 「최근 추가한 옷」 칸에도 추천 코디 줄과 「+ 옷 추가」 가 보이고, 누르면 옷 추가 시트가 열린다", async ({
