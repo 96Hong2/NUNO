@@ -42,11 +42,11 @@ describe("조절 항목 목록과 해시 재료", () => {
   it("목록 구조로 바꾼 뒤에도 지금 항목의 해시 재료 꼴이 그대로다", () => {
     const params = { ...DEFAULT_TWIN_PARAMS, faceWidth: 3 };
     expect(twinPhotoSource("harin", params)).toBe(
-      "harin|draw3|bodyPreset=original;eyeSize=0;faceWidth=3;shoulderWidth=0;stretchX=100;stretchY=100",
+      "harin|draw4|bodyPreset=original;eyeSize=0;faceWidth=3;shoulderWidth=0;stretchX=100;stretchY=100",
     );
     const curvy = { ...DEFAULT_TWIN_PARAMS, bodyPreset: "curvy" as const, stretchX: 104 };
     expect(twinPhotoSource("moa", curvy)).toBe(
-      "moa|draw3|bodyPreset=curvy;eyeSize=0;faceWidth=0;shoulderWidth=0;stretchX=104;stretchY=100",
+      "moa|draw4|bodyPreset=curvy;eyeSize=0;faceWidth=0;shoulderWidth=0;stretchX=104;stretchY=100",
     );
   });
 
@@ -72,7 +72,7 @@ describe("조절 항목 목록과 해시 재료", () => {
     const items = [...TWIN_EDIT_PARTS.flatMap((part) => part.items), eyeTail];
     const params = { ...DEFAULT_TWIN_PARAMS, eyeTail: 2 } as TwinParams;
     expect(twinPhotoSource("harin", params, items)).toBe(
-      "harin|draw3|bodyPreset=original;eyeSize=0;faceWidth=0;shoulderWidth=0;stretchX=100;stretchY=100;eyeTail=2",
+      "harin|draw4|bodyPreset=original;eyeSize=0;faceWidth=0;shoulderWidth=0;stretchX=100;stretchY=100;eyeTail=2",
     );
   });
 });

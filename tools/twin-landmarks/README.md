@@ -45,3 +45,25 @@ done
 
 - 결과는 `base.jpg` 와 같은 크기의 8비트 흑백 PNG 다. 기본 칸과 헤어 샘플 칸 모두 같은 방법으로 만든다.
 - 확인은 `e2e/twin-hair-edge.spec.ts` 가 한다. 루루 「일자 앞머리」 의 팔 뒤 머리카락 자리가 사진처럼 어두운지 본다.
+
+## 헤어 칸 얼굴을 기본 얼굴로 맞추기
+
+헤어 칸 사진은 헤어마다 따로 만든 그림이라 얼굴이 기본 사진과 다르다. `rebake-hair-face.py` 가 기본 사진 얼굴을 닮음 변환으로
+헤어 칸 얼굴 자리에 맞춰 붙인다. 앞머리와 옆머리는 헤어 칸 것을 위에 두고, 이마와 미간도 헤어 칸 것을 쓴다.
+홈 무대 사진(`outfit.png`)도 트윈 기본 무대 사진의 얼굴로 같은 방법으로 맞춘다. 헤어 칸 `landmarks.json` 의 얼굴 점은
+옮긴 기본 얼굴 점으로 바꾼다.
+
+1. 원본 헤어 칸 폴더(`<트윈>/hair/<헤어>/` 의 네 파일)를 저장소 밖에 복사해 둔다. 스크립트는 그 원본을 읽어 결과를
+   저장소에 쓰므로 같은 원본으로 다시 돌려도 결과가 같다. 원본을 잃으면 git 기록에서 꺼낸다.
+2. 다시 굽고, 위 「마스크 다시 만들기」 로 헤어 칸 `mask.png` 를 다시 만든다.
+3. `check-hair-face.py` 로 사진 크기, 얼굴 점, 눈, 코, 입 무늬, 마스크, 메이크업 사각을 확인한다.
+
+```bash
+PY="uv run --python 3.12 --with numpy==2.5.5 --with pillow==13.0.0 --with opencv-python-headless==5.1.0.95 python"
+$PY tools/twin-landmarks/rebake-hair-face.py --source <원본 twins 폴더> --out apps/mobile/assets/twins \
+  --check docs/plans/evidence/UX6/C
+$PY tools/twin-landmarks/check-hair-face.py apps/mobile/assets/twins
+```
+
+- 비교 그림은 `face-<트윈>.jpg`(헤어 칸 사진), `outfit-face-<트윈>.jpg`(무대 사진)이고 한 줄이 기본, 옛, 새 얼굴이다.
+- 확인 스크립트에 원본 폴더를 둘째 인자로 주면 옛 헤어 칸이 얼굴 점 검사에서 떨어지는 것을 볼 수 있다.
