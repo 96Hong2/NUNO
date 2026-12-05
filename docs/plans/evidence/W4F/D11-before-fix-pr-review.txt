@@ -1,0 +1,17 @@
+W4F PR 리뷰 반영 뒤 D11 회귀 시험 확인 (2026-12-06, 로컬)
+
+1) 고치기 전 앱 코드(main 의 use-feed-on.ts, account.ts)에서: 앞조건은 통과하고 링크를 기다리다 실패
+  ✘  2 [chromium] › e2e/explore.spec.ts:517:1 › W4F D11: 새로 연 프로필 문서에서 피드 첫 판정의 기능 스위치 읽기가 끊겨도 해시태그 칩이 「유저 찾기」 링크가 된다 (22.2s)
+    TimeoutError: locator.click: Timeout 20000ms exceeded.
+    > 542 |   await tags.getByRole("link", { name: "#오피스룩 유저 찾기" }).click({ timeout: 20_000 });
+  1 failed
+  1 passed (33.4s)
+
+2) 끊는 수를 1건으로 바꿔 끊긴 읽기가 피드 첫 판정이 아니게 하면: 앞조건 단언에서 실패해 순서가 바뀐 것을 알린다
+  ✘  2 [chromium] › e2e/explore.spec.ts:517:1 › W4F D11: 새로 연 프로필 문서에서 피드 첫 판정의 기능 스위치 읽기가 끊겨도 해시태그 칩이 「유저 찾기」 링크가 된다 (2.6s)
+    Error: expect(locator).toHaveCount(expected) failed
+    > 541 |   await expect(tags.getByRole("link")).toHaveCount(0, { timeout: 500 });
+  1 failed
+  1 passed (15.5s)
+
+3) 고친 코드에서 D14 와 W4F D11 을 --repeat-each 5: 10건 모두 통과

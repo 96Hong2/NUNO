@@ -52,3 +52,61 @@ export function socialNotificationTarget(
   }
   return { kind: "profile", userId: notification.actorId };
 }
+
+const LIKE_GROUP_ID = /^like:([^:]+):([^:]+)$/;
+
+/** 좋아요 묶음 알림 ID(`like:<게시물>:<가장 최근 알림>`)면 게시물 ID, 아니면 null 이다 */
+export function likeGroupPostId(id: string): string | null {
+  return parseLikeGroup(id)?.postId ?? null;
+}
+
+function parseLikeGroup(id: string): { postId: string; lead: string } | null {
+  const match = LIKE_GROUP_ID.exec(id);
+  const postId = match?.[1];
+  const lead = match?.[2];
+  return postId && lead ? { postId, lead: lead.toLowerCase() } : null;
+}
+
+/** 묶음 대표 순서. 서버는 시각이 늦은 것, 시각이 같으면 알림 ID(uuid)가 큰 것을 대표로 고른다. uuid 순서는 소문자 hex 문자열 순서와 같다 */
+function compareLikeLead(a: { time: number; lead: string }, b: { time: number; lead: string }): number {
+  if (a.time !== b.time) return a.time < b.time ? -1 : 1;
+  if (a.lead === b.lead) return 0;
+  return a.lead < b.lead ? -1 : 1;
+}
+
+/**
+ * 받은 소셜 알림 가운데 읽음으로 볼 ID. 읽음 줄의 `finishedAt` 은 읽을 때 그 줄의 시각(묶음이면 대표 좋아요 시각)이다.
+ * 팔로우와 댓글은 ID 가 읽음 줄에 있을 때만 읽음이다.
+ * 좋아요 묶음은 ID 가 있거나, 지금 대표가 같은 게시물의 읽은 묶음 대표 가운데 가장 뒤 것보다 뒤가 아니면 읽음이다.
+ * 대표 순서는 시각, 같으면 알림 ID 다. 그래서 읽은 뒤 대표 좋아요가 취소되거나 걸러져 묶음 ID 가 바뀌어도 읽음으로 남고,
+ * 같은 밀리초에 들어온 좋아요를 포함해 새 좋아요가 오면 안 읽음이 된다.
+ */
+export function readSocialNotificationIds(
+  notifications: readonly Pick<SocialNotification, "id" | "kind" | "postId" | "createdAt">[],
+  reads: readonly { id: string; finishedAt: string }[],
+): Set<string> {
+  const readIds = new Set(reads.map((read) => read.id));
+  const latestReadByPost = new Map<string, { time: number; lead: string }>();
+  for (const read of reads) {
+    const group = parseLikeGroup(read.id);
+    const time = Date.parse(read.finishedAt);
+    if (!group || Number.isNaN(time)) continue;
+    const entry = { time, lead: group.lead };
+    const prev = latestReadByPost.get(group.postId);
+    if (!prev || compareLikeLead(entry, prev) > 0) latestReadByPost.set(group.postId, entry);
+  }
+  const result = new Set<string>();
+  for (const notification of notifications) {
+    if (readIds.has(notification.id)) {
+      result.add(notification.id);
+      continue;
+    }
+    if (notification.kind !== "like") continue;
+    const group = parseLikeGroup(notification.id);
+    const readUpTo = group ? latestReadByPost.get(group.postId) : undefined;
+    const time = Date.parse(notification.createdAt);
+    if (!group || readUpTo === undefined || Number.isNaN(time)) continue;
+    if (compareLikeLead({ time, lead: group.lead }, readUpTo) <= 0) result.add(notification.id);
+  }
+  return result;
+}

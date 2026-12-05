@@ -121,7 +121,7 @@ export default function ClosetScreen() {
     const next = await loadCloset(closet);
     if (seq !== readSeq.current) return;
     setView(next);
-    // 출처 글은 글쓴이 프로필을 서버에서 읽어 늦게 붙인다. 옷 목록은 먼저 그린다.
+    // 출처 글은 글쓴이 닉네임을 서버 닉네임 묶음 주소로 읽어 늦게 붙인다. 옷 목록은 먼저 그린다.
     if (closet !== "wanted" || scope !== "second") {
       setFeedNicknames({});
       return;

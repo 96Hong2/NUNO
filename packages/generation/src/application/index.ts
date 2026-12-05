@@ -18,6 +18,7 @@ export {
 export {
   createNotificationReadTable,
   deleteAllNotificationReads,
+  listNotificationReads,
   listReadNotificationIds,
   markNotificationsRead,
   pruneNotificationReads,

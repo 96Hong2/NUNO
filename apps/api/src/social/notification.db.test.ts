@@ -273,6 +273,38 @@ describe("좋아요 알림", () => {
   });
 });
 
+describe("좋아요 묶음 시각", () => {
+  it("W4F D5: 묶음 시각은 남은 가장 최근 좋아요 시각이다. B 가 끄면 A 의 시각으로 돌아가고, C 가 누르면 C 의 시각이다", async () => {
+    const r = await newUser();
+    const { postId } = await newPost(r);
+    const a = await newUser();
+    const b = await newUser();
+    const c = await newUser();
+    at(3 * DAY_MS);
+    await like(a, postId);
+    const aTime = clock.toISOString();
+    at(3 * DAY_MS + 60_000);
+    await like(b, postId);
+    const bTime = clock.toISOString();
+    expect(await list(r)).toEqual([
+      expect.objectContaining({ kind: "like", actorId: b.userId, othersCount: 1, postId, createdAt: bTime }),
+    ]);
+
+    at(3 * DAY_MS + 120_000);
+    await unlike(b, postId);
+    expect(await list(r)).toEqual([
+      expect.objectContaining({ kind: "like", actorId: a.userId, othersCount: 0, postId, createdAt: aTime }),
+    ]);
+
+    at(3 * DAY_MS + 180_000);
+    await like(c, postId);
+    const cTime = clock.toISOString();
+    expect(await list(r)).toEqual([
+      expect.objectContaining({ kind: "like", actorId: c.userId, othersCount: 1, postId, createdAt: cTime }),
+    ]);
+  });
+});
+
 describe("닫힌 사이와 닫힌 게시물", () => {
   it("D4: 어느 쪽이든 차단하면 둘 사이 알림이 0건이고 차단을 풀어도 0건이다", async () => {
     at(3 * DAY_MS);

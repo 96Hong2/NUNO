@@ -600,6 +600,62 @@ describe("남의 프로필", () => {
     expect(blocked).not.toHaveProperty("owner");
   });
 
+  it("W4F D1: 닉네임 묶음 주소는 열린 사용자의 지금 닉네임만 주고, 잘못된 목록은 400, 스위치가 꺼지면 503 이다", async () => {
+    const tag = randomUUID().slice(0, 6);
+    const viewer = await newUser("public", `Me-${tag}`);
+    const open = await newUser("public", `Open-${tag}`);
+    const other = await newUser("public", `Other-${tag}`);
+    const onlyMe = await newUser("only_me", `OnlyMe-${tag}`);
+    const unnamed = await newUser("public");
+    const suspended = await newUser("public", `Suspended-${tag}`);
+    await admin.query("UPDATE users SET status = 'suspended' WHERE id = $1", [suspended.userId]);
+    const leaving = await newUser("public", `Leaving-${tag}`);
+    expect((await call("/v1/account/deletion-request", leaving.token, { method: "POST" })).status).toBe(200);
+    const blockedByMe = await newUser("public", `BlockedByMe-${tag}`);
+    const blocksMe = await newUser("public", `BlocksMe-${tag}`);
+    await admin.query(
+      "INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES ($1, $2, $4), ($3, $1, $4)",
+      [viewer.userId, blockedByMe.userId, blocksMe.userId, NOW],
+    );
+    const nicknames = async (ids: string[]) => {
+      const response = await call(`/v1/users/nicknames?ids=${ids.join(",")}`, viewer.token);
+      return { status: response.status, body: (await response.json()) as { nicknames?: Record<string, string> } };
+    };
+
+    const all = [open, other, onlyMe, unnamed, suspended, leaving, blockedByMe, blocksMe, viewer].map(
+      (user) => user.userId,
+    );
+    const first = await nicknames([...all, randomUUID(), open.userId]);
+    expect(first.status).toBe(200);
+    expect(first.body.nicknames).toEqual({ [open.userId]: `Open-${tag}`, [other.userId]: `Other-${tag}` });
+
+    // 닉네임을 바꾸면 새 닉네임이고, 나만 보기로 바꾸면 빠진다. 같은 사용자의 프로필 주소도 함께 열린다(경로가 겹치지 않는다).
+    await admin.query("UPDATE users SET nickname = $1 WHERE id = $2", [`Renamed-${tag}`, open.userId]);
+    expect((await profileOf(viewer, open.userId)).status).toBe(200);
+    await admin.query("UPDATE users SET profile_visibility = 'only_me' WHERE id = $1", [other.userId]);
+    expect((await nicknames([open.userId, other.userId])).body.nicknames).toEqual({
+      [open.userId]: `Renamed-${tag}`,
+    });
+
+    expect((await nicknames([])).status).toBe(400);
+    expect((await nicknames(["not-a-uuid"])).status).toBe(400);
+    expect((await nicknames([open.userId, "1234"])).status).toBe(400);
+    const many = Array.from({ length: 101 }, () => randomUUID());
+    expect((await nicknames(many)).status).toBe(400);
+    expect((await nicknames(many.slice(0, 100))).status).toBe(200);
+    // 같은 ID 가 두 번 들어도 한 명으로 센다.
+    expect((await nicknames([...many.slice(0, 100), many[0] as string])).status).toBe(200);
+
+    await setSwitch("profile_follow", false);
+    try {
+      const off = await nicknames([open.userId]);
+      expect(off.status).toBe(503);
+      expect(off.body).toEqual({ error: "switch_off" });
+    } finally {
+      await setSwitch("profile_follow", true);
+    }
+  });
+
   it("D8: profile_follow 가 꺼지면 이번 주소가 모두 503 이고, lookbook_visibility 가 꺼지면 프로필이 404 다", async () => {
     const viewer = await newUser();
     const owner = await newUser();

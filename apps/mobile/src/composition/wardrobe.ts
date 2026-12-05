@@ -46,6 +46,7 @@ import {
   SAMPLE_GARMENTS,
   type SampleGarmentKey,
 } from "@nuno/outfit";
+import { NICKNAME_BATCH_LIMIT } from "@nuno/social";
 import { abandonedStep, ADD_SECONDS_MAX, secondsBetween } from "@nuno/usage";
 import { apiRequest, hasApiServer } from "../adapters/api-client";
 import { copyText } from "../adapters/clipboard";
@@ -96,14 +97,17 @@ export async function loadCloset(closet: ClosetKey): Promise<ClosetView> {
   return { counts, garments: await Promise.all(garments.map(withThumb)) };
 }
 
-/** 글쓴이 프로필 하나를 읽는 시간 한도. 넘으면 그 글쓴이의 출처 글을 숨긴다 */
+const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** 닉네임 묶음 주소 한 번을 읽는 시간 한도. 넘으면 그 묶음 글쓴이의 출처 글을 숨긴다 */
 const FEED_SOURCE_TIMEOUT_MS = 8000;
 
 /**
  * 「담은 옷」 카드의 「<닉네임> 피드에서」 에 쓸 글쓴이의 지금 닉네임(옷 ID 별).
- * 담을 때 적어 둔 닉네임은 쓰지 않는다. 글쓴이 프로필을 지금 볼 수 있을 때만 그 프로필의 닉네임을 쓴다.
+ * 담을 때 적어 둔 닉네임은 쓰지 않는다. 서버 닉네임 묶음 주소가 글쓴이 프로필을 지금 볼 수 있을 때만 닉네임을 준다.
  * 그래서 계정 삭제, 비공개 전환, 어느 쪽이든 차단한 사이면 숨고, 닉네임을 바꾸면 새 닉네임이 보인다.
- * 옷 목록과 따로 늦게 붙인다. 읽지 못한 글쓴이의 옷은 빠진다.
+ * 칸에 들어올 때마다 다시 읽는다(기억해 두면 차단과 비공개 전환을 바로 반영하지 못한다).
+ * 옷 목록과 따로 늦게 붙인다. 읽지 못한 묶음의 글쓴이 옷은 빠진다.
  */
 export async function loadFeedSourceNicknames(
   garmentIds: readonly string[],
@@ -113,22 +117,34 @@ export async function loadFeedSourceNicknames(
   if (sources.size === 0) return {};
   const token = await sessionToken();
   if (!token || !(await canUseProfileFollow())) return {};
-  const authors = [...new Set([...sources.values()].map((source) => source.userId))];
+  // 서버는 UUID 꼴이 아닌 ID 가 하나라도 있으면 묶음 전체를 거절하고, 답의 키는 소문자다. 그래서 묶기 전에 걸러 내고 소문자로 맞춘다.
+  const authors = [
+    ...new Set(
+      [...sources.values()]
+        .map((source) => source.userId.toLowerCase())
+        .filter((userId) => USER_ID_PATTERN.test(userId)),
+    ),
+  ];
+  const batches: string[][] = [];
+  for (let start = 0; start < authors.length; start += NICKNAME_BATCH_LIMIT) {
+    batches.push(authors.slice(start, start + NICKNAME_BATCH_LIMIT));
+  }
   const current = new Map<string, string>();
   await Promise.all(
-    authors.map(async (userId) => {
-      const result = await apiRequest<{ isMe: boolean; nickname?: string | null }>(
-        `/v1/users/${encodeURIComponent(userId)}/profile`,
+    batches.map(async (ids) => {
+      const result = await apiRequest<{ nicknames: Record<string, string> }>(
+        `/v1/users/nicknames?ids=${ids.map(encodeURIComponent).join(",")}`,
         { token, timeoutMs: FEED_SOURCE_TIMEOUT_MS },
       ).catch(() => null);
-      if (result?.ok && !result.data.isMe && result.data.nickname) {
-        current.set(userId, result.data.nickname);
+      if (!result?.ok) return;
+      for (const [userId, nickname] of Object.entries(result.data.nicknames)) {
+        if (nickname) current.set(userId, nickname);
       }
     }),
   );
   const visible: Record<string, string> = {};
   for (const [garmentId, source] of sources) {
-    const nickname = current.get(source.userId);
+    const nickname = current.get(source.userId.toLowerCase());
     if (nickname) visible[garmentId] = nickname;
   }
   return visible;

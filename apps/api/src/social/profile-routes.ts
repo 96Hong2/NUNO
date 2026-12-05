@@ -14,6 +14,8 @@ export interface SocialDeps {
 
 /** 팔로워, 팔로잉 목록 한 번에 주는 줄 수. 앱 `FOLLOW_LIST_LIMIT`(`@nuno/social`)와 같다 */
 export const FOLLOW_LIST_LIMIT = 100;
+/** 닉네임 묶음 주소가 한 번에 받는 사용자 수. 앱 `NICKNAME_BATCH_LIMIT`(`@nuno/social`)와 같다 */
+export const NICKNAME_BATCH_LIMIT = 100;
 const QUERY_MAX = 40;
 
 interface ProfileRow {
@@ -56,6 +58,25 @@ export function socialRoutes({ db, now, store }: SocialDeps): Hono<AuthEnv> {
     if (!(await profileFollowOn(db))) return c.json({ error: "switch_off" }, 503);
     await next();
   };
+
+  // 여러 사용자의 지금 닉네임만 준다(「담은 옷」 출처 글). 열림 판정은 프로필 주소와 같은 nuno_social_profile 이고,
+  // 닫힌 사용자, 없는 사용자, 보는 사람 자신, 닉네임이 없는 사용자는 답에서 빠진다. 서명과 룩 질의는 하지 않는다.
+  routes.get("/v1/users/nicknames", auth, switchOn, async (c) => {
+    const viewer = c.get("userId");
+    const raw = c.req.query("ids") ?? "";
+    const ids = [...new Set(raw.split(",").map((id) => id.trim().toLowerCase()).filter((id) => id.length > 0))];
+    if (ids.length === 0 || ids.length > NICKNAME_BATCH_LIMIT || !ids.every((id) => UUID.test(id))) {
+      return badRequest(c, "ids");
+    }
+    const rows = await db.query<{ user_id: string; nickname: string }>(
+      `SELECT ids.id::text AS user_id, p.nickname
+       FROM unnest($1::uuid[]) AS ids(id)
+       CROSS JOIN LATERAL nuno_social_profile(ids.id, $2) AS p
+       WHERE ids.id <> $2 AND p.nickname IS NOT NULL AND btrim(p.nickname) <> ''`,
+      [ids, viewer],
+    );
+    return c.json({ nicknames: Object.fromEntries(rows.map((row) => [row.user_id, row.nickname])) });
+  });
 
   routes.get("/v1/users/:userId/profile", auth, switchOn, async (c) => {
     const owner = c.req.param("userId");

@@ -1,0 +1,38 @@
+
+Running 2 tests using 1 worker
+
+  ✓  1 [setup] › e2e/onboarding.setup.ts:10:1 › 온보딩을 마친 기기 저장소를 만든다 (1.9s)
+  ✘  2 [chromium] › e2e/explore.spec.ts:517:1 › W4F D11: 새로 연 프로필 문서에서 기능 스위치 첫 읽기가 두 번 끊겨도 해시태그 칩이 「유저 찾기」 링크가 된다 (2.0m)
+
+
+  1) [chromium] › e2e/explore.spec.ts:517:1 › W4F D11: 새로 연 프로필 문서에서 기능 스위치 첫 읽기가 두 번 끊겨도 해시태그 칩이 「유저 찾기」 링크가 된다 
+
+    Test timeout of 120000ms exceeded.
+
+    Error: locator.click: Test timeout of 120000ms exceeded.
+    Call log:
+      - waiting for getByRole('link', { name: '#오피스룩 유저 찾기' })
+
+
+      531 |   await page.goto(`/user/${world.b.userId}`);
+      532 |   await expect(page.getByText(world.b.name).first()).toBeVisible();
+    > 533 |   await page.getByRole("link", { name: "#오피스룩 유저 찾기" }).click();
+          |                                                         ^
+      534 |   expect(aborted).toBe(2);
+      535 |   await expect(exploreTab(page, "유저")).toHaveAttribute("aria-selected", "true");
+      536 |   await page.screenshot({ path: "docs/plans/evidence/W4F/D11-switch-retry.png" });
+        at e2e/explore.spec.ts:533:57
+
+    Error Context: test-results/explore-W4F-D11-새로-연-프로필-문-913f9--끊겨도-해시태그-칩이-「유저-찾기」-링크가-된다-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/explore-W4F-D11-새로-연-프로필-문-913f9--끊겨도-해시태그-칩이-「유저-찾기」-링크가-된다-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/explore-W4F-D11-새로-연-프로필-문-913f9--끊겨도-해시태그-칩이-「유저-찾기」-링크가-된다-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › e2e/explore.spec.ts:517:1 › W4F D11: 새로 연 프로필 문서에서 기능 스위치 첫 읽기가 두 번 끊겨도 해시태그 칩이 「유저 찾기」 링크가 된다 
+  1 passed (2.2m)

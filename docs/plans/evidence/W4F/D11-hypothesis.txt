@@ -1,0 +1,27 @@
+W4F D11 D14 원인 실험 기록 (2026-12-06, 로컬, 저장소 밖 임시 시험으로 돌리고 지웠다)
+
+1) 갈래 (가) 「뒤로」 와 page.goto 겹침: 재현되지 않음
+   - 「검색」 화면에서 history.back() 을 0, 10, 30, 60, 100, 150, 250ms 뒤에 부르게 걸고 바로 page.goto('/user/<B>')
+   - 7번 모두 url=/user/<B>, 문서 적재 1번, 「#오피스룩 유저 찾기」 링크 보임
+   TMPX fixed=false delay=0 ok=true url=/user/... entries=1 name=true
+   TMPX fixed=false delay=10 ok=true url=/user/... entries=1 name=true
+   TMPX fixed=false delay=30 ok=true url=/user/... entries=1 name=true
+   TMPX fixed=false delay=60 ok=true url=/user/... entries=1 name=true
+   TMPX fixed=false delay=100 ok=true url=/user/... entries=1 name=true
+   TMPX fixed=false delay=150 ok=true url=/user/... entries=1 name=true
+   TMPX fixed=false delay=250 ok=true url=/user/... entries=1 name=true
+   - history.back() 직후 옛 문서 주 스레드를 400ms 막는 방식, history.back() 바로 뒤 page.goto 방식도 3번씩 모두 통과
+
+2) 갈래 (나) 새 문서의 첫 기능 스위치 읽기 실패: 고치기 전 재현됨
+   - 프로필 문서의 /v1/feature-switches 요청 앞 N개만 끊고(page.route abort) 나머지는 통과
+   - 고치기 전: N=1 통과, N=2 는 url=/user/<B>, 프로필 이름은 보이는데 링크가 끝내 없음(CI 실패와 같은 꼴)
+   TMPX switch requests=4 aborted=1
+   TMPX fixed=false delay=1 ok=true url=/user/... entries=1 name=true
+   TMPX switch requests=4 aborted=2
+   TMPX fixed=false delay=2 ok=false url=/user/... entries=1 name=true
+   (N=3 이상은 프로필 읽기까지 끊겨 name=false 로 다른 꼴이라 원인 후보에서 뺐다)
+   - 원인: canUseFeed 가 처음 판정할 때 스위치를 못 읽으면 lastFeedOn=false 로 굳히고, 프로필 화면의 useFeedOn 은
+     다시 판정하지 않아 해시태그 칩이 끝까지 링크가 아닌 글로 남는다.
+   - 고친 뒤(canUseFeed 는 판정하지 않은 채 두고, useFeedOn 이 2초 간격 5번까지 다시 읽음): N=2 를 3번 돌려 모두 통과
+   TMPX switch requests=6 aborted=2
+   TMPX fixed=false delay=2 ok=true url=/user/... entries=1 name=true  (3번 모두)

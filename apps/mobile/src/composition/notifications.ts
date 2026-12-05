@@ -1,6 +1,6 @@
 import {
   hasUnreadNotification,
-  listReadNotificationIds,
+  listNotificationReads,
   markNotificationsRead,
   notificationText,
   notificationWindowStart,
@@ -8,6 +8,7 @@ import {
   type LookNotification,
 } from "@nuno/generation";
 import {
+  readSocialNotificationIds,
   socialNotificationText,
   type SocialNotification,
   type SocialNotificationKind,
@@ -20,6 +21,7 @@ import { UNNAMED_USER } from "./safety";
 
 // 알림 목록: 서버가 끝난 작업으로 만든 목록에 기기의 읽음 표시를 붙인다.
 // 2차 출시 범위에서 피드가 열렸으면 소셜 알림 목록을 함께 받아 시각 최근 순으로 합친다.
+// 2차 목록은 두 목록 가운데 하나만 받아도 받은 쪽을 보여 주고 partial 로 알린다. 둘 다 못 받으면 failed 다.
 // 가입 전에는 서버를 부르지 않는다.
 
 export type NotificationsLoad =
@@ -46,7 +48,13 @@ export type NotificationScreenLoad =
   | {
       version: "second";
       load:
-        | { kind: "ready"; entries: NotificationEntry[]; readIds: ReadonlySet<string> }
+        | {
+            kind: "ready";
+            entries: NotificationEntry[];
+            readIds: ReadonlySet<string>;
+            /** 두 목록 가운데 하나를 받지 못했다. 화면이 목록 위에 안내 줄을 단다 */
+            partial: boolean;
+          }
         | { kind: "failed" }
         | { kind: "signedOut" };
     };
@@ -91,13 +99,36 @@ export function filterNotificationEntries(
   return chip ? entries.filter((entry) => entry.chip === chip) : [...entries];
 }
 
-async function loadSocialNotifications(token: string): Promise<SocialNotification[]> {
+type ListLoad<T> = { kind: "ok"; rows: T[] } | { kind: "failed" } | { kind: "signedOut" };
+
+async function fetchLookNotifications(token: string): Promise<ListLoad<LookNotification>> {
+  const result = await apiRequest<{ notifications: LookNotification[] }>("/v1/notifications", {
+    token,
+  });
+  if (result.ok) return { kind: "ok", rows: result.data.notifications };
+  return { kind: result.status === 401 ? "signedOut" : "failed" };
+}
+
+async function fetchSocialNotifications(token: string): Promise<ListLoad<SocialNotification>> {
   const result = await apiRequest<{ notifications: SocialNotification[] }>(
     "/v1/social-notifications",
     { token },
   );
-  // 소셜 목록을 읽지 못하면(망 오류, 스위치 꺼짐) 완성 룩 알림만 보인다.
-  return result.ok ? result.data.notifications : [];
+  if (result.ok) return { kind: "ok", rows: result.data.notifications };
+  // 피드 스위치가 꺼져 받지 못한 것은 실패가 아니다. 소셜 알림이 없는 목록으로 본다.
+  if (result.status === 503 && result.error === "switch_off") return { kind: "ok", rows: [] };
+  return { kind: result.status === 401 ? "signedOut" : "failed" };
+}
+
+/** 기간 밖 읽음 줄을 지운 뒤 남은 읽음 줄. 기기 표를 읽지 못하면 빈 목록이라 모두 읽지 않은 것으로 보인다 */
+async function readDeviceReads(): Promise<{ id: string; finishedAt: string }[]> {
+  try {
+    const { db } = await getDeviceDb();
+    await pruneNotificationReads(db, notificationWindowStart(systemClock.now()));
+    return await listNotificationReads(db);
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -108,40 +139,48 @@ export async function loadNotificationScreen(): Promise<NotificationScreenLoad> 
   if (!(await canUseFeed())) return { version: "first", load: await loadNotifications() };
   const token = await sessionToken();
   if (!token) return { version: "second", load: { kind: "signedOut" } };
-  const [looks, socials] = await Promise.all([loadNotifications(), loadSocialNotifications(token)]);
-  if (looks.kind !== "ready") return { version: "second", load: looks };
+  const [looks, socials] = await Promise.all([
+    fetchLookNotifications(token),
+    fetchSocialNotifications(token),
+  ]);
+  if (looks.kind === "signedOut" || socials.kind === "signedOut") {
+    await forgetSession();
+    return { version: "second", load: { kind: "signedOut" } };
+  }
+  if (looks.kind === "failed" && socials.kind === "failed") {
+    return { version: "second", load: { kind: "failed" } };
+  }
+  const lookRows = looks.kind === "ok" ? looks.rows : [];
+  const socialRows = socials.kind === "ok" ? socials.rows : [];
+  const reads = await readDeviceReads();
+  // 좋아요 묶음은 묶음 ID 가 바뀌어도 같은 게시물을 읽은 시각으로 읽음을 정한다.
+  const readIds = new Set([
+    ...reads.map((read) => read.id),
+    ...readSocialNotificationIds(socialRows, reads),
+  ]);
   return {
     version: "second",
     load: {
       kind: "ready",
-      entries: mergeNotificationEntries(looks.notifications, socials),
-      readIds: looks.readIds,
+      entries: mergeNotificationEntries(lookRows, socialRows),
+      readIds,
+      partial: looks.kind === "failed" || socials.kind === "failed",
     },
   };
 }
 
+/** 1차 알림 목록(완성 룩 알림만) */
 export async function loadNotifications(): Promise<NotificationsLoad> {
   const token = await sessionToken();
   if (!token) return { kind: "signedOut" };
-  const result = await apiRequest<{ notifications: LookNotification[] }>("/v1/notifications", {
-    token,
-  });
-  if (!result.ok) {
-    if (result.status === 401) {
-      await forgetSession();
-      return { kind: "signedOut" };
-    }
-    return { kind: "failed" };
+  const looks = await fetchLookNotifications(token);
+  if (looks.kind === "signedOut") {
+    await forgetSession();
+    return { kind: "signedOut" };
   }
-  const notifications = result.data.notifications;
-  try {
-    const { db } = await getDeviceDb();
-    await pruneNotificationReads(db, notificationWindowStart(systemClock.now()));
-    return { kind: "ready", notifications, readIds: await listReadNotificationIds(db) };
-  } catch {
-    // 기기 표를 읽지 못하면 모두 읽지 않은 것으로 보인다. 목록은 그대로 보여 준다.
-    return { kind: "ready", notifications, readIds: new Set() };
-  }
+  if (looks.kind === "failed") return { kind: "failed" };
+  const reads = await readDeviceReads();
+  return { kind: "ready", notifications: looks.rows, readIds: new Set(reads.map((read) => read.id)) };
 }
 
 /** 알림을 읽었다고 적는다(알림 한 줄을 눌렀을 때와 「모두 읽음」). 적지 못하면 false 다 */
