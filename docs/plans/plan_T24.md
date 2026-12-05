@@ -1,6 +1,6 @@
 # plan_T24: 홈 화면 룩(룩북에서 고른 룩을 홈 무대에 흰 배경으로)
 
-> 작성 2026-12-05, 상태: 구현 끝, D11 과 D11b 는 확인 못 함
+> 작성 2026-12-05, 상태: 구현 끝, D11 과 D11b 는 확인 못 함, D12 는 PR CI verify 미충족
 
 ## 목표
 
@@ -124,7 +124,7 @@
 - [x] D10 [웹화면] 「앱 초기화」 뒤 다시 시작하면 홈 화면 룩이 없다(기본 코디).
 - [ ] D11 [iOS] 아이폰 시뮬레이터 빌드에서 완성 룩을 홈 화면 룩으로 고르면 홈 무대에 그 룩 그림이 흰 무대 위에 비율 그대로 보인다(시뮬레이터에서 Vision 이 못 지우면 `cutoutSource: "none"` 이라 원본). 다른 룩으로 바꾸면 이전 `home-look/<결과 ID>/` 폴더가 없고, 「앱 초기화」 뒤 `home-look` 폴더가 없다.
 - [ ] D11b [실기기] 분홍 배경 완성 룩을 홈 화면 룩으로 고르면 잠시 뒤 홈 무대와 카드 사진이 배경을 지운 트윈만 흰 바탕에 보이고, 앱을 다시 켜도 남는다.
-- [x] D12 [명령] 바꾼 화면과 이웃 화면 e2e(새 `home-look.spec.ts`, `lookbook*.spec.ts`, `home-reco`, `home-recent-looks`, `tabs`, `shell-v27`, `ux1`, `ux3-frame`, `account-switch`, `app-reset`, `twin-style`, `twin-body`, `fitting-menu`, `share-links`, `share-list`, `worn-garment-detail`, `garment-look-count`, `closet-slots`, `release-scope`, 홈 무대 이름 「<트윈> 기본 코디」 를 쓰는 `twin-reference`, `onboarding`, `release-flow`) 로컬 통과, `pnpm test:db` 통과, PR CI verify 통과.
+- [ ] D12 [명령] 바꾼 화면과 이웃 화면 e2e(새 `home-look.spec.ts`, `lookbook*.spec.ts`, `home-reco`, `home-recent-looks`, `tabs`, `shell-v27`, `ux1`, `ux3-frame`, `account-switch`, `app-reset`, `twin-style`, `twin-body`, `fitting-menu`, `share-links`, `share-list`, `worn-garment-detail`, `garment-look-count`, `closet-slots`, `release-scope`, 홈 무대 이름 「<트윈> 기본 코디」 를 쓰는 `twin-reference`, `onboarding`, `release-flow`) 로컬 통과, `pnpm test:db` 통과, PR CI verify 통과.
 
 ## 바꿀 파일과 새 파일
 
@@ -229,5 +229,5 @@ GLOSSARY 에 먼저 더할 이름: 「홈 화면 룩」 `homeLook`, `home_look`,
 | D10 | 통과 | `D10-after-reset.png` |
 | D11 | 확인 못 함 | 이 Mac 시뮬레이터의 NUNO 빌드는 JS 를 넣어 구운 빌드라 이 갈래 코드를 실을 수 없다. 새 시뮬레이터 빌드를 굽지 않았다 |
 | D11b | 확인 못 함 | 실기기 확인 항목. 기획자 확인이 필요하다 |
-| D12 | 통과(PR CI 제외) | `D12-e2e.txt`: 새 `home-look` 4건과 관련 e2e 27파일 105건 통과. PR CI 는 판 0032 가 main 에 없어 판 적용에서 멈출 수 있다 |
+| D12 | 미충족 | `D12-e2e.txt`: 새 `home-look` 4건과 관련 e2e 27파일 105건, `pnpm test:db` 는 로컬 통과. PR CI verify 는 실패한다. main 에 판 0032 가 없어 0031 다음 0033 에서 판 적용이 멈춘다. 판 0032 를 쓰는 T18 이 먼저 머지되고 리베이스한 뒤 CI 를 다시 돌려야 한다. 그 전에는 머지하지 않는다 |
 

@@ -24,7 +24,7 @@ export function HomeLookPickerSheet({
   home: HomeLookView;
   /** 홈 화면 룩을 맨 앞에 둔 「모든 룩」 */
   looks: readonly BookLook[];
-  /** 지금 홈 화면 룩의 룩 키. 고르지 않았으면 null */
+  /** 지금 홈 화면 룩의 룩 키. 고르지 않았거나 그 룩이 목록에 없으면 null */
   currentKey: string | null;
   onPick: (look: BookLook | null) => void;
   onClose: () => void;
@@ -60,7 +60,8 @@ export function HomeLookPickerSheet({
         {cell(
           "default",
           HOME_LOOK_DEFAULT_TITLE,
-          currentKey === null,
+          // 서버를 읽지 못해 고른 룩이 목록에 없어도 「기본 코디」 는 고른 것이 아니다
+          home.chosen === null,
           () => onPick(null),
           <View style={styles.defaultCell}>
             <TwinOutfitPhoto

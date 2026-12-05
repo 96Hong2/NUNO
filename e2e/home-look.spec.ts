@@ -145,8 +145,13 @@ test("D3~D8: 「룩북」 칸 카드와 시트, 크게 보기 칩과 배지, 목
   await expect(cells.nth(1)).toHaveAttribute("aria-checked", "true");
   await expect(cells.nth(0)).toHaveAttribute("aria-checked", "false");
   await page.screenshot({ path: `${EVIDENCE}/D4-picker-checked.png` });
-  await pickerSheet(page).getByRole("button", { name: "닫기" }).last().click();
+  // 이미 체크된 칸을 다시 누르면 시트만 닫히고, 바꾼 것이 없으니 알림도 뜨지 않는다.
+  await expect(toast(page)).toHaveCount(0);
+  await cells.nth(1).click();
   await expect(pickerSheet(page)).toHaveCount(0);
+  await page.waitForTimeout(800);
+  await expect(toast(page)).toHaveCount(0);
+  await expect(card(page).getByText(PADDING.name, { exact: true })).toBeVisible();
 
   await card(page).getByRole("button", { name: "홈 화면 룩 크게 보기" }).click();
   await expect(page.getByRole("heading", { name: "모든 룩" })).toBeVisible();

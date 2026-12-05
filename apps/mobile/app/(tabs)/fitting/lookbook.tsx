@@ -141,14 +141,23 @@ export default function LookbookScreen() {
 
   const pickHome = async (look: BookLook | null) => {
     setPickingHome(false);
-    if (look) {
-      const photo =
-        look.kind === "device" && look.look.photoKey
-          ? ONBOARDING_LOOK_PHOTOS[look.look.photoKey]
-          : undefined;
-      await setHomeLook(look, photo);
-    } else {
-      await clearHomeLookChoice();
+    // 이미 고른 칸을 다시 누르면 그대로 둔다. 다시 저장하면 오린 그림을 지우고 새로 오린다.
+    // 서버를 읽지 못했으면 「기본 코디」 로 보여도 저장한 룩이 남아 있을 수 있어 풀기를 한다
+    const same = look ? bookLookHomeKey(look) === homeKey : homeKey === null && shelf?.serverRead;
+    if (same) return;
+    try {
+      if (look) {
+        const photo =
+          look.kind === "device" && look.look.photoKey
+            ? ONBOARDING_LOOK_PHOTOS[look.look.photoKey]
+            : undefined;
+        await setHomeLook(look, photo);
+      } else {
+        await clearHomeLookChoice();
+      }
+    } catch {
+      toast.show(SAVE_FAILED_MESSAGE);
+      return;
     }
     toast.show(HOME_LOOK_CHANGED_MESSAGE);
   };
