@@ -1,6 +1,10 @@
 import { wornSheetState } from "@nuno/lookbook";
+import { planWishPicked, WISH_FAILED, wishPickedLabel, wishPickedMessage, wornRowStatus } from "@nuno/wishlist";
+import { useEffect, useRef, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
+import { canUseWishlist, loadWishedSampleKeys, onWishlistChange, wishSamples } from "../composition/wishlist";
 import { CHERRY } from "./garment-card";
+import { HeartIcon } from "./line-icon";
 import { OverlaySheet } from "./overlay-sheet";
 
 /** 입은 옷 시트의 한 줄 */
@@ -14,6 +18,29 @@ export interface WornSheetRow {
   inCloset: boolean;
   /** 이 휴대폰에서 고를 수 없는 까닭. 있으면 체크 상자를 그리지 않는다 */
   unavailable?: string;
+  /** 기본 제공 옷이면 그 키(w01). 「찜 N」 은 이 키가 있는 줄만 센다 */
+  sampleKey?: string;
+}
+
+/** 찜이 열렸을 때 시트가 읽는 찜한 기본 제공 옷 키. 닫혔으면 null 이고 「찜 N」 을 그리지 않는다 */
+function useSheetWishes(visible: boolean): [Set<string> | null, (next: Set<string>) => void] {
+  const [wished, setWishedKeys] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    if (!visible) return;
+    let live = true;
+    const read = async () => {
+      const on = await canUseWishlist();
+      const keys = on ? await loadWishedSampleKeys() : null;
+      if (live) setWishedKeys(keys);
+    };
+    void read();
+    const off = onWishlistChange(() => void read());
+    return () => {
+      live = false;
+      off();
+    };
+  }, [visible]);
+  return [wished, setWishedKeys];
 }
 
 interface WornItemsSheetProps {
@@ -36,8 +63,9 @@ interface WornItemsSheetProps {
 }
 
 /**
- * 룩의 입은 옷 시트: 옷마다 체크 상자, 그림, 종류, 이름, 「옷장에 있음」. 아래 「옷장에 담기」 와 「트윈에 입혀 보기」.
- * 옷 줄을 누르면 그 옷 상세가 열린다. 룩 크게 보기와 룩북 크게 보기가 함께 쓴다.
+ * 룩의 입은 옷 시트: 옷마다 체크 상자, 그림, 종류, 이름, 「찜함」, 「옷장에 있음」.
+ * 아래 「찜 N」(찜이 열렸을 때만), 「옷장에 담기」, 「트윈에 입혀 보기」. 옷 줄을 누르면 그 옷 상세가 열린다.
+ * 「찜 N」 은 고른 기본 제공 옷만 센다. 찜은 옷장 「담은 옷」 과 다른 목록이라 옷장은 그대로다.
  */
 export function WornItemsSheet(props: WornItemsSheetProps) {
   const { rows, picked, onPick, onNotice } = props;
@@ -45,6 +73,32 @@ export function WornItemsSheet(props: WornItemsSheetProps) {
   const allPicked = choosable.length > 0 && picked.length === choosable.length;
   const missing = rows.filter((row) => picked.includes(row.key) && !row.inCloset).length;
   const state = wornSheetState(picked.length, missing);
+  const [wished, setWishedKeys] = useSheetWishes(props.visible);
+  const wishing = useRef(false);
+  const pickedSamples = rows.flatMap((row) =>
+    picked.includes(row.key) && row.sampleKey && !row.unavailable ? [row.sampleKey] : [],
+  );
+
+  const wish = async () => {
+    if (!wished || wishing.current) return;
+    const plan = planWishPicked(pickedSamples, wished);
+    if (plan.kind === "notice") {
+      onNotice(plan.message);
+      return;
+    }
+    wishing.current = true;
+    try {
+      const added = await wishSamples(plan.keys);
+      if (added === null) {
+        onNotice(WISH_FAILED);
+        return;
+      }
+      setWishedKeys(new Set([...wished, ...plan.keys]));
+      onNotice(wishPickedMessage(added));
+    } finally {
+      wishing.current = false;
+    }
+  };
 
   const keep = () => {
     if (picked.length === 0) onNotice("담을 옷을 먼저 골라 주세요");
@@ -110,9 +164,14 @@ export function WornItemsSheet(props: WornItemsSheetProps) {
                   {row.name}
                 </Text>
                 {row.unavailable ? <Text style={styles.muted}>{row.unavailable}</Text> : null}
-                {!row.unavailable && row.inCloset ? (
-                  <Text style={styles.inCloset}>옷장에 있음</Text>
-                ) : null}
+                {(() => {
+                  if (row.unavailable) return null;
+                  const status = wornRowStatus(
+                    Boolean(wished && row.sampleKey && wished.has(row.sampleKey)),
+                    row.inCloset,
+                  );
+                  return status ? <Text style={styles.inCloset}>{status}</Text> : null;
+                })()}
               </View>
             </Pressable>
           </View>
@@ -120,6 +179,16 @@ export function WornItemsSheet(props: WornItemsSheetProps) {
       })}
       {state.line ? <Text style={styles.line}>{state.line}</Text> : null}
       <View style={styles.sheetButtons}>
+        {wished ? (
+          <Pressable role="button" onPress={() => void wish()} style={styles.wish}>
+            <View style={styles.wishInner}>
+              <HeartIcon color="#151314" size={18} hole="#F1EFED" />
+              <Text numberOfLines={1} style={styles.halfLabel}>
+                {wishPickedLabel(pickedSamples.length)}
+              </Text>
+            </View>
+          </Pressable>
+        ) : null}
         <Pressable
           role="button"
           onPress={keep}
@@ -178,6 +247,8 @@ const styles = StyleSheet.create({
   outline: { borderWidth: 1.5, borderColor: "#151314", backgroundColor: "#fff" },
   cherry: { backgroundColor: CHERRY },
   idle: { backgroundColor: "#E7E6E3" },
+  wish: { alignItems: "center", paddingVertical: 13, paddingHorizontal: 14, borderRadius: 12, backgroundColor: "#F1EFED" },
+  wishInner: { flexDirection: "row", alignItems: "center", gap: 4 },
   halfLabel: { fontSize: 14, fontWeight: "700", color: "#151314" },
   white: { color: "#fff" },
   idleLabel: { color: "#5F5C56" },

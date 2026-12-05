@@ -11,9 +11,10 @@ import {
 } from "../../src/composition/twin";
 import { useSheetOpen } from "../../src/ui/app-toast";
 import { FittingPlusMenu, PLUS_BADGE_COLOR, PlusMark } from "../../src/ui/fitting-plus-menu";
-import { CompassIcon, HomeIcon, PersonIcon } from "../../src/ui/line-icon";
+import { CompassIcon, HeartIcon, HomeIcon, PersonIcon } from "../../src/ui/line-icon";
 import { TwinFace } from "../../src/ui/twin-face";
 import { useFeedOn } from "../../src/ui/use-feed-on";
+import { useWishlistAccess } from "../../src/ui/use-wishlist-access";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -35,13 +36,16 @@ const MENU_ABOVE_BAR = 39;
 
 /**
  * 2차 출시 범위에서만 보이는 하단 탭을 칸마다 고른다. 탭 배열은 이 한 곳에서 정한다.
- * 「탐색」 은 피드가 열렸을 때(2차 출시 범위, 로그인, 피드 스위치)만 보인다. 「찜」 은 뒤 Task 가 같은 자리에 더한다.
+ * 「탐색」 은 피드가 열렸을 때(2차 출시 범위, 로그인, 피드 스위치)만 보인다.
+ * 「찜」 은 2차 출시 범위에 로그인했고 찜 스위치가 켜졌을 때만 보인다. wishKnown 은 찜 판정을 한 번이라도 받았는지다.
  */
-function useSecondTabs(recheck: unknown): { explore: boolean } {
-  return { explore: useFeedOn(recheck) === true };
+function useSecondTabs(recheck: unknown): { explore: boolean; wish: boolean; wishKnown: boolean } {
+  const explore = useFeedOn(recheck) === true;
+  const wishlist = useWishlistAccess();
+  return { explore, wish: wishlist.on, wishKnown: wishlist.known };
 }
 
-// 하단 탭은 1차 출시 범위에서 홈, 피팅룸, 마이 셋이고, 2차 출시 범위에서 홈과 피팅룸 사이에 「탐색」 이 더해진다.
+// 하단 탭은 1차 출시 범위에서 홈, 피팅룸, 마이 셋이다. 2차 출시 범위에서는 홈, 탐색, 피팅룸, 찜, 마이 순이다.
 // 이름은 GLOSSARY.md 「탭과 칸」 을 따른다.
 // 홈과 마이는 선 아이콘, 피팅룸은 고른 트윈의 얼굴 원이다. 트윈은 화면을 옮기거나 트윈을 바꿀 때마다 다시 읽는다.
 // 아이콘을 비워 두면 빈 아이콘 글자(⏷)가 탭 이름에 붙으므로 세 탭 모두 아이콘을 준다.
@@ -61,6 +65,11 @@ export default function TabsLayout() {
   const faceRef = useRef<ComponentRef<typeof View>>(null);
   const inFitting = pathname.startsWith("/fitting");
   const secondTabs = useSecondTabs(pathname);
+
+  // 찜 탭을 보는 동안 찜이 닫히면(로그아웃, 계정 전환, 스위치 꺼짐) 숨은 탭에 머물지 않게 홈으로 옮긴다.
+  useEffect(() => {
+    if (secondTabs.wishKnown && !secondTabs.wish && pathname === "/wish") router.replace("/home");
+  }, [secondTabs.wishKnown, secondTabs.wish, pathname, router]);
 
   useEffect(() => {
     void loadFace().then(setFace, () => undefined);
@@ -82,7 +91,7 @@ export default function TabsLayout() {
   useEffect(() => {
     const frame = requestAnimationFrame(measureFace);
     return () => cancelAnimationFrame(frame);
-  }, [measureFace, width, height, pathname, secondTabs.explore]);
+  }, [measureFace, width, height, pathname, secondTabs.explore, secondTabs.wish]);
 
   const closeMenu = () => setMenuOpen(false);
   const addGarment = () => {
@@ -155,6 +164,16 @@ export default function TabsLayout() {
                 </View>
               </View>
             ),
+          }}
+        />
+        <Tabs.Screen
+          name="wish"
+          options={{
+            title: "찜",
+            // href: null 은 숨긴 탭 주소로 들어오면 첫 탭으로 돌려보낸다. 판정 전 /wish 진입이 홈으로 튕기지 않게
+            // 단추만 감추고, 열지 말아야 할 때는 찜 탭 화면이 스스로 홈으로 옮긴다.
+            tabBarItemStyle: secondTabs.wish ? undefined : { display: "none" },
+            tabBarIcon: ({ color }) => <HeartIcon color={color} testID="찜 아이콘" />,
           }}
         />
         <Tabs.Screen

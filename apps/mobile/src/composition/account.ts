@@ -128,6 +128,8 @@ interface Switches {
   profileFollowOn: boolean;
   /** 홈 피드와 게시물(2차 출시). 서버 판 34 와 같이 feed_posts 와 프로필이 열리는 두 스위치가 모두 켜져야 한다 */
   feedPostsOn: boolean;
+  /** 찜 탭과 하트(2차 출시). 트윈 마켓 상품 찜은 twinMarketOn 도 켜져 있어야 한다 */
+  wishlistOn: boolean;
   /** 출시 범위 스위치 release_scope_2. 켜져 있으면 2차 출시 화면을 보인다. 못 읽으면 마지막으로 읽은 값이다 */
   releaseScope: ReleaseScope;
   /** 스위치 목록을 받지 못했다. 이때 출시 범위 밖의 값은 모두 거짓이다 */
@@ -171,6 +173,7 @@ async function loadSwitches(): Promise<Switches> {
     lookbookVisibilityOn: on("lookbook_visibility"),
     profileFollowOn: on("profile_follow"),
     feedPostsOn: on("feed_posts") && on("profile_follow") && on("lookbook_visibility"),
+    wishlistOn: on("wishlist"),
     releaseScope: lastReleaseScope ?? "first",
     switchesUnread: !result.ok,
   };
@@ -261,6 +264,42 @@ export async function canUseFeed(): Promise<boolean> {
 export function lastReadFeedOn(): boolean | null {
   if (lastFeedOn !== null) return lastFeedOn;
   return releaseScopeKnown() && lastReadReleaseScope() === "first" ? false : null;
+}
+
+/** 찜을 쓸 수 있는지와 그 가운데 트윈 마켓 상품 찜(「꾸미기」)을 쓸 수 있는지 */
+export interface WishlistAccess {
+  on: boolean;
+  styles: boolean;
+}
+
+/** 이 앱 실행에서 마지막으로 판정한 찜 열림. 하단 탭이 이 값으로 먼저 그려 「찜」 칸이 깜빡이지 않게 한다 */
+let lastWishlist: WishlistAccess | null = null;
+
+/**
+ * 찜 탭, 입은 옷 시트 「찜 N」, 하트를 보일지. 로그인했고, 2차 출시 범위이고, wishlist 스위치가 켜져 있어야 한다.
+ * 「꾸미기」(트윈 마켓 상품 찜)는 twin_market 도 켜져 있어야 한다. 로그인하지 않으면 2차 출시 범위에서도 닫힌다.
+ */
+export async function loadWishlistAccess(): Promise<WishlistAccess> {
+  if (!hasApiServer() || !(await sessionToken())) {
+    lastWishlist = { on: false, styles: false };
+    return lastWishlist;
+  }
+  const switches = await loadSwitches();
+  // 스위치를 읽지 못했으면 앞서 판정한 값을 그대로 둔다(잠깐 끊긴 망에 탭이 바뀌지 않게).
+  if (switches.switchesUnread && lastWishlist !== null) return lastWishlist;
+  const on = switches.releaseScope === "second" && switches.wishlistOn;
+  lastWishlist = { on, styles: on && switches.twinMarketOn };
+  return lastWishlist;
+}
+
+export async function canUseWishlist(): Promise<boolean> {
+  return (await loadWishlistAccess()).on;
+}
+
+/** 이 앱 실행에서 마지막으로 판정한 찜 열림. 아직 판정하지 않았으면 null, 출시 범위를 1차로 읽었으면 닫힘이다 */
+export function lastReadWishlistAccess(): WishlistAccess | null {
+  if (lastWishlist !== null) return lastWishlist;
+  return releaseScopeKnown() && lastReadReleaseScope() === "first" ? { on: false, styles: false } : null;
 }
 
 /** 계정 공개 범위. 빈 값은 아직 정하지 않은 상태이고 남에게는 「나만 보기」 로 보인다 */

@@ -83,6 +83,7 @@ const sheetRowOf = (row: WornRow): WornSheetRow => {
         : null,
     inCloset: row.inCloset,
     unavailable: row.gone ? GONE_NOTE : undefined,
+    sampleKey: sampleKey ?? undefined,
   };
 };
 

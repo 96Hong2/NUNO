@@ -194,6 +194,7 @@ export default function LookScreen() {
           categoryLabel: categoryLabel(item.category as GarmentCategory),
           image: imageOf(item.sampleKey),
           inCloset: inCloset.has(item.sampleKey),
+          sampleKey: item.sampleKey,
         }))}
         picked={picked}
         onPick={setPicked}
