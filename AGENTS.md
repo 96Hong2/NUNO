@@ -8,13 +8,14 @@
 | --- | --- |
 | `pnpm install` | 의존성을 설치한다. Node 판은 `.nvmrc`, pnpm 판은 `packageManager` 를 따른다 |
 | `pnpm verify:fast` | 타입 검사, 린트, 경계 검사, 패키지 모양 검사, 단위 시험, 룰 색인 검사를 차례로 돈다 |
-| `pnpm verify` | CI 필수 검사 `verify` 가 도는 전체 검사. `verify:fast` 뒤에 `test:db`, `e2e` 를 돈다 |
+| `pnpm verify` | CI 필수 검사 `verify` 가 도는 검사. `verify:fast` 뒤에 `test:db` 와 핵심 e2e(`e2e:ci`, 목록 `e2e/ci-specs.txt`)를 돈다 |
+| `pnpm verify:full` | `verify` 의 e2e 를 전체 e2e 로 바꿔 돈다. 화면을 크게 바꾼 PR 과 출시 전에 로컬에서 돈다 |
 | `pnpm test:db` | 시험용 Postgres 둘을 띄워 한쪽에 판과 시험 장치 권한(`db/dev-grants.sql`)을 적용해 DB 시험을 돌고, 덤프 복원본으로 한 번 더 돈다. 끝으로 dev-grants 없이 판만 적용한 출시 DB 꼴에서 시험 장치가 권한 오류인지 본다. Docker 가 켜져 있어야 한다 |
 | `pnpm db:local` | 로컬 개발 DB 를 띄우고 서버 역할, 판, 시험 장치 권한을 적용한다. 판 옮기기만 따로 돌린 개발 DB 는 `pnpm --filter api dev-grants` 를 이어서 돌린다 |
 | `pnpm api:dev` | 로컬 Postgres 에 `nuno_dev` DB 가 없으면 만들고 개발 전용 주소를 켠 API 를 http://localhost:8787 에 띄운다 |
 | `pnpm api:rds` | 개발 서버 DB(AWS RDS, DB `nuno`)에 판과 시험 장치 권한을 적용하고 API 와 worker 를 8787 에 띄운다. 주소와 비밀번호는 저장소 밖 `~/.config/nuno/rds.env` |
 | `pnpm web` | Expo 웹을 http://localhost:8090 에 띄운다. Claude 브라우저 창은 `.claude/launch.json` 의 `mobile-web` |
-| `pnpm e2e` | Playwright 로 Expo 웹을 열어 `e2e/*.spec.ts` 를 돈다 |
+| `pnpm e2e` | Playwright 로 Expo 웹을 열어 `e2e/*.spec.ts` 를 모두 돈다. 바꾼 화면의 시험 파일은 PR 전에 로컬에서 따로 돈다 |
 | `pnpm new:context <이름>` | `packages/<이름>` 에 domain, application, 공개 면 틀을 만든다 |
 
 ## 무엇을 바꾸려면 어디를 고치나
@@ -77,6 +78,7 @@
 - 도메인은 시각과 ID 를 인자로 받는다. 한국 날짜는 `@nuno/clock` 의 `toKstDateString` 으로만 계산한다.
 - 시험의 시각은 `fixedClock` 으로만 만든다.
 - 끝났다는 판정은 `pnpm verify:fast` 통과로 한다.
+- 화면이나 동작에 영향이 갈 만한 작업을 했으면 관련 e2e 파일을 로컬에서 모두 통과시킨다. CI 는 기본 기능 e2e(`e2e/ci-specs.txt`)만 돈다. e2e 를 지우지 않는다.
 
 ## 먼저 묻는다
 
