@@ -243,7 +243,7 @@ const EXPLORE_DENIED = [
   "SELECT nuno_post_commenters(gen_random_uuid(), gen_random_uuid(), gen_random_uuid())",
 ];
 
-/** 출시용 DB 에서 nuno_api 가 찜과 좋아요에 닿는 길. 함수는 부르고, 세 표와 스위치 판정은 권한 오류다. */
+/** 출시용 DB 에서 nuno_api 가 찜, 좋아요, 게시물 저장에 닿는 길. 함수는 부르고, 네 표와 스위치 판정, 트리거 함수는 권한 오류다. */
 const WISH_LIKE_ALLOWED = [
   "SELECT nuno_wish_add(gen_random_uuid(), 'sample', 'w01', now())",
   "SELECT * FROM nuno_wish_batch(gen_random_uuid(), '{w01}', now())",
@@ -256,6 +256,11 @@ const WISH_LIKE_ALLOWED = [
   "SELECT nuno_unlike_comment(gen_random_uuid(), gen_random_uuid())",
   "SELECT * FROM nuno_post_like_states(gen_random_uuid(), ARRAY[gen_random_uuid()])",
   "SELECT * FROM nuno_comment_like_states(gen_random_uuid(), ARRAY[gen_random_uuid()])",
+  "SELECT nuno_save_post(gen_random_uuid(), gen_random_uuid(), now())",
+  "SELECT nuno_unsave_post(gen_random_uuid(), gen_random_uuid())",
+  "SELECT * FROM nuno_post_save_states(gen_random_uuid(), ARRAY[gen_random_uuid()])",
+  "SELECT * FROM nuno_saved_posts(gen_random_uuid(), NULL, NULL, 1)",
+  "SELECT * FROM nuno_liked_posts(gen_random_uuid(), NULL, NULL, 1)",
 ];
 const WISH_LIKE_DENIED = [
   "SELECT count(*) FROM wishlist_items",
@@ -265,6 +270,9 @@ const WISH_LIKE_DENIED = [
   "SELECT count(*) FROM comment_likes",
   "INSERT INTO comment_likes (user_id, comment_id, created_at) SELECT gen_random_uuid(), gen_random_uuid(), now() WHERE false",
   "SELECT nuno_wish_kind_open('sample')",
+  "SELECT count(*) FROM post_saves",
+  "INSERT INTO post_saves (user_id, post_id, created_at) SELECT gen_random_uuid(), gen_random_uuid(), now() WHERE false",
+  "SELECT nuno_blocks_drop_saves()",
 ];
 
 /** 출시용 DB 에서 nuno_api 가 소셜 알림에 닿는 길. 읽기 함수는 부르고, 알림 표와 판정 함수는 권한 오류다. */
@@ -490,7 +498,7 @@ function releaseCheck(service) {
   const wishSwitch = asApi(service, RELEASE_DB, "SELECT enabled FROM feature_switches WHERE key = 'wishlist'");
   if (wishSwitch.output !== "f") wishLikeErrors.push(`wishlist 스위치: ${wishSwitch.output}`);
   console.log(
-    `  찜과 좋아요 함수는 부르고 찜, 좋아요 표와 스위치 판정은 권한 오류, 스위치 꺼짐: ${wishLikeErrors.length === 0 ? "확인" : "어긋남"}`,
+    `  찜, 좋아요, 게시물 저장 함수는 부르고 찜, 좋아요, 저장 표와 스위치 판정은 권한 오류, 스위치 꺼짐: ${wishLikeErrors.length === 0 ? "확인" : "어긋남"}`,
   );
   if (wishLikeErrors.length > 0)
     throw new Error(`출시 DB 꼴의 찜과 좋아요 권한이 어긋났다: ${wishLikeErrors.join(" / ")}`);

@@ -1,0 +1,9 @@
+[
+{"key":"wf-01-saved-like","code":"v.reset(); v.setScope('wide'); a.setState({onb:null,tour19:null,sheet:null,fx:null,toast:null,tab:'my',stack:[{s:'saved'}],svTab:'like',svF:'all'}); v.S.stack=[]; v.S.sheet=null; v.render(); return Object.keys(a.state.liked);"},
+{"key":"wf-02-saved-save","code":"a.setState({svTab:'save',svF:'all'}); return Object.keys(a.state.saved);"},
+{"key":"wf-03-saved-tried","code":"a.setState({svTab:'tried'}); return a.triedMine().length;"},
+{"key":"wf-04-saved-tried-empty","code":"a.setState({tried:[],svTab:'tried'}); return 'ok';"},
+{"key":"wf-05-saved-save-empty","code":"a.setState({saved:{},svTab:'save'}); return 'ok';"},
+{"key":"wf-06-post-detail-saved","code":"a.setState({stack:[],sheet:null,tab:'home',toast:null,saved:{}}); a.openPost('o5'); setTimeout(()=>{a.toggleSave('o5');},400); return 'ok';","wait":1500},
+{"key":"wf-07-post-detail-unsaved","code":"a.toggleSave('o5'); return 'ok';","wait":800}
+]

@@ -1,14 +1,16 @@
+import { POST_SAVE_LABEL, savedCountLabel } from "@nuno/feed";
 import { PRESET_TWINS, type PresetTwinKey } from "@nuno/twin";
 import { Link, Tabs, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadAccount, onAccountChange, type AccountState } from "../../src/composition/account";
+import { canUseFeed, loadSavedPostCount } from "../../src/composition/feed";
 import { loadShelf } from "../../src/composition/lookbook";
 import { loadMyShareLinks, openLinkCount } from "../../src/composition/share";
 import { loadCurrentTwin } from "../../src/composition/twin";
 import { useGoldCharge } from "../../src/ui/gold-charge";
-import { BodyIcon, BookIcon, LinkIcon, SettingsIcon } from "../../src/ui/line-icon";
+import { BodyIcon, BookIcon, BookmarkIcon, LinkIcon, SettingsIcon } from "../../src/ui/line-icon";
 import { useProfile } from "../../src/ui/profile-gate";
 import { COLOR, RADIUS, SIZE, SPACE, TEXT } from "../../src/ui/theme";
 import { useProfileEditor } from "../../src/ui/use-profile-editor";
@@ -17,7 +19,8 @@ import { TwinFace } from "../../src/ui/twin-face";
 // 마이: 머리 줄 왼쪽 「마이」, 오른쪽 선 톱니 「설정」. 그 아래 얼굴 원, 이름, 스타일 해시태그 칩, 소개, 프로필 링크.
 // 생년월일은 보이지 않는다. 고치기는 「프로필 편집」 시트와 해시태그 칩을 누르면 뜨는 「내 해시태그」 시트로 한다.
 // 가입 뒤에는 「내 골드」 카드(오른쪽 「충전」), 가입 전에는 그 자리에 「골드 충전」 줄을 둔다. 충전 스위치가 꺼지면 충전 버튼을 숨긴다.
-// 메뉴 행은 내 트윈 수, 내 룩북 수, 열린 공유 링크 수를 보인다. 「내 공유 링크」 는 가입 뒤에만 있다.
+// 메뉴 행은 내 트윈 수, 내 룩북 수, 저장한 게시물 수, 열린 공유 링크 수를 보인다. 「내 공유 링크」 는 가입 뒤에만 있다.
+// 「게시물 저장」 은 피드가 열렸을 때(2차 출시 범위, 로그인, 피드 스위치)만 있고 「저장」 화면을 연다.
 export default function MyScreen() {
   const { profile } = useProfile();
   const router = useRouter();
@@ -26,6 +29,8 @@ export default function MyScreen() {
   const [twin, setTwin] = useState<PresetTwinKey | null>(null);
   const [bookCount, setBookCount] = useState<number | null>(null);
   const [openLinks, setOpenLinks] = useState<number | null>(null);
+  const [feedOn, setFeedOn] = useState(false);
+  const [savedCount, setSavedCount] = useState<number | null>(null);
   const reloadAccount = useCallback(() => void loadAccount().then(setAccount), []);
   const reload = useCallback(() => {
     reloadAccount();
@@ -35,6 +40,14 @@ export default function MyScreen() {
       () => setBookCount(null),
     );
     void loadMyShareLinks().then((links) => setOpenLinks(links ? openLinkCount(links) : null));
+    void canUseFeed().then(
+      (on) => {
+        setFeedOn(on);
+        if (on) void loadSavedPostCount().then(setSavedCount);
+        else setSavedCount(null);
+      },
+      () => setFeedOn(false),
+    );
   }, [reloadAccount]);
   useFocusEffect(reload);
   useEffect(() => onAccountChange(reload), [reload]);
@@ -150,6 +163,14 @@ export default function MyScreen() {
             value={bookCount === null ? null : `${bookCount}권`}
             onPress={() => router.navigate("/fitting/lookbook")}
           />
+          {feedOn ? (
+            <MenuRow
+              icon={<BookmarkIcon color={COLOR.ink} hole={COLOR.canvas} />}
+              label={POST_SAVE_LABEL}
+              value={savedCount === null ? null : savedCountLabel(savedCount)}
+              onPress={() => router.push("/saved-posts")}
+            />
+          ) : null}
           {account?.signedIn ? (
             <MenuRow
               icon={<LinkIcon color={COLOR.ink} />}

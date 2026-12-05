@@ -5,7 +5,7 @@ import { UUID } from "../generation/routes.ts";
 import type { ResultStore } from "../generation/ports.ts";
 import { badRequest, readJsonObject } from "../http/request-body.ts";
 import { decodeCursor, encodeCursor, feedOn, postCardOf, urlSigner, type CardRow } from "./post-card.ts";
-import { withCommentLikes, withPostLikes } from "./likes.ts";
+import { withCommentLikes, withPostStates } from "./likes.ts";
 import { kstWeekStart } from "./challenge-week.ts";
 import { readCommentBody, readPostInput } from "./post-input.ts";
 
@@ -63,7 +63,7 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
     const urlOf = signer();
     const last = rows.at(-1);
     return c.json({
-      posts: await withPostLikes(db, viewer, await Promise.all(rows.map((row) => cardOf(row, viewer, urlOf)))),
+      posts: await withPostStates(db, viewer, await Promise.all(rows.map((row) => cardOf(row, viewer, urlOf)))),
       nextCursor: rows.length === FEED_PAGE_SIZE && last ? encodeCursor(last.cursor_at, last.post_id) : null,
     });
   });
@@ -125,7 +125,7 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
       CardRow & { body: string; tags: string[]; visibility: string; worn_items: unknown[] }
     >("SELECT * FROM nuno_post_detail($1, $2)", [postId, viewer]);
     if (!row) return notFound(c);
-    const [card] = await withPostLikes(db, viewer, [await cardOf(row, viewer, signer())]);
+    const [card] = await withPostStates(db, viewer, [await cardOf(row, viewer, signer())]);
     return c.json({
       ...card,
       body: row.body,
@@ -279,7 +279,7 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
     const urlOf = signer();
     return c.json({
       count,
-      posts: await withPostLikes(
+      posts: await withPostStates(
         db,
         viewer,
         await Promise.all(

@@ -1147,6 +1147,7 @@ describe("확정 뒤 보존한 표", () => {
         { fk: "market_ownerships.user_id", action: "c" },
         { fk: "post_comments.user_id", action: "c" },
         { fk: "post_likes.user_id", action: "c" },
+        { fk: "post_saves.user_id", action: "c" },
         { fk: "posts.user_id", action: "c" },
         { fk: "purchase_attempts.user_id", action: "c" },
         { fk: "reports.reporter_id", action: "n" },

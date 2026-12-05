@@ -106,3 +106,21 @@ export {
 } from "./application";
 export type { LikeState } from "./domain";
 export { DOUBLE_TAP_MS, LIKE_FAILED, likeOnDoubleTap, toggleLike } from "./domain";
+export type { SavedTab, SaveState } from "./domain";
+export {
+  POST_SAVE_LABEL,
+  POST_SAVED,
+  POST_UNSAVED,
+  SAVE_FAILED,
+  SAVED_EMPTY,
+  SAVED_LOAD_FAILED,
+  SAVED_POSTS_CLOSED,
+  SAVED_POSTS_TITLE,
+  SAVED_RELOAD,
+  SAVED_TABS,
+  savedCountLabel,
+  savedTabLabel,
+  toggleSave,
+  TRIED_EMPTY,
+  TRIED_REWORN,
+} from "./domain";
