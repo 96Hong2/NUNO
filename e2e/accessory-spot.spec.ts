@@ -290,7 +290,10 @@ test("D8: 「목」 액세서리는 「이대로 입히기」 만드는 중 화�
     .getByRole("dialog", { name: "완성 룩 만들기" })
     .getByRole("button", { name: "무료로 만들기" })
     .click();
-  await expect(page.getByRole("progressbar", { name: "만드는 중" })).toBeVisible();
+  // 만드는 중 화면의 무대 그림 묶음은 처음 열 때 개발 서버가 따로 묶는다. 캐시가 빈 CI 에서 4초 넘게 걸린다.
+  await expect(page.getByRole("progressbar", { name: "만드는 중" })).toBeVisible({
+    timeout: 20_000,
+  });
 
   // 새로 열면 접수 때 무대 그림이 없어 입력 목록과 옷장에서 무대를 다시 그린다.
   await page.goto(page.url());
