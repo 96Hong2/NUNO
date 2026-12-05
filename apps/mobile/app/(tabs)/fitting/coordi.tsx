@@ -672,6 +672,7 @@ export default function CoordiScreen() {
                 <CoordiStage
                   twinKey={twinKey}
                   outfit={outfit}
+                  layeredOnly
                   catalog={catalogMap}
                   twinParams={state.twinParams}
                   onPersonBox={setPersonBox}

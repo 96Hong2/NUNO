@@ -48,8 +48,9 @@ test("Y8: 「조정하기」 는 하단 탭 없는 「옷 조정」 을 열고, 
   });
   await page.goto("/");
   await page.getByRole("tab", { name: "피팅룸" }).click();
-  // 처음 코디는 추천 코디라 무대가 착장 사진이다.
-  await expect(page.getByRole("img", { name: "코디를 입은 트윈 사진" }).first()).toBeVisible();
+  // 처음 코디는 추천 코디지만 코디 무대는 착장 사진이 아니라 옷 그림을 겹친다.
+  await expect.poll(() => stagePieces(page).count()).toBeGreaterThan(1);
+  await expect(page.getByRole("img", { name: "코디를 입은 트윈 사진" })).toHaveCount(0);
   await page.getByRole("button", { name: "조정하기", exact: true }).click();
 
   await expect(page).toHaveURL(/\/outfit-adjust$/);
@@ -59,8 +60,8 @@ test("Y8: 「조정하기」 는 하단 탭 없는 「옷 조정」 을 열고, 
   await expect(page.getByRole("tab", { name: "홈" })).toBeHidden();
 
   // 착장 사진이 아니라 옷 그림을 겹친다.
+  await expect.poll(() => stagePieces(page).count()).toBeGreaterThan(1);
   await expect(page.getByRole("img", { name: "코디를 입은 트윈 사진" })).toHaveCount(0);
-  expect(await stagePieces(page).count()).toBeGreaterThan(1);
 
   // 입은 옷 원형 목록: 처음에는 아우터가 골라져 있다.
   const list = page.getByRole("radiogroup", { name: "입은 옷" });
@@ -215,10 +216,11 @@ test("Y10: 겹침 버튼 넷은 무대 겹침 순서를 바로 바꾸고, 「초
   expect(Math.round(reset.width)).toBe(Math.round(start.width));
   expect(Math.round(reset.x)).toBe(Math.round(start.x));
 
-  // 순서를 바꿨다가 처음으로 되돌린 코디는 「완료」 뒤에도 추천 코디 착장 사진으로 보인다.
+  // 순서를 바꿨다가 처음으로 되돌린 코디도 「완료」 뒤 코디 무대에서 옷 그림을 겹친 채로 보인다.
   await page.getByRole("button", { name: "완료", exact: true }).click();
   await expect(page).toHaveURL(/\/fitting\/coordi/);
-  await expect(page.getByRole("img", { name: "코디를 입은 트윈 사진" }).first()).toBeVisible();
+  await expect.poll(() => stagePieces(page).count()).toBeGreaterThan(1);
+  await expect(page.getByRole("img", { name: "코디를 입은 트윈 사진" })).toHaveCount(0);
 });
 
 test("Y11: 「완료」 는 조정을 저장해 새로 열어도, 「내 코디」 로 다시 입혀도 같고, 「취소」 는 조정 전 모습으로 돌아간다", async ({
@@ -236,7 +238,8 @@ test("Y11: 「완료」 는 조정을 저장해 새로 열어도, 「내 코디�
   await expect(page).toHaveURL(/\/fitting\/coordi/);
   await expect(page.getByRole("img", { name: "코디를 입은 트윈 사진" })).toHaveCount(0);
   const firstPiece = () => stagePieces(page).first().getAttribute("aria-label");
-  expect(await firstPiece()).toBe(`무대의 ${COAT}`);
+  // 코디 무대는 「완료」 직후 앞 배치의 옷 그림을 잠깐 그린 뒤 저장한 배치로 바뀐다. 바뀔 때까지 기다린다.
+  await expect.poll(firstPiece).toBe(`무대의 ${COAT}`);
   const saved = await box(coatOnStage);
   await page.screenshot({ path: `${EVIDENCE}/Y11-coordi-after-done.png` });
 
@@ -246,7 +249,7 @@ test("Y11: 「완료」 는 조정을 저장해 새로 열어도, 「내 코디�
   const reloaded = await box(coatOnStage);
   expect(Math.round(reloaded.width)).toBe(Math.round(saved.width));
   expect(Math.round(reloaded.x)).toBe(Math.round(saved.x));
-  expect(await firstPiece()).toBe(`무대의 ${COAT}`);
+  await expect.poll(firstPiece).toBe(`무대의 ${COAT}`);
 
   // 다른 추천 코디로 바꾼 뒤 최근 코디 카드로 다시 입혀도 같은 모습이다.
   await page.getByRole("button", { name: "옷 목록 크게 올리기" }).click();
@@ -264,7 +267,7 @@ test("Y11: 「완료」 는 조정을 저장해 새로 열어도, 「내 코디�
   await expect
     .poll(async () => Math.round((await box(coatOnStage)).width))
     .toBe(Math.round(saved.width));
-  expect(await firstPiece()).toBe(`무대의 ${COAT}`);
+  await expect.poll(firstPiece).toBe(`무대의 ${COAT}`);
 
   // 「내 코디」 에 담고, 옷을 비운 뒤 다시 입혀도 같은 모습이다.
   await page.getByRole("button", { name: "내 코디", exact: true }).click();
@@ -282,7 +285,7 @@ test("Y11: 「완료」 는 조정을 저장해 새로 열어도, 「내 코디�
   await expect(coatOnStage).toBeVisible();
   const again = await box(coatOnStage);
   expect(Math.round(again.width)).toBe(Math.round(saved.width));
-  expect(await firstPiece()).toBe(`무대의 ${COAT}`);
+  await expect.poll(firstPiece).toBe(`무대의 ${COAT}`);
 
   // 「취소」 는 바꾼 것을 쓰지 않는다.
   await page.getByRole("button", { name: "조정하기", exact: true }).click();
@@ -293,7 +296,7 @@ test("Y11: 「완료」 는 조정을 저장해 새로 열어도, 「내 코디�
   await expect(page).toHaveURL(/\/fitting\/coordi/);
   const cancelled = await box(coatOnStage);
   expect(Math.round(cancelled.width)).toBe(Math.round(saved.width));
-  expect(await firstPiece()).toBe(`무대의 ${COAT}`);
+  await expect.poll(firstPiece).toBe(`무대의 ${COAT}`);
 });
 
 // 무대의 옷을 누르면 그 옷이 골라지고 점선 상자가 옮겨 간다. 겹친 자리는 위에 그린 옷이 먼저다.
