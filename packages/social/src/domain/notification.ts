@@ -52,3 +52,42 @@ export function socialNotificationTarget(
   }
   return { kind: "profile", userId: notification.actorId };
 }
+
+const LIKE_GROUP_ID = /^like:([^:]+):[^:]+$/;
+
+/** 좋아요 묶음 알림 ID(`like:<게시물>:<가장 최근 알림>`)면 게시물 ID, 아니면 null 이다 */
+export function likeGroupPostId(id: string): string | null {
+  return LIKE_GROUP_ID.exec(id)?.[1] ?? null;
+}
+
+/**
+ * 받은 소셜 알림 가운데 읽음으로 볼 ID. 읽음 줄의 `finishedAt` 은 읽을 때 그 줄의 시각(묶음이면 가장 최근 좋아요 시각)이다.
+ * 팔로우와 댓글은 ID 가 읽음 줄에 있을 때만 읽음이다.
+ * 좋아요 묶음은 ID 가 있거나, 같은 게시물의 좋아요 묶음 읽음 줄 가운데 가장 늦은 시각이 지금 묶음 시각 이상이면 읽음이다.
+ * 그래서 읽은 뒤 가장 최근 좋아요가 취소되거나 걸러져 묶음 ID 가 바뀌어도 읽음으로 남고, 새 좋아요가 오면 안 읽음이 된다.
+ */
+export function readSocialNotificationIds(
+  notifications: readonly Pick<SocialNotification, "id" | "kind" | "postId" | "createdAt">[],
+  reads: readonly { id: string; finishedAt: string }[],
+): Set<string> {
+  const readIds = new Set(reads.map((read) => read.id));
+  const latestReadByPost = new Map<string, number>();
+  for (const read of reads) {
+    const postId = likeGroupPostId(read.id);
+    const time = Date.parse(read.finishedAt);
+    if (!postId || Number.isNaN(time)) continue;
+    latestReadByPost.set(postId, Math.max(time, latestReadByPost.get(postId) ?? time));
+  }
+  const result = new Set<string>();
+  for (const notification of notifications) {
+    if (readIds.has(notification.id)) {
+      result.add(notification.id);
+      continue;
+    }
+    if (notification.kind !== "like") continue;
+    const postId = likeGroupPostId(notification.id);
+    const readUpTo = postId ? latestReadByPost.get(postId) : undefined;
+    if (readUpTo !== undefined && readUpTo >= Date.parse(notification.createdAt)) result.add(notification.id);
+  }
+  return result;
+}

@@ -94,6 +94,7 @@ export {
   findUnansweredRequest,
   insertGenerationRequest,
   latestUnsavedJobId,
+  listNotificationReads,
   listReadNotificationIds,
   listWatchedRequests,
   markGenerationLeft,

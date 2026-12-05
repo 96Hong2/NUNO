@@ -217,6 +217,14 @@ function SecondNotifications(props: {
         onReadAll={() => void readAll()}
       />
       <ScrollView contentContainerStyle={styles.bodyV2}>
+        {load.kind === "ready" && load.partial ? (
+          <View role="alert" style={styles.partial}>
+            <Text style={styles.partialText}>일부 알림을 불러오지 못했어요</Text>
+            <Pressable role="button" onPress={props.onRetry} style={styles.partialRetry}>
+              <Text style={styles.retryLabel}>다시 시도</Text>
+            </Pressable>
+          </View>
+        ) : null}
         {load.kind === "failed" ? (
           <View style={[styles.missing, styles.missingV2]}>
             <Text style={styles.missingText}>알림을 불러오지 못했어요</Text>
@@ -256,6 +264,20 @@ const styles = StyleSheet.create({
   bodyV2: { paddingBottom: 28 },
   emptyV2: { marginVertical: 48, marginHorizontal: 16, fontSize: 14, color: SUB, textAlign: "center" },
   missingV2: { marginHorizontal: 16, marginTop: 12 },
+  partial: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    marginHorizontal: 16,
+    marginTop: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: "#F7F6F4",
+  },
+  partialText: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: "600", color: INK },
+  partialRetry: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, backgroundColor: "#ECEAE6" },
   list: { borderTopWidth: 1, borderTopColor: LINE },
   row: { flexDirection: "row", alignItems: "flex-start", paddingVertical: 16, gap: 10 },
   divider: { borderTopWidth: 1, borderTopColor: LINE },

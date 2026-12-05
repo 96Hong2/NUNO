@@ -1,0 +1,14 @@
+
+Running 9 tests using 1 worker
+
+  ✓  1 [setup] › e2e/onboarding.setup.ts:10:1 › 온보딩을 마친 기기 저장소를 만든다 (1.8s)
+  ✓  2 [chromium] › e2e/w4f-review-fixes.spec.ts:135:1 › W4F D2, D3: 「담은 옷」 출처 글은 닉네임 묶음 주소 1건으로 받고, 글쓴이가 나만 보기면 그 글쓴이 것만 숨는다 (5.3s)
+  ✓  3 [chromium] › e2e/w4f-review-fixes.spec.ts:187:1 › W4F D6, D7: 읽은 좋아요 묶음의 가장 최근 사람이 좋아요를 취소해도 다시 안 읽음이 되지 않고, 새 좋아요가 오면 안 읽음이다 (10.3s)
+  ✓  4 [chromium] › e2e/w4f-review-fixes.spec.ts:236:1 › W4F D7: 읽은 좋아요 묶음의 가장 최근 사람을 차단해 걸러도 다시 안 읽음이 되지 않는다 (6.6s)
+  ✓  5 [chromium] › e2e/w4f-review-fixes.spec.ts:273:1 › W4F D8~D10: 알림 두 목록 가운데 하나만 실패하면 받은 알림과 안내 줄, 둘 다 실패하면 전체 실패 화면이다 (6.1s)
+  ✓  6 [chromium] › e2e/w4f-review-fixes.spec.ts:135:1 › W4F D2, D3: 「담은 옷」 출처 글은 닉네임 묶음 주소 1건으로 받고, 글쓴이가 나만 보기면 그 글쓴이 것만 숨는다 (5.8s)
+  ✓  7 [chromium] › e2e/w4f-review-fixes.spec.ts:187:1 › W4F D6, D7: 읽은 좋아요 묶음의 가장 최근 사람이 좋아요를 취소해도 다시 안 읽음이 되지 않고, 새 좋아요가 오면 안 읽음이다 (10.3s)
+  ✓  8 [chromium] › e2e/w4f-review-fixes.spec.ts:236:1 › W4F D7: 읽은 좋아요 묶음의 가장 최근 사람을 차단해 걸러도 다시 안 읽음이 되지 않는다 (8.6s)
+  ✓  9 [chromium] › e2e/w4f-review-fixes.spec.ts:273:1 › W4F D8~D10: 알림 두 목록 가운데 하나만 실패하면 받은 알림과 안내 줄, 둘 다 실패하면 전체 실패 화면이다 (5.7s)
+
+  9 passed (1.1m)

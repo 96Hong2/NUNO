@@ -6,6 +6,7 @@ export {
   featuredHeader,
   FOLLOW_FAILED,
   FOLLOW_LIST_LIMIT,
+  NICKNAME_BATCH_LIMIT,
   followButtonLabel,
   followRowLine,
   formatFollowCount,
@@ -19,4 +20,10 @@ export {
 } from "./domain";
 export { isMatchedTag, orderStyleChips, userFindMeta, visibleTags } from "./domain";
 export type { SocialNotification, SocialNotificationKind, SocialNotificationTarget } from "./domain";
-export { NOTIFICATION_CHIPS, socialNotificationTarget, socialNotificationText } from "./domain";
+export {
+  likeGroupPostId,
+  NOTIFICATION_CHIPS,
+  readSocialNotificationIds,
+  socialNotificationTarget,
+  socialNotificationText,
+} from "./domain";

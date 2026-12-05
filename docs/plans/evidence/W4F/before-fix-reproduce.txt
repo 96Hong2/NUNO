@@ -1,0 +1,152 @@
+
+Running 5 tests using 1 worker
+
+  ✓  1 [setup] › e2e/onboarding.setup.ts:10:1 › 온보딩을 마친 기기 저장소를 만든다 (1.8s)
+  ✘  2 [chromium] › e2e/w4f-review-fixes.spec.ts:135:1 › W4F D2, D3: 「담은 옷」 출처 글은 닉네임 묶음 주소 1건으로 받고, 글쓴이가 나만 보기면 그 글쓴이 것만 숨는다 (4.7s)
+  ✘  3 [chromium] › e2e/w4f-review-fixes.spec.ts:187:1 › W4F D6, D7: 읽은 좋아요 묶음의 가장 최근 사람이 좋아요를 취소해도 다시 안 읽음이 되지 않고, 새 좋아요가 오면 안 읽음이다 (13.4s)
+  ✘  4 [chromium] › e2e/w4f-review-fixes.spec.ts:236:1 › W4F D7: 읽은 좋아요 묶음의 가장 최근 사람을 차단해 걸러도 다시 안 읽음이 되지 않는다 (12.5s)
+  ✘  5 [chromium] › e2e/w4f-review-fixes.spec.ts:273:1 › W4F D8~D10: 알림 두 목록 가운데 하나만 실패하면 받은 알림과 안내 줄, 둘 다 실패하면 전체 실패 화면이다 (7.5s)
+
+
+  1) [chromium] › e2e/w4f-review-fixes.spec.ts:135:1 › W4F D2, D3: 「담은 옷」 출처 글은 닉네임 묶음 주소 1건으로 받고, 글쓴이가 나만 보기면 그 글쓴이 것만 숨는다 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 2
+    + Received  + 2
+
+      Object {
+    -   "nicknames": 1,
+    -   "profile": 0,
+    +   "nicknames": 0,
+    +   "profile": 2,
+      }
+
+      168 |   await expect(bSource).toBeVisible();
+      169 |   await expect(cSource).toBeVisible();
+    > 170 |   expect(calls).toEqual({ profile: 0, nicknames: 1 });
+          |                 ^
+      171 |   await shot(page, "D2-wanted-sources");
+      172 |
+      173 |   // B 가 「나만 보기」 로 바꾸면 다시 들어간 「담은 옷」 칸에서 B 의 출처 글만 숨는다.
+        at e2e/w4f-review-fixes.spec.ts:170:17
+
+    Error Context: test-results/w4f-review-fixes-W4F-D2-D3-3ca0a-받고-글쓴이가-나만-보기면-그-글쓴이-것만-숨는다-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/w4f-review-fixes-W4F-D2-D3-3ca0a-받고-글쓴이가-나만-보기면-그-글쓴이-것만-숨는다-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/w4f-review-fixes-W4F-D2-D3-3ca0a-받고-글쓴이가-나만-보기면-그-글쓴이-것만-숨는다-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › e2e/w4f-review-fixes.spec.ts:187:1 › W4F D6, D7: 읽은 좋아요 묶음의 가장 최근 사람이 좋아요를 취소해도 다시 안 읽음이 되지 않고, 새 좋아요가 오면 안 읽음이다 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByTestId('bell-unread')
+    Expected: 0
+    Received: 1
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByTestId('bell-unread') with timeout 5000ms
+      - waiting for getByTestId('bell-unread')
+        14 × locator resolved to 1 element
+           - unexpected value "1"
+
+
+      214 |   await unlike(page.request, b, postId);
+      215 |   await openHomeSettled(page);
+    > 216 |   await expect(bellDot(page)).toHaveCount(0);
+          |                               ^
+      217 |   await shot(page, "D6-2-home-no-dot");
+      218 |   await openNotifications(page);
+      219 |   await expect(rows(page).nth(0)).toContainText(likeOne(a.name));
+        at e2e/w4f-review-fixes.spec.ts:216:31
+
+    Error Context: test-results/w4f-review-fixes-W4F-D6-D7-e81f0--읽음이-되지-않고-새-좋아요가-오면-안-읽음이다-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/w4f-review-fixes-W4F-D6-D7-e81f0--읽음이-되지-않고-새-좋아요가-오면-안-읽음이다-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/w4f-review-fixes-W4F-D6-D7-e81f0--읽음이-되지-않고-새-좋아요가-오면-안-읽음이다-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chromium] › e2e/w4f-review-fixes.spec.ts:236:1 › W4F D7: 읽은 좋아요 묶음의 가장 최근 사람을 차단해 걸러도 다시 안 읽음이 되지 않는다 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByTestId('bell-unread')
+    Expected: 0
+    Received: 1
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByTestId('bell-unread') with timeout 5000ms
+      - waiting for getByTestId('bell-unread')
+        14 × locator resolved to 1 element
+           - unexpected value "1"
+
+
+      263 |
+      264 |   await openHomeSettled(page);
+    > 265 |   await expect(bellDot(page)).toHaveCount(0);
+          |                               ^
+      266 |   await openNotifications(page);
+      267 |   await expect(rows(page).nth(0)).toContainText(likeOne(a.name));
+      268 |   await expect(rows(page).nth(0)).not.toHaveAccessibleName(/읽지 않은 알림/);
+        at e2e/w4f-review-fixes.spec.ts:265:31
+
+    Error Context: test-results/w4f-review-fixes-W4F-D7-읽은-52f7a-사람을-차단해-걸러도-다시-안-읽음이-되지-않는다-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/w4f-review-fixes-W4F-D7-읽은-52f7a-사람을-차단해-걸러도-다시-안-읽음이-되지-않는다-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/w4f-review-fixes-W4F-D7-읽은-52f7a-사람을-차단해-걸러도-다시-안-읽음이-되지-않는다-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) [chromium] › e2e/w4f-review-fixes.spec.ts:273:1 › W4F D8~D10: 알림 두 목록 가운데 하나만 실패하면 받은 알림과 안내 줄, 둘 다 실패하면 전체 실패 화면이다 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('일부 알림을 불러오지 못했어요', { exact: true })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('일부 알림을 불러오지 못했어요', { exact: true }) with timeout 5000ms
+      - waiting for getByText('일부 알림을 불러오지 못했어요', { exact: true })
+
+
+      292 |   await expect(rows(page)).toHaveCount(1);
+      293 |   await expect(rows(page).nth(0)).toContainText(LOOK_READY);
+    > 294 |   await expect(page.getByText(PARTIAL, { exact: true })).toBeVisible();
+          |                                                          ^
+      295 |   await expect(page.getByRole("button", { name: "다시 시도" })).toBeVisible();
+      296 |   await expect(page.getByText("알림을 불러오지 못했어요", { exact: true })).toHaveCount(0);
+      297 |   await shot(page, "D8-1-social-failed");
+        at e2e/w4f-review-fixes.spec.ts:294:58
+
+    Error Context: test-results/w4f-review-fixes-W4F-D8-D1-45903-림과-안내-줄-둘-다-실패하면-전체-실패-화면이다-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/w4f-review-fixes-W4F-D8-D1-45903-림과-안내-줄-둘-다-실패하면-전체-실패-화면이다-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/w4f-review-fixes-W4F-D8-D1-45903-림과-안내-줄-둘-다-실패하면-전체-실패-화면이다-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4 failed
+    [chromium] › e2e/w4f-review-fixes.spec.ts:135:1 › W4F D2, D3: 「담은 옷」 출처 글은 닉네임 묶음 주소 1건으로 받고, 글쓴이가 나만 보기면 그 글쓴이 것만 숨는다 
+    [chromium] › e2e/w4f-review-fixes.spec.ts:187:1 › W4F D6, D7: 읽은 좋아요 묶음의 가장 최근 사람이 좋아요를 취소해도 다시 안 읽음이 되지 않고, 새 좋아요가 오면 안 읽음이다 
+    [chromium] › e2e/w4f-review-fixes.spec.ts:236:1 › W4F D7: 읽은 좋아요 묶음의 가장 최근 사람을 차단해 걸러도 다시 안 읽음이 되지 않는다 
+    [chromium] › e2e/w4f-review-fixes.spec.ts:273:1 › W4F D8~D10: 알림 두 목록 가운데 하나만 실패하면 받은 알림과 안내 줄, 둘 다 실패하면 전체 실패 화면이다 
+  1 passed (49.0s)

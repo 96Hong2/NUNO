@@ -252,7 +252,8 @@ export async function canUseFeed(): Promise<boolean> {
   }
   const switches = await loadSwitches();
   // 스위치를 읽지 못했으면 앞서 판정한 값을 그대로 둔다(잠깐 끊긴 망에 탭이 바뀌지 않게).
-  if (switches.switchesUnread && lastFeedOn !== null) return lastFeedOn;
+  // 아직 판정한 적이 없으면 닫힌 것으로 답하되 판정하지 않은 채(null) 두어, 화면이 다시 읽게 한다.
+  if (switches.switchesUnread) return lastFeedOn ?? false;
   lastFeedOn = switches.releaseScope === "second" && switches.feedPostsOn;
   return lastFeedOn;
 }

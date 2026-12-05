@@ -1,0 +1,16 @@
+
+Running 11 tests using 1 worker
+
+  ✓   1 [setup] › e2e/onboarding.setup.ts:10:1 › 온보딩을 마친 기기 저장소를 만든다 (1.7s)
+  ✓   2 [chromium] › e2e/explore.spec.ts:479:1 › D14: 2차 출시 홈 검색창, 1차 「검색」, 프로필 해시태그 칩, 하단 「탐색」 다시 누르기 (2.8s)
+  ✓   3 [chromium] › e2e/explore.spec.ts:517:1 › W4F D11: 새로 연 프로필 문서에서 기능 스위치 첫 읽기가 두 번 끊겨도 해시태그 칩이 「유저 찾기」 링크가 된다 (4.3s)
+  ✓   4 [chromium] › e2e/explore.spec.ts:479:1 › D14: 2차 출시 홈 검색창, 1차 「검색」, 프로필 해시태그 칩, 하단 「탐색」 다시 누르기 (2.7s)
+  ✓   5 [chromium] › e2e/explore.spec.ts:517:1 › W4F D11: 새로 연 프로필 문서에서 기능 스위치 첫 읽기가 두 번 끊겨도 해시태그 칩이 「유저 찾기」 링크가 된다 (4.5s)
+  ✓   6 [chromium] › e2e/explore.spec.ts:479:1 › D14: 2차 출시 홈 검색창, 1차 「검색」, 프로필 해시태그 칩, 하단 「탐색」 다시 누르기 (2.7s)
+  ✓   7 [chromium] › e2e/explore.spec.ts:517:1 › W4F D11: 새로 연 프로필 문서에서 기능 스위치 첫 읽기가 두 번 끊겨도 해시태그 칩이 「유저 찾기」 링크가 된다 (4.2s)
+  ✓   8 [chromium] › e2e/explore.spec.ts:479:1 › D14: 2차 출시 홈 검색창, 1차 「검색」, 프로필 해시태그 칩, 하단 「탐색」 다시 누르기 (3.2s)
+  ✓   9 [chromium] › e2e/explore.spec.ts:517:1 › W4F D11: 새로 연 프로필 문서에서 기능 스위치 첫 읽기가 두 번 끊겨도 해시태그 칩이 「유저 찾기」 링크가 된다 (4.4s)
+  ✓  10 [chromium] › e2e/explore.spec.ts:479:1 › D14: 2차 출시 홈 검색창, 1차 「검색」, 프로필 해시태그 칩, 하단 「탐색」 다시 누르기 (2.8s)
+  ✓  11 [chromium] › e2e/explore.spec.ts:517:1 › W4F D11: 새로 연 프로필 문서에서 기능 스위치 첫 읽기가 두 번 끊겨도 해시태그 칩이 「유저 찾기」 링크가 된다 (4.3s)
+
+  11 passed (1.0m)

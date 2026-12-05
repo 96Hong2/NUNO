@@ -22,6 +22,16 @@ export async function listReadNotificationIds(db: SqlExecutor): Promise<Set<stri
   return new Set(rows.map((row) => row.notification_id));
 }
 
+/** 읽음 줄을 ID 와 읽을 때 적은 그 줄의 시각으로 준다(소셜 좋아요 묶음의 읽음 판정에 쓴다) */
+export async function listNotificationReads(
+  db: SqlExecutor,
+): Promise<{ id: string; finishedAt: string }[]> {
+  const rows = await db.all<{ notification_id: string; finished_at: string }>(
+    "SELECT notification_id, finished_at FROM notification_reads",
+  );
+  return rows.map((row) => ({ id: row.notification_id, finishedAt: row.finished_at }));
+}
+
 /** 알림을 읽었다고 적는다. 이미 읽은 알림의 줄은 바꾸지 않는다 */
 export async function markNotificationsRead(
   db: SqlDatabase,

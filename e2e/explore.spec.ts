@@ -486,14 +486,23 @@ test("D14: 2차 출시 홈 검색창, 1차 「검색」, 프로필 해시태그 
   await homeSearch.click();
   await expect(page.getByRole("textbox", { name: "검색어" })).toHaveAttribute("placeholder", "레더 재킷 코디, 교복룩");
   await page.getByRole("button", { name: "뒤로" }).click();
+  // 「뒤로」 는 history.back() 이라 바로 끝나지 않는다. 홈으로 돌아온 뒤에 다음 이동을 한다.
+  await expect(page).toHaveURL(/\/home/);
+  await expect(homeSearch).toBeVisible();
 
   await bottomTab(page, "피팅룸").click();
-  await page.getByRole("tablist", { name: "피팅룸 칸" }).getByRole("tab", { name: "옷장" }).click();
+  const fittingTabs = page.getByRole("tablist", { name: "피팅룸 칸" });
+  await fittingTabs.getByRole("tab", { name: "옷장" }).click();
   await page.getByRole("button", { name: "검색", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "검색어" })).toHaveAttribute("placeholder", "숏패딩 코디, 롱코트");
   await page.getByRole("button", { name: "뒤로" }).click();
+  await expect(page).toHaveURL(/\/fitting\/closet/);
+  await expect(fittingTabs.getByRole("tab", { name: "옷장" })).toHaveAttribute("aria-selected", "true");
 
   await page.goto(`/user/${world.b.userId}`);
+  // 다시 실패하면 어느 화면에서 멈췄는지(다른 주소인지, 프로필은 떴는데 칩이 링크가 아닌지) 바로 보이게 한다.
+  await expect(page).toHaveURL(new RegExp(`/user/${world.b.userId}`));
+  await expect(page.getByText(world.b.name).first()).toBeVisible();
   await page.getByRole("link", { name: "#오피스룩 유저 찾기" }).click();
   await expect(exploreTab(page, "유저")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("explore-users").getByRole("radio", { name: "#오피스룩" })).toHaveAttribute(
@@ -503,6 +512,28 @@ test("D14: 2차 출시 홈 검색창, 1차 「검색」, 프로필 해시태그 
   await shot(page, "D14-2-profile-tag-to-users");
   await bottomTab(page, "탐색").click();
   await expect(exploreTab(page, "추천")).toHaveAttribute("aria-selected", "true");
+});
+
+test("W4F D11: 새로 연 프로필 문서에서 기능 스위치 첫 읽기가 두 번 끊겨도 해시태그 칩이 「유저 찾기」 링크가 된다", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signInAsA(page);
+  await page.goto("/home");
+  await expect(page.getByRole("button", { name: "탐색 검색 열기" })).toBeVisible();
+  let aborted = 0;
+  await page.route("**/v1/feature-switches", async (route) => {
+    if (aborted < 2) {
+      aborted += 1;
+      await route.abort();
+    } else await route.continue();
+  });
+  await page.goto(`/user/${world.b.userId}`);
+  await expect(page.getByText(world.b.name).first()).toBeVisible();
+  await page.getByRole("link", { name: "#오피스룩 유저 찾기" }).click();
+  expect(aborted).toBe(2);
+  await expect(exploreTab(page, "유저")).toHaveAttribute("aria-selected", "true");
+  await page.screenshot({ path: "docs/plans/evidence/W4F/D11-switch-retry.png" });
 });
 
 test("D15: 19세 미만 기본값 계정, 차단, 숨긴 게시물, 아동 안전 신고 게시물이 탐색에서 빠진다", async ({ page, playwright }) => {

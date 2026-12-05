@@ -1,6 +1,9 @@
 /** 팔로워, 팔로잉 목록 한 번에 받는 줄 수. 서버 `FOLLOW_LIST_LIMIT` 와 같다 */
 export const FOLLOW_LIST_LIMIT = 100;
 
+/** 닉네임 묶음 주소에 한 번에 보내는 사용자 수. 서버 `NICKNAME_BATCH_LIMIT` 와 같다 */
+export const NICKNAME_BATCH_LIMIT = 100;
+
 /** 닫힌 프로필, 없는 사용자, 스위치 꺼짐, 1차 출시 범위에서 남의 프로필 화면이 띄우는 글 */
 export const UNVIEWABLE_PROFILE = "볼 수 없는 프로필이에요";
 
