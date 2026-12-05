@@ -1,3 +1,4 @@
+import { clearHomeLook } from "@nuno/lookbook";
 import { finishOnboarding } from "@nuno/profile";
 import {
   chooseTwin,
@@ -11,6 +12,7 @@ import {
   type TwinHair,
   type TwinParams,
 } from "@nuno/twin";
+import { lookCutout } from "../adapters/look-cutout";
 import { systemClock } from "../adapters/system-clock";
 import { getDeviceDb } from "./device-db";
 import { recordUsage } from "./usage";
@@ -67,10 +69,19 @@ export async function skipTwinPick(): Promise<void> {
   twinChanged();
 }
 
-/** 홈 「트윈 바꾸기」 시트에서 다른 프리셋을 고를 때. */
+/**
+ * 대표 트윈을 바꾼다(홈 「트윈 바꾸기」, 「트윈」 칸 「대표로 설정」, 코디 「내 트윈」 시트, 완성 룩 화면).
+ * 다른 트윈이면 홈 화면 룩을 같은 트랜잭션에서 풀고 오린 그림을 지운다. 홈 무대는 새 트윈의 기본 코디다.
+ */
 export async function switchTwin(key: PresetTwinKey): Promise<void> {
   const { db } = await getDeviceDb();
-  await chooseTwin(db, key);
+  const changed = await db.transaction(async (tx) => {
+    if ((await currentTwin(tx)) === key) return false;
+    await chooseTwin(tx, key);
+    await clearHomeLook(tx);
+    return true;
+  });
+  if (changed) lookCutout.removeAll();
   twinChanged();
 }
 

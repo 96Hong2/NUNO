@@ -180,6 +180,9 @@ const SOCIAL_DENIED = [
   "SELECT nuno_social_open(gen_random_uuid(), gen_random_uuid())",
   "SELECT nuno_social_row_visible(gen_random_uuid(), gen_random_uuid())",
 ];
+/** 출시용 DB 에서 nuno_api 가 결과의 트윈 키에 닿는 길. 함수는 부르고, 작업 입력 목록은 직접 읽지 못한다. */
+const TWIN_PRESET_ALLOWED = ["SELECT nuno_result_twin_preset(gen_random_uuid(), gen_random_uuid())"];
+const TWIN_PRESET_DENIED = ["SELECT input_manifest FROM generation_jobs LIMIT 1"];
 
 /** nuno_api 로 SQL 한 줄을 돌려 종료 코드와 SQLSTATE 가 든 출력을 돌려준다. */
 function asApi(service, db, sql) {
@@ -329,6 +332,18 @@ function releaseCheck(service) {
   );
   if (socialErrors.length > 0)
     throw new Error(`출시 DB 꼴의 프로필과 팔로우 권한이 어긋났다: ${socialErrors.join(" / ")}`);
+  const twinPresetErrors = [];
+  for (const sql of TWIN_PRESET_ALLOWED) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    if (status !== 0) twinPresetErrors.push(`${sql}: ${output}`);
+  }
+  for (const sql of TWIN_PRESET_DENIED) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    if (status === 0 || !output.includes("42501")) twinPresetErrors.push(`${sql}: ${output}`);
+  }
+  console.log(`  트윈 키 함수는 부르고 작업 입력 목록은 권한 오류: ${twinPresetErrors.length === 0 ? "확인" : "어긋남"}`);
+  if (twinPresetErrors.length > 0)
+    throw new Error(`출시 DB 꼴의 트윈 키 권한이 어긋났다: ${twinPresetErrors.join(" / ")}`);
 }
 
 /** NUNO_R2_* 꼴 설정 파일을 읽는다. 값은 출력하지 않는다. */

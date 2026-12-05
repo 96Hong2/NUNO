@@ -1,0 +1,55 @@
+$ node scripts/test-db.mjs
+판 옮기기: 0 → 33
+시험 장치 권한을 nuno_api 에 주었다(db/dev-grants.sql)
+DB 시험 1/2: 판을 옮긴 test-a
+
+ RUN  v5.1.1 /Users/hong/IdeaProjects/personal/NUNO-t24
+
+
+ Test Files  39 passed (39)
+      Tests  351 passed (351)
+   Start at  17:32:07
+   Duration  22.17s (tests 92%, import 5%, transform 2%)
+
+    Isolate  39 workers spawned · ~113ms startup each (spawn + environment, per file)
+             at least ~4.29s faster with isolate: false — reuses workers across files instead of one per file
+
+DB 시험 2/2: 역할만 만든 test-b 에 test-a 덤프를 넣음(판 33), 판 옮기기 없이
+
+ RUN  v5.1.1 /Users/hong/IdeaProjects/personal/NUNO-t24
+
+
+ Test Files  39 passed (39)
+      Tests  351 passed (351)
+   Start at  17:32:30
+   Duration  22.36s (tests 94%, import 5%)
+
+    Isolate  39 workers spawned · ~115ms startup each (spawn + environment, per file)
+             at least ~4.38s faster with isolate: false — reuses workers across files instead of one per file
+
+출시 DB 꼴 확인: 역할과 판만 적용한 새 DB, dev-grants 없이
+판 옮기기: 0 → 33
+출시 DB 꼴 nuno_release_check: nuno_api 로 기능 스위치 8줄을 읽음
+  출시 범위 스위치 release_scope_2: 꺼짐
+  권한 오류: SELECT * FROM nuno_dev_sign_in('release-check', '\x00'::bytea, now(), now())
+    ERROR:  42501: permission denied for function nuno_dev_sign_in
+  권한 오류: SELECT * FROM nuno_sign_in('dev', 'release-check', '\x00'::bytea, now(), now())
+    ERROR:  42501: dev 신원은 nuno_dev_sign_in 으로만 로그인한다
+  권한 오류: SELECT nuno_grant_test_gold(gen_random_uuid(), 1, now())
+    ERROR:  42501: permission denied for function nuno_grant_test_gold
+  권한 오류: SELECT nuno_dev_set_provider_mode(gen_random_uuid(), 'succeed', 0, false)
+    ERROR:  42501: permission denied for function nuno_dev_set_provider_mode
+  권한 오류: SELECT nuno_dev_add_fake_purchase(gen_random_uuid(), 'gold_10', 0, false, now())
+    ERROR:  42501: permission denied for function nuno_dev_add_fake_purchase
+  권한 오류: SELECT count(*) FROM dev_provider_modes
+    ERROR:  42501: permission denied for table dev_provider_modes
+  권한 오류: SELECT count(*) FROM dev_fake_purchases
+    ERROR:  42501: permission denied for table dev_fake_purchases
+  권한 오류: SELECT nuno_dev_set_provider_choice(gen_random_uuid(), NULL)
+    ERROR:  42501: permission denied for function nuno_dev_set_provider_choice
+  권한 오류: SELECT count(*) FROM dev_provider_choices
+    ERROR:  42501: permission denied for table dev_provider_choices
+  닉네임 함수 셋은 부르고 사용자 표는 권한 오류: 확인
+  트윈 마켓 함수 둘은 부르고 표 둘은 권한 오류, 스위치 꺼짐: 확인
+  공개 범위 함수는 부르고 공개 범위 칸과 대표 룩 표는 권한 오류: 확인
+  트윈 키 함수는 부르고 작업 입력 목록은 권한 오류: 확인

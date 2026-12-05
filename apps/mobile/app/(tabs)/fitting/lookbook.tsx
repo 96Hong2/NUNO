@@ -1,6 +1,8 @@
 import {
   FEATURED_LOOKS_MAX,
   filterBooksByTag,
+  HOME_LOOK_CHANGED_MESSAGE,
+  homeLookFirst,
   publishedAndFeaturedMessage,
   SAVE_FAILED_MESSAGE,
   shelfTagFilters,
@@ -9,10 +11,15 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import {
+  bookLookHomeKey,
+  clearHomeLookChoice,
   createLookbook,
   loadShelf,
+  onHomeLookChange,
   publishLook,
   saveFeaturedLooks,
+  setHomeLook,
+  type BookLook,
   type FeaturedLook,
   type ShelfView,
 } from "../../../src/composition/lookbook";
@@ -23,9 +30,12 @@ import {
   type FeaturedCandidate,
 } from "../../../src/ui/featured-look-picker-sheet";
 import { FeaturedLookStage } from "../../../src/ui/featured-look-stage";
+import { HomeLookCard } from "../../../src/ui/home-look-card";
+import { HomeLookPickerSheet } from "../../../src/ui/home-look-picker-sheet";
 import { useVisibilitySheet, VisibilityPill } from "../../../src/ui/lookbook-visibility-sheet";
 import { SearchIcon } from "../../../src/ui/line-icon";
 import { NewLookbookSheet } from "../../../src/ui/lookbook-sheets";
+import { ONBOARDING_LOOK_PHOTOS } from "../../../src/ui/sample-assets";
 import { COLOR, SIZE, SPACE, TEXT } from "../../../src/ui/theme";
 
 /** 시트가 열려 있으면 알림을 화면 위쪽에 띄운다. 화면 아래에서 잰 거리는 화면 높이에서 이만큼 뺀 값이다 */
@@ -52,8 +62,12 @@ export default function LookbookScreen() {
   const shelfTop = useRef(0);
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [pickingHome, setPickingHome] = useState(false);
+  // 카드 사진의 서명 주소 기한이 지나 열리지 않으면 한 번만 다시 읽는다
+  const homeRefetched = useRef(false);
 
   const reload = useCallback(() => loadShelf().then(setShelf), []);
+  useEffect(() => onHomeLookChange(() => void reload()), [reload]);
   const notify = (message: string, actions?: ToastAction[]) =>
     toast.show(message, actions, picking ? overSheet : undefined);
   const visibility = useVisibilitySheet({
@@ -113,7 +127,40 @@ export default function LookbookScreen() {
   };
 
   const empty = shelf !== null && shelf.allLooks.length === 0 && shelf.books.length === 0;
-  const firstLook = shelf?.allLooks[0];
+  const home = shelf?.home ?? null;
+  const homeKey = home?.chosen?.key ?? null;
+  // 「모든 룩」 표지와 「홈 화면 룩」 시트는 홈 화면 룩을 맨 앞에 둔다
+  const homeFirstLooks = homeLookFirst(shelf?.allLooks ?? [], bookLookHomeKey, homeKey);
+  const firstLook = homeFirstLooks[0];
+  const homeLook = home?.chosen?.look ?? null;
+  /** 홈 화면 룩이 든 서버 룩북은 표지 첫 그림이 홈 화면 룩이다 */
+  const coverOf = (book: ShelfView["books"][number]) =>
+    homeLook?.kind === "server" && homeLook.look.inLookbooks.includes(book.id)
+      ? homeLook.look.imageUrl
+      : book.covers[0];
+
+  const pickHome = async (look: BookLook | null) => {
+    setPickingHome(false);
+    // 이미 고른 칸을 다시 누르면 그대로 둔다. 다시 저장하면 오린 그림을 지우고 새로 오린다.
+    // 서버를 읽지 못했으면 「기본 코디」 로 보여도 저장한 룩이 남아 있을 수 있어 풀기를 한다
+    const same = look ? bookLookHomeKey(look) === homeKey : homeKey === null && shelf?.serverRead;
+    if (same) return;
+    try {
+      if (look) {
+        const photo =
+          look.kind === "device" && look.look.photoKey
+            ? ONBOARDING_LOOK_PHOTOS[look.look.photoKey]
+            : undefined;
+        await setHomeLook(look, photo);
+      } else {
+        await clearHomeLookChoice();
+      }
+    } catch {
+      toast.show(SAVE_FAILED_MESSAGE);
+      return;
+    }
+    toast.show(HOME_LOOK_CHANGED_MESSAGE);
+  };
   const filters = shelfTagFilters(shelf?.books ?? []);
   // 고른 태그가 어느 룩북에서도 빠졌으면 「전체」 로 보고, 고른 값도 지운다
   const picked = tag !== null && filters.includes(tag) ? tag : null;
@@ -203,6 +250,23 @@ export default function LookbookScreen() {
           </View>
         ) : (
           <>
+            {home && shelf.allLooks.length > 0 ? (
+              <HomeLookCard
+                home={home}
+                onOpen={() =>
+                  router.push({
+                    pathname: "/lookbook/[id]",
+                    params: homeLook ? { id: "all", look: homeLook.key } : { id: "all" },
+                  })
+                }
+                onChange={() => setPickingHome(true)}
+                onExpired={() => {
+                  if (homeRefetched.current) return;
+                  homeRefetched.current = true;
+                  void reload();
+                }}
+              />
+            ) : null}
             {shelf.visibilityOn ? (
               <FeaturedLookStage
                 looks={shelf.featured}
@@ -249,7 +313,7 @@ export default function LookbookScreen() {
                 />
               ) : null}
               {books.map((book) => {
-                const cover = book.covers[0];
+                const cover = coverOf(book);
                 return (
                   <BookCover
                     key={book.id}
@@ -303,6 +367,16 @@ export default function LookbookScreen() {
         onDone={(resultIds) => void saveFeatured(resultIds)}
         onClose={() => setPicking(false)}
       />
+      {home ? (
+        <HomeLookPickerSheet
+          visible={pickingHome}
+          home={home}
+          looks={homeFirstLooks}
+          currentKey={homeLook?.key ?? null}
+          onPick={(look) => void pickHome(look)}
+          onClose={() => setPickingHome(false)}
+        />
+      ) : null}
     </View>
   );
 }
