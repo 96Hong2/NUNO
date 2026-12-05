@@ -1,5 +1,6 @@
 // @nuno/wardrobe 공개 면. 밖에서 쓰는 이름을 하나씩 적어 내보낸다(export * 금지).
 export {
+  ACCESSORY_SPOTS,
   anchorOf,
   categoryLabel,
   cleanMeasurementText,
@@ -48,8 +49,10 @@ export {
   SIMILAR_MAX,
   similarGarments,
   SIZE_LABELS,
+  storedAccessorySpot,
 } from "./domain";
 export type {
+  AccessorySpot,
   BodySpot,
   BrushStroke,
   ClosetFilter,
@@ -75,6 +78,7 @@ export type {
 } from "./domain";
 export {
   countCloset,
+  addGarmentAccessorySpot,
   addGarmentSampleKey,
   createGarmentDraftTable,
   createGarmentTables,

@@ -5,6 +5,7 @@ import {
   markTourSeen,
   readProfile,
   readProfileDetails,
+  resetTourSeen,
   saveBirthDate,
   saveNickname,
   saveProfileEditWithNickname,
@@ -120,6 +121,12 @@ export async function saveStyleChoice(tags: readonly string[]): Promise<void> {
 export async function completeTour(): Promise<void> {
   const { db } = await getDeviceDb();
   await markTourSeen(db);
+}
+
+/** 설정 「사용법 다시 보기」: 본 표시를 지운다. 홈이 보이면 처음 둘러보기가 다시 열린다. */
+export async function replayTour(): Promise<void> {
+  const { db } = await getDeviceDb();
+  await resetTourSeen(db);
 }
 
 /** 「프로필 편집」 시트가 여는 소개와 프로필 링크. */

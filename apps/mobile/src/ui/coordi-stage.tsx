@@ -180,9 +180,7 @@ export function CoordiStage({
   }, [personKey, onPersonBox]);
 
   const lookPhoto = custom || layeredOnly ? null : lookPhotoOf(twinKey, outfit);
-  const pieces = lookPhoto
-    ? []
-    : layered(outfit).filter((piece) => catalog.has(refKey(piece.ref)) && drawnOnStage(piece));
+  const pieces = lookPhoto ? [] : layered(outfit).filter((piece) => drawnOnStage(piece, catalog));
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     setSize({ width, height });

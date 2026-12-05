@@ -34,7 +34,7 @@ import { insertLook, type Look } from "@nuno/lookbook";
 import { chooseTwin, type PresetTwinKey, type TwinParams } from "@nuno/twin";
 import { finishOnboarding } from "@nuno/profile";
 import type { SqlExecutor } from "@nuno/device-db";
-import { listCloset, readGarment } from "@nuno/wardrobe";
+import { listCloset, readGarment, type Garment } from "@nuno/wardrobe";
 import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
 import { getDeviceDb } from "./device-db";
@@ -322,16 +322,26 @@ export async function deleteSaved(id: string): Promise<void> {
   changed();
 }
 
+/**
+ * 옷장 옷을 무대 옷으로 바꾸는 한 곳. 액세서리는 고른 착용 위치 자리에 놓는다.
+ * 착용 위치가 없는 액세서리는 머리 자리로 두지만 무대에는 그리지 않는다(코디 옷 목록의 onStage).
+ */
+export function garmentPiece(
+  garment: Pick<Garment, "id" | "category" | "accessorySpot">,
+): OutfitPiece {
+  return {
+    ref: { kind: "garment", id: garment.id },
+    category: garment.category,
+    slot: slotOf(garment.category, garment.accessorySpot ?? undefined),
+  };
+}
+
 /** 옷 상세 「트윈에 입혀 보기」, 담은 뒤 「이 옷으로 코디하기」: 그 옷을 지금 코디에 입힌다(같은 종류는 바뀐다). */
 export async function wearGarment(id: string): Promise<void> {
   const { db } = await getDeviceDb();
   const garment = await readGarment(db, id);
   if (!garment || garment.closet !== "mine") return;
-  const piece: OutfitPiece = {
-    ref: { kind: "garment", id },
-    category: garment.category,
-    slot: slotOf(garment.category),
-  };
+  const piece = garmentPiece(garment);
   await changeOutfit((current) =>
     isWorn(current, piece.ref) ? current : toggleGarment(current, piece),
   );
@@ -395,11 +405,7 @@ export async function wearLookItems(
     } else if (key.startsWith("g:")) {
       const garment = await readGarment(db, id);
       if (garment?.closet !== "mine") continue;
-      pieces.push({
-        ref: { kind: "garment", id },
-        category: garment.category,
-        slot: slotOf(garment.category),
-      });
+      pieces.push(garmentPiece(garment));
     }
   }
   if (pieces.length === 0) return 0;

@@ -1,5 +1,6 @@
 import type { ClosetKey } from "./closet";
 import {
+  type AccessorySpot,
   defaultGarmentName,
   MEASUREMENT_FIELDS,
   type GarmentCategory,
@@ -34,6 +35,11 @@ export interface Garment {
   measurements: Record<string, number>;
   /** 비어 있으면 종류별 기본 자리를 쓴다. */
   placement: Placement | null;
+  /**
+   * 액세서리 착용 위치. 액세서리가 아니면 늘 null 이다.
+   * 액세서리인데 null 이면 착용 위치를 고르기 전에 넣은 옷이라 코디 무대에 그리지 않는다.
+   */
+  accessorySpot: AccessorySpot | null;
   cutoutSource: CutoutSource;
   maskEdited: boolean;
   /** 앱 문서 폴더 기준 상대 경로 */
@@ -115,6 +121,14 @@ export function normalizeLinkUrl(text: string): string | null {
 /** 「상품 보기」 옆에 붙이는 판매처 주소(예: monowhale.kr) */
 export function linkHost(url: string): string {
   return url.replace(/^https?:\/\//i, "").split(/[/?#]/)[0] ?? url;
+}
+
+/** 저장할 착용 위치. 액세서리가 아니면 고른 값이 남아 있어도 null 이다. */
+export function storedAccessorySpot(
+  category: GarmentCategory,
+  spot: AccessorySpot | null,
+): AccessorySpot | null {
+  return category === "acc" ? spot : null;
 }
 
 /** 이름 칸: 사용자가 고치기 전이면 색과 종류에 따라 다시 짓는다. */

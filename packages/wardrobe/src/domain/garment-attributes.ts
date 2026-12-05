@@ -53,6 +53,20 @@ export function isSeason(value: unknown): value is Season {
   return SEASONS.some((season) => season.key === value);
 }
 
+/** 액세서리 착용 위치 칩. 순서는 「착용 위치」 칩 순서다. */
+export const ACCESSORY_SPOTS = [
+  { key: "head", label: "머리" },
+  { key: "neck", label: "목" },
+  { key: "hands", label: "손" },
+  { key: "legwear", label: "다리" },
+] as const;
+
+export type AccessorySpot = (typeof ACCESSORY_SPOTS)[number]["key"];
+
+export function isAccessorySpot(value: unknown): value is AccessorySpot {
+  return ACCESSORY_SPOTS.some((spot) => spot.key === value);
+}
+
 /** 사이즈 표기 칩. 고르지 않아도 된다. */
 export const SIZE_LABELS = ["XS", "S", "M", "L", "XL", "FREE"] as const;
 

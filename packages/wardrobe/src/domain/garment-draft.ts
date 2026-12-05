@@ -2,10 +2,12 @@ import { isClosetKey, type ClosetKey } from "./closet";
 import type { CutoutSource } from "./garment";
 import {
   defaultGarmentName,
+  isAccessorySpot,
   isGarmentCategory,
   isGarmentColor,
   isSeason,
   isSizeLabel,
+  type AccessorySpot,
   type GarmentCategory,
   type GarmentColor,
   type Season,
@@ -45,6 +47,8 @@ export interface DraftForm {
   sizeLabel: SizeLabel | null;
   measurements: Record<string, string>;
   placement: Placement;
+  /** 「착용 위치」 칩. 2차 출시 범위에서 종류를 「액세서리」 로 고르면 「머리」 로 채운다. 그 전에는 null 이다 */
+  accessorySpot: AccessorySpot | null;
 }
 
 /** 손보던 옷이 멈춘 화면. 자르기(사람이 든 사진), 2 / 4, 3 / 4, 4 / 4 */
@@ -182,6 +186,7 @@ function readForm(value: unknown): DraftForm | null {
       placement && isNumber(placement.x) && isNumber(placement.y) && isNumber(placement.scale)
         ? { x: placement.x, y: placement.y, scale: placement.scale }
         : DEFAULT_PLACEMENT,
+    accessorySpot: isAccessorySpot(value.accessorySpot) ? value.accessorySpot : null,
   };
 }
 

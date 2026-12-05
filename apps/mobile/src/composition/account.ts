@@ -111,9 +111,20 @@ interface Switches {
   shareOn: boolean;
   /** 꾸민 트윈 정면 사진 올리기. 꺼져 있으면 「이대로 입히기」 는 프리셋 기본 사진 판 1 을 보낸다 */
   twinUploadOn: boolean;
+  /** 출시 범위 스위치 release_scope_2. 켜져 있으면 2차 출시 화면을 보인다 */
+  releaseScope: ReleaseScope;
   /** 스위치 목록을 받지 못했다. 이때 위 값은 모두 거짓이다 */
   switchesUnread: boolean;
 }
+
+/**
+ * 출시 범위. 「first」 는 1차 출시 화면만, 「second」 는 2차 출시 화면까지 보인다.
+ * 화면만 가린다. 2차 기능의 서버 검사는 그 기능의 스위치가 따로 맡는다.
+ */
+export type ReleaseScope = "first" | "second";
+
+/** 마지막으로 읽은 출시 범위. 화면이 열릴 때 이 값으로 그려 칸이 깜빡이지 않게 한다 */
+let lastReleaseScope: ReleaseScope = "first";
 
 /**
  * 계정 값 읽기(기능 스위치, 계정, 골드)를 기다리는 한도. 서버에 닿지 못하는 망에서도
@@ -129,13 +140,26 @@ async function loadSwitches(): Promise<Switches> {
   );
   const on = (key: string) =>
     result.ok && result.data.switches.some((row) => row.key === key && row.enabled);
+  lastReleaseScope = on("release_scope_2") ? "second" : "first";
   return {
     generateOn: on("generate_look"),
     chargeOn: on("charge_gold") && hasPurchaseGateway(),
     shareOn: on("create_share_link"),
     twinUploadOn: on("twin_reference_upload"),
+    releaseScope: lastReleaseScope,
     switchesUnread: !result.ok,
   };
+}
+
+/** 서버의 출시 범위. 서버 주소가 없거나 스위치를 읽지 못하면 1차 출시다 */
+export async function loadReleaseScope(): Promise<ReleaseScope> {
+  if (!hasApiServer()) return "first";
+  return (await loadSwitches()).releaseScope;
+}
+
+/** 이 앱 실행에서 마지막으로 읽은 출시 범위. 아직 읽지 않았으면 1차 출시다 */
+export function lastReadReleaseScope(): ReleaseScope {
+  return lastReleaseScope;
 }
 
 /**

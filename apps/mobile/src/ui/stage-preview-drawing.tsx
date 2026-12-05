@@ -131,9 +131,7 @@ export async function drawStagePreview(
       );
     }
 
-    const pieces = layered(outfit).filter(
-      (piece) => catalog.has(refKey(piece.ref)) && drawnOnStage(piece),
-    );
+    const pieces = layered(outfit).filter((piece) => drawnOnStage(piece, catalog));
     for (const piece of pieces) {
       const item = catalog.get(refKey(piece.ref));
       if (!item) continue;

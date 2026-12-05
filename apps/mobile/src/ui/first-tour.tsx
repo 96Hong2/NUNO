@@ -74,6 +74,11 @@ export function FirstTour({
   const boxWidth = width - SIDE * 2;
   useToastOverSheet(visible);
 
+  // 다시 열 때(설정 「사용법 다시 보기」) 지난번에 보던 장이 아니라 첫 장부터 보인다.
+  useEffect(() => {
+    if (visible) setIndex(0);
+  }, [visible]);
+
   useEffect(() => {
     if (!visible || page !== "coordi") return;
     // 홈 무대가 자리를 잡은 뒤 잰다. 화면 크기가 바뀌면 다시 잰다.
