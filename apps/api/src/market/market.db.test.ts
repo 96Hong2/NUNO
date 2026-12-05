@@ -140,7 +140,7 @@ interface ItemView {
 }
 
 describe("트윈 마켓 상품", () => {
-  it("D1: 판 0030 뒤 헤어 8개는 20골드, 메이크업 5개는 10골드이고 스위치 줄이 있다", async () => {
+  it("D1: 판 0031 뒤 헤어 8개는 20골드, 메이크업 5개는 10골드이고 스위치 줄이 있다", async () => {
     const rows = await admin.query<{ kind: string; n: number; price: number }>(
       `SELECT kind, count(*)::int AS n, min(price_gold) AS price
        FROM market_items WHERE on_sale GROUP BY kind ORDER BY kind`,

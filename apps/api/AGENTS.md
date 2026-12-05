@@ -111,7 +111,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 
 ## 트윈 마켓
 
-- 상품과 값의 정본은 판 0030 `market_items` 다. 값을 바꾸거나 판매를 내릴 때는 새 판을 더한다.
+- 상품과 값의 정본은 판 0031 `market_items` 다. 값을 바꾸거나 판매를 내릴 때는 새 판을 더한다.
 - `nuno_api` 는 `market_items`, `market_ownerships` 에 표 권한이 없다. `nuno_market_items`, `nuno_buy_market_items` 만 부른다.
 - 구매는 `nuno_buy_market_items` 가 묶기 없이 거래 하나(`market_purchase`)로 확정한다. 옷장 칸 추가와 같은 규칙이다.
   앱이 보인 합계(`expectedTotal`)와 지금 값의 합이 다르면 차감하지 않고 `price_changed` 다.

@@ -30,7 +30,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 13, ...createShareNoticeTable },
   { version: 14, ...createGarmentDraftTable },
   { version: 15, ...addOutfitItemAdjust },
-  { version: 16, ...createMarketCartTable },
+  { version: 17, ...createMarketCartTable },
 ];
 
 export const VERSION_TABLE = "schema_migrations";

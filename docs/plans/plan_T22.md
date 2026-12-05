@@ -1,6 +1,6 @@
 # plan_T22: 트윈 마켓과 장바구니에서 NUNO 꾸밈(헤어, 메이크업)을 골드로 구매
 
-> 작성 2026-12-05, 상태: 구현과 판정 끝, PR 리뷰 대기(판 0028, 0029 머지 뒤 CI)
+> 작성 2026-12-05, 상태: 구현과 판정 끝, PR 리뷰 대기(판 0028, 0029, 0030 머지 뒤 CI)
 
 ## 목표
 
@@ -35,8 +35,8 @@
 - 기능 스위치: 판 0001 `feature_switches`, `GET /v1/feature-switches` 는 로그인 없이 이름과 켜짐만 준다.
   - 앱은 `composition/account.ts` 의 `loadSwitches` 로 읽고, 못 읽으면 모두 꺼진 것으로 본다.
   - 개발 DB, e2e DB 는 `scripts/e2e-api.mjs` 한 곳이 스위치를 켠다. 개발 서버 DB(`--remote`)의 스위치는 그 DB 운영자가 정한다.
-- 판 번호: 서버 판 옮기기(`apps/api/src/db/migrate.ts`)는 번호가 이어지지 않으면 멈춘다. main 은 0027 까지다. 0028, 0029 는 다른 Task 몫이다.
-- 기기 DB 판: `apps/mobile/src/composition/migrations.ts` 는 15 까지다.
+- 판 번호: 서버 판 옮기기(`apps/api/src/db/migrate.ts`)는 번호가 이어지지 않으면 멈춘다. main 은 0030 까지다. 이 Task 는 0031 을 쓴다.
+- 기기 DB 판: `apps/mobile/src/composition/migrations.ts` 는 16 까지다. 이 Task 는 17 을 쓴다.
 - 골드 사용 시트 본보기: `apps/mobile/src/ui/closet-slot-sheets.tsx`(가입 시트, 「4골드 사용」, 충전하고 계속하기, 요청 ID 보관).
 
 ## 결정
@@ -47,19 +47,19 @@
 - 결정 2. 값은 헤어 1개 20골드(2,000원), 메이크업 1개 10골드(1,000원)다.
   - 근거: PRD v12 06장 「트윈 마켓 꾸밈 10~39골드(제안)」. C66 유저 트윈 세트 예시가 40골드라, 헤어와 메이크업 하나씩(30골드)이 그보다 싸게 했다.
   - 헤어는 트윈마다 그림 6장이 붙고, 메이크업은 덧그림 하나라 값을 둘로 나눴다.
-  - 값의 정본은 서버 판 0030 의 `market_items.price_gold` 다. 앱은 서버가 준 값만 보인다. 값을 바꿀 때는 새 판을 더한다.
+  - 값의 정본은 서버 판 0031 의 `market_items.price_gold` 다. 앱은 서버가 준 값만 보인다. 값을 바꿀 때는 새 판을 더한다.
 - 결정 3. 1차 출시 동작은 바꾸지 않는다. 「트윈 꾸미기」 의 헤어, 메이크업은 산 것과 상관없이 지금처럼 모두 고르고 저장된다.
   - 「트윈 꾸미기」 썸네일에는 배지를 붙이지 않는다. 무료로 쓰는 꾸밈을 유료 전환처럼 보이게 하지 않는다.
   - 무엇을 팔지(지금 13개를 팔지, 「기본」 으로 두고 표정, 효과를 팔지)는 기획자가 스위치를 운영에서 켜기 전에 정한다(위험 1).
   - 상품은 서버 표 `market_items` 가 정본이라, 판매 목록을 새 판에서 바꾸거나 비울 수 있다. 화면은 목록이 비면 「판매 중인 상품이 없어요」 를 보인다.
 - 결정 4. 스위치는 서버 `feature_switches` 의 새 키 `twin_market` 이다. T16 의 「출시 범위」 스위치가 머지되면 메인 세션이 잇는다.
-  - 판 0030 이 `twin_market` 을 꺼짐으로 넣는다. 출시 DB 기본값은 꺼짐이다.
+  - 판 0031 이 `twin_market` 을 꺼짐으로 넣는다. 출시 DB 기본값은 꺼짐이다.
   - `scripts/e2e-api.mjs` 가 켜는 목록에 더해 개발 DB, e2e DB 에서 켠다. 개발 서버 DB(`--remote`)는 그 DB 운영자가 `ops switch` 로 켠다. DB 시험은 시험 안에서 켜고 끈다.
   - 앱은 스위치가 꺼졌거나 못 읽으면 「트윈 마켓」 카드와 「구매 필요」 배지를 모두 숨긴다. 1차 출시 화면과 같다.
   - 서버 구매 함수와 상품 목록 주소 `GET /v1/market/items` 도 스위치를 본다. 꺼져 있으면 골드를 쓰지 않고 `switch_off` 다. HTTP 는 다른 주소와 같은 503 이다.
   - 주소나 딥링크로 연 마켓 화면과 장바구니는 목록 주소의 `switch_off` 를 받으면 「트윈 마켓을 지금 이용할 수 없어요」 만 보이고 값과 담기를 보이지 않는다.
   - 앱은 `switch_off` 를 받으면 같은 요청 ID 로 다시 보내지 않고 「트윈 마켓을 지금 이용할 수 없어요」 를 알린다. 마켓 화면은 목록을 다시 읽는다.
-- 결정 5. 서버 판 0030 `market` 이 만드는 것.
+- 결정 5. 서버 판 0031 `market` 이 만드는 것.
   - 표 `market_items`(id 예 `hair:side-braid`, kind `hair`/`makeup`, code, price_gold > 0, on_sale, sort). 13줄을 넣는다.
   - 표 `market_ownerships`(user_id, item_id, transaction_id, created_at, 기본 키 user_id+item_id). `users` 외래 키는 ON DELETE CASCADE.
   - 거래 종류 CHECK 에 `market_purchase` 를 더한다(제약을 지우고 다시 건다). 원장 표의 행은 고치지 않는다.
@@ -114,7 +114,7 @@
 
 ## DoD
 
-- [x] D1 [DB] 판 0030 뒤 `market_items` 에 헤어 8줄(20골드), 메이크업 5줄(10골드)이 있고 `twin_market` 스위치는 꺼짐이다. (DB 시험) 출시 DB 꼴(`scripts/test-db.mjs` 의 `releaseCheck`)에서 `nuno_api` 는 두 함수를 실행하고, 두 표의 SELECT, INSERT 는 42501 이며, `twin_market` 은 꺼짐이다.
+- [x] D1 [DB] 판 0031 뒤 `market_items` 에 헤어 8줄(20골드), 메이크업 5줄(10골드)이 있고 `twin_market` 스위치는 꺼짐이다. (DB 시험) 출시 DB 꼴(`scripts/test-db.mjs` 의 `releaseCheck`)에서 `nuno_api` 는 두 함수를 실행하고, 두 표의 SELECT, INSERT 는 42501 이며, `twin_market` 은 꺼짐이다.
 - [x] D2 [명령] 구매 함수 DB 시험(2041년): 성공하면 무상 골드부터 빠진 거래 하나와 보유 줄이 생기고 원장 합이 0 이다. 같은 요청 ID 를 다시 보내면 골드가 다시 빠지지 않는다.
 - [x] D3 [명령] 같은 DB 시험: 스위치 꺼짐 `switch_off`, 이미 보유 `already_owned`, 합계 다름 `price_changed`, 잔액 부족과 유상 음수 `insufficient_gold`, 남의 요청 ID `request_mismatch`, 판매 안 하는 ID와 겹친 ID `invalid_items` 에서 원장 줄이 늘지 않는다. 다른 계정이 같은 요청 ID 를 먼저 쓴 뒤 보내면 `request_mismatch` 다.
 - [x] D4 [명령] 한 사용자가 같은 상품을 다른 요청 ID 로 동시에 5번 사면 한 번만 성공하고 나머지는 `already_owned` 다. 계정 삭제 확정 뒤 보유 줄은 지워지고 원장 거래는 사용자 연결만 끊긴다. (DB 시험)
@@ -131,19 +131,19 @@
 
 ## 바꿀 파일과 새 파일
 
-- 서버(T22-1): 새 판 `apps/api/db/migrations/0030_market.sql`, 새 `apps/api/src/market/routes.ts`, `market.db.test.ts`(2041),
+- 서버(T22-1): 새 판 `apps/api/db/migrations/0031_market.sql`, 새 `apps/api/src/market/routes.ts`, `market.db.test.ts`(2041),
   `apps/api/src/app.ts`(주소 달기), `apps/api/src/gold/ledger.ts`(`LABELS`), `scripts/e2e-api.mjs`(스위치 목록),
   `scripts/test-db.mjs`(`releaseCheck` 에 마켓 함수 실행, 표 42501, 스위치 꺼짐),
   `apps/api/src/account/deletion.db.test.ts`(D17 외래 키 목록에 `market_ownerships.user_id` CASCADE 한 줄. 기존 시험 파일이라 PreToolUse 훅이 막으므로 Bash 로 고친다),
   `apps/api/AGENTS.md`(「트윈 마켓」 절, 해 배정), 루트 `AGENTS.md` 「무엇을 바꾸려면」 표.
-- 앱 컨텍스트(T22-2): 새 `packages/market`(new:context), `apps/mobile/src/composition/market.ts`, `migrations.ts`(기기 판 16), `GLOSSARY.md`.
+- 앱 컨텍스트(T22-2): 새 `packages/market`(new:context), `apps/mobile/src/composition/market.ts`, `migrations.ts`(기기 판 17), `GLOSSARY.md`.
 - 화면(T22-3): `apps/mobile/app/(tabs)/fitting/twin.tsx`(카드), 새 `apps/mobile/app/twin-market/index.tsx`, `cart.tsx`,
   새 `apps/mobile/src/ui/market-sheets.tsx`(골드 사용 시트만), `src/ui/twin-switch-sheet.tsx`(제목 받기),
   새 `e2e/twin-market.spec.ts`, `e2e/ci-specs.txt`(돈 묶음에 한 줄).
 
 ## subtask 순서
 
-- T22-1 서버 판 0030, 마켓 주소, 구매 DB 시험, 스위치 켜기, AGENTS.md (D1~D5). 300줄을 넘으면 PR 본문에 판과 시험이 한 묶음인 까닭을 쓴다.
+- T22-1 서버 판 0031, 마켓 주소, 구매 DB 시험, 스위치 켜기, AGENTS.md (D1~D5). 300줄을 넘으면 PR 본문에 판과 시험이 한 묶음인 까닭을 쓴다.
 - T22-2 `packages/market` 장바구니 규칙과 문구, 기기 장바구니 표, composition, GLOSSARY (D8 의 저장 몫, 단위 시험).
 - T22-3 트윈 칸 카드, 트윈 마켓, 장바구니, 골드 사용 시트, e2e (D6~D12, D14). D13 은 환경이 있으면 함께 본다.
 - 세 subtask 를 PR 하나로 올린다. 서버 판, 앱 컨텍스트, 화면이 한 흐름(D9 구매)이라 따로 머지하면 쓸 수 없는 주소나 화면이 생긴다. 300줄을 넘는 까닭을 PR 본문에 쓴다.
@@ -195,7 +195,7 @@
 
 ## 구현 중 바뀐 것
 
-- 판 번호: 0028(T16), 0029(T17)가 아직 main 에 없어 이 브랜치의 0030 만으로는 판 옮기기가 「번호가 이어지지 않는다」 로 멈춘다. 로컬 `pnpm test:db` 와 e2e 는 커밋하지 않는 빈 판 0028, 0029 를 잠시 두고 돌렸다. 두 판이 머지되기 전에는 이 PR 의 CI verify 가 실패한다(위험 2).
+- 판 번호: 0028(생성 공급사), 0029(T16), 0030(T17)이 먼저 main 에 머지됐다. 이 Task 의 서버 판은 0031, 기기 판은 T16 의 16 다음인 17 로 올렸다.
 - 「트윈 마켓」 카드는 얼굴 목록 아래가 아니라 「대표로 설정」 / 「트윈 꾸미기」 버튼 줄 아래에 두었다. 무대와 버튼 자리가 그대로라 이웃 e2e 와 증거 그림이 흔들리지 않는다.
 - 구매 거절 `already_owned` 는 보유 목록을 함께 돌려주지 않고 코드만 준다. 앱은 목록을 다시 읽어 보유 상품을 장바구니에서 뺀다.
 - 「기본」 카드에는 값을 보이지 않는다. 그 트윈에서는 살 수 없는 상품이라 값이 혼동을 준다.
