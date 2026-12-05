@@ -50,8 +50,7 @@ export function BookCover({
           <Image source={{ uri: picture.url }} resizeMode="cover" style={styles.fill} />
         )}
       </View>
-      {/* 알약 줄이 붙고 태그가 없으면 빈 태그 자리를 두지 않고 알약을 룩 수 바로 아래에 둔다 */}
-      <View style={footer && tags.length === 0 ? styles.infoShort : styles.info}>
+      <View style={styles.info}>
         <Text style={styles.title} numberOfLines={1}>
           {title}
         </Text>
@@ -109,7 +108,6 @@ const styles = StyleSheet.create({
   emptyText: { ...TEXT.caption, color: COLOR.sub },
   // 이름 22 + 룩 수 18 + 태그 36 으로 높이를 고정해 태그가 없는 카드도 같은 줄에서 끝난다
   info: { height: 84 },
-  infoShort: { height: 48, marginBottom: SPACE.s4 },
   title: { marginTop: SPACE.s8, fontSize: 16, lineHeight: 22, fontWeight: "600", color: COLOR.ink },
   count: { marginTop: 2, ...TEXT.caption, color: COLOR.muted },
   tags: { flexDirection: "row", gap: 6, marginTop: SPACE.s8 },

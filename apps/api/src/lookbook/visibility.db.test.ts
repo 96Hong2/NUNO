@@ -485,6 +485,34 @@ describe("공개하기와 계정 공개 범위", () => {
     expect(await (await toggle(true)).json()).toEqual({ on: true, unfeatured: 0 });
   });
 
+  it("D4: 남의 룩 줄은 공개하기, 「이 룩 비공개」 칩, 옮기기 함수 모두 없는 줄로 다루고 그 룩북과 줄을 바꾸지 않는다", async () => {
+    const owner = await newUser();
+    const intruder = await newUser();
+    const ownerBook = await newBook(owner, "주말");
+    const intruderBook = await newBook(intruder, "겨울 출근");
+    const look = await bookLook(owner, ownerBook);
+    const lookRow = async () =>
+      (await admin.query<{ lookbook_id: string; is_public: boolean }>(
+        "SELECT lookbook_id, is_public FROM looks WHERE id = $1",
+        [look.lookId],
+      ))[0];
+
+    const publish = await call(`/v1/looks/${look.lookId}/publish`, intruder.token, { method: "POST" });
+    expect(publish.status).toBe(404);
+    const chip = await call(`/v1/looks/${look.lookId}/public`, intruder.token, { method: "PUT", body: { on: true } });
+    expect(chip.status).toBe(404);
+    // 옮기기 주소는 함수 앞에서 주인을 확인하므로, 함수 자체도 남의 줄을 거르는지 직접 부른다.
+    const [moved] = await api.query<{ error_code: string | null }>(
+      "SELECT * FROM nuno_move_look($1, $2, $3)",
+      [intruder.userId, look.lookId, intruderBook],
+    );
+    expect(moved?.error_code).toBe("not_found");
+
+    expect(await bookVisibility(owner, ownerBook)).toBe("private");
+    expect(await lookRow()).toEqual({ lookbook_id: ownerBook, is_public: false });
+    expect(await visibleLookIds(owner, null)).toEqual([]);
+  });
+
   it("D4: 계정 공개 범위는 PUT 과 GET 이 맞고, initial 은 빈 값일 때만 쓴다", async () => {
     const user = await newUser(null);
     const read = async () =>

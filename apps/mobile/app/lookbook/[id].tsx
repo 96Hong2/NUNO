@@ -339,6 +339,11 @@ export default function LookbookBookScreen() {
   const featureLook = async () => {
     if (!server || busy) return;
     if (book.featured.includes(server.look.resultId)) return;
+    // 상한은 「공개하기」 전에 본다. 공개만 되고 대표 룩에는 못 드는 일을 막는다
+    if (book.featured.length >= FEATURED_LOOKS_MAX) {
+      notify(featuredLimitMessage(FEATURED_LOOKS_MAX));
+      return;
+    }
     if (server.look.resultPublic) {
       await addFeatured(server.look.resultId, null);
       return;

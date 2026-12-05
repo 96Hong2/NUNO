@@ -75,7 +75,7 @@
   - `PUT /v1/looks/:lookId/public` 본문 `{ on }`. 일부 공개 룩북 줄이 아니면 409 `not_partial`. 답 `{ on, unfeatured }`.
   - `POST /v1/looks/:lookId/publish`. 「모든 룩」 줄이면 그 결과가 든 가장 먼저 저장한 룩북 줄을 쓰고, 룩북에 든 적이 없으면 409 `not_in_lookbook`. 답 `{ lookbookId, lookbookTitle }`.
   - `GET /v1/featured-looks` 답 `{ max, looks: [...] }`, `PUT /v1/featured-looks` 본문 `{ resultIds }`. 400 `too_many_featured`, `duplicate_look`, 409 `look_not_public`.
-  - `GET /v1/me` 에 `visibility`(`public`, `only_me`, 빈 값)를 더한다. `PUT /v1/me/visibility`, `POST /v1/me/visibility/initial`.
+  - `GET /v1/me/visibility` 가 `visibility`(`public`, `only_me`, 빈 값)를 준다. `PUT /v1/me/visibility`, `POST /v1/me/visibility/initial`.
   - 책장 답의 룩북마다 `visibility` 를, 룩 목록 줄마다 `isPublic`(그 줄), `resultPublic`(그 결과), `featured` 를 더한다. 스위치가 꺼져도 칸은 늘 준다. 앱이 숨긴다.
   - 옮기기는 `nuno_move_look` 을 부르고 답에 `wasPublic`, `unfeatured` 를 더한다. 복사는 `is_public` 기본값(꺼짐)으로 넣는다.
   - 「되돌리기」 는 옮기기를 반대로 한 번 더 부른다. 되돌린 룩은 공개와 대표 룩 자리가 되살아나지 않는다. 그래서 옮기기나 되돌리기에서 공개가 꺼졌거나(`wasPublic`) 대표 룩이 빠졌으면(`unfeatured > 0`), 되돌린 뒤 알림 끝에 「공개와 대표 룩은 다시 설정해 주세요」 를 붙인다. 되살리는 전용 주소는 만들지 않는다.
@@ -122,7 +122,7 @@
 - [x] D1 [DB] 판 0029 뒤 이미 있던 룩북과 새로 만든 룩북은 `visibility = 'private'` 다. `PUT /v1/lookbooks/:id/visibility` 로 전체 공개, 일부 공개(고른 줄), 비공개를 저장하고, 남의 룩북은 404, 일부 공개에 고른 줄이 없으면 400 `no_looks_picked`, 다른 룩북 줄을 보내면 400 `invalid_look` 이다. 일부 공개를 다시 저장하면 이번에 고른 줄만 켜진다. 일부 공개(A, B)를 비공개나 전체 공개로 바꾸면 그 룩북 줄의 `is_public` 이 모두 꺼지고, 그 뒤 C 하나를 `publish` 하면 C 만 공개된다.
 - [x] D2 [DB] `nuno_visible_lookbook_looks` 는 전체 공개 룩북의 모든 룩, 일부 공개 룩북의 고른 룩만 내고, 비공개 룩북, 「모든 룩」 줄, 숨기거나 지운 결과는 내지 않는다. 주인 계정 범위가 「나만 보기」 이거나 빈 값, 주인 상태가 active 가 아님, 어느 쪽이든 차단, 스위치 꺼짐 가운데 하나면 빈 결과다. 로그인 안 한 보는 사람(빈 값)도 같은 규칙이다.
 - [x] D3 [DB] `PUT /v1/featured-looks` 는 순서대로 저장하고 `nuno_visible_featured_looks` 가 그 순서로 낸다. 4개는 400 `too_many_featured`, 같은 결과 두 번은 400 `duplicate_look`, 공개가 아닌 결과나 남의 결과는 409 `look_not_public` 이다. 대표 룩이 든 룩북을 비공개로 바꾸면 그 대표 룩이 빠지고 답의 `unfeatured` 가 뺀 수다. 비공개 룩북으로 옮기기, 「이 룩 비공개」 끄기도 같다. 다른 공개 룩북에도 든 결과는 빠지지 않는다. 신고나 삭제 신청으로 숨긴 결과는 `GET /v1/featured-looks` 와 `nuno_visible_featured_looks` 에서 빠지고, 숨김이 풀리면 다시 나온다. 대표 룩을 저장한 계정을 삭제 확정하면 `featured_looks` 행이 0건이다.
-- [x] D4 [DB] `POST /v1/looks/:lookId/publish` 는 비공개 룩북 줄을 일부 공개와 그 줄 하나로 바꾸고, 「모든 룩」 줄만 있는 결과는 409 `not_in_lookbook` 이다. `PUT /v1/me/visibility` 와 `GET /v1/me` 의 `visibility` 가 맞고, `POST /v1/me/visibility/initial` 은 빈 값일 때만 쓴다.
+- [x] D4 [DB] `POST /v1/looks/:lookId/publish` 는 비공개 룩북 줄을 일부 공개와 그 줄 하나로 바꾸고, 「모든 룩」 줄만 있는 결과는 409 `not_in_lookbook` 이다. `PUT /v1/me/visibility` 와 `GET /v1/me/visibility` 의 `visibility` 가 맞고, `POST /v1/me/visibility/initial` 은 빈 값일 때만 쓴다.
 - [x] D5 [DB] 출시 DB 꼴(`test:db` 의 dev-grants 없는 DB)에서 `nuno_api` 가 `lookbooks.visibility`, `looks.is_public`, `users.profile_visibility` 를 직접 UPDATE 하거나 INSERT 에 넣으면 권한 오류이고, `featured_looks` 는 읽기도 권한 오류다. `looks.lookbook_id` 직접 UPDATE 도 권한 오류다. 새 함수는 부를 수 있다. 기존 룩북 DB 시험(이름, 태그, 복사, 옮기기, 다시 담기)은 그대로 통과한다.
 - [x] D6 [명령] 판만 적용한 DB 의 `/v1/feature-switches` 에 `lookbook_visibility` 가 꺼져 있고, 꺼진 동안 새 쓰기 주소는 503 `switch_off` 다. `pnpm api:dev` 와 e2e DB 는 켠다.
 - [x] D7 [웹화면] e2e 가 `/v1/feature-switches` 에 꺼짐을 주고(스위치를 끈 서버와 같다) 피팅룸 「룩북」, 룩북 크게 보기, 설정을 열면 대표 룩 무대, 표지 공개 범위 알약, 「대표 룩에 추가」 와 「이 룩 비공개」 칩, 설정 「공개 범위」 줄이 보이지 않는다.
@@ -132,7 +132,7 @@
 - [x] D10 [웹화면] 대표 룩이 없으면 「룩북」 칸 맨 위에 「대표 룩 0 / 3」, 「아직 대표 룩이 없어요」, 「대표 룩 고르기」 가 보인다. 「대표 룩 고르기」 시트에서 공개 룩 셋을 누르면 누른 순서대로 1, 2, 3 이 붙고, 넷째를 누르면 「지금 등급에서는 대표 룩을 3개까지 추가할 수 있어요」 가 뜬다. 「선택 완료」 뒤 무대가 「대표 룩 3 / 3」 이고 그 순서로 옆으로 넘어가며 점 표시가 따라온다. 새로고침 뒤에도 같다. 「입은 옷 N」 은 입은 옷 시트를 열고, 「내 룩북 전체 보기 >」 는 책장으로 내려간다.
 - [x] D11 [웹화면] 「대표 룩 고르기」 시트의 비공개 룩에 「비공개」 배지가 있고, 누르면 「비공개 룩이에요. 공개하면 대표 룩에 추가할 수 있어요」 와 「공개하기」 가 뜬다. 「공개하기」 를 누르면 그 룩에 번호가 붙고 그 룩북 알약이 「일부 공개」 로 바뀐다. 룩북 크게 보기 「대표 룩에 추가」 칩은 누르면 「대표 룩이에요」 로 바뀐다.
 - [x] D12 [웹화면] 대표 룩이 든 룩북을 공개 범위 시트에서 「비공개」 로 바꾸면 「「<이름>」을 비공개로 바꿨어요. 대표 룩에서도 1개 해제했어요」 가 뜨고, 「룩북」 칸 무대 수가 하나 준다.
-- [x] D13 [웹화면] 기기 생년월일이 만 19세 이상인 새 계정으로 설정을 열면 「개인정보와 안전」 묶음 맨 앞 「공개 범위」 줄 값이 「전체 공개」 이고, 만 19세 미만이면 「나만 보기」 다. 줄을 누르면 「공개 범위」 시트가 열리고, 다른 값을 고르면 줄 값과 서버 `GET /v1/me` 의 `visibility` 가 바뀐다. 「나만 보기」 인 동안 룩북 공개 범위 시트에 「계정 공개 범위가 나만 보기라 지금은 아무에게도 보이지 않아요」 가 보인다.
+- [x] D13 [웹화면] 기기 생년월일이 만 19세 이상인 새 계정으로 설정을 열면 「개인정보와 안전」 묶음 맨 앞 「공개 범위」 줄 값이 「전체 공개」 이고, 만 19세 미만이면 「나만 보기」 다. 줄을 누르면 「공개 범위」 시트가 열리고, 다른 값을 고르면 줄 값과 서버 `GET /v1/me/visibility` 의 `visibility` 가 바뀐다. 「나만 보기」 인 동안 룩북 공개 범위 시트에 「계정 공개 범위가 나만 보기라 지금은 아무에게도 보이지 않아요」 가 보인다.
 - [x] D13a [웹화면] 스위치가 켜진 동안 「룩북에 추가」 시트 안내 끝에 「옮긴 룩은 「<룩북>」의 공개 범위를 따라요」 가 보인다. 공개 룩을 옮긴 뒤 「되돌리기」 를 누르면 알림 끝에 「공개와 대표 룩은 다시 설정해 주세요」 가 붙는다.
 - [x] D14 [명령] 단위 시험: 만 나이 경계(오늘이 19번째 생일이면 「전체 공개」, 하루 전이면 「나만 보기」, 2월 29일 생일), 대표 룩 고르기 토글(순서, 빼면 번호 당김, 상한, 비공개 막기), 알림 문구의 을/를. `pnpm verify:fast` 통과.
 - [ ] D15 [iOS] 아이폰 시뮬레이터 빌드에서 무대를 손가락으로 넘기면 점 표시가 따라오고, 공개 범위 시트의 룩 칸만 스크롤되며 고정 버튼이 보인다.
@@ -140,7 +140,7 @@
 
 ## 바꿀 파일과 새 파일
 
-- 서버(T17-1): 새 판 `apps/api/db/migrations/0029_lookbook_visibility.sql`, `apps/api/src/lookbook/routes.ts`(책장과 룩 칸, 옮기기와 복사), 새 `apps/api/src/lookbook/visibility-routes.ts`(공개 범위, 대표 룩 주소), `apps/api/src/account/routes.ts`(`/v1/me` 의 visibility, 계정 범위 주소), `apps/api/src/app.ts`(꽂기), 새 DB 시험 `apps/api/src/lookbook/visibility.db.test.ts`(2040년), `scripts/test-db.mjs`(출시 DB 꼴 권한 확인 줄), `scripts/e2e-api.mjs`(스위치 켜기), `apps/api/AGENTS.md`(해 배정, 주소).
+- 서버(T17-1): 새 판 `apps/api/db/migrations/0029_lookbook_visibility.sql`, `apps/api/src/lookbook/routes.ts`(책장과 룩 칸, 옮기기와 복사), 새 `apps/api/src/lookbook/visibility-routes.ts`(공개 범위, 대표 룩 주소), `apps/api/src/account/routes.ts`(계정 범위 읽기, 바꾸기, 첫 값 주소), `apps/api/src/app.ts`(꽂기), 새 DB 시험 `apps/api/src/lookbook/visibility.db.test.ts`(2040년), `scripts/test-db.mjs`(출시 DB 꼴 권한 확인 줄), `scripts/e2e-api.mjs`(스위치 켜기), `apps/api/AGENTS.md`(해 배정, 주소).
 - 앱 공개 범위(T17-2): `packages/lookbook/src/domain/`(새 `lookbook-visibility.ts`와 시험), `packages/lookbook/src/index.ts`, `packages/profile/src/domain/`(새 `profile-visibility.ts`와 시험), `packages/profile/src/index.ts`, `apps/mobile/src/composition/lookbook.ts`, `account.ts`, `app/(tabs)/fitting/lookbook.tsx`, `src/ui/book-cover.tsx`(알약), 새 `src/ui/lookbook-visibility-sheet.tsx`, `app/lookbook/[id].tsx`(알약, 「이 룩 비공개」 칩), `src/ui/lookbook-sheets.tsx`(옮기기 안내), `app/settings.tsx`(줄과 시트), `GLOSSARY.md`.
 - 앱 대표 룩(T17-3): 새 `src/ui/featured-look-stage.tsx`, 새 `src/ui/featured-look-picker-sheet.tsx`, `app/(tabs)/fitting/lookbook.tsx`(무대), `app/lookbook/[id].tsx`(「대표 룩에 추가」 칩), `composition/lookbook.ts`, `packages/lookbook` 도메인(고르기 토글), `GLOSSARY.md`.
 - e2e: 새 `e2e/lookbook-visibility.spec.ts`, `e2e/server-looks.ts`(룩 준비 도우미에 공개 범위 준비 더하기). 증거 `docs/plans/evidence/T17/`.
@@ -163,7 +163,7 @@ GLOSSARY 에 먼저 더할 이름: 「공개 범위」(룩북) `lookbooks.visibi
 - D10: 「룩북」 칸 맨 위 빈 무대 → 「대표 룩 고르기」 → 공개 룩 세 칸 → 번호 1, 2, 3 → 넷째 → 알림 → 「선택 완료」 → 무대 「대표 룩 3 / 3」 → 옆으로 끌기, 점 → 새로고침 → 「입은 옷 N」 → 시트 → 닫기 → 「내 룩북 전체 보기 >」 → 책장이 보임.
 - D11: 「대표 룩 고르기」 에서 한 칸 빼기 → 「주말」 룩(「비공개」 배지) 누르기 → 알림의 「공개하기」 → 번호 → 「선택 완료」 → 「주말」 알약 「일부 공개」. 크게 보기에서 공개 룩 하나 「대표 룩에 추가」 → 「대표 룩이에요」.
 - D12: 대표 룩이 든 「주말」 알약 → 「비공개」 → 알림 끝 「대표 룩에서도 1개 해제했어요」 → 무대 수 확인.
-- D13: 앱 초기화 뒤 생년월일을 성인으로 가입 → 설정 줄 「전체 공개」. 앱 초기화 뒤 만 19세 미만 생년월일로 가입 → 「나만 보기」 → 시트에서 「전체 공개」 → 줄 값, `GET /v1/me` 확인 → 다시 「나만 보기」 → 룩북 공개 범위 시트 안내 한 줄.
+- D13: 앱 초기화 뒤 생년월일을 성인으로 가입 → 설정 줄 「전체 공개」. 앱 초기화 뒤 만 19세 미만 생년월일로 가입 → 「나만 보기」 → 시트에서 「전체 공개」 → 줄 값, `GET /v1/me/visibility` 확인 → 다시 「나만 보기」 → 룩북 공개 범위 시트 안내 한 줄.
 - D15: 시뮬레이터에서 무대 끌기, 공개 범위 시트 룩 칸 스크롤.
 - 매 항목 스크린숏을 `docs/plans/evidence/T17/` 에 두고 Read 로 열어 판정한다. 콘솔과 네트워크 오류도 본다.
 
@@ -205,7 +205,7 @@ GLOSSARY 에 먼저 더할 이름: 「공개 범위」(룩북) `lookbooks.visibi
 - 「대표 룩 고르기」 에서 「공개하기」 를 눌렀는데 이미 3개를 골랐으면 공개만 하고 「「<룩북>」에서 이 룩을 공개했어요」 를 띄운다.
 - 설정 「공개 범위」 줄 값은 서버 빈 값을 「나만 보기」 로 적는다. 남에게 보이는 결과와 같다.
 
-- 계정 공개 범위 읽기는 `GET /v1/me` 에 칸을 더하지 않고 `GET /v1/me/visibility` 로 따로 뒀다. 기존 `/v1/me` 시험이 답 전체를 비교한다.
+- 계정 공개 범위 읽기는 `GET /v1/me` 에 칸을 더하지 않고 `GET /v1/me/visibility` 로 따로 뒀다. 기존 `/v1/me` 시험이 답 전체를 비교한다. D4, D13 문장도 이 주소로 맞췄다. 로드맵에는 이 주소가 없어 로드맵 DoD 문장은 그대로다.
 - 대표 룩 순서 칸 이름은 `position` 대신 `slot` 이다. `position` 이 함수 반환 칸 이름으로 SQL 구문 오류를 낸다.
 - `generation.db.test.ts` 의 남의 룩북으로 옮기기 키 오류 시험은 관리자로 UPDATE 한다. `nuno_api` 는 이제 `lookbook_id` 를 바꿀 권한이 없다.
 - 계정 삭제 확정 시험(`deletion.db.test.ts` D17)에 대표 룩 줄을 더해 확정 뒤 0건을 본다.

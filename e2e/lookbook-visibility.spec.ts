@@ -385,7 +385,9 @@ test.describe("D13: 생년월일로 정한 계정 공개 범위", () => {
     page,
   }) => {
     test.setTimeout(150_000);
-    const token = await onboard(page, "2010-05-05");
+    // 오늘 기준 만 15세가 되는 해의 1월 1일. 날짜를 박으면 몇 해 뒤 만 19세가 되어 깨진다.
+    const minorBirthDate = `${new Date().getFullYear() - 15}-01-01`;
+    const token = await onboard(page, minorBirthDate);
     await expect.poll(() => serverVisibility(page, token)).toBe("only_me");
     await openSettings(page, false);
     await expect(page.getByRole("button", { name: "공개 범위 나만 보기" })).toBeVisible();
