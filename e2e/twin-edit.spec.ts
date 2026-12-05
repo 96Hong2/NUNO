@@ -6,7 +6,8 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 test.use({ viewport: { width: 390, height: 844 } });
 
 const EVIDENCE = "docs/plans/evidence/T9";
-const DEFAULT_LABEL = "얼굴 폭 0, 눈 크기 0, 처음 체형, 어깨 폭 0, 좌우 100%, 위아래 100%, 키 162cm";
+const DEFAULT_LABEL =
+  "얼굴 폭 0, 눈 크기 0, 처음 체형, 어깨 폭 0, 좌우 100%, 위아래 100%, 키 162cm";
 
 // 콘솔 오류와 페이지 오류가 하나라도 있으면 통과가 아니다.
 function watchErrors(page: Page): string[] {
@@ -53,12 +54,23 @@ async function openTwinCell(page: Page): Promise<Locator> {
 }
 
 /**
+ * 그림이 보이는 자리. 「트윈 꾸미기」 무대는 그림 층을 확대하므로 확대한 그림 상자 대신 무대 상자를 잰다.
+ * 확대하지 않은 무대와 다른 화면에서는 그림 상자와 같다.
+ */
+async function shownRect(figure: Locator) {
+  const zoomLayer = figure.locator("xpath=ancestor::*[@data-testid='twin-edit-zoom']");
+  const target = (await zoomLayer.count()) > 0 ? zoomLayer.locator("xpath=../..") : figure;
+  const rect = await target.boundingBox();
+  if (!rect) throw new Error("트윈 그림이 화면에 그려지지 않았어요");
+  return rect;
+}
+
+/**
  * 트윈 그림의 얼굴과 몸통 자리만 찍는다. 위쪽 「처음 모습」 배지와 오른쪽 아래 「처음과 비교」 버튼이
  * 그림 위에 겹쳐 있어, 그 자리를 빼야 버튼 색이 바뀐 것을 트윈이 바뀐 것으로 읽지 않는다.
  */
 async function figureShot(page: Page, figure: Locator): Promise<Buffer> {
-  const rect = await figure.boundingBox();
-  if (!rect) throw new Error("트윈 그림이 화면에 그려지지 않았어요");
+  const rect = await shownRect(figure);
   return page.screenshot({
     clip: {
       x: rect.x + rect.width * 0.1,

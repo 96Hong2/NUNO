@@ -119,6 +119,25 @@ export function CompareIcon({ color, testID }: LineIconProps) {
   );
 }
 
+/** 「트윈 꾸미기」 무대 「확대」 의 더하기 */
+export function ZoomInIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={styles.box} aria-hidden>
+      <View style={[styles.zoomBar, { backgroundColor: color }]} />
+      <View style={[styles.zoomBar, styles.zoomBarUp, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
+/** 「트윈 꾸미기」 무대 「축소」 의 빼기 */
+export function ZoomOutIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={styles.box} aria-hidden>
+      <View style={[styles.zoomBar, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
 /** 「트윈 꾸미기」 머리 줄 「되돌리기」 의 왼쪽으로 꺾인 화살표 */
 export function UndoIcon({ color, testID }: LineIconProps) {
   return (
@@ -195,6 +214,15 @@ const styles = StyleSheet.create({
   },
   compareHalf: { width: "50%", height: "100%" },
   box: { width: SIZE, height: SIZE },
+  zoomBar: {
+    position: "absolute",
+    left: 5,
+    top: (SIZE - STROKE) / 2,
+    width: SIZE - 10,
+    height: STROKE,
+    borderRadius: STROKE / 2,
+  },
+  zoomBarUp: { transform: [{ rotate: "90deg" }] },
   gearTooth: {
     position: "absolute",
     left: 10.25,

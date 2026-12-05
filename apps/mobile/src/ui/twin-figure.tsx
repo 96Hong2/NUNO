@@ -19,6 +19,7 @@ import { STAGE_PINK } from "./stage-config";
 import { twinAssetsFor } from "./twin-assets";
 import { twinFrame } from "./twin-figure-frame";
 import { TwinFigureHost } from "./twin-figure-host";
+import type { StageView } from "./twin-stage-zoom";
 
 interface TwinFigureProps {
   twinKey: PresetTwinKey;
@@ -36,6 +37,8 @@ interface TwinFigureProps {
   canvasRef?: RefObject<CanvasRef | null>;
   /** 지금 그리지 않아도 미리 받아 둘 헤어와 메이크업. 「처음과 비교」 를 오가도 바로 그린다 */
   hold?: Pick<TwinParams, "hair" | "makeup">;
+  /** 「트윈 꾸미기」 무대의 확대 배율과 옮김. 캔버스 안에서 사진을 다시 그려 확대한다. 없으면 확대하지 않는다 */
+  view?: StageView;
 }
 
 /**
@@ -53,6 +56,7 @@ export function TwinFigure({
   onReady,
   canvasRef,
   hold,
+  view,
 }: TwinFigureProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [readyKey, setReadyKey] = useState<PresetTwinKey | null>(null);
@@ -67,6 +71,14 @@ export function TwinFigure({
     [size.width, size.height, landmarks, params.heightCm, params.stretchY],
   );
   const ready = readyKey === twinKey;
+  // 캔버스를 그리기 전 기본 사진도 캔버스와 같은 자리에 같은 배율로 놓는다.
+  const zoom = view?.zoom ?? 1;
+  const placeholder = {
+    left: frame.boxWidth / 2 + (view?.pan.x ?? 0) + (frame.left - frame.boxWidth / 2) * zoom,
+    top: frame.boxHeight / 2 + (view?.pan.y ?? 0) + (frame.top - frame.boxHeight / 2) * zoom,
+    width: frame.width * zoom,
+    height: frame.height * zoom,
+  };
   const markReady = useCallback(() => {
     setReadyKey(twinKey);
     onReady?.();
@@ -94,10 +106,7 @@ export function TwinFigure({
       {ready ? null : (
         <Image
           source={assets.base}
-          style={[
-            styles.layer,
-            { left: frame.left, top: frame.top, width: frame.width, height: frame.height },
-          ]}
+          style={[styles.layer, placeholder]}
         />
       )}
       {size.width > 0 && size.height > 0 ? (
@@ -112,6 +121,7 @@ export function TwinFigure({
             onReady={markReady}
             canvasRef={canvasRef}
             hold={hold}
+            view={view}
           />
         </View>
       ) : null}

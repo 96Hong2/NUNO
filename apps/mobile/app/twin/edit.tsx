@@ -14,6 +14,7 @@ import {
   type PresetTwinKey,
   type TwinEditPartKey,
   type TwinHair,
+  type TwinLandmarks,
   type TwinMakeup,
   type TwinParams,
   type TwinPickItem,
@@ -25,17 +26,38 @@ import {
   usePreventRemove,
   useRouter,
 } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  PanResponder,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadCurrentTwin, loadTwinParams, saveTwinLook } from "../../src/composition/twin";
 import { useAppToast, useToastFloor } from "../../src/ui/app-toast";
-import { CompareIcon, UndoIcon } from "../../src/ui/line-icon";
+import { CompareIcon, UndoIcon, ZoomInIcon, ZoomOutIcon } from "../../src/ui/line-icon";
 import { OverlayHeader } from "../../src/ui/overlay-screen";
 import { OverlaySheet } from "../../src/ui/overlay-sheet";
-import { hasTwinHair } from "../../src/ui/twin-assets";
+import { hasTwinHair, twinAssetsFor } from "../../src/ui/twin-assets";
 import { holdTwinEditDraft, releaseTwinEditDraft } from "../../src/ui/twin-edit-draft";
 import { TwinFigure } from "../../src/ui/twin-figure";
+import { twinFrame } from "../../src/ui/twin-figure-frame";
+import {
+  clampStagePan,
+  faceStageView,
+  followStageFrame,
+  STAGE_ZOOM,
+  stepStageZoom,
+  twinStageBounds,
+  WHOLE_BODY,
+  zoomStageTo,
+  type StageView,
+} from "../../src/ui/twin-stage-zoom";
 import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
 import { ValueSlider } from "../../src/ui/value-slider";
 import { TwinFace } from "../../src/ui/twin-face";
@@ -59,6 +81,9 @@ const ALL_ITEMS = TWIN_EDIT_PARTS.flatMap((part) => part.items);
 
 /** 알림 띠를 아래 막대와 탭 줄 위로 띄운다 */
 const TOAST_BOTTOM = 196;
+
+/** 고르면 얼굴을 크게 맞추는 탭. 나머지 탭은 전신으로 돌아온다 */
+const FACE_TABS: readonly EditTab[] = ["face", "eyes", "makeup"];
 
 const isEditTab = (value: unknown): value is EditTab =>
   TWIN_EDIT_PARTS.some((part) => part.key !== "body" && part.key === value);
@@ -96,6 +121,9 @@ export default function TwinEditScreen() {
   const [panelHeight, setPanelHeight] = useState(TOAST_BOTTOM);
   useToastFloor(panelHeight + 12);
   const pendingLeave = useRef<(() => void) | null>(null);
+  // 무대 확대 배율과 옮김. 그림 층에만 걸고 무대 단추는 그대로 둔다.
+  const [view, setView] = useState<StageView>(WHOLE_BODY);
+  const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
 
   // 화면에 돌아올 때마다 저장한 값을 다시 읽는다. 「체형」 탭이 연 체형 편집에서 저장한 체형 칸을
   // 그림, 「되돌리기」 목록에 반영하고, 아직 저장하지 않은 얼굴 막대 값은 그대로 둔다.
@@ -213,6 +241,136 @@ export default function TwinEditScreen() {
     () => ({ hair: draft.hair, makeup: draft.makeup }),
     [draft.hair, draft.makeup],
   );
+  // 무대 안 트윈 그림 자리. 트윈 그림이 쓰는 계산과 같아 옮김 한계와 얼굴 맞추기가 그림과 맞는다.
+  const landmarks = loaded
+    ? (twinAssetsFor(loaded.twinKey, shown.hair).landmarks as TwinLandmarks)
+    : null;
+  const frame = useMemo(
+    () =>
+      landmarks
+        ? twinFrame(stageSize.width, stageSize.height, landmarks.image, {
+            heightCm: shown.heightCm,
+            stretchY: shown.stretchY,
+          })
+        : null,
+    [landmarks, stageSize.width, stageSize.height, shown.heightCm, shown.stretchY],
+  );
+  const bounds = useMemo(
+    () => (frame && landmarks ? twinStageBounds(frame, landmarks) : null),
+    [frame, landmarks],
+  );
+  const frameRef = useRef(frame);
+  frameRef.current = frame;
+  const boundsRef = useRef(bounds);
+  boundsRef.current = bounds;
+  const viewRef = useRef(view);
+  viewRef.current = view;
+
+  // 키나 「위아래」 가 바뀌어 그림 자리가 달라지면(체형 편집에서 저장, 「처음과 비교」), 무대 가운데에 있던
+  // 자리를 그대로 두고 옮김을 새 자리에 맞춰 다시 묶는다. 무대 크기가 바뀐 경우는 아래 맞추기가 맡는다.
+  const lastFrame = useRef(frame);
+  useLayoutEffect(() => {
+    const previous = lastFrame.current;
+    lastFrame.current = frame;
+    if (!previous || !frame || !bounds) return;
+    if (previous.boxWidth !== frame.boxWidth || previous.boxHeight !== frame.boxHeight) return;
+    if (
+      previous.left === frame.left &&
+      previous.top === frame.top &&
+      previous.width === frame.width &&
+      previous.height === frame.height
+    ) {
+      return;
+    }
+    setView((current) => followStageFrame(current, previous, frame, bounds));
+  }, [frame, bounds]);
+
+  // 「얼굴형」, 「눈」, 「메이크업」 을 고르면 얼굴을 크게 맞추고, 다른 탭은 전신으로 돌아온다.
+  // 탭을 바꾸거나 무대 크기가 바뀔 때만 맞추고, 헤어를 바꿔도 손으로 옮긴 자리는 그대로 둔다.
+  // 얼굴 자리는 트윈 기본 사진의 얼굴 점으로 잡아, 고른 헤어와 상관없이 탭마다 같은 자리로 맞춘다.
+  const faceTab = FACE_TABS.includes(tab);
+  const measured = frame !== null && stageSize.width > 0 && stageSize.height > 0;
+  useEffect(() => {
+    const current = frameRef.current;
+    const limits = boundsRef.current;
+    if (!measured || !current || !limits || !loaded) return;
+    const face = twinAssetsFor(loaded.twinKey).landmarks as TwinLandmarks;
+    setView(faceTab ? faceStageView(current, face, limits) : WHOLE_BODY);
+    // loaded 는 저장할 때마다 새 값이라 트윈 키만 맞추기 조건으로 둔다.
+  }, [faceTab, tab, measured, stageSize.width, stageSize.height, loaded?.twinKey]);
+
+  const onStageLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setStageSize((current) =>
+      current.width === width && current.height === height ? current : { width, height },
+    );
+  };
+  const stepZoom = (direction: 1 | -1) => {
+    if (bounds) setView((current) => stepStageZoom(current, direction, bounds));
+  };
+
+  // 두 손가락 벌리기, 오므리기로 배율을 바꾸고, 확대한 뒤에는 한 손가락으로 옮긴다.
+  // 손가락 수가 바뀌면 그 자리를 새 출발점으로 삼아 그림이 튀지 않게 한다.
+  // 손가락 자리는 이벤트의 touches 에서 직접 읽는다. 웹의 끌기 거리(gestureState.dx)는 앞 손가락 자리가 섞여 틀릴 때가 있다.
+  const gesture = useRef({
+    mode: null as "pan" | "pinch" | null,
+    start: WHOLE_BODY,
+    distance: 0,
+    x: 0,
+    y: 0,
+  });
+  const stagePan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (event, g) =>
+        event.nativeEvent.touches.length >= 2 ||
+        (viewRef.current.zoom > STAGE_ZOOM.min && Math.abs(g.dx) + Math.abs(g.dy) > 4),
+      onPanResponderGrant: () => {
+        gesture.current.mode = null;
+      },
+      onPanResponderMove: (event: GestureResponderEvent) => {
+        const current = boundsRef.current;
+        if (!current) return;
+        const [a, b] = event.nativeEvent.touches;
+        if (!a) return;
+        if (b) {
+          const now = Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY);
+          if (gesture.current.mode !== "pinch" || gesture.current.distance <= 0) {
+            gesture.current = {
+              ...gesture.current,
+              mode: "pinch",
+              start: viewRef.current,
+              distance: now,
+            };
+            return;
+          }
+          const { start, distance } = gesture.current;
+          setView(zoomStageTo(start, (start.zoom * now) / distance, current));
+          return;
+        }
+        if (gesture.current.mode !== "pan") {
+          gesture.current = {
+            ...gesture.current,
+            mode: "pan",
+            start: viewRef.current,
+            x: a.pageX,
+            y: a.pageY,
+          };
+          return;
+        }
+        const { start, x, y } = gesture.current;
+        if (start.zoom <= STAGE_ZOOM.min) return;
+        setView({
+          zoom: start.zoom,
+          pan: clampStagePan(
+            { x: start.pan.x + a.pageX - x, y: start.pan.y + a.pageY - y },
+            start.zoom,
+            current,
+          ),
+        });
+      },
+    }),
+  ).current;
+
   const partItems = twinEditPart(tab).items;
   const active = partItems[Math.min(itemIndex[tab] ?? 0, partItems.length - 1)];
 
@@ -249,16 +407,67 @@ export default function TwinEditScreen() {
         }
       />
 
-      <View style={styles.stage}>
-        {loaded ? (
-          <TwinFigure
-            twinKey={loaded.twinKey}
-            params={shown}
-            testID="twin-edit-figure"
-            hold={hold}
-            style={StyleSheet.absoluteFill}
-          />
-        ) : null}
+      <View style={styles.stage} onLayout={onStageLayout}>
+        {/* 확대와 옮김은 그림 층만 받는다. 무대 단추는 이 층 밖 형제라 단추를 누르다 손가락이 밀려도 무대가 누름을 가져가지 않는다. */}
+        <View style={styles.gestureLayer} {...stagePan.panHandlers}>
+          {/* 그림은 캔버스 안에서 사진을 다시 그려 확대한다. 뷰 transform 으로 늘리면 얼굴이 흐리고 머리 가장자리가 깨진다 */}
+          {loaded ? (
+            <TwinFigure
+              twinKey={loaded.twinKey}
+              params={shown}
+              testID="twin-edit-figure"
+              hold={hold}
+              view={view}
+              style={StyleSheet.absoluteFill}
+            />
+          ) : null}
+          {/* 캔버스 확대와 같은 transform 을 건 빈 층. 그리는 것은 없고, e2e 가 배율, 옮김, 트윈 몸 사각을 이 층으로 잰다 */}
+          <View
+            testID="twin-edit-zoom"
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                transform: [
+                  { translateX: view.pan.x },
+                  { translateY: view.pan.y },
+                  { scale: view.zoom },
+                ],
+              },
+            ]}
+          >
+            {/* 트윈 몸이 놓인 사각. 보이지 않고, e2e 가 트윈이 무대 안에 남는지 이 자리로 잰다 */}
+            {bounds ? (
+              <View
+                testID="twin-edit-subject"
+                pointerEvents="none"
+                style={[styles.subjectBox, bounds.subject]}
+              />
+            ) : null}
+          </View>
+        </View>
+        <View style={styles.zoomButtons}>
+          <Pressable
+            role="button"
+            aria-label="확대"
+            aria-disabled={view.zoom >= STAGE_ZOOM.max}
+            disabled={view.zoom >= STAGE_ZOOM.max}
+            onPress={() => stepZoom(1)}
+            style={[styles.zoomButton, view.zoom >= STAGE_ZOOM.max && styles.off]}
+          >
+            <ZoomInIcon color={INK} />
+          </Pressable>
+          <Pressable
+            role="button"
+            aria-label="축소"
+            aria-disabled={view.zoom <= STAGE_ZOOM.min}
+            disabled={view.zoom <= STAGE_ZOOM.min}
+            onPress={() => stepZoom(-1)}
+            style={[styles.zoomButton, view.zoom <= STAGE_ZOOM.min && styles.off]}
+          >
+            <ZoomOutIcon color={INK} />
+          </Pressable>
+        </View>
         {comparing ? (
           <View style={styles.compareBadge} pointerEvents="none">
             <Text style={styles.compareBadgeText}>처음 모습</Text>
@@ -500,6 +709,20 @@ const styles = StyleSheet.create({
   saveLabelOn: { color: "#fff" },
   saveLabelOff: { color: SUB },
   stage: { flex: 1, minHeight: 0, overflow: "hidden" },
+  // 웹에서는 두 손가락 벌리기가 브라우저 화면 확대로 새지 않게 무대 그림 층의 기본 터치 동작을 끈다.
+  gestureLayer: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, touchAction: "none" },
+  subjectBox: { position: "absolute" },
+  // 「처음과 비교」 는 오른쪽 아래, 확대 단추는 왼쪽 아래에 세로로 둔다.
+  zoomButtons: { position: "absolute", left: 12, bottom: 12, gap: 8 },
+  zoomButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#fff",
+    boxShadow: "0px 1px 6px rgba(0,0,0,0.1)",
+  },
   compareBadge: {
     position: "absolute",
     alignSelf: "center",
