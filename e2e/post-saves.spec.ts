@@ -424,6 +424,7 @@ test("D15: 「코디」 에서 두 번 바꿔 입은 코디가 「입혀 본 코
   await expect(toast(page).last()).toContainText("코디로 바꿨어요");
   await page.getByRole("button", { name: "최근 입혀 본 코디", exact: true }).click();
   const strip = page.getByRole("list", { name: "최근 입혀 본 코디" }).getByRole("button");
+  await expect(strip.nth(1)).toBeVisible();
   const stripNames = (await labelsOf(strip)).map((label) => label.replace(/ 코디$/, ""));
   expect(stripNames.length).toBeGreaterThanOrEqual(2);
 
