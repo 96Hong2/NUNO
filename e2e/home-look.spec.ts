@@ -454,40 +454,65 @@ test.describe("빈 저장소", () => {
 
 /**
  * 홈 무대에 흰 띠가 없고, 사진 상자 경계 양쪽의 색이 이어지는지 잰다.
- * 사진 상자 자리는 무대 크기와 사진 원래 비율로 셈한다.
+ * 사진 상자 자리는 사진 칸(뒤 배경 요소) 크기와 사진 원래 비율로 셈한다.
  */
 async function expectStageFilled(page: Page) {
   const stage = page.getByTestId("home-stage");
+  const backdrop = stage.getByTestId("home-look-backdrop");
+  const frame = await backdrop.boundingBox();
+  if (!frame) throw new Error("홈 화면 룩 사진 칸 크기를 재지 못했다");
+  const strips = backdrop.locator("img");
+  // 늘린 띠 사진을 다 받은 뒤에 잰다
+  await expect
+    .poll(() =>
+      strips.evaluateAll((images) =>
+        images.every((img) => {
+          const photo = img as unknown as { complete: boolean; naturalWidth: number };
+          return photo.complete && photo.naturalWidth > 0;
+        }),
+      ),
+    )
+    .toBe(true);
+  const ratio = await strips.first().evaluate((img) => {
+    const photo = img as unknown as { naturalWidth: number; naturalHeight: number };
+    return photo.naturalWidth / photo.naturalHeight;
+  });
+  const photoWidth = Math.min(frame.width, frame.height * ratio);
+  const margin = (frame.width - photoWidth) / 2;
+  expect(margin).toBeGreaterThan(8);
+  // 웹 그림 칠하기가 끝날 틈을 한 번 준다
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        (
+          globalThis as unknown as { requestAnimationFrame: (run: () => void) => void }
+        ).requestAnimationFrame(() => done(null)),
+      ),
+  );
   const box = await stage.boundingBox();
   if (!box) throw new Error("홈 무대 크기를 재지 못했다");
-  const ratio = await stage
-    .getByTestId("home-look-backdrop")
-    .locator("img")
-    .first()
-    .evaluate((img) => {
-      const photo = img as unknown as { naturalWidth: number; naturalHeight: number };
-      return photo.naturalWidth / photo.naturalHeight;
-    });
-  const photoWidth = Math.min(box.width, box.height * ratio);
-  const margin = Math.round((box.width - photoWidth) / 2);
-  expect(margin).toBeGreaterThan(8);
   const shot = decodePng(await stage.screenshot());
   const scale = shot.width / box.width;
   const at = (x: number, y: number) => {
-    const i = (Math.round(y * scale) * shot.width + Math.round(x * scale)) * 4;
+    const px = Math.round((frame.x - box.x + x) * scale);
+    const py = Math.round((frame.y - box.y + y) * scale);
+    const i = (py * shot.width + px) * 4;
     return [shot.rgba[i] ?? 0, shot.rgba[i + 1] ?? 0, shot.rgba[i + 2] ?? 0];
   };
-  // 무대 버튼이 없는 아래쪽 줄들에서 본다
-  for (const y of [box.height * 0.55, box.height * 0.75, box.height * 0.95]) {
-    for (const [outside, inside] of [
-      [2, margin + 3],
-      [box.width - 3, box.width - margin - 4],
+  const differ = (a: number[], b: number[]) =>
+    Math.max(...a.map((value, index) => Math.abs(value - (b[index] ?? 0))));
+  // 무대 버튼이 없는 아래쪽 줄들에서, 칸 끝, 사진 경계 바로 바깥, 사진 경계 바로 안쪽을 본다
+  for (const y of [frame.height * 0.68, frame.height * 0.82, frame.height * 0.95]) {
+    for (const [edge, outside, inside] of [
+      [2, margin - 3, margin + 3],
+      [frame.width - 3, frame.width - margin + 2, frame.width - margin - 4],
     ] as const) {
-      const a = at(outside, y);
-      const b = at(inside, y);
-      expect(Math.min(...a), `무대 끝(${outside}, ${Math.round(y)})이 흰 띠다`).toBeLessThan(245);
-      const gap = Math.max(...a.map((value, index) => Math.abs(value - (b[index] ?? 0))));
-      expect(gap, `사진 경계 양쪽 색 차이(${Math.round(y)})`).toBeLessThan(12);
+      const e = at(edge, y);
+      const o = at(outside, y);
+      const i = at(inside, y);
+      expect(Math.min(...e), `칸 끝(${edge}, ${Math.round(y)})이 흰 띠다`).toBeLessThan(245);
+      expect(differ(e, o), `늘린 띠 안 색 차이(${Math.round(y)})`).toBeLessThan(12);
+      expect(differ(o, i), `사진 경계 양쪽 색 차이(${Math.round(y)})`).toBeLessThan(12);
     }
   }
 }
