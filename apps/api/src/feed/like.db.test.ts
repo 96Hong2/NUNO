@@ -175,7 +175,7 @@ describe("게시물 좋아요", () => {
 
     for (const postId of [hidden.postId, privatePost.postId, blockedPost.postId, blocksMePost.postId, gone.postId]) {
       const response = await likePost(viewer, postId);
-      expect(response.status, postId).toBe(404);
+      expect(response.status, `${postId}`).toBe(404);
       expect(await response.json()).toEqual({ error: "not_found" });
     }
     expect(await count("SELECT count(*)::int AS n FROM post_likes WHERE user_id = $1", [viewer.userId])).toBe(0);
@@ -318,7 +318,7 @@ describe("차단, 계정 삭제, 지우기", () => {
               + (SELECT count(*) FROM comment_likes WHERE user_id IN ($1, $2) AND comment_id IN ($5, $6)))::int AS n`,
         [a.userId, b.userId, aPost.postId, bPost.postId, aComment, bComment],
       );
-      expect(between, path).toBe(0);
+      expect(between, `${path}`).toBe(0);
       // 남의 좋아요는 그대로다.
       expect(await postLikes(bPost.postId)).toBe(1);
       expect((await call(`/v1/blocks/${a.userId}/remove`, b.token, { method: "POST" })).status).toBeLessThan(300);

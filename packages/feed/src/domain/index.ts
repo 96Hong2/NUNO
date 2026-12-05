@@ -89,3 +89,5 @@ export {
   twinLookHeader,
   USER_QUERY_PLACEHOLDER,
 } from "./explore";
+export type { LikeState } from "./likes";
+export { DOUBLE_TAP_MS, LIKE_FAILED, likeOnDoubleTap, toggleLike } from "./likes";

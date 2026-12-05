@@ -12,7 +12,7 @@ import {
 import { EMPTY_REPORT_DRAFT, reportOutcomeMessage, type ReportDraft } from "@nuno/safety";
 import { FOLLOW_FAILED, TRY_ON_DIRECT_ONLY } from "@nuno/social";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -24,7 +24,14 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { deletePost, hidePost, loadPost, tryOnPost, type PostDetail } from "../../src/composition/feed";
+import {
+  deletePost,
+  hidePost,
+  loadPost,
+  setPostLiked,
+  tryOnPost,
+  type PostDetail,
+} from "../../src/composition/feed";
 import { blockUser, sendFeedReport } from "../../src/composition/safety";
 import { setFollowing } from "../../src/composition/social";
 import { toastAboveFooter, useAppToast } from "../../src/ui/app-toast";
@@ -32,20 +39,26 @@ import { CommentSheet } from "../../src/ui/comment-sheet";
 import { FollowButton } from "../../src/ui/follow-button";
 import { ConfirmSheet } from "../../src/ui/generate-sheets";
 import { InitialAvatar } from "../../src/ui/initial-avatar";
-import { CommentIcon } from "../../src/ui/line-icon";
+import { LikeButton } from "../../src/ui/like-button";
+import { CommentIcon, HeartIcon } from "../../src/ui/line-icon";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { OverlaySheet } from "../../src/ui/overlay-sheet";
 import { usePublicWornSheet } from "../../src/ui/public-worn-sheet";
 import { ReportSheet } from "../../src/ui/report-sheet";
 import { COLOR, SPACE } from "../../src/ui/theme";
+import { useDoubleTap, useLike } from "../../src/ui/use-post-like";
 
 const BODY_CLAMP_LINES = 2;
+/** 사진을 두 번 눌렀을 때 가운데 하트를 보이는 시간 */
+const BURST_MS = 600;
 const BODY_LINE_HEIGHT = 22;
 
 type State = { kind: "loading" } | { kind: "ready" } | { kind: "closed" } | { kind: "failed" };
 
 // 게시물 상세(2차 출시). 머리 줄 「게시물」 과 「더 보기」, 작성자 줄(원, 이름, 날짜, 「팔로우」), 사진(「AI 생성」,
-// 「옷 정보 N」), 댓글 수 줄, 제목, 본문과 「더 보기」, 해시태그, 「댓글 N」, 아래 고정 「트윈에 입혀 보기」 차례다.
+// 「옷 정보 N」, 오른쪽 아래 흰 원 하트), 하트와 댓글 수 줄, 제목, 본문과 「더 보기」, 해시태그, 「댓글 N」,
+// 아래 고정 「트윈에 입혀 보기」 차례다. 두 하트는 같은 좋아요다. 사진을 한 번 누르면 이 사진의 옷 시트,
+// 두 번 누르면 좋아요(켜기만)와 가운데 하트다.
 // 닫힌 게시물, 없는 게시물, 1차 출시 범위, 스위치 꺼짐은 모두 「볼 수 없는 게시물이에요」 다.
 export default function PostDetailScreen() {
   const { postId } = useLocalSearchParams<{ postId: string }>();
@@ -70,6 +83,19 @@ export default function PostDetailScreen() {
   const [busy, setBusy] = useState(false);
   const [trying, setTrying] = useState(false);
   const toastOffset = { bottom: toastAboveFooter(insets.bottom) };
+  const like = useLike(
+    { liked: post?.liked ?? false, likeCount: post?.likeCount ?? 0 },
+    (liked) => (post ? setPostLiked(post.postId, liked) : Promise.resolve(false)),
+    toastOffset,
+  );
+  const [burst, setBurst] = useState(false);
+  const burstTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (burstTimer.current) clearTimeout(burstTimer.current);
+    },
+    [],
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -113,6 +139,12 @@ export default function PostDetailScreen() {
     if (!post) return;
     worn.open(post.wornItems, { title: postWornSheetTitle, section: postWornSectionTitle, pickAll: true });
   };
+  const pressPhoto = useDoubleTap(openWorn, () => {
+    like.likeByDoubleTap();
+    setBurst(true);
+    if (burstTimer.current) clearTimeout(burstTimer.current);
+    burstTimer.current = setTimeout(() => setBurst(false), BURST_MS);
+  });
 
   const tryOn = async () => {
     if (!post || trying) return;
@@ -249,9 +281,26 @@ export default function PostDetailScreen() {
               )}
             </View>
             <View style={{ width, height: photoHeight }}>
-              <Pressable role="button" aria-label="이 사진의 옷 보기" onPress={openWorn} style={styles.fill}>
+              <Pressable role="button" aria-label="이 사진의 옷 보기" onPress={pressPhoto} style={styles.fill}>
                 <Image source={{ uri: post.imageUrl }} resizeMode="cover" style={styles.fill} />
               </Pressable>
+              {burst ? (
+                <View testID="like-burst" style={styles.burst} pointerEvents="none">
+                  <HeartIcon color="#fff" filled size={88} />
+                </View>
+              ) : null}
+              <View style={styles.photoActions}>
+                <View style={styles.photoHeart}>
+                  <LikeButton
+                    liked={like.state.liked}
+                    count={like.state.likeCount}
+                    onPress={like.toggle}
+                    label="사진"
+                    size={22}
+                    testID="post-photo-like"
+                  />
+                </View>
+              </View>
               <View style={styles.aiBadge} pointerEvents="none">
                 <Text style={styles.aiLabel}>AI 생성</Text>
               </View>
@@ -265,6 +314,15 @@ export default function PostDetailScreen() {
               </Pressable>
             </View>
             <View style={styles.counts}>
+              <LikeButton
+                liked={like.state.liked}
+                count={like.state.likeCount}
+                onPress={like.toggle}
+                hole={COLOR.canvas}
+                size={22}
+                textColor={COLOR.ink}
+                testID="post-like"
+              />
               <Pressable
                 role="button"
                 aria-label={`댓글 ${post.commentCount}개 보기`}
@@ -449,6 +507,15 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
   },
   wornLabel: { fontSize: 14, fontWeight: "700", color: COLOR.ink },
+  burst: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" },
+  photoActions: { position: "absolute", right: 12, bottom: 12, alignItems: "center", gap: 10 },
+  photoHeart: {
+    paddingHorizontal: 10,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: "center",
+    backgroundColor: "#fff",
+  },
   counts: { flexDirection: "row", gap: 16, paddingHorizontal: SPACE.gutter, paddingTop: 12 },
   countButton: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 32 },
   countValue: { fontSize: 15, fontWeight: "600", color: COLOR.ink },

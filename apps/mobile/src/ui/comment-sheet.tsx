@@ -29,19 +29,39 @@ import {
   deleteComment,
   hideComment,
   loadComments,
+  setCommentLiked,
   type PostComment,
 } from "../composition/feed";
 import { sendFeedReport } from "../composition/safety";
 import { useAppToast } from "./app-toast";
 import { ConfirmSheet } from "./generate-sheets";
 import { InitialAvatar } from "./initial-avatar";
+import { LikeButton } from "./like-button";
 import { OverlaySheet } from "./overlay-sheet";
 import { ReportSheet } from "./report-sheet";
 import { COLOR } from "./theme";
+import { useLike } from "./use-post-like";
+
+/** 댓글 줄 하트와 수. 누르면 켜고 끈다 */
+function CommentLike({ comment }: { comment: PostComment }) {
+  const like = useLike({ liked: comment.liked, likeCount: comment.likeCount }, (liked) =>
+    setCommentLiked(comment.commentId, liked),
+  );
+  return (
+    <LikeButton
+      liked={like.state.liked}
+      count={like.state.likeCount}
+      onPress={like.toggle}
+      label={`${comment.author.name}의 댓글`}
+      size={16}
+      textColor={COLOR.sub}
+    />
+  );
+}
 
 /**
  * 댓글 시트(화면 70% 높이). 제목 「댓글 N」, 최근 순 줄, 아래 입력 칸 「댓글 달기」 와 「보내기」.
- * 줄마다 「답글」(입력 칸을 「@이름 」 으로 채운다)과 「신고」, 내 댓글은 「삭제」(확인 시트를 거친다),
+ * 줄마다 하트와 좋아요 수, 「답글」(입력 칸을 「@이름 」 으로 채운다)과 「신고」, 내 댓글은 「삭제」(확인 시트를 거친다),
  * 내 게시물에 달린 남의 댓글은 「숨기기」 가 붙는다. 계정이 「전체 공개」 가 아니면 남의 게시물에는 입력 칸 대신 안내다.
  */
 export function CommentSheet({
@@ -217,6 +237,7 @@ export function CommentSheet({
                 </View>
                 <Text style={styles.body}>{comment.body}</Text>
                 <View style={styles.actions}>
+                  <CommentLike comment={comment} />
                   {!comment.isMine ? (
                     <Pressable role="button" aria-label={`${comment.author.name}에게 답글`} onPress={() => reply(comment)}>
                       <Text style={styles.action}>답글</Text>
@@ -317,7 +338,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLOR.neutral,
   },
   body: { fontSize: 15, lineHeight: 21, color: COLOR.ink },
-  actions: { flexDirection: "row", gap: 16, marginTop: 2 },
+  actions: { flexDirection: "row", alignItems: "center", gap: 16, marginTop: 2 },
   action: { fontSize: 13, color: COLOR.sub, paddingVertical: 2 },
   inputRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   input: {

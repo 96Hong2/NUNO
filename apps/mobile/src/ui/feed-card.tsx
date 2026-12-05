@@ -1,13 +1,16 @@
 import type { ReactNode } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import type { PostCard } from "../composition/feed";
+import { setPostLiked, type PostCard } from "../composition/feed";
 import { InitialAvatar } from "./initial-avatar";
+import { LikeButton } from "./like-button";
 import { COLOR } from "./theme";
+import { useDoubleTap, useLike } from "./use-post-like";
 
 /**
- * 피드 카드: 사진(기본 3:4, 「AI 생성」), 아래 작성자 이름 첫 글자 원과 이름, 제목.
+ * 피드 카드: 사진(기본 3:4, 「AI 생성」), 아래 작성자 이름 첫 글자 원과 이름, 오른쪽 하트와 좋아요 수, 제목.
  * 탐색 카드(titleFirst)는 사진 비율 4:5 이고 와이어프레임 「탐색 추천」 처럼 제목이 작성자 줄 위에 온다.
- * 사진을 누르면 게시물 상세, 이름을 누르면 작성자 프로필이다. 하트와 북마크 자리는 뒤 Task 가 footerAccessory 로 꽂는다.
+ * 사진을 한 번 누르면 게시물 상세, 두 번 누르면 좋아요(켜기만)다. 이름을 누르면 작성자 프로필이다.
+ * 북마크 자리는 뒤 Task 가 footerAccessory 로 꽂는다.
  */
 export function FeedCard({
   post,
@@ -27,6 +30,10 @@ export function FeedCard({
   aspectRatio?: number;
   titleFirst?: boolean;
 }) {
+  const like = useLike({ liked: post.liked, likeCount: post.likeCount }, (liked) =>
+    setPostLiked(post.postId, liked),
+  );
+  const pressPhoto = useDoubleTap(onOpen, like.likeByDoubleTap);
   const title = (
     <Text style={[styles.title, titleFirst && styles.titleFirst]} numberOfLines={1}>
       {post.title}
@@ -37,7 +44,7 @@ export function FeedCard({
       <Pressable
         role="button"
         aria-label={`${post.title} 게시물 보기`}
-        onPress={onOpen}
+        onPress={pressPhoto}
         style={[styles.photo, { aspectRatio }]}
       >
         <Image source={{ uri: post.imageUrl }} resizeMode="cover" style={styles.fill} />
@@ -58,6 +65,14 @@ export function FeedCard({
             {post.author.name}
           </Text>
         </Pressable>
+        <LikeButton
+          liked={like.state.liked}
+          count={like.state.likeCount}
+          onPress={like.toggle}
+          label={post.title}
+          hole={COLOR.canvas}
+          size={18}
+        />
         {footerAccessory}
       </View>
       {titleFirst ? null : title}
