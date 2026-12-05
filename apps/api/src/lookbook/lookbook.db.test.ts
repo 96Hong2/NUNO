@@ -191,7 +191,12 @@ describe("복사와 옮기기", () => {
 
     const moved = await move(user, inDate, trip);
     expect(moved.status).toBe(200);
-    expect(await moved.json()).toEqual({ lookId: inDate, fromLookbookId: date });
+    expect(await moved.json()).toEqual({
+      lookId: inDate,
+      fromLookbookId: date,
+      wasPublic: false,
+      unfeatured: 0,
+    });
     expect(await looksIn(user, date)).toEqual([]);
     expect((await looksIn(user, trip)).map((look) => look.lookId)).toEqual([inDate]);
 

@@ -38,6 +38,16 @@ interface LookRow {
   saved_at: Date;
   lookbook_id: string | null;
   in_lookbooks: string[] | null;
+  is_public: boolean;
+  result_public: boolean;
+  featured: boolean;
+}
+
+interface MoveRow {
+  error_code: string | null;
+  from_lookbook_id: string | null;
+  was_public: boolean;
+  unfeatured: number;
 }
 
 // 지운 결과와 숨긴 결과를 가리키는 줄은 보이지 않는다. 그 결과가 든 룩북 목록은 같은 사용자의 줄에서만 모은다.
@@ -45,7 +55,9 @@ const LOOK_COLUMNS = `
   l.id, l.result_id, r.r2_key, l.worn_items, l.is_favorite, l.saved_at, l.lookbook_id,
   (SELECT array_agg(o.lookbook_id::text ORDER BY o.saved_at, o.id) FROM looks o
    WHERE o.user_id = l.user_id AND o.result_id = l.result_id AND o.lookbook_id IS NOT NULL
-  ) AS in_lookbooks`;
+  ) AS in_lookbooks,
+  l.is_public, nuno_result_public(l.user_id, l.result_id) AS result_public,
+  EXISTS (SELECT 1 FROM nuno_featured_looks(l.user_id) f WHERE f.result_id = l.result_id) AS featured`;
 const LOOK_JOIN = `
   JOIN generation_results r ON r.id = l.result_id AND r.user_id = l.user_id
     AND r.storage_state <> 'deleted' AND r.hidden_at IS NULL`;
@@ -101,6 +113,10 @@ export function lookbookRoutes({ db, now, store }: LookbookDeps): Hono<AuthEnv> 
       savedAt: row.saved_at.toISOString(),
       lookbookId: row.lookbook_id,
       inLookbooks: row.in_lookbooks ?? [],
+      // 공개 범위 칸은 스위치가 꺼져도 늘 준다. 화면이 숨긴다.
+      isPublic: row.is_public,
+      resultPublic: row.result_public,
+      featured: row.featured,
     };
   }
 
@@ -110,8 +126,14 @@ export function lookbookRoutes({ db, now, store }: LookbookDeps): Hono<AuthEnv> 
       `SELECT count(DISTINCT l.result_id)::int AS n FROM looks l ${LOOK_JOIN} WHERE l.user_id = $1`,
       [userId],
     );
-    const books = await db.query<{ id: string; title: string; tags: string[]; look_count: number }>(
-      `SELECT b.id, b.title, b.tags, count(r.id)::int AS look_count
+    const books = await db.query<{
+      id: string;
+      title: string;
+      tags: string[];
+      visibility: string;
+      look_count: number;
+    }>(
+      `SELECT b.id, b.title, b.tags, b.visibility, count(r.id)::int AS look_count
        FROM lookbooks b
        LEFT JOIN looks l ON l.user_id = b.user_id AND l.lookbook_id = b.id
        LEFT JOIN generation_results r ON r.id = l.result_id AND r.user_id = l.user_id
@@ -141,6 +163,7 @@ export function lookbookRoutes({ db, now, store }: LookbookDeps): Hono<AuthEnv> 
           id: book.id,
           title: book.title,
           tags: book.tags,
+          visibility: book.visibility,
           lookCount: book.look_count,
           covers: await Promise.all((coverKeys.get(book.id) ?? []).map(sign)),
         })),
@@ -264,25 +287,27 @@ export function lookbookRoutes({ db, now, store }: LookbookDeps): Hono<AuthEnv> 
     if (!look || typeof target !== "string" || !(await ownBook(userId, target))) {
       return notFound(c);
     }
-    // 「모든 룩」 줄을 옮기면 「모든 룩」 에서 빠지는 결과가 생긴다. 복사만 받는다.
-    if (look.lookbook_id === null) return c.json({ error: "all_looks_copy_only" }, 409);
-    const already = await db.query(
-      "SELECT 1 FROM looks WHERE user_id = $1 AND lookbook_id = $2 AND result_id = $3",
-      [userId, target, look.result_id],
-    );
-    if (already.length > 0) return c.json({ error: "already_in_lookbook" }, 409);
+    // 줄 옮기기, 공개 끄기, 대표 룩 빼기는 판 29 의 함수가 한 트랜잭션으로 한다.
+    let row: MoveRow | undefined;
     try {
-      // 저장 시각은 그대로 둔다. 되돌리면 원래 룩북의 같은 자리로 돌아간다.
-      await db.query("UPDATE looks SET lookbook_id = $3 WHERE user_id = $1 AND id = $2", [
+      [row] = await db.query<MoveRow>("SELECT * FROM nuno_move_look($1, $2, $3)", [
         userId,
         lookId,
         target,
       ]);
     } catch (error) {
+      // 같은 결과를 그 룩북에 동시에 복사한 경우. 함수의 확인 뒤에 고유 키가 막는다.
       if (uniqueViolation(error)) return c.json({ error: "already_in_lookbook" }, 409);
       throw error;
     }
-    return c.json({ lookId, fromLookbookId: look.lookbook_id });
+    if (row?.error_code === "not_found" || !row) return notFound(c);
+    if (row.error_code) return c.json({ error: row.error_code }, 409);
+    return c.json({
+      lookId,
+      fromLookbookId: row.from_lookbook_id,
+      wasPublic: row.was_public,
+      unfeatured: row.unfeatured,
+    });
   });
 
   return routes;
