@@ -586,7 +586,7 @@ test("D19: 남의 프로필 「게시물」 수와 「전체」 탭", async ({ p
   const profile = page.getByTestId("user-profile");
   await expect(profile).toBeVisible();
   // 팔로우하지 않았으니 팔로워만 게시물은 빠진 4건이다.
-  await expect(profile.getByLabel("게시물 4")).toBeVisible();
+  await expect(profile.getByLabel("게시물 4", { exact: true })).toBeVisible();
   await expect(profile.getByRole("button", { name: /^팔로워 / })).toBeVisible();
   await expect(profile.getByRole("button", { name: /^팔로잉 / })).toBeVisible();
   await expect(profile.getByRole("tab", { name: "전체" })).toHaveAttribute("aria-selected", "true");

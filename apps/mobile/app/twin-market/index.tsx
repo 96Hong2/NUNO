@@ -21,7 +21,8 @@ import {
   type TwinMakeup,
   type TwinParams,
 } from "@nuno/twin";
-import { useFocusEffect, useRouter } from "expo-router";
+import { UNWISH_FAILED, UNWISHED, WISH_FAILED, WISHED_MARKET } from "@nuno/wishlist";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
@@ -35,8 +36,14 @@ import {
   type MarketState,
 } from "../../src/composition/market";
 import { loadCurrentTwin, loadTwinParams } from "../../src/composition/twin";
+import {
+  loadWishlist,
+  loadWishlistAccess,
+  onWishlistChange,
+  setWished,
+} from "../../src/composition/wishlist";
 import { useAppToast } from "../../src/ui/app-toast";
-import { CartIcon } from "../../src/ui/line-icon";
+import { CartIcon, HeartIcon } from "../../src/ui/line-icon";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { TwinFigure } from "../../src/ui/twin-figure";
 import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
@@ -89,13 +96,19 @@ function CartButton({ onPress }: { onPress: () => void }) {
 /**
  * 트윈 마켓. 헤어와 메이크업 카드를 눌러 무대 트윈에 입어 보고, 「담기」 로 장바구니에 담는다.
  * 무대 트윈은 처음에 대표 트윈이고, 「<트윈 이름> ▾」 로 바꿔도 대표 트윈은 그대로다.
+ * 찜이 열렸으면 카드 그림 오른쪽 위 하트로 찜하고, 머리 줄 「찜 목록」 이 찜 탭 「꾸미기」 칸을 연다.
+ * 주소 값 kind(hair, makeup)를 받으면 그 칩을 켠 채 연다.
  */
 export default function TwinMarketScreen() {
   const router = useRouter();
   const toast = useAppToast();
+  const { kind: kindParam } = useLocalSearchParams<{ kind?: string }>();
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [viewing, setViewing] = useState<Viewing | null>(null);
-  const [tab, setTab] = useState<MarketItemKind>("hair");
+  const [tab, setTab] = useState<MarketItemKind>(kindParam === "makeup" ? "makeup" : "hair");
+  // 찜한 상품 ID. 찜이 닫혔으면 null 이고 하트를 그리지 않는다.
+  const [wishes, setWishes] = useState<Set<string> | null>(null);
+  const wishing = useRef(false);
   const [trying, setTrying] = useState<Trying>({});
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -113,7 +126,47 @@ export default function TwinMarketScreen() {
   }, []);
   // 장바구니에서 사고 돌아오면 보유와 장바구니를 다시 읽는다.
   useFocusEffect(reload);
+  useEffect(() => {
+    if (kindParam === "hair" || kindParam === "makeup") setTab(kindParam);
+  }, [kindParam]);
+  useFocusEffect(
+    useCallback(() => {
+      const read = async () => {
+        const access = await loadWishlistAccess();
+        const items = access.styles ? await loadWishlist() : null;
+        setWishes(
+          items
+            ? new Set(items.filter((item) => item.kind === "market").map((item) => item.key))
+            : null,
+        );
+      };
+      void read();
+      return onWishlistChange(() => void read());
+    }, []),
+  );
 
+  // 누른 직후 하트를 바꾸고, 서버가 받지 않으면 되돌린다.
+  const toggleWish = async (item: MarketItem) => {
+    if (!wishes || wishing.current) return;
+    wishing.current = true;
+    const on = !wishes.has(item.id);
+    const before = wishes;
+    const next = new Set(before);
+    if (on) next.add(item.id);
+    else next.delete(item.id);
+    setWishes(next);
+    const ok = await setWished("market", item.id, on);
+    wishing.current = false;
+    if (ok) toast.show(on ? WISHED_MARKET : UNWISHED);
+    else {
+      setWishes(before);
+      toast.show(on ? WISH_FAILED : UNWISH_FAILED);
+    }
+  };
+  const openWishes = () => {
+    if (router.canDismiss()) router.dismissAll();
+    router.navigate({ pathname: "/wish", params: { tab: "market" } });
+  };
   const showSeq = useRef(0);
   const show = useCallback(async (twinKey: PresetTwinKey) => {
     const seq = ++showSeq.current;
@@ -198,7 +251,23 @@ export default function TwinMarketScreen() {
       <OverlayHeader
         title={MARKET_TITLE}
         onBack={back}
-        right={load.kind === "closed" ? undefined : <CartButton onPress={openCart} />}
+        right={
+          load.kind === "closed" ? undefined : (
+            <View style={styles.headerRight}>
+              {wishes ? (
+                <Pressable
+                  role="button"
+                  aria-label="찜 목록"
+                  onPress={openWishes}
+                  style={styles.iconButton}
+                >
+                  <HeartIcon color={wishes.size > 0 ? CHERRY : INK} filled={wishes.size > 0} />
+                </Pressable>
+              ) : null}
+              <CartButton onPress={openCart} />
+            </View>
+          )
+        }
       />
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.stage}>
@@ -269,32 +338,45 @@ export default function TwinMarketScreen() {
               const on = trying[item.kind] === item.id;
               return (
                 <View key={item.id} style={styles.card}>
-                  <Pressable
-                    role="button"
-                    aria-label={on ? `${name}, ${MARKET_TRYING}` : `${name} 입어 보기`}
-                    aria-pressed={on}
-                    onPress={() => toggleTry(item)}
-                    style={[styles.thumbRing, on && styles.thumbOn]}
-                  >
-                    <TwinStyleThumb
-                      twinKey={viewing.twinKey}
-                      hair={
-                        item.kind === "hair"
-                          ? isDefault
-                            ? undefined
-                            : (item.code as TwinHair)
-                          : viewing.params.hair
-                      }
-                      makeup={item.kind === "makeup" ? (item.code as TwinMakeup) : undefined}
-                      size={THUMB}
-                      zoom={item.kind === "hair" ? "head" : "face"}
-                    />
-                    {on ? (
-                      <View style={styles.tryTag} pointerEvents="none">
-                        <Text style={styles.tryTagText}>{MARKET_TRYING}</Text>
-                      </View>
+                  <View>
+                    <Pressable
+                      role="button"
+                      aria-label={on ? `${name}, ${MARKET_TRYING}` : `${name} 입어 보기`}
+                      aria-pressed={on}
+                      onPress={() => toggleTry(item)}
+                      style={[styles.thumbRing, on && styles.thumbOn]}
+                    >
+                      <TwinStyleThumb
+                        twinKey={viewing.twinKey}
+                        hair={
+                          item.kind === "hair"
+                            ? isDefault
+                              ? undefined
+                              : (item.code as TwinHair)
+                            : viewing.params.hair
+                        }
+                        makeup={item.kind === "makeup" ? (item.code as TwinMakeup) : undefined}
+                        size={THUMB}
+                        zoom={item.kind === "hair" ? "head" : "face"}
+                      />
+                      {on ? (
+                        <View style={styles.tryTag} pointerEvents="none">
+                          <Text style={styles.tryTagText}>{MARKET_TRYING}</Text>
+                        </View>
+                      ) : null}
+                    </Pressable>
+                    {wishes ? (
+                      <Pressable
+                        role="button"
+                        aria-label={wishes.has(item.id) ? `${name} 찜 해제` : `${name} 찜하기`}
+                        aria-pressed={wishes.has(item.id)}
+                        onPress={() => void toggleWish(item)}
+                        style={styles.cardHeart}
+                      >
+                        <HeartIcon color={CHERRY} filled={wishes.has(item.id)} size={16} />
+                      </Pressable>
                     ) : null}
-                  </Pressable>
+                  </View>
                   <Text numberOfLines={1} style={styles.cardName}>
                     {name}
                   </Text>
@@ -357,6 +439,20 @@ const styles = StyleSheet.create({
   hidden: { display: "none" },
   body: { paddingBottom: 24 },
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  headerRight: { flexDirection: "row", alignItems: "center" },
+  cardHeart: {
+    position: "absolute",
+    top: -4,
+    right: -6,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#EEEAE6",
+  },
   countBadge: {
     position: "absolute",
     top: 4,

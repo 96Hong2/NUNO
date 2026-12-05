@@ -108,6 +108,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   T18 프로필과 팔로우(`social/social.db.test.ts`)는 2044년이다. 2043년은 비워 둔다.
   T19 피드와 게시물(`feed/feed.db.test.ts`)은 2046년이다.
   T20 탐색(`explore/explore.db.test.ts`)은 2047년이다.
+  T21 찜(`wishlist/wishlist.db.test.ts`)은 2048년 1~6월, 좋아요(`feed/like.db.test.ts`)는 7~12월이다.
   T16 배정: 2039년. 출시 범위 스위치 시험은 시각을 쓰지 않아 `db/api-db.db.test.ts` 에 더했다.
   기본 제공 옷 입력(`generation/sample-garment.db.test.ts`)은 2043년이다.
   T24 룩의 트윈 키(`lookbook/twin-preset.db.test.ts`)는 2045년이다.
@@ -141,6 +142,14 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 - 구매는 `nuno_buy_market_items` 가 묶기 없이 거래 하나(`market_purchase`)로 확정한다. 옷장 칸 추가와 같은 규칙이다.
   앱이 보인 합계(`expectedTotal`)와 지금 값의 합이 다르면 차감하지 않고 `price_changed` 다.
 - 스위치 `twin_market` 이 꺼지면 구매는 503 `switch_off` 다. 운영에서 켜기 전에 판매 상품을 기획자가 정한다(plan_T22 위험 1).
+
+## 찜과 좋아요
+
+- 찜(`wishlist_items`)과 좋아요(`post_likes`, `comment_likes`)는 판 36 이다. `nuno_api` 는 표 권한이 없고 함수로만 닿는다.
+- 찜은 옷장 「담은 옷」 과 다른 목록이다. 스위치 `wishlist`, 마켓 상품 찜은 `twin_market` 도 본다(`nuno_wish_kind_open`).
+- 좋아요는 피드 스위치를 따른다. 남이 볼 수 없는 대상은 404 이고, 수는 `withPostLikes`, `withCommentLikes`(`feed/likes.ts`)가 붙인다.
+  게시물 카드를 내는 주소를 더하면 같은 함수를 부른다. 수는 활성 계정 줄만 세고, 누가 눌렀는지 내는 주소는 두지 않는다.
+- 좋아요 함수와 차단 트리거 `blocks_drop_likes` 는 `nuno_follow_pair_lock` 을 잡은 뒤 열림을 보거나 지운다.
 
 ## 공유 링크
 

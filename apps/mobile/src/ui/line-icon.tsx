@@ -602,3 +602,59 @@ const styles = StyleSheet.create({
   viewCell: { width: 7, height: 7, borderRadius: 1 },
   viewColumn: { width: 6.5, height: 15, borderRadius: 1 },
 });
+
+/** 하트 모양 한 겹. 둥근 위 모서리 막대 둘을 ±45도로 기울여 겹친다 */
+function HeartShape({ size, color }: { size: number; color: ColorValue }) {
+  const lobe = { width: size / 2, height: size * 0.8, borderTopLeftRadius: size / 2, borderTopRightRadius: size / 2 };
+  return (
+    <View style={{ width: size, height: size * 0.9 }}>
+      <View
+        style={[
+          heartStyles.lobe,
+          lobe,
+          { left: size / 2, backgroundColor: color, transform: [{ rotate: "-45deg" }], transformOrigin: "0% 100%" },
+        ]}
+      />
+      <View
+        style={[
+          heartStyles.lobe,
+          lobe,
+          { left: 0, backgroundColor: color, transform: [{ rotate: "45deg" }], transformOrigin: "100% 100%" },
+        ]}
+      />
+    </View>
+  );
+}
+
+/**
+ * 찜과 좋아요의 하트. filled 면 채운 하트, 아니면 선 하트다.
+ * 선 하트는 바탕색(hole) 하트를 안쪽에 겹쳐 그린다. 바탕이 흰색이 아니면 hole 을 그 색으로 준다.
+ */
+export function HeartIcon({
+  color,
+  testID,
+  filled = false,
+  size = SIZE,
+  hole = "#fff",
+}: LineIconProps & { filled?: boolean; size?: number; hole?: ColorValue }) {
+  const shape = size * 0.84;
+  const inner = shape - STROKE * 2.4;
+  return (
+    <View testID={testID} style={[heartStyles.box, { width: size, height: size }]} aria-hidden>
+      <View style={{ marginTop: size * 0.06 }}>
+        <HeartShape size={shape} color={color} />
+      </View>
+      {filled ? null : (
+        <View style={[heartStyles.hole, { top: size * 0.06 + STROKE * 1.1 }]}>
+          <HeartShape size={inner} color={hole} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+const heartStyles = StyleSheet.create({
+  box: { alignItems: "center" },
+  lobe: { position: "absolute", top: 0 },
+  hole: { position: "absolute", alignItems: "center", left: 0, right: 0 },
+});

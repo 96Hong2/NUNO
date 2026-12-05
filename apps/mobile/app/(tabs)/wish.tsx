@@ -1,0 +1,386 @@
+import {
+  CART_ADDED,
+  CART_REMOVED,
+  marketCardButton,
+  type MarketItem,
+} from "@nuno/market";
+import { isSampleGarmentKey, SAMPLE_GARMENTS } from "@nuno/outfit";
+import type { PresetTwinKey, TwinHair, TwinMakeup } from "@nuno/twin";
+import {
+  isSampleWishKey,
+  UNWISH_FAILED,
+  UNWISHED,
+  WISH_EMPTY_ITEMS,
+  WISH_EMPTY_ITEMS_NOTE,
+  WISH_EMPTY_STYLES,
+  WISH_EMPTY_STYLES_NOTE,
+  WISH_GO_MARKET,
+  WISH_LOAD_FAILED,
+  WISH_SAMPLE_GROUP,
+  WISH_TITLE,
+  wishTabLabel,
+  type WishItem,
+  type WishKind,
+} from "@nuno/wishlist";
+import { Tabs, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  addToCart,
+  isDefaultItem,
+  loadMarket,
+  marketItemName,
+  removeFromCart,
+} from "../../src/composition/market";
+import { loadCurrentTwin } from "../../src/composition/twin";
+import {
+  loadWishlist,
+  loadWishlistAccess,
+  onWishlistChange,
+  setWished,
+} from "../../src/composition/wishlist";
+import { useAppToast } from "../../src/ui/app-toast";
+import { HeartIcon } from "../../src/ui/line-icon";
+import { SAMPLE_GARMENT_IMAGES } from "../../src/ui/sample-assets";
+import { COLOR, SIZE, SPACE, TEXT } from "../../src/ui/theme";
+import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
+
+const CHERRY = "#B8233F";
+const KIND_LABEL = { hair: "헤어", makeup: "메이크업" } as const;
+
+interface StyleCard {
+  item: MarketItem;
+  inCart: boolean;
+}
+
+type Load =
+  | { kind: "loading" }
+  | { kind: "failed" }
+  | { kind: "ready"; samples: WishItem[]; styles: StyleCard[] | null; twin: PresetTwinKey };
+
+/** 이 앱 실행 동안 마지막으로 본 칸 */
+let lastTab: WishKind = "sample";
+
+/**
+ * 찜 탭(2차 출시). 머리 줄 「찜」, 탭 줄 「옷 N」, 「꾸미기 N」. 「옷」 은 찜한 기본 제공 옷 3열, 「꾸미기」 는
+ * 찜한 트윈 마켓 상품 2열이다. 찜은 옷장 「담은 옷」 과 다른 목록이라 이 화면에는 「옷장에 담기」 가 없다.
+ * 판매를 내린 꾸미기 상품은 그리지 않는다. 찜이 닫혔으면(1차 출시, 로그아웃, 스위치 꺼짐) 홈으로 옮긴다.
+ */
+export default function WishTabScreen() {
+  const router = useRouter();
+  const toast = useAppToast();
+  const insets = useSafeAreaInsets();
+  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<WishKind>(lastTab);
+  const [load, setLoad] = useState<Load>({ kind: "loading" });
+
+  useEffect(() => {
+    if (tabParam === "market" || tabParam === "sample") setTab(tabParam);
+  }, [tabParam]);
+  useEffect(() => {
+    lastTab = tab;
+  }, [tab]);
+
+  const reload = useCallback(async () => {
+    const access = await loadWishlistAccess();
+    if (!access.on) {
+      router.replace("/home");
+      return;
+    }
+    const [items, market, twin] = await Promise.all([
+      loadWishlist(),
+      access.styles ? loadMarket() : Promise.resolve(null),
+      loadCurrentTwin(),
+    ]);
+    if (!items) {
+      setLoad({ kind: "failed" });
+      return;
+    }
+    const samples = items.filter((item) => item.kind === "sample" && isSampleWishKey(item.key) && isSampleGarmentKey(item.key));
+    let styles: StyleCard[] | null = null;
+    if (access.styles && market && market !== "closed") {
+      const byId = new Map(market.items.map((item) => [item.id, item]));
+      styles = items.flatMap((wish) => {
+        const item = wish.kind === "market" ? byId.get(wish.key) : undefined;
+        return item ? [{ item, inCart: market.cart.includes(item.id) }] : [];
+      });
+    }
+    setLoad({ kind: "ready", samples, styles, twin });
+  }, [router]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void reload();
+      return onWishlistChange(() => void reload());
+    }, [reload]),
+  );
+
+  const removeSample = async (key: string) => {
+    if (load.kind !== "ready") return;
+    const before = load;
+    setLoad({ ...before, samples: before.samples.filter((item) => item.key !== key) });
+    if (await setWished("sample", key, false)) toast.show(UNWISHED);
+    else {
+      setLoad(before);
+      toast.show(UNWISH_FAILED);
+    }
+  };
+
+  const removeStyle = async (id: string) => {
+    if (load.kind !== "ready" || !load.styles) return;
+    const before = load;
+    setLoad({ ...before, styles: (before.styles ?? []).filter((card) => card.item.id !== id) });
+    if (await setWished("market", id, false)) toast.show(UNWISHED);
+    else {
+      setLoad(before);
+      toast.show(UNWISH_FAILED);
+    }
+  };
+
+  const toggleCart = async (card: StyleCard) => {
+    if (load.kind !== "ready" || !load.styles) return;
+    if (card.inCart) await removeFromCart([card.item.id]);
+    else await addToCart(card.item.id);
+    setLoad({
+      ...load,
+      styles: load.styles.map((row) => (row.item.id === card.item.id ? { ...row, inCart: !card.inCart } : row)),
+    });
+    toast.show(card.inCart ? CART_REMOVED : CART_ADDED);
+  };
+
+  const openMarket = (kind?: MarketItem["kind"]) =>
+    router.push(kind ? { pathname: "/twin-market", params: { kind } } : "/twin-market");
+
+  const samples = load.kind === "ready" ? load.samples : [];
+  const styles_ = load.kind === "ready" ? load.styles : null;
+  const shownTab: WishKind = styles_ === null ? "sample" : tab;
+
+  return (
+    <View style={styles.screen}>
+      <Tabs.Screen options={{ headerShown: false }} />
+      <View style={[styles.header, { paddingTop: insets.top }]}>
+        <View style={styles.headerRow}>
+          <Text role="heading" aria-level={1} style={styles.title}>
+            {WISH_TITLE}
+          </Text>
+        </View>
+        <View role="tablist" aria-label="찜 칸" style={styles.tabs}>
+          {(["sample", "market"] as const)
+            .filter((kind) => kind === "sample" || styles_ !== null)
+            .map((kind) => {
+              const on = kind === shownTab;
+              const count = kind === "sample" ? samples.length : (styles_ ?? []).length;
+              return (
+                <Pressable
+                  key={kind}
+                  role="tab"
+                  aria-selected={on}
+                  onPress={() => setTab(kind)}
+                  style={[styles.tab, on && styles.tabOn]}
+                >
+                  <Text style={[styles.tabLabel, on && styles.tabLabelOn]}>{wishTabLabel(kind, count)}</Text>
+                </Pressable>
+              );
+            })}
+        </View>
+      </View>
+      {load.kind === "loading" ? (
+        <View style={styles.center}>
+          <ActivityIndicator aria-label="찜 목록을 불러오는 중" color={COLOR.ink} />
+        </View>
+      ) : null}
+      {load.kind === "failed" ? (
+        <View style={styles.center}>
+          <Text style={styles.emptyTitle}>{WISH_LOAD_FAILED}</Text>
+          <Pressable role="button" onPress={() => void reload()} style={styles.secondary}>
+            <Text style={styles.secondaryLabel}>다시 불러오기</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {load.kind === "ready" && shownTab === "sample" ? (
+        samples.length === 0 ? (
+          <View testID="wish-empty-items" style={styles.center}>
+            <Text style={styles.emptyTitle}>{WISH_EMPTY_ITEMS}</Text>
+            <Text style={styles.emptyNote}>{WISH_EMPTY_ITEMS_NOTE}</Text>
+          </View>
+        ) : (
+          <ScrollView testID="wish-items" contentContainerStyle={styles.body}>
+            <View style={styles.group}>
+              <View style={styles.groupMark}>
+                <Text style={styles.groupMarkText}>옷</Text>
+              </View>
+              <Text style={styles.groupName}>{WISH_SAMPLE_GROUP}</Text>
+            </View>
+            <View style={styles.grid3}>
+              {samples.map((wish) => {
+                const key = wish.key as keyof typeof SAMPLE_GARMENTS;
+                const name = SAMPLE_GARMENTS[key].name;
+                return (
+                  <View key={wish.key} testID="wish-item-card" style={styles.cell3}>
+                    <Pressable
+                      role="button"
+                      aria-label={`${name} 상세 보기`}
+                      onPress={() => router.push({ pathname: "/garment/sample/[key]", params: { key: wish.key } })}
+                      style={styles.itemPhoto}
+                    >
+                      <Image source={SAMPLE_GARMENT_IMAGES[key]} resizeMode="contain" style={styles.fill} />
+                    </Pressable>
+                    <Pressable
+                      role="button"
+                      aria-label={`${name} 찜 해제`}
+                      onPress={() => void removeSample(wish.key)}
+                      style={styles.heart}
+                    >
+                      <HeartIcon color={CHERRY} filled size={20} />
+                    </Pressable>
+                    <Text numberOfLines={1} style={styles.itemName}>
+                      {name}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </ScrollView>
+        )
+      ) : null}
+      {load.kind === "ready" && shownTab === "market" && styles_ ? (
+        styles_.length === 0 ? (
+          <View testID="wish-empty-styles" style={styles.center}>
+            <Text style={styles.emptyTitle}>{WISH_EMPTY_STYLES}</Text>
+            <Text style={styles.emptyNote}>{WISH_EMPTY_STYLES_NOTE}</Text>
+            <Pressable role="button" onPress={() => openMarket()} style={styles.secondary}>
+              <Text style={styles.secondaryLabel}>{WISH_GO_MARKET}</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <ScrollView testID="wish-styles" contentContainerStyle={styles.body}>
+            <View style={styles.grid2}>
+              {styles_.map((card) => {
+                const { item } = card;
+                const name = marketItemName(item);
+                const button = marketCardButton(item, {
+                  inCart: card.inCart,
+                  isDefault: isDefaultItem(item, load.twin),
+                });
+                return (
+                  <View key={item.id} testID="wish-style-card" style={styles.cell2}>
+                    <Pressable
+                      role="button"
+                      aria-label={`${name} 트윈 마켓에서 보기`}
+                      onPress={() => openMarket(item.kind)}
+                      style={styles.stylePhoto}
+                    >
+                      <TwinStyleThumb
+                        twinKey={load.twin}
+                        hair={item.kind === "hair" && button !== "기본" ? (item.code as TwinHair) : undefined}
+                        makeup={item.kind === "makeup" ? (item.code as TwinMakeup) : undefined}
+                        size={STYLE_THUMB}
+                        zoom={item.kind === "hair" ? "head" : "face"}
+                      />
+                    </Pressable>
+                    <Pressable
+                      role="button"
+                      aria-label={`${name} 찜 해제`}
+                      onPress={() => void removeStyle(item.id)}
+                      style={styles.heart}
+                    >
+                      <HeartIcon color={CHERRY} filled size={20} />
+                    </Pressable>
+                    <Text style={styles.styleKind}>{KIND_LABEL[item.kind]}</Text>
+                    <Text numberOfLines={1} style={styles.itemName}>
+                      {name}
+                    </Text>
+                    <View style={styles.priceRow}>
+                      <Text style={styles.price}>
+                        {button === "보유" || button === "기본" ? button : `${item.priceGold}골드`}
+                      </Text>
+                      {button === "담기" || button === "담았어요" ? (
+                        <Pressable
+                          role="button"
+                          aria-label={`${name} ${button}`}
+                          onPress={() => void toggleCart(card)}
+                          style={[styles.cartButton, card.inCart && styles.cartButtonOn]}
+                        >
+                          <Text style={styles.cartLabel}>{button}</Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          </ScrollView>
+        )
+      ) : null}
+    </View>
+  );
+}
+
+const STYLE_THUMB = 120;
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: COLOR.canvas },
+  header: { backgroundColor: COLOR.canvas },
+  headerRow: { height: SIZE.header, flexDirection: "row", alignItems: "center", paddingHorizontal: SPACE.gutter },
+  title: { ...TEXT.screen, color: COLOR.ink },
+  tabs: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: COLOR.line, paddingHorizontal: 4 },
+  tab: { flex: 1, alignItems: "center", paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: "transparent" },
+  tabOn: { borderBottomColor: COLOR.ink },
+  tabLabel: { fontSize: 15, fontWeight: "600", color: COLOR.sub },
+  tabLabelOn: { color: COLOR.ink, fontWeight: "700" },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8, padding: 24 },
+  emptyTitle: { fontSize: 16, fontWeight: "700", color: COLOR.ink, textAlign: "center" },
+  emptyNote: { fontSize: 14, color: COLOR.sub, textAlign: "center" },
+  secondary: {
+    marginTop: 8,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: COLOR.neutral,
+  },
+  secondaryLabel: { fontSize: 14, fontWeight: "700", color: COLOR.ink },
+  body: { padding: SPACE.gutter, paddingBottom: 32, gap: 12 },
+  group: { flexDirection: "row", alignItems: "center", gap: 10 },
+  groupMark: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: COLOR.neutral,
+  },
+  groupMarkText: { fontSize: 12, fontWeight: "700", color: COLOR.ink },
+  groupName: { fontSize: 15, fontWeight: "700", color: COLOR.ink },
+  grid3: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  cell3: { width: "31.8%" },
+  itemPhoto: { aspectRatio: 1, borderRadius: 10, padding: 8, backgroundColor: "#F4F3F1" },
+  fill: { width: "100%", height: "100%" },
+  heart: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.92)",
+  },
+  itemName: { marginTop: 6, fontSize: 13, fontWeight: "600", color: COLOR.ink },
+  grid2: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  cell2: { width: "48%" },
+  stylePhoto: {
+    aspectRatio: 1,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: COLOR.stage,
+  },
+  styleKind: { marginTop: 6, fontSize: 12, color: COLOR.sub },
+  priceRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 6 },
+  price: { fontSize: 15, fontWeight: "700", color: COLOR.ink },
+  cartButton: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: COLOR.neutral },
+  cartButtonOn: { backgroundColor: "#fff", borderWidth: 1, borderColor: COLOR.ink },
+  cartLabel: { fontSize: 13, fontWeight: "600", color: COLOR.ink },
+});

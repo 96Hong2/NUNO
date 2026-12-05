@@ -305,6 +305,9 @@ importers:
       '@nuno/wardrobe':
         specifier: workspace:*
         version: link:../../packages/wardrobe
+      '@nuno/wishlist':
+        specifier: workspace:*
+        version: link:../../packages/wishlist
       '@react-native-community/datetimepicker':
         specifier: 9.2.1
         version: 9.2.1(expo@58.0.26)(react-native@0.88.1(@babel/core@7.29.13(supports-color@7.2.0))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
@@ -473,6 +476,8 @@ importers:
       '@nuno/device-db':
         specifier: workspace:*
         version: link:../device-db
+
+  packages/wishlist: {}
 
 packages:
 

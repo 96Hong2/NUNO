@@ -24,6 +24,9 @@ export interface PostCard {
   createdAt: string;
   commentCount: number;
   sponsored: boolean;
+  /** 좋아요 수(활성 계정만)와 내가 눌렀는지 */
+  likeCount: number;
+  liked: boolean;
 }
 
 export interface PostDetail extends PostCard {
@@ -196,7 +199,16 @@ export async function hideComment(commentId: string): Promise<boolean> {
   return postAction(`/v1/comments/${encodeURIComponent(commentId)}/hide`, "POST", await feedToken());
 }
 
-async function postAction(path: string, method: "POST" | "DELETE", token: string | null): Promise<boolean> {
+/** 게시물 좋아요 켜고 끄기. 서버가 받으면 true 다 */
+export async function setPostLiked(postId: string, liked: boolean): Promise<boolean> {
+  return postAction(`/v1/posts/${encodeURIComponent(postId)}/like`, liked ? "PUT" : "DELETE", await feedToken());
+}
+/** 댓글 좋아요 켜고 끄기. 서버가 받으면 true 다 */
+export async function setCommentLiked(commentId: string, liked: boolean): Promise<boolean> {
+  return postAction(`/v1/comments/${encodeURIComponent(commentId)}/like`, liked ? "PUT" : "DELETE", await feedToken());
+}
+
+async function postAction(path: string, method: "POST" | "PUT" | "DELETE", token: string | null): Promise<boolean> {
   if (!token) return false;
   const result = await apiRequest(path, { method, token });
   if (!result.ok) await signedOutOn401(result.status);
@@ -210,6 +222,8 @@ export interface PostComment {
   createdAt: string;
   isPostAuthor: boolean;
   isMine: boolean;
+  likeCount: number;
+  liked: boolean;
 }
 
 /** 댓글 목록. 닫혔거나 읽지 못하면 null */

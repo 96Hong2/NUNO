@@ -205,12 +205,13 @@ test("D7: 1차 출시 범위와 로그인 전에는 하단 탭이 셋이고 탐�
   await shot(page, "D7-2-first-scope-search");
 });
 
-test("D7: 2차 출시 범위에서 피드 스위치만 꺼지면 탭이 셋이고 남의 프로필 해시태그는 누르는 칩이 아니다", async ({ page }) => {
+test("D7: 2차 출시 범위에서 피드 스위치만 꺼지면 「탐색」 탭이 없고 남의 프로필 해시태그는 누르는 칩이 아니다", async ({ page }) => {
   test.setTimeout(150_000);
   await pinFeedOff(page);
   await signInAsA(page);
   await page.goto("/home");
-  await expect(page.getByRole("tab")).toHaveText(["홈", "피팅룸", "마이"]);
+  // 「탐색」 만 빠진다. 「찜」 은 피드 스위치와 따로 wishlist 스위치를 따른다.
+  await expect(page.getByRole("tab")).toHaveText(["홈", "피팅룸", "찜", "마이"]);
   await page.goto(`/user/${world.b.userId}`);
   await expect(page.getByRole("listitem").filter({ hasText: "#오피스룩" })).toBeVisible();
   await expect(page.getByRole("link", { name: "#오피스룩 유저 찾기" })).toHaveCount(0);
@@ -222,10 +223,10 @@ test("D8, D9: 탐색 「추천」 첫 화면, 탭 줄 붙기, 카드와 트윈 �
   test.setTimeout(180_000);
   await signInAsA(page);
   await page.goto("/home");
-  // 탭이 늦게 나타나도 순서는 홈, 탐색, 피팅룸, 마이다(「찜」 은 뒤 Task).
-  await expect(page.getByRole("tab")).toHaveText(["홈", "탐색", "피팅룸", "마이"]);
+  // 탭이 늦게 나타나도 순서는 홈, 탐색, 피팅룸, 찜, 마이다.
+  await expect(page.getByRole("tab")).toHaveText(["홈", "탐색", "피팅룸", "찜", "마이"]);
 
-  // 피팅룸 얼굴 원은 탭이 넷이 된 뒤에도 + 배지가 원 오른쪽 위에 걸친다.
+  // 피팅룸 얼굴 원은 탭이 다섯이 된 뒤에도 + 배지가 원 오른쪽 위에 걸친다.
   await bottomTab(page, "피팅룸").click();
   await expect(page).toHaveURL("/fitting/coordi");
   const plus = page.getByRole("button", { name: "피팅룸 + 메뉴 열기" });

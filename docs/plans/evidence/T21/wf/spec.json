@@ -1,0 +1,13 @@
+[
+{"key":"wf-01-wish-items","code":"v.reset(); v.setScope('wide'); a.setState({onb:null,tour19:null,sheet:null,fx:null,toast:null,tab:'wish',stack:[],wishTab:'it'}); v.S.stack=[]; v.S.sheet=null; v.render(); window.__w=a.state.wishIt; return Object.keys(a.state.wishIt||{});"},
+{"key":"wf-02-wish-items-scroll","code":"const sc=a.scRef.current; sc.scrollBy({top:700}); return sc.scrollTop;"},
+{"key":"wf-03-wish-items-scroll2","code":"const sc=a.scRef.current; sc.scrollBy({top:700}); return sc.scrollTop;"},
+{"key":"wf-04-wish-empty","code":"a.scRef.current.scrollTo({top:0}); a.setState({wishIt:{},wishTab:'it'}); return 'ok';"},
+{"key":"wf-05-wish-mk-empty","code":"a.setState({wishMk:{},wishTab:'mk'}); return 'ok';"},
+{"key":"wf-06-market","code":"a.setState({tab:'home',stack:[],sheet:null,wishIt:window.__w}); a.openMarket(); return JSON.stringify(a.state.stack);"},
+{"key":"wf-07-market-heart","code":"const b=[...document.querySelectorAll('button[aria-label=\"찜\"]')]; if(b[0]) b[0].click(); return b.length;","wait":600},
+{"key":"wf-08-wish-mk-items","code":"a.setState({stack:[],sheet:null,tab:'wish',wishTab:'mk',toast:null}); return JSON.stringify(a.state.wishMk);"},
+{"key":"wf-09-item-detail","code":"a.setState({tab:'wish',wishTab:'it',stack:[]}); setTimeout(()=>{const b=[...document.querySelectorAll('button[aria-label]')].filter(x=>x.getAttribute('aria-label')!=='찜 해제' && x.closest('[data-screen-label=\"S48 찜 목록\"]')); if(b[2]) b[2].click();},300); return 'ok';","wait":1600},
+{"key":"wf-10-post-worn","code":"a.setState({stack:[],sheet:null,tab:'home'}); a.openPost('o5'); setTimeout(()=>a.setState({sheet:{k:'worn',id:'o5'}}),300); return 'ok';","wait":1800},
+{"key":"wf-11-post-worn-wished","code":"const b=[...document.querySelectorAll('button')].find(x=>/^찜 \\d/.test(x.textContent.trim())); if(b) b.click(); return b?b.textContent:'none';","wait":500}
+]

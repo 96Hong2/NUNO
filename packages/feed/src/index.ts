@@ -94,3 +94,5 @@ export {
   listRecentSearches,
   recordRecentSearch,
 } from "./application";
+export type { LikeState } from "./domain";
+export { DOUBLE_TAP_MS, LIKE_FAILED, likeOnDoubleTap, toggleLike } from "./domain";

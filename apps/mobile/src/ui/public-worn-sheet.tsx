@@ -21,6 +21,7 @@ const sheetRowOf = (row: PublicWornRow): WornSheetRow => {
     image: sampleKey ? SAMPLE_GARMENT_IMAGES[sampleKey] : null,
     inCloset: row.inCloset,
     unavailable: sampleKey ? undefined : DIRECT_ITEM_NOTE,
+    sampleKey: sampleKey ?? undefined,
   };
 };
 

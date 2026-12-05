@@ -43,5 +43,7 @@ profile-follow.spec.ts
 feed-posts.spec.ts
 # 하단 탭 「탐색」 과 탐색 검색, 19세 미만 기본값 계정 빼기, 차단, 숨김, 신고
 explore.spec.ts
+# 찜과 좋아요, 차단 뒤 좋아요 지우기, 1차 출시와 스위치 꺼짐에서 찜 닫힘
+wishlist-likes.spec.ts
 photo-retention.spec.ts
 usage-events.spec.ts
