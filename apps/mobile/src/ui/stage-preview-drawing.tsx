@@ -10,7 +10,8 @@ import { ImageFormat, loadData, Skia, type SkImage } from "@shopify/react-native
 import type { ImageSourcePropType } from "react-native";
 import { lookPhotoOf, type CatalogItem } from "./coordi-catalog";
 import { drawnOnStage, STAGE_PINK } from "./stage-config";
-import { garmentFrame, type Landmarks } from "./stage-layout";
+import { readGarmentAlpha } from "./garment-alpha";
+import { garmentFrame, garmentLegs, legFitCandidate, type Landmarks } from "./stage-layout";
 import { twinAssetsFor } from "./twin-assets";
 import { drawTwinFront } from "./twin-front-drawing";
 import { TWIN_FRONT_JPEG_QUALITY, TWIN_FRONT_WIDTH, twinFrontLayout } from "./twin-front-layout";
@@ -140,6 +141,11 @@ export async function drawStagePreview(
       const image = hold(await loadImage(dataSource(item.image)));
       const aspect = item.aspect ?? image.width() / image.height();
       const plain = garmentFrame(piece.category, piece.slot, landmarks, item, aspect);
+      // 무대와 같은 알파 격자로 두 다리를 맞춘다.
+      const alpha = legFitCandidate(piece.category, piece.slot)
+        ? await readGarmentAlpha(item.image)
+        : null;
+      const legs = garmentLegs(piece.category, piece.slot, plain, landmarks, alpha);
       const base = warp ? warp(plain) : plain;
       // 체형 변형이 자리를 바꿨을 때만 옷 그림을 상자에 늘려 맞춘다.
       const stretched =
@@ -157,14 +163,42 @@ export async function drawStagePreview(
       canvas.rotate(adjust.rotation, 0, 0);
       if (adjust.flipped) canvas.scale(-1, 1);
       const target = { x: -width / 2, y: -height / 2, width, height };
-      canvas.drawImageRect(
-        image,
-        Skia.XYWHRect(0, 0, image.width(), image.height()),
-        stretched
-          ? Skia.XYWHRect(target.x, target.y, target.width, target.height)
-          : contain(target, { width: image.width(), height: image.height() }),
-        paint,
-      );
+      const drawn = stretched
+        ? Skia.XYWHRect(target.x, target.y, target.width, target.height)
+        : contain(target, { width: image.width(), height: image.height() });
+      if (legs) {
+        // 무대처럼 두 다리 사이 틈에서 갈라 왼쪽 절반, 오른쪽 절반 차례로 옮겨 그린다.
+        const cut = image.width() * legs.split;
+        canvas.drawImageRect(
+          image,
+          Skia.XYWHRect(0, 0, cut, image.height()),
+          Skia.XYWHRect(
+            drawn.x + legs.left * drawn.width,
+            drawn.y,
+            legs.split * drawn.width,
+            drawn.height,
+          ),
+          paint,
+        );
+        canvas.drawImageRect(
+          image,
+          Skia.XYWHRect(cut, 0, image.width() - cut, image.height()),
+          Skia.XYWHRect(
+            drawn.x + (legs.split + legs.right) * drawn.width,
+            drawn.y,
+            (1 - legs.split) * drawn.width,
+            drawn.height,
+          ),
+          paint,
+        );
+      } else {
+        canvas.drawImageRect(
+          image,
+          Skia.XYWHRect(0, 0, image.width(), image.height()),
+          drawn,
+          paint,
+        );
+      }
       canvas.restore();
     }
     surface.flush();

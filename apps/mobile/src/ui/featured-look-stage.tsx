@@ -86,7 +86,7 @@ export function FeaturedLookStage({
               const title = featuredTitle(look);
               return (
                 <View key={look.resultId} style={[styles.photo, { width }]}>
-                  <Image source={{ uri: look.imageUrl }} resizeMode="cover" style={styles.fill} />
+                  <Image source={{ uri: look.imageUrl }} resizeMode="contain" style={styles.fill} />
                   <View style={styles.aiBadge}>
                     <Text style={styles.aiLabel}>AI 생성</Text>
                   </View>
