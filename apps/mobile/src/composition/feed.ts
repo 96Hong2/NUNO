@@ -28,6 +28,9 @@ export interface PostCard {
   /** 좋아요 수(활성 계정만)와 내가 눌렀는지 */
   likeCount: number;
   liked: boolean;
+  /** 저장 수(활성 계정만)와 내가 저장했는지 */
+  saveCount: number;
+  saved: boolean;
 }
 
 export interface PostDetail extends PostCard {
@@ -214,6 +217,46 @@ export async function setPostLiked(postId: string, liked: boolean): Promise<bool
 /** 댓글 좋아요 켜고 끄기. 서버가 받으면 true 다 */
 export async function setCommentLiked(commentId: string, liked: boolean): Promise<boolean> {
   return postAction(`/v1/comments/${encodeURIComponent(commentId)}/like`, liked ? "PUT" : "DELETE", await feedToken());
+}
+
+/** 게시물 저장(북마크) 켜고 끄기. 서버가 받으면 true 다 */
+export async function setPostSaved(postId: string, saved: boolean): Promise<boolean> {
+  return postAction(`/v1/posts/${encodeURIComponent(postId)}/save`, saved ? "PUT" : "DELETE", await feedToken());
+}
+
+/** 「저장」 화면 「좋아요」, 「저장」 탭 한 쪽. total 은 첫 쪽 기준 전체 수다 */
+export interface MarkedPostPage {
+  posts: PostCard[];
+  total: number | null;
+  nextCursor: string | null;
+}
+
+/** 내가 저장한(saved) 또는 좋아요한(liked) 게시물 한 쪽. 닫혔거나 읽지 못하면 null */
+export async function loadMarkedPosts(
+  kind: "saved" | "liked",
+  cursor: string | null,
+  limit?: number,
+): Promise<MarkedPostPage | null> {
+  const token = await feedToken();
+  if (!token) return null;
+  const query = [cursor ? `cursor=${encodeURIComponent(cursor)}` : null, limit ? `limit=${limit}` : null]
+    .filter(Boolean)
+    .join("&");
+  const result = await apiRequest<{ posts: CardBody[]; total: number | null; nextCursor: string | null }>(
+    `/v1/me/${kind}-posts${query ? `?${query}` : ""}`,
+    { token },
+  );
+  if (!result.ok) {
+    await signedOutOn401(result.status);
+    return null;
+  }
+  return { posts: result.data.posts.map(cardOf), total: result.data.total, nextCursor: result.data.nextCursor };
+}
+
+/** 마이 「게시물 저장 N개」 의 N. 카드 한 장만 받아 전체 수를 읽는다. 닫혔거나 읽지 못하면 null */
+export async function loadSavedPostCount(): Promise<number | null> {
+  const page = await loadMarkedPosts("saved", null, 1);
+  return page?.total ?? null;
 }
 
 async function postAction(path: string, method: "POST" | "PUT" | "DELETE", token: string | null): Promise<boolean> {

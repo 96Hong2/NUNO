@@ -47,6 +47,7 @@ const OVERLAY_SCREENS = [
   "search",
   "explore-search",
   "share-links",
+  "saved-posts",
   "l/[token]",
   "twin-market/index",
   "twin-market/cart",

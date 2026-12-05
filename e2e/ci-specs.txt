@@ -49,5 +49,7 @@ wishlist-likes.spec.ts
 social-notifications.spec.ts
 # 차단한 사이의 댓글 숨김, 댓글 작성자 좋아요 표시, 「게시물 보기」, 「추천」 좋아요 순, 1차 출시 범위 닫힘
 post-touchups.spec.ts
+# 게시물 저장(북마크)과 「저장」 화면, 1차 출시와 스위치 꺼짐에서 닫힘, 차단, 공개 범위, 신고, 19세 미만 보호
+post-saves.spec.ts
 photo-retention.spec.ts
 usage-events.spec.ts

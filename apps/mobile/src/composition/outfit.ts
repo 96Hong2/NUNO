@@ -412,3 +412,23 @@ export async function wearLookItems(
   );
   return pieces.length;
 }
+
+/** 「저장」 화면 「입혀 본 코디」 탭: 대표 트윈과 그 트윈의 최근 코디(맨 앞이 가장 최근) */
+export async function loadTriedOutfits(): Promise<{ twinKey: PresetTwinKey; recents: RecentOutfit[] }> {
+  const twinKey = await loadCurrentTwin();
+  const state = await loadCoordi(twinKey);
+  return { twinKey, recents: state.recents };
+}
+
+/**
+ * 「입혀 본 코디」 칸을 눌렀을 때: 대표 트윈에 그 코디를 다시 입히고, 「코디」 무대도 대표 트윈으로 연다.
+ * 바뀌었으면 「되돌리기」 가 붙은 알림을 남긴다. 이미 그 코디를 입었으면 알림 없이 false 다.
+ */
+export async function rewearTriedOutfit(outfit: Outfit, message: string): Promise<boolean> {
+  const twinKey = await loadCurrentTwin();
+  showTwinOnStage(null);
+  const before = await changeOutfit(outfit, { on: twinKey });
+  if (!before) return false;
+  leaveOutfitNotice({ message, before, twinKey });
+  return true;
+}

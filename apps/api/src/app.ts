@@ -33,6 +33,7 @@ import { challengeRoutes } from "./feed/challenge-routes.ts";
 import { feedRoutes } from "./feed/feed-routes.ts";
 import { exploreRoutes } from "./explore/explore-routes.ts";
 import { likeRoutes } from "./feed/like-routes.ts";
+import { saveRoutes } from "./feed/save-routes.ts";
 import { wishlistRoutes } from "./wishlist/wishlist-routes.ts";
 import type { PurchaseSource } from "./purchase/ports.ts";
 import type { WebhookSecrets } from "./purchase/webhook-auth.ts";
@@ -164,6 +165,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
     app.route("/", visibilityRoutes({ db, now, store: results }));
     app.route("/", socialRoutes({ db, now, store: results }));
     app.route("/", feedRoutes({ db, now, store: results }));
+    app.route("/", saveRoutes({ db, now, store: results }));
     app.route("/", exploreRoutes({ db, now, store: results }));
     app.route("/", challengeRoutes({ db, now, store: results }));
     if (share) {

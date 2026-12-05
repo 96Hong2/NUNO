@@ -1,6 +1,6 @@
 # plan_W4E: 게시물 저장(북마크)과 마이 「게시물 저장」 화면
 
-> 작성 2026-12-06, 상태: 계획, 리뷰 전
+> 작성 2026-12-06, 상태: 구현, D19 만 미확인
 
 ## 목표
 
@@ -210,13 +210,54 @@
 
 ## 리뷰 반영
 
-(리뷰 뒤 적는다)
+- 결정 4, D7 의 해제 주소: 좋아요 주소(`like-routes.ts` 의 `unlike`)와 맞춰 피드 스위치가 꺼지면 `DELETE /v1/posts/:id/save` 도 503 `switch_off` 다. D7 은 「저장, 해제, 저장 목록, 좋아요 목록 주소는 503 `switch_off`」 로 읽는다.
+- 피드 카드: `footerAccessory` prop 과 주석은 지우지 않는다. 묶음 C 가 지운다. 이 묶음은 `LikeButton` 옆에 `BookmarkButton` 만 더한다.
+- 「입혀 본 코디」 칸 그림: `coordi-garment-sheet.tsx` 를 고치지 않는다. 새 `src/ui/recent-outfit-picture.tsx` 가 `lookPhotoOf` 와 옷 그림 넷을 직접 그린다(묶음 D 와 겹치지 않게).
+- 「입혀 본 코디」 칸 누르기: `tryOnPublicLook` 처럼 `showTwinOnStage(null)` 뒤 `changeOutfit(그 코디, { on: 대표 트윈 })` 이다. 목록도 `loadCoordi(대표 트윈)` 으로 읽는다. null 이면 이미 그 코디를 입은 것이라 알림 없이 「코디」 로 간다.
+- 칸 이름과 옷 그림 재료: 「저장」 화면이 `loadClosetImages("mine")` 와 `buildCatalog` 로 지도를 만들고 `outfitTitle(outfit, shortName)` 을 쓴다. 코디 옷 시트와 같은 이름이다.
+- GLOSSARY: 「이 게시물 숨기기」 줄을 「내 피드, 탐색, 「저장」 화면의 「좋아요」, 「저장」 탭에서 뺀다」 로 고친다(결정 3).
+- 출시 DB 꼴 권한 확인은 `scripts/test-db.mjs` 의 찜과 좋아요 목록 옆에 저장 목록을 더한다. 묶음 B, C 도 같은 파일을 고친다(위험 6).
+- `total` 은 커서 조건 없이 센다. D2 에 「둘째 쪽 `total` 도 첫 쪽과 같다」 를 더한다.
+- 0040 에 좋아요 목록 색인 `post_likes_recent (user_id, created_at DESC, post_id DESC)` 를 둔다.
+- `app/_layout.tsx` 의 `OVERLAY_SCREENS` 에 `saved-posts` 를 꼭 넣는다.
+- e2e 이웃에 `outfit-adjust`, `share-links`, `account-switch` 를 더한다. 새 `post-saves.spec.ts` 는 기본 기능(차단, 공개 범위, 19세 미만, 신고)을 보므로 `e2e/ci-specs.txt` 에 넣는다.
+- `useSave` 는 `toastOffset` 을 받는다. 상세는 아래 고정 줄 위로 알림을 띄운다.
+- 북마크 접근 이름은 하트와 같은 규칙이다: 「<제목> 게시물 저장」(상세는 「게시물 저장 N」)으로 고정하고 상태는 `aria-pressed` 로만 알린다.
+- 마이 「게시물 저장 N개」 의 수는 `GET /v1/me/saved-posts?limit=1` 로 카드 한 장과 `total` 만 받는다.
+- `apps/api/AGENTS.md` 에 「`post_saves` 는 표 권한이 없고 함수로만 닿는다」 한 줄과 해 배정 줄을 둔다.
+- 위험 항목에 더한다: `app/post/[postId].tsx`(묶음 C 도 한 줄), `packages/feed` 공개 면(묶음 A), `line-icon.tsx`(묶음 A), `composition/feed.ts` 와 `feed-routes.ts`(묶음 C), `deletion.db.test.ts` 외래 키 목록과 `apps/api/AGENTS.md`(묶음 B, C). 모두 이름이나 줄을 더하는 변경이라 머지 때 두 쪽을 함께 남긴다.
 
 ## 구현 중 바뀐 것
 
-(구현 중 적는다)
+- 두 목록 주소에 `limit`(1~30, 없으면 30)을 더했다. 꼴이 틀리면 400 `invalid_limit` 이다. 마이 「게시물 저장 N개」 가 `limit=1` 로 부른다.
+- 정지 계정의 저장 요청은 세션 확인(`requireUser`)에서 먼저 401 이다. 저장 함수의 `account_inactive` 는 DB 시험이 함수를 직접 불러 확인한다.
+- 「입혀 본 코디」 잇기는 `composition/outfit.ts` 끝에 `loadTriedOutfits`, `rewearTriedOutfit` 두 함수로 두었다. 끝에 더한 줄이라 다른 묶음과 겹쳐도 두 쪽을 함께 남기면 된다.
+- 북마크 그림은 그림 라이브러리가 없어 다른 선 아이콘처럼 View 로 그린다(띠와 V 홈 삼각형, 선 띠는 안쪽을 바탕색으로 덮는다).
+- 상세의 저장 수 글자는 댓글 수와 같은 15/600 이다.
+- 「입혀 본 코디」 칸 접근 이름은 「<코디 이름> 코디 입히기」 다.
+- e2e D16 의 작성자 「나만 보기」 전환은 API 로 바꿨다. 설정 화면의 공개 범위 바꾸기는 `profile-follow.spec.ts` 가 본다. 차단과 신고는 화면으로 눌렀다.
 
 ## DoD 판정
 
 | 번호 | 판정 | 증거 |
 | --- | --- | --- |
+| D1 | 통과 | `save.db.test.ts` 「게시물 저장」 넷(201, 200, 404 일곱 경우, 닫힌 뒤 해제, 정지 계정) |
+| D2 | 통과 | `save.db.test.ts` 32장 두 쪽(둘째 쪽 `total` 32), 닫힘 넷과 다시 공개 |
+| D3 | 통과 | `save.db.test.ts` 「좋아요」 탭 순서와 차단, 남의 줄 없음 |
+| D4 | 통과 | `save.db.test.ts` 피드, 탐색 둘, 남의 프로필, 저장 목록 카드와 상세의 `saveCount` 2(정지 계정 뺌) |
+| D5 | 통과 | `save.db.test.ts` 프로필, 공유 링크 차단, 삭제 확정, 게시물 지우기, `deletion.db.test.ts` 외래 키 목록 |
+| D6 | 통과 | `pnpm test:db` 출시 DB 꼴 「찜, 좋아요, 게시물 저장 함수는 부르고 … 권한 오류: 확인」 |
+| D7 | 통과 | `save.db.test.ts` 스위치 셋 각각 꺼짐에 주소 넷 503(리뷰 반영으로 해제도 503) |
+| D8 | 통과 | `D8-1-first-scope-my.png`, `D8-2-first-scope-closed.png`, `D8-3-feed-off-closed.png` |
+| D9 | 통과 | `D9-1`~`D9-6`. T19 `wf-03` 과 같이 하트 오른쪽 북마크, 격자 보기에는 없음 |
+| D10 | 통과 | `D10-1-detail-saved.png`, `D10-2-detail-unsaved.png`, `D10-3-home-card-filled.png`. `wf-06`, `wf-07` 과 줄 순서 같음, 공유 아이콘 없음(결정 11) |
+| D11 | 통과 | `D11-1-save-failed.png` |
+| D12 | 통과 | `D12-1-my-row.png`, `D12-2-saved-liked.png`. `wf-01` 과 머리 줄, 탭, 3열 격자 같음, 칩 줄 없음(결정 6) |
+| D13 | 통과 | `D13-1-saved-saved.png`, `D13-2-saved-after-unsave.png`. `wf-02` 와 비교 |
+| D14 | 통과 | `D14-1`~`D14-3`. `wf-04`, `wf-05` 와 빈 글 같음 |
+| D15 | 통과 | `D15-1-tried-tab.png`, `D15-2-reworn-notice.png`, `D15-3-undone.png`. `wf-03` 과 사진과 왼쪽 아래 이름 같음 |
+| D16 | 통과 | `D16-1-author-private.png`, `D16-2-blocked-gone.png`, `D16-3-reported-gone.png` |
+| D17 | 통과 | `D17-1-minor-closed.png`, `D17-2-minor-saved.png` |
+| D18 | 통과 | `saves.test.ts` 4건, `pnpm verify:fast` 575건 통과 |
+| D19 | 미확인 | 아이폰 시뮬레이터 빌드를 이번 작업에서 돌리지 못했다 |
+| D20 | 통과 | 새 e2e 와 이웃 18개 파일 101건 통과, `pnpm test:db` 434건 통과(0038, 0039 자리표시 판을 커밋하지 않고 둔 채). PR CI 는 앞 판 번호가 없어 실패할 수 있다 |

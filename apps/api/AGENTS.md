@@ -112,7 +112,8 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   T21 찜(`wishlist/wishlist.db.test.ts`)은 2048년 1~6월, 좋아요(`feed/like.db.test.ts`)는 7~12월이다.
   T23 챌린지(`feed/challenge.db.test.ts`)는 2049년이다.
   소셜 알림(`social/notification.db.test.ts`)은 2050년이다.
-  W4C 게시물과 댓글 손보기(`feed/post-touchups.db.test.ts`)는 2051년이다. 다른 묶음은 2052년부터 받는다.
+  W4C 게시물과 댓글 손보기(`feed/post-touchups.db.test.ts`)는 2051년이다.
+  W4E 게시물 저장(`feed/save.db.test.ts`)은 2052년이다. 다른 묶음은 2053년부터 받는다.
   T16 배정: 2039년. 출시 범위 스위치 시험은 시각을 쓰지 않아 `db/api-db.db.test.ts` 에 더했다.
   기본 제공 옷 입력(`generation/sample-garment.db.test.ts`)은 2043년이다.
   T24 룩의 트윈 키(`lookbook/twin-preset.db.test.ts`)는 2045년이다.
@@ -154,6 +155,8 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 - 좋아요는 피드 스위치를 따른다. 남이 볼 수 없는 대상은 404 이고, 수는 `withPostLikes`, `withCommentLikes`(`feed/likes.ts`)가 붙인다.
   게시물 카드를 내는 주소를 더하면 같은 함수를 부른다. 수는 활성 계정 줄만 세고, 누가 눌렀는지 내는 주소는 두지 않는다.
 - 좋아요 함수와 차단 트리거 `blocks_drop_likes` 는 `nuno_follow_pair_lock` 을 잡은 뒤 열림을 보거나 지운다.
+- 게시물 저장(`post_saves`)은 판 40 이다. `nuno_api` 는 표 권한이 없고 함수로만 닿는다. 카드의 저장 상태는 `withPostStates` 가 붙인다.
+  「저장」 화면 두 목록(`nuno_saved_posts`, `nuno_liked_posts`)은 `nuno_post_listable` 로 거른다. 차단 트리거는 `blocks_drop_saves` 다.
 
 ## 공유 링크
 

@@ -54,3 +54,36 @@ export async function withCommentLikes<T extends { commentId: string }>(
   );
   return rows.map((row) => ({ ...row, ...(states.get(row.commentId) ?? NO_LIKES) }));
 }
+
+export interface SaveState {
+  saveCount: number;
+  saved: boolean;
+}
+
+const NO_SAVES: SaveState = { saveCount: 0, saved: false };
+
+/** 게시물 카드마다 저장 수(활성 계정만)와 내가 저장했는지를 붙인다. 닫힌 게시물은 0 이다 */
+export async function withPostSaves<T extends { postId: string }>(
+  db: SqlClient,
+  viewer: string,
+  cards: readonly T[],
+): Promise<(T & SaveState)[]> {
+  if (cards.length === 0) return [];
+  const rows = await db.query<{ post_id: string; save_count: number; saved: boolean }>(
+    "SELECT s.post_id, s.save_count, s.saved FROM nuno_post_save_states($1, $2::uuid[]) s",
+    [viewer, cards.map((card) => card.postId)],
+  );
+  const states = new Map(rows.map((row) => [row.post_id, { saveCount: row.save_count, saved: row.saved }]));
+  return cards.map((card) => ({ ...card, ...(states.get(card.postId) ?? NO_SAVES) }));
+}
+
+/**
+ * 게시물 카드에 좋아요와 저장 상태를 함께 붙인다. 게시물 카드를 내는 주소는 모두 이 함수를 부른다.
+ */
+export async function withPostStates<T extends { postId: string }>(
+  db: SqlClient,
+  viewer: string,
+  cards: readonly T[],
+): Promise<(T & LikeState & SaveState)[]> {
+  return withPostSaves(db, viewer, await withPostLikes(db, viewer, cards));
+}

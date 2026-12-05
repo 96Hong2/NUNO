@@ -30,12 +30,14 @@ import {
   hidePost,
   loadPost,
   setPostLiked,
+  setPostSaved,
   tryOnPost,
   type PostDetail,
 } from "../../src/composition/feed";
 import { blockUser, sendFeedReport } from "../../src/composition/safety";
 import { setFollowing } from "../../src/composition/social";
 import { toastAboveFooter, useAppToast } from "../../src/ui/app-toast";
+import { BookmarkButton } from "../../src/ui/bookmark-button";
 import { CommentSheet } from "../../src/ui/comment-sheet";
 import { FollowButton } from "../../src/ui/follow-button";
 import { ConfirmSheet } from "../../src/ui/generate-sheets";
@@ -48,6 +50,7 @@ import { usePublicWornSheet } from "../../src/ui/public-worn-sheet";
 import { ReportSheet } from "../../src/ui/report-sheet";
 import { COLOR, SPACE } from "../../src/ui/theme";
 import { useDoubleTap, useLike } from "../../src/ui/use-post-like";
+import { useSave } from "../../src/ui/use-post-save";
 
 const BODY_CLAMP_LINES = 2;
 /** 사진을 두 번 눌렀을 때 가운데 하트를 보이는 시간 */
@@ -57,7 +60,7 @@ const BODY_LINE_HEIGHT = 22;
 type State = { kind: "loading" } | { kind: "ready" } | { kind: "closed" } | { kind: "failed" };
 
 // 게시물 상세(2차 출시). 머리 줄 「게시물」 과 「더 보기」, 작성자 줄(원, 이름, 날짜, 「팔로우」), 사진(「옷 정보 N」,
-// 오른쪽 아래 흰 원 하트)과 사진 아래 「AI로 만든 이미지」, 하트와 댓글 수 줄, 제목, 본문과 「더 보기」, 해시태그, 「댓글 N」,
+// 오른쪽 아래 흰 원 하트)과 사진 아래 「AI로 만든 이미지」, 하트, 댓글 수, 북마크와 저장 수 줄, 제목, 본문과 「더 보기」, 해시태그, 「댓글 N」,
 // 아래 고정 「트윈에 입혀 보기」 차례다. 두 하트는 같은 좋아요다. 사진을 한 번 누르면 이 사진의 옷 시트,
 // 두 번 누르면 좋아요(켜기만)와 가운데 하트다.
 // 닫힌 게시물, 없는 게시물, 1차 출시 범위, 스위치 꺼짐은 모두 「볼 수 없는 게시물이에요」 다.
@@ -88,6 +91,12 @@ export default function PostDetailScreen() {
     { liked: post?.liked ?? false, likeCount: post?.likeCount ?? 0 },
     post,
     (liked) => (post ? setPostLiked(post.postId, liked) : Promise.resolve(false)),
+    toastOffset,
+  );
+  const save = useSave(
+    { saved: post?.saved ?? false, saveCount: post?.saveCount ?? 0 },
+    post,
+    (saved) => (post ? setPostSaved(post.postId, saved) : Promise.resolve(false)),
     toastOffset,
   );
   const [burst, setBurst] = useState(false);
@@ -337,6 +346,13 @@ export default function PostDetailScreen() {
                 <CommentIcon color={COLOR.ink} />
                 <Text style={styles.countValue}>{post.commentCount}</Text>
               </Pressable>
+              <BookmarkButton
+                saved={save.state.saved}
+                count={save.state.saveCount}
+                onPress={save.toggle}
+                size={24}
+                testID="post-save"
+              />
             </View>
             <Text role="heading" aria-level={2} style={styles.title}>
               {post.title}

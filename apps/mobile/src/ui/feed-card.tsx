@@ -1,12 +1,14 @@
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import { setPostLiked, type PostCard } from "../composition/feed";
+import { setPostLiked, setPostSaved, type PostCard } from "../composition/feed";
+import { BookmarkButton } from "./bookmark-button";
 import { InitialAvatar } from "./initial-avatar";
 import { LikeButton } from "./like-button";
 import { COLOR } from "./theme";
 import { useDoubleTap, useLike } from "./use-post-like";
+import { useSave } from "./use-post-save";
 
 /**
- * 피드 카드: 사진(기본 3:4), 아래 작성자 이름 첫 글자 원과 이름, 오른쪽 하트와 좋아요 수, 제목.
+ * 피드 카드: 사진(기본 3:4), 아래 작성자 이름 첫 글자 원과 이름, 오른쪽 하트와 좋아요 수, 그 오른쪽 북마크(수 없음), 제목.
  * 탐색 카드(titleFirst)는 사진 비율 4:5 이고 와이어프레임 「탐색 추천」 처럼 제목이 작성자 줄 위에 온다.
  * 사진을 한 번 누르면 게시물 상세, 두 번 누르면 좋아요(켜기만)다. 이름을 누르면 작성자 프로필이다.
  */
@@ -28,6 +30,9 @@ export function FeedCard({
 }) {
   const like = useLike({ liked: post.liked, likeCount: post.likeCount }, post, (liked) =>
     setPostLiked(post.postId, liked),
+  );
+  const save = useSave({ saved: post.saved, saveCount: post.saveCount }, post, (saved) =>
+    setPostSaved(post.postId, saved),
   );
   const pressPhoto = useDoubleTap(onOpen, like.likeByDoubleTap);
   const title = (
@@ -66,6 +71,7 @@ export function FeedCard({
           hole={COLOR.canvas}
           size={18}
         />
+        <BookmarkButton saved={save.state.saved} onPress={save.toggle} label={post.title} hole={COLOR.canvas} />
       </View>
       {titleFirst ? null : title}
     </View>

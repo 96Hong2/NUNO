@@ -691,3 +691,62 @@ const heartStyles = StyleSheet.create({
   lobe: { position: "absolute", top: 0 },
   hole: { position: "absolute", alignItems: "center", left: 0, right: 0 },
 });
+
+/**
+ * 게시물 저장 북마크: 위가 막히고 아래가 V 자로 파인 띠(24 칸 기준 가로 6~18, 세로 3~21, 홈 꼭짓점 17).
+ * filled 면 채운 띠, 아니면 선 띠다. 선 띠는 안쪽을 바탕색(hole)으로 덮어 그린다.
+ */
+export function BookmarkIcon({
+  color,
+  testID,
+  filled = false,
+  size = SIZE,
+  hole = "#fff",
+}: LineIconProps & { filled?: boolean; size?: number; hole?: ColorValue }) {
+  const k = size / SIZE;
+  const width = 12 * k;
+  const height = 18 * k;
+  const notch = 4 * k;
+  const half = width / 2;
+  // 선 굵기만큼 위로 올린 V. 아래가 띠 밖으로 넓어지므로 띠 틀이 잘라 낸다.
+  const lift = STROKE * 1.25;
+  const bandHalf = (half * (notch + lift)) / notch;
+  const triangle = (halfWidth: number, depth: number, fill: ColorValue) => ({
+    position: "absolute" as const,
+    left: half - halfWidth,
+    top: height - depth,
+    width: 0,
+    height: 0,
+    borderLeftWidth: halfWidth,
+    borderRightWidth: halfWidth,
+    borderBottomWidth: depth,
+    borderLeftColor: "transparent",
+    borderRightColor: "transparent",
+    borderBottomColor: fill,
+  });
+  return (
+    <View testID={testID} style={{ width: size, height: size }} aria-hidden>
+      <View
+        style={{
+          position: "absolute",
+          left: 6 * k,
+          top: 3 * k,
+          width,
+          height,
+          overflow: "hidden",
+          backgroundColor: color,
+        }}
+      >
+        {filled ? null : (
+          <>
+            <View
+              style={{ position: "absolute", left: STROKE, right: STROKE, top: STROKE, bottom: 0, backgroundColor: hole }}
+            />
+            <View style={triangle(bandHalf, notch + lift, color)} />
+          </>
+        )}
+        <View style={triangle(half, notch, hole)} />
+      </View>
+    </View>
+  );
+}
