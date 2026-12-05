@@ -38,10 +38,21 @@ async function readyFigure(page: Page, testID: string): Promise<Locator> {
   return figure;
 }
 
+/**
+ * 그림이 보이는 자리. 「트윈 꾸미기」 무대는 그림 층을 확대하므로 확대한 그림 상자 대신 무대 상자를 잰다.
+ * 확대하지 않은 무대와 다른 화면에서는 그림 상자와 같다.
+ */
+async function shownRect(figure: Locator) {
+  const zoomLayer = figure.locator("xpath=ancestor::*[@data-testid='twin-edit-zoom']");
+  const target = (await zoomLayer.count()) > 0 ? zoomLayer.locator("xpath=../..") : figure;
+  const rect = await target.boundingBox();
+  if (!rect) throw new Error("트윈 그림이 화면에 그려지지 않았어요");
+  return rect;
+}
+
 /** 머리와 얼굴 자리만 찍는다. 위 「처음 모습」 배지와 아래 「처음과 비교」 버튼을 뺀다. */
 async function headShot(page: Page, figure: Locator): Promise<Buffer> {
-  const rect = await figure.boundingBox();
-  if (!rect) throw new Error("트윈 그림이 화면에 그려지지 않았어요");
+  const rect = await shownRect(figure);
   return page.screenshot({
     clip: {
       x: rect.x + rect.width * 0.25,
