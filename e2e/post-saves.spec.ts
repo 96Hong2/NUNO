@@ -162,6 +162,15 @@ const liveScreen = (page: Page) => page.locator(":not([inert] *)");
 const savedTabs = (page: Page) => page.getByRole("tablist", { name: "저장 칸" });
 const savedCells = (page: Page) => page.getByTestId("saved-post-cell");
 
+/** 홈 「추천」 에서 그 제목의 카드가 보일 때까지 기다린다 */
+async function recommendedCard(page: Page, title: string) {
+  await page.goto("/home");
+  await page.getByRole("button", { name: "추천", exact: true }).click();
+  const card = page.getByTestId("home-feed-recommended").getByTestId("feed-card").filter({ hasText: title });
+  await expect(card.getByRole("button", { name: `${title} 게시물 보기` })).toBeVisible();
+  return card;
+}
+
 /** 홈 「팔로잉」 에서 그 제목의 카드가 보일 때까지 기다린다 */
 async function followingCard(page: Page, title: string) {
   await page.goto("/home");
@@ -174,6 +183,16 @@ async function followingCard(page: Page, title: string) {
 async function openPost(page: Page, postId: string) {
   await page.goto(`/post/${postId}`);
   await expect(page.getByTestId("post-detail")).toBeVisible();
+}
+
+/** 마이 「설정」 의 「공개 범위」 시트에서 계정 공개 범위를 바꾼다 */
+async function setAccountVisibility(page: Page, from: "전체 공개" | "나만 보기", to: "전체 공개" | "나만 보기") {
+  await page.goto("/home");
+  await page.getByRole("tab", { name: "마이" }).click();
+  await page.getByRole("button", { name: "설정" }).click();
+  await page.getByRole("button", { name: `공개 범위 ${from}` }).click();
+  await page.getByRole("dialog", { name: "공개 범위" }).getByRole("radio", { name: to }).click();
+  await expect(page.getByRole("button", { name: `공개 범위 ${to}` })).toBeVisible();
 }
 
 /** 마이 「게시물 저장」 줄을 눌러 「저장」 화면을 연다 */
@@ -237,7 +256,7 @@ test("D9: 홈 피드 카드 북마크로 저장하고 새로고침 뒤에도 남
   test.setTimeout(150_000);
   await signInAsA(page);
   const { title } = world.bPosts[0] as Post;
-  let card = await followingCard(page, title);
+  let card = await recommendedCard(page, title);
   // 하트 오른쪽에 북마크가 있다.
   const heart = await card.getByRole("button", { name: new RegExp(`^${title} 좋아요 \\d+$`) }).boundingBox();
   const mark = await bookmarkOf(card, title).boundingBox();
@@ -249,7 +268,7 @@ test("D9: 홈 피드 카드 북마크로 저장하고 새로고침 뒤에도 남
   await expect(toast(page)).toHaveText(SAVED);
   await shot(page, "D9-2-card-saved");
   await page.reload();
-  card = await followingCard(page, title);
+  card = await recommendedCard(page, title);
   await expect(bookmarkOf(card, title)).toHaveAttribute("aria-pressed", "true");
   await bookmarkOf(card, title).click();
   await expect(bookmarkOf(card, title)).toHaveAttribute("aria-pressed", "false");
@@ -447,13 +466,17 @@ test("D16: 저장한 게시물은 작성자 「나만 보기」, 프로필 차�
   await openSaved(page, "저장");
   expect(await cellTitles(page)).toEqual([cPost.title, gPost.title]);
 
-  // G 가 계정 공개 범위를 「나만 보기」 로 바꾸면 빠지고, 「전체 공개」 로 돌리면 돌아온다.
-  await call(page.request, g.token, "PUT", "/v1/me/visibility", { visibility: "only_me" });
+  // G 가 이 휴대폰에서 설정 「공개 범위」 를 「나만 보기」 로 바꾸면 빠지고, 「전체 공개」 로 돌리면 돌아온다.
+  await setSession(page, g.token);
+  await setAccountVisibility(page, "전체 공개", "나만 보기");
+  await setSession(page, a.token);
   await openSaved(page, "저장");
   await expect(savedCells(page)).toHaveCount(1);
   expect(await cellTitles(page)).toEqual([cPost.title]);
   await shot(page, "D16-1-author-private");
-  await call(page.request, g.token, "PUT", "/v1/me/visibility", { visibility: "public" });
+  await setSession(page, g.token);
+  await setAccountVisibility(page, "나만 보기", "전체 공개");
+  await setSession(page, a.token);
   await openSaved(page, "저장");
   await expect(savedCells(page)).toHaveCount(2);
 
