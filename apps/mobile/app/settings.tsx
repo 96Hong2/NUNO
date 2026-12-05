@@ -27,6 +27,7 @@ import { canResetApp, resetApp } from "../src/composition/app-reset";
 import { businessRows, legalInfo, openLink, openMail } from "../src/composition/legal";
 import { loadBlocks } from "../src/composition/safety";
 import { loadMyShareLinks, openLinkCount } from "../src/composition/share";
+import { replayTour } from "../src/composition/profile";
 import { loadCurrentTwin } from "../src/composition/twin";
 import { useAppToast } from "../src/ui/app-toast";
 import { ConfirmSheet } from "../src/ui/generate-sheets";
@@ -51,7 +52,8 @@ type RetentionLoad = { kind: "loading" } | { kind: "ready"; days: number } | { k
 // 설정: 맨 위 프로필 카드(가입 전후 모두, 누르면 「프로필 편집」 시트, 이름이 없으면 「이름 정하기」),
 // 「개인정보와 안전」 의 완성 룩 만들기 동의, 사진 보관 안내, 내 공유 링크, 차단 목록, 개인정보 처리방침,
 // 「계정」 의 구매 내역 복원, 로그아웃, 계정 삭제, 「약관과 사업자 정보」 의 이용약관, 사업자 정보, 운영자 연락처.
-// 가입 전에는 프로필 카드와 「약관과 사업자 정보」 만 보인다. 값이 없는 약관 줄은 이름만 보이고 눌리지 않는다.
+// 프로필 카드 바로 아래 「사용법 다시 보기」 는 가입 전후 모두 보인다. 누르면 홈에서 처음 둘러보기를 다시 연다.
+// 가입 전에는 프로필 카드, 「사용법 다시 보기」, 「약관과 사업자 정보」 만 보인다. 값이 없는 약관 줄은 이름만 보이고 눌리지 않는다.
 // 「구매 내역 복원」 은 충전 스위치가 꺼져도 보인다. 이미 결제한 골드를 받는 길이다.
 export default function SettingsScreen() {
   const router = useRouter();
@@ -184,6 +186,27 @@ export default function SettingsScreen() {
     toast.show(ok);
   };
 
+  // 홈으로 돌아가 처음 둘러보기를 안내 첫 장부터 다시 연다. 설정 위에 쌓인 화면을 모두 닫고 홈 탭으로 간다.
+  const replay = async () => {
+    try {
+      await replayTour();
+    } catch {
+      toast.show("사용법을 다시 열지 못했어요. 잠시 후 다시 시도해 주세요");
+      return;
+    }
+    await refresh();
+    if (router.canDismiss()) router.dismissAll();
+    router.navigate({ pathname: "/home", params: { tour: "replay" } });
+  };
+  const helpCard = (
+    <View style={styles.card}>
+      <Pressable role="button" onPress={() => void replay()} style={styles.row}>
+        <Text style={[styles.rowTitle, styles.rowText]}>사용법 다시 보기</Text>
+        <Text style={styles.chevron}>›</Text>
+      </Pressable>
+    </View>
+  );
+
   const profileCard = (
     <Pressable
       role="button"
@@ -212,6 +235,7 @@ export default function SettingsScreen() {
           contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + SPACE.s16 }]}
         >
           {profileCard}
+          {helpCard}
           <Text style={styles.section}>개인정보와 안전</Text>
           <View style={styles.card}>
             {showVisibility ? (
@@ -323,6 +347,7 @@ export default function SettingsScreen() {
           contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + SPACE.s16 }]}
         >
           {profileCard}
+          {helpCard}
           <LegalSection
             termsUrl={legal.termsUrl}
             operatorEmail={legal.operatorEmail}

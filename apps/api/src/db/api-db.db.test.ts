@@ -35,6 +35,8 @@ describe("API 와 DB 권한(nuno_api 로 접속)", () => {
     expect(body.switches).toContainEqual(
       expect.objectContaining({ key: "generate_look", enabled: false }),
     );
+    // 출시 범위 스위치는 판 29 가 꺼진 채 더한다. 시험 DB 는 판 기본값을 그대로 쓴다.
+    expect(body.switches).toContainEqual({ key: "release_scope_2", enabled: false });
   });
 
   it("스위치를 바꾸는 공개 주소는 없다", async () => {

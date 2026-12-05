@@ -3,6 +3,7 @@ import { runMigrations } from "@nuno/device-db";
 import { openNodeSqliteDatabase, type NodeSqliteDatabase } from "@nuno/device-db/testing";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import {
+  addGarmentAccessorySpot,
   addGarmentSampleKey,
   createGarmentTables,
   deleteGarment,
@@ -19,6 +20,7 @@ beforeEach(async () => {
     [
       { version: 1, ...createGarmentTables },
       { version: 2, ...addGarmentSampleKey },
+      { version: 3, ...addGarmentAccessorySpot },
     ],
     { versionTable: "schema_migrations" },
   );
@@ -39,6 +41,7 @@ const sample = (id: string, sampleKey?: string): NewGarment => ({
   sizeLabel: null,
   measurements: {},
   placement: null,
+  accessorySpot: null,
   cutoutSource: "fixture",
   maskEdited: false,
   originalPath: `garments/${id}/original.png`,

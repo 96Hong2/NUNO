@@ -28,6 +28,16 @@ export async function migrate(db: SqlClient, dir = MIGRATIONS_DIR): Promise<Migr
   });
   const from = await schemaVersion(db);
   const files = (await readdir(dir)).filter((name) => FILE.test(name)).sort();
+  const applied = await db.query<{ version: number; name: string }>(
+    "SELECT version, name FROM schema_migrations",
+  );
+  const renamed = renamedMigration(applied, files);
+  if (renamed) {
+    throw new Error(
+      `판 ${renamed.version} 은 DB 에 「${renamed.applied}」 로 적용돼 있는데 파일은 「${renamed.file}」 다. ` +
+        "같은 번호를 쓴 다른 판이 먼저 들어갔다. 파일 번호를 다음 번호로 올린다.",
+    );
+  }
   let to = from;
   for (const name of files) {
     const [, number, label] = FILE.exec(name) ?? [];
@@ -46,6 +56,25 @@ export async function migrate(db: SqlClient, dir = MIGRATIONS_DIR): Promise<Migr
     to = version;
   }
   return { from, to };
+}
+
+/**
+ * DB 에 적용한 판과 파일 이름이 다른 첫 판. 두 브랜치가 같은 번호를 쓰면 먼저 적용된 쪽 때문에
+ * 다른 쪽 판이 소리 없이 건너뛰어지므로, 그 자리에서 멈추게 하려고 찾는다.
+ */
+export function renamedMigration(
+  applied: readonly { version: number; name: string }[],
+  files: readonly string[],
+): { version: number; applied: string; file: string } | null {
+  const names = new Map(applied.map((row) => [row.version, row.name]));
+  for (const file of files) {
+    const [, number, label] = FILE.exec(file) ?? [];
+    if (number === undefined || label === undefined) continue;
+    const name = names.get(Number(number));
+    if (name !== undefined && name !== label)
+      return { version: Number(number), applied: name, file: label };
+  }
+  return null;
 }
 
 /** 적용한 마지막 판 번호. 판 표가 없으면 0. */

@@ -58,6 +58,32 @@ export function slotOf(category: OutfitCategory, accessorySlot?: OutfitSlot): Ou
   return category === "acc" ? (accessorySlot ?? "head") : category;
 }
 
+/** 액세서리 착용 위치. 옷장(wardrobe)의 값과 같다. 고르지 않았으면 null 이다. */
+export type AccessorySlot = Extract<OutfitSlot, "head" | "neck" | "hands" | "legwear">;
+
+/** 무대에 입힐 옷장 옷 한 벌의 재료 */
+export interface ClosetGarment {
+  id: string;
+  category: OutfitCategory;
+  accessorySpot: AccessorySlot | null;
+}
+
+/** 옷장 옷의 무대 옷. 액세서리는 고른 착용 위치 자리이고, 위치가 없으면 머리 자리다. */
+export function closetGarmentPiece(garment: ClosetGarment): OutfitPiece {
+  return {
+    ref: { kind: "garment", id: garment.id },
+    category: garment.category,
+    slot: slotOf(garment.category, garment.accessorySpot ?? undefined),
+  };
+}
+
+/** 무대에 그리는 옷장 옷인지. 착용 위치가 없는 액세서리는 그리지 않고 옷 카드로만 보인다. */
+export function closetGarmentOnStage(
+  garment: Pick<ClosetGarment, "category" | "accessorySpot">,
+): boolean {
+  return garment.category !== "acc" || garment.accessorySpot !== null;
+}
+
 export function sameRef(a: GarmentRef, b: GarmentRef): boolean {
   return (
     a.kind === b.kind &&

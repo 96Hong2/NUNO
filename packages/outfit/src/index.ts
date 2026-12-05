@@ -30,6 +30,8 @@ export {
   savedOutfitTitle,
   searchOutfits,
   slotOf,
+  closetGarmentPiece,
+  closetGarmentOnStage,
   suggestGarments,
   suggestionPool,
   suggestInScope,
@@ -39,6 +41,8 @@ export {
   undo,
 } from "./domain";
 export type {
+  AccessorySlot,
+  ClosetGarment,
   LayerMove,
   PieceAdjust,
   GarmentRef,

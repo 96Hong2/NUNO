@@ -4,6 +4,7 @@ export {
   finishOnboarding,
   markTourSeen,
   readProfile,
+  resetTourSeen,
   saveBirthDate,
   saveDisplayName,
   saveStyleTags,

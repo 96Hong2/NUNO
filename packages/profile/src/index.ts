@@ -35,6 +35,7 @@ export {
   markTourSeen,
   readProfile,
   readProfileDetails,
+  resetTourSeen,
   saveBirthDate,
   saveDisplayName,
   saveNickname,
