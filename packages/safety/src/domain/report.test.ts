@@ -63,4 +63,9 @@ describe("「신고하기」 시트", () => {
     expect(reportOutcomeOf(false, "not_found")).toBe("failed");
     expect(reportOutcomeOf(false, null)).toBe("failed");
   });
+
+  it("댓글을 다시 신고하면 「이미 신고한 댓글이에요」 이고, 보낸 알림은 대상과 상관없이 같다", () => {
+    expect(reportOutcomeMessage("already_reported", "comment")).toBe("이미 신고한 댓글이에요");
+    expect(reportOutcomeMessage("sent", "comment")).toBe("신고를 보냈어요. 사람이 확인해요");
+  });
 });

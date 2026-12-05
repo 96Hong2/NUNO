@@ -52,6 +52,8 @@ const OVERLAY_SCREENS = [
   "user/[userId]/index",
   "user/[userId]/follows",
   "user/[userId]/featured",
+  "post/new",
+  "post/[postId]",
 ];
 
 export default function RootLayout() {

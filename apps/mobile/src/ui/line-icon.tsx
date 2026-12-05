@@ -213,7 +213,27 @@ export function CartIcon({ color, testID }: LineIconProps) {
 
 const GEAR_TEETH = [0, 45, 90, 135, 180, 225, 270, 315];
 
+/** 게시물 상세 댓글 수 앞의 말풍선: 둥근 테두리와 왼쪽 아래 꼬리 */
+export function CommentIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={styles.box} aria-hidden>
+      <View style={[styles.bubble, { borderColor: color }]} />
+      <View style={[styles.bar, styles.bubbleTail, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  bubble: {
+    position: "absolute",
+    left: 3,
+    top: 3,
+    width: 18,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: STROKE,
+  },
+  bubbleTail: { left: 3, top: 19, width: 6, transform: [{ rotate: "-45deg" }] },
   compareFrame: {
     margin: 3,
     width: 18,

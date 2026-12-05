@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { requireUser, type AuthEnv } from "../account/require-user.ts";
 import type { SqlClient } from "../db/sql-client.ts";
 import { UUID } from "../generation/routes.ts";
+import { feedOn } from "../feed/feed-routes.ts";
 import { badRequest, readJsonObject } from "../http/request-body.ts";
 import { SHARE_TOKEN } from "../share/public-routes.ts";
 import type { OperatorAlert } from "./ports.ts";
@@ -26,6 +27,25 @@ const REASONS = new Set([
 /** 본 곳의 주소 글자 수 상한. 판 0012 의 `reports.seen_url` CHECK 와 같다. */
 const SEEN_URL_MAX = 2000;
 
+type ReportTarget = "generation_result" | "post" | "comment";
+
+/** 신고 대상 종류마다 부르는 DB 함수. 게시물과 댓글은 판 34 다 */
+const REPORT_FUNCTIONS: Record<ReportTarget, string> = {
+  generation_result: "nuno_submit_report",
+  post: "nuno_report_post",
+  comment: "nuno_report_comment",
+};
+
+/** 바로 숨겼을 때 운영자 알림 문구 */
+const HIDDEN_ALERTS: Record<ReportTarget, string> = {
+  generation_result: "바로 숨기는 사유의 신고가 들어와 완성 룩을 숨겼어요",
+  post: "바로 숨기는 사유의 신고가 들어와 게시물과 그 완성 룩을 숨겼어요",
+  comment: "바로 숨기는 사유의 신고가 들어와 댓글을 숨겼어요",
+};
+
+const isTarget = (value: unknown): value is ReportTarget =>
+  value === "generation_result" || value === "post" || value === "comment";
+
 const REJECTIONS: Record<string, 403 | 404 | 409> = {
   account_inactive: 403,
   not_found: 404,
@@ -33,8 +53,8 @@ const REJECTIONS: Record<string, 403 | 404 | 409> = {
 };
 
 /**
- * 「신고하기」 시트의 「신고 보내기」. 대상은 완성 룩 결과 하나다(결과 ID 나 공유 링크 토큰으로 가리킨다).
- * 같은 사람이 같은 결과를 다시 신고하면 요청 내용과 상관없이 409 already_reported 다.
+ * 「신고하기」 시트의 「신고 보내기」. 대상은 완성 룩 결과(결과 ID 나 공유 링크 토큰), 게시물, 댓글 하나다.
+ * 같은 사람이 같은 대상을 다시 신고하면 요청 내용과 상관없이 409 already_reported 다.
  * 바로 숨기는 사유면 DB 함수가 결과를 숨기고, 여기서 운영자에게 바로 알린다.
  */
 export function reportRoutes({ db, now, alerts }: ReportDeps): Hono<AuthEnv> {
@@ -62,6 +82,7 @@ export function reportRoutes({ db, now, alerts }: ReportDeps): Hono<AuthEnv> {
     c: Context<AuthEnv>,
     row: { report_id: string | null; outcome: string } | undefined,
     fn: string,
+    target: ReportTarget = "generation_result",
   ) {
     if (!row) throw new Error(`${fn} 가 행을 주지 않았다`);
     const rejected = REJECTIONS[row.outcome];
@@ -76,7 +97,7 @@ export function reportRoutes({ db, now, alerts }: ReportDeps): Hono<AuthEnv> {
         .send({
           kind: "report_hidden",
           ref: row.report_id,
-          message: "바로 숨기는 사유의 신고가 들어와 완성 룩을 숨겼어요",
+          message: HIDDEN_ALERTS[target],
         })
         .catch((error: unknown) => console.error("운영자 알림 실패(신고 숨김)", error));
     }
@@ -87,17 +108,23 @@ export function reportRoutes({ db, now, alerts }: ReportDeps): Hono<AuthEnv> {
     const body = await readJsonObject(c);
     const targetId = body?.targetId;
     const report = reportBody(body);
-    if (body?.targetKind !== "generation_result" || !report) return badRequest(c, "invalid_body");
-    // 꼴이 틀린 ID 는 없는 결과와 같은 404 다.
+    const target = body?.targetKind;
+    if (!isTarget(target) || !report) return badRequest(c, "invalid_body");
+    // 게시물과 댓글 신고는 피드 스위치가 꺼지면 피드 주소와 같은 503 이다.
+    if (target !== "generation_result" && !(await feedOn(db))) {
+      return c.json({ error: "switch_off" }, 503);
+    }
+    // 꼴이 틀린 ID 는 없는 대상과 같은 404 다.
     if (typeof targetId !== "string" || !UUID.test(targetId)) {
       return c.json({ error: "not_found" }, 404);
     }
 
+    const fn = REPORT_FUNCTIONS[target];
     const [row] = await db.query<{ report_id: string | null; outcome: string }>(
-      "SELECT * FROM nuno_submit_report($1, $2, $3, $4, $5)",
+      `SELECT * FROM ${fn}($1, $2, $3, $4, $5)`,
       [c.get("userId"), targetId, report.reason, report.seenUrl, now()],
     );
-    return respond(c, row, "nuno_submit_report");
+    return respond(c, row, fn, target);
   });
 
   // 앱 안 받는 화면의 「이 콘텐츠 신고하기」. 토큰이 가리키는 결과를 같은 결과 신고로 넣는다.

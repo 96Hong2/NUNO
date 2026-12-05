@@ -75,13 +75,16 @@ export function reportOutcomeOf(ok: boolean, error: string | null): ReportOutcom
   return error === "already_reported" ? "already_reported" : "failed";
 }
 
+/** 신고 대상. 댓글만 「이미 신고한 댓글이에요」 로 다르다 */
+export type ReportTarget = "content" | "comment";
+
 /** 보낸 뒤 띄우는 알림 글자 */
-export function reportOutcomeMessage(outcome: ReportOutcome): string {
+export function reportOutcomeMessage(outcome: ReportOutcome, target: ReportTarget = "content"): string {
   switch (outcome) {
     case "sent":
       return "신고를 보냈어요. 사람이 확인해요";
     case "already_reported":
-      return "이미 신고한 게시물이에요";
+      return target === "comment" ? "이미 신고한 댓글이에요" : "이미 신고한 게시물이에요";
     case "failed":
       return "신고를 보내지 못했어요. 잠시 후 다시 시도해 주세요";
   }

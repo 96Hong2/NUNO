@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { passSignup } from "./signup";
+import { pinReleaseScope } from "./release-scope";
 
 // 홈 무대 원형 단추, 시트 떠 있는 단추, 빈 칸의 추천 코디 줄.
 // 기대값은 와이어프레임 v27 의 홈 화면과 시안 v2 명세 「1. 홈」 에서 가져온다. 크기는 기준 틀 390×844 에서 잰다.
@@ -12,6 +13,11 @@ const box = async (locator: Locator) => {
 };
 
 const recoList = (page: Page) => page.getByRole("list", { name: "홈 추천 목록" });
+
+// 2차 출시 범위에서는 로그인한 홈 시트가 「추천」, 「팔로잉」 피드다(T19). 1차 출시 홈 시트를 보려고 범위를 고정한다.
+test.beforeEach(async ({ page }) => {
+  await pinReleaseScope(page, "first");
+});
 
 /** 빈 저장소에서 생년월일, 하린, 「건너뛰기」 로 온보딩을 넘기고 둘러보기를 닫는다. 룩도 옷도 없다. */
 async function skipOnboardingAsHarin(page: Page) {

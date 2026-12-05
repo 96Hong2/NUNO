@@ -29,6 +29,10 @@ interface WornItemsSheetProps {
   onClose: () => void;
   /** 옷 줄(체크 상자 밖)을 누르면 그 옷 상세를 연다. 고를 수 없는 줄은 누르지 않는다 */
   onOpen?: (key: string) => void;
+  /** 시트 제목. 없으면 「입은 옷 N벌」 */
+  title?: string;
+  /** 옷 줄 위 구역 제목. 게시물의 「게시자가 등록한 옷 N」 */
+  section?: string;
 }
 
 /**
@@ -55,7 +59,7 @@ export function WornItemsSheet(props: WornItemsSheetProps) {
   return (
     <OverlaySheet
       visible={props.visible}
-      title={`입은 옷 ${rows.length}벌`}
+      title={props.title ?? `입은 옷 ${rows.length}벌`}
       onClose={props.onClose}
       headerAction={
         <Pressable
@@ -67,6 +71,7 @@ export function WornItemsSheet(props: WornItemsSheetProps) {
         </Pressable>
       }
     >
+      {props.section ? <Text style={styles.section}>{props.section}</Text> : null}
       {rows.map((row) => {
         const on = picked.includes(row.key);
         const opens = props.onOpen !== undefined && !row.unavailable;
@@ -167,6 +172,7 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, gap: 2 },
   inCloset: { fontSize: 12, fontWeight: "700", color: CHERRY },
   line: { fontSize: 13, color: "#5F5C56" },
+  section: { fontSize: 14, fontWeight: "700", color: "#151314" },
   sheetButtons: { flexDirection: "row", gap: 8 },
   half: { flex: 1, alignItems: "center", paddingVertical: 13, borderRadius: 12 },
   outline: { borderWidth: 1.5, borderColor: "#151314", backgroundColor: "#fff" },

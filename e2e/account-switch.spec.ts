@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { API_URL } from "./server-looks";
+import { pinReleaseScope } from "./release-scope";
 
 // 계정 바꾸기. 기대값은 로드맵 DoD 문장: 로그아웃한 뒤 다른 계정으로 로그인하면 앞 계정의 완성 룩과 알림이
 // 보이지 않고, 옷장과 「내 코디」 는 그대로 보인다. 알림은 지금 있는 작업 감시 알림과 「완성된 룩 보기」 로 본다.
@@ -69,6 +70,8 @@ test("로그아웃한 뒤 다른 계정으로 로그인하면 앞 계정의 완�
 }) => {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 390, height: 844 });
+  // 2차 출시 범위에서는 로그인한 홈 시트가 「추천」, 「팔로잉」 피드다(T19). 1차 출시 홈 시트를 보려고 범위를 고정한다.
+  await pinReleaseScope(page, "first");
 
   // 앞 계정: 코트 한 벌로 완성 룩을 하나 저장한다.
   await page.goto("/");

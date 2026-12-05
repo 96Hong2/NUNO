@@ -188,6 +188,8 @@ test.describe("빈 저장소", () => {
     page,
   }) => {
     test.setTimeout(120_000);
+    // 2차 출시 범위에서는 로그인한 홈 시트가 「추천」, 「팔로잉」 피드다(T19). 1차 출시 홈 시트를 보려고 범위를 고정한다.
+    await pinReleaseScope(page, "first");
     await toOutfitStep(page);
     const sheet = await openSaveSheet(page);
 
@@ -316,6 +318,8 @@ test.describe("빈 저장소", () => {
   });
 
   test("U7: 제목을 모두 지우고 저장하면 「첫 코디」 로 저장된다", async ({ page }) => {
+    // 2차 출시 범위에서는 로그인한 홈 시트가 「추천」, 「팔로잉」 피드다(T19). 1차 출시 홈 시트를 보려고 범위를 고정한다.
+    await pinReleaseScope(page, "first");
     await toOutfitStep(page);
     const sheet = await openSaveSheet(page);
     await sheet.getByRole("textbox", { name: "제목" }).fill("");

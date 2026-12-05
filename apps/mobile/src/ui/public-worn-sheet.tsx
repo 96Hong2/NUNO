@@ -28,8 +28,19 @@ const sheetRowOf = (row: PublicWornRow): WornSheetRow => {
  * 남의 룩 입은 옷 시트. 견본 옷만 「옷장에 담기」 와 「트윈에 입혀 보기」 를 고를 수 있다.
  * 주인이 직접 등록한 옷은 그림 없이 「직접 등록한 옷이라 입혀 볼 수 없어요」 다.
  * 「트윈에 입혀 보기 N」 은 고른 견본 옷만 지금 코디 위에 얹고 「코디」 로 간다.
+ * 게시물 상세는 「이 사진의 옷 N」 제목과 「게시자가 등록한 옷 N」 구역으로, 고를 수 있는 옷을 모두 골라 둔 채 연다.
  */
-export function usePublicWornSheet(): { open: (items: readonly PublicWornItem[]) => void; sheet: ReactNode } {
+/** 시트를 여는 방식. 게시물은 제목과 구역 제목을 바꾸고, 고를 수 있는 옷을 모두 골라 둔 채 연다 */
+export interface PublicWornSheetOptions {
+  title?: (count: number) => string;
+  section?: (count: number) => string;
+  pickAll?: boolean;
+}
+
+export function usePublicWornSheet(): {
+  open: (items: readonly PublicWornItem[], options?: PublicWornSheetOptions) => void;
+  sheet: ReactNode;
+} {
   const router = useRouter();
   const toast = useAppToast();
   const slots = useClosetSlotGuard();
@@ -40,11 +51,15 @@ export function usePublicWornSheet(): { open: (items: readonly PublicWornItem[])
   const items = useRef<readonly PublicWornItem[]>([]);
   const keeping = useRef(false);
 
-  const open = (next: readonly PublicWornItem[]) => {
+  const [options, setOptions] = useState<PublicWornSheetOptions>({});
+
+  const open = (next: readonly PublicWornItem[], how: PublicWornSheetOptions = {}) => {
     items.current = next;
+    setOptions(how);
     setPicked([]);
     void loadPublicWornRows(next).then((loaded) => {
       setRows(loaded);
+      if (how.pickAll) setPicked(loaded.filter((row) => row.sampleKey).map((row) => row.key));
       setVisible(true);
     });
   };
@@ -122,6 +137,8 @@ export function usePublicWornSheet(): { open: (items: readonly PublicWornItem[])
       <WornItemsSheet
         visible={visible}
         rows={rows.map(sheetRowOf)}
+        title={options.title?.(rows.length)}
+        section={options.section?.(rows.length)}
         picked={picked}
         onPick={setPicked}
         onKeep={() => void keepIfRoom()}

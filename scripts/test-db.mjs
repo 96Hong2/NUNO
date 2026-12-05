@@ -184,6 +184,33 @@ const SOCIAL_DENIED = [
 const TWIN_PRESET_ALLOWED = ["SELECT nuno_result_twin_preset(gen_random_uuid(), gen_random_uuid())"];
 const TWIN_PRESET_DENIED = ["SELECT input_manifest FROM generation_jobs LIMIT 1"];
 
+/** 출시용 DB 에서 nuno_api 가 피드와 게시물에 닿는 길. 함수는 부르고, 세 표와 열림 판정은 권한 오류다. */
+const FEED_ALLOWED = [
+  "SELECT * FROM nuno_create_post(gen_random_uuid(), gen_random_uuid(), 't', '', '{}', false, 'public', 'release-check', now())",
+  "SELECT * FROM nuno_feed(gen_random_uuid(), 'recommended', NULL, NULL, 20)",
+  "SELECT * FROM nuno_feed_stories(gen_random_uuid(), 30)",
+  "SELECT * FROM nuno_post_detail(gen_random_uuid(), gen_random_uuid())",
+  "SELECT * FROM nuno_user_posts(gen_random_uuid(), gen_random_uuid(), 30)",
+  "SELECT nuno_delete_post(gen_random_uuid(), gen_random_uuid())",
+  "SELECT nuno_hide_post(gen_random_uuid(), gen_random_uuid(), now())",
+  "SELECT * FROM nuno_post_comments(gen_random_uuid(), gen_random_uuid(), NULL, NULL, 100)",
+  "SELECT * FROM nuno_add_comment(gen_random_uuid(), gen_random_uuid(), 'x', now())",
+  "SELECT nuno_delete_comment(gen_random_uuid(), gen_random_uuid())",
+  "SELECT nuno_hide_comment(gen_random_uuid(), gen_random_uuid(), now())",
+  "SELECT * FROM nuno_report_post(gen_random_uuid(), gen_random_uuid(), 'other', NULL, now())",
+  "SELECT * FROM nuno_report_comment(gen_random_uuid(), gen_random_uuid(), 'other', NULL, now())",
+];
+const FEED_DENIED = [
+  "SELECT count(*) FROM posts",
+  "INSERT INTO posts (user_id, result_id, title, visibility, client_request_id, created_at) SELECT gen_random_uuid(), gen_random_uuid(), 't', 'public', 'x', now() WHERE false",
+  "SELECT count(*) FROM post_comments",
+  "INSERT INTO post_comments (post_id, user_id, body, created_at) SELECT gen_random_uuid(), gen_random_uuid(), 'x', now() WHERE false",
+  "SELECT count(*) FROM hidden_posts",
+  "INSERT INTO hidden_posts (user_id, post_id, created_at) SELECT gen_random_uuid(), gen_random_uuid(), now() WHERE false",
+  "SELECT nuno_post_visible(gen_random_uuid(), gen_random_uuid())",
+  "SELECT nuno_feed_on()",
+];
+
 /** nuno_api 로 SQL 한 줄을 돌려 종료 코드와 SQLSTATE 가 든 출력을 돌려준다. */
 function asApi(service, db, sql) {
   const result = spawnSync(
@@ -344,6 +371,23 @@ function releaseCheck(service) {
   console.log(`  트윈 키 함수는 부르고 작업 입력 목록은 권한 오류: ${twinPresetErrors.length === 0 ? "확인" : "어긋남"}`);
   if (twinPresetErrors.length > 0)
     throw new Error(`출시 DB 꼴의 트윈 키 권한이 어긋났다: ${twinPresetErrors.join(" / ")}`);
+
+  const feedErrors = [];
+  for (const sql of FEED_ALLOWED) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    if (status !== 0) feedErrors.push(`${sql}: ${output}`);
+  }
+  for (const sql of FEED_DENIED) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    if (status === 0 || !output.includes("42501")) feedErrors.push(`${sql}: ${output}`);
+  }
+  const feedSwitch = asApi(service, RELEASE_DB, "SELECT enabled FROM feature_switches WHERE key = 'feed_posts'");
+  if (feedSwitch.output !== "f") feedErrors.push(`feed_posts 스위치: ${feedSwitch.output}`);
+  console.log(
+    `  피드와 게시물 함수는 부르고 게시물, 댓글, 숨김 표와 열림 판정은 권한 오류, 스위치 꺼짐: ${feedErrors.length === 0 ? "확인" : "어긋남"}`,
+  );
+  if (feedErrors.length > 0)
+    throw new Error(`출시 DB 꼴의 피드와 게시물 권한이 어긋났다: ${feedErrors.join(" / ")}`);
 }
 
 /** NUNO_R2_* 꼴 설정 파일을 읽는다. 값은 출력하지 않는다. */

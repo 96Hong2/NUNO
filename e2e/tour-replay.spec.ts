@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { passSignup } from "./signup";
+import { pinReleaseScope } from "./release-scope";
 
 // 설정 「사용법 다시 보기」. 기대값은 PRD 「공유 링크와 설정」 의 「누르면 처음 둘러보기가 첫 장부터 다시 열린다」 와
 // 로드맵 DoD(설정에서 다시 열면 홈에서 1 / 3 장부터, 닫으면 다시 뜨지 않음, 가입 전에도 같음)에서 가져온다.
@@ -20,6 +21,8 @@ test.describe("가입한 사용자", () => {
     page,
   }) => {
     test.setTimeout(180_000);
+    // 2차 출시 범위에서는 로그인한 홈 시트가 「추천」, 「팔로잉」 피드다(T19). 1차 출시 홈 시트를 보려고 범위를 고정한다.
+    await pinReleaseScope(page, "first");
     await page.goto("/");
     await passSignup(page);
     await page.getByRole("button", { name: "다음" }).click();

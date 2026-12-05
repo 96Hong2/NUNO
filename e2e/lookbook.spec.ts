@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { pinReleaseScope } from "./release-scope";
 
 // 룩북 여러 권: 즐겨찾기, 「룩북에 추가」 의 복사와 옮기기. 기대값은 로드맵 T7 DoD(plan_T7 D13~D15)와
 // plan 「리뷰 반영」 15 의 시나리오, 와이어프레임 v26 실측 글자에서 가져온다.
@@ -110,6 +111,8 @@ test("D13~D15: 별과 「즐겨찾기만」, 새 룩북에 복사해서 추가, 
   page,
 }) => {
   test.setTimeout(240_000);
+  // 2차 출시 범위에서는 로그인한 홈 시트가 「추천」, 「팔로잉」 피드다(T19). 1차 출시 홈 시트를 보려고 범위를 고정한다.
+  await pinReleaseScope(page, "first");
   await makeThreeLooks(page);
 
   // 홈 「최근 저장한 룩」 에 완성 룩 셋이 최근 순으로 보이고, 누르면 그 룩이 든 「모든 룩」 크게 보기가 열린다.
