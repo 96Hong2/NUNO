@@ -89,13 +89,6 @@ async function writeGarmentFiles(id: string, imageUri: string) {
   return { originalPath: cutoutPath, cutoutPath, thumbPath: `garments/${id}/thumb.png` };
 }
 
-/**
- * 아이폰 옷 그림 어댑터.
- * - prepare 는 네이티브 모듈 garment-vision 이 사진을 바로 세워 긴 변 1024 PNG 로 다시 쓰고(위치 정보가 빠진다),
- *   Apple Vision 으로 배경을 지우고 얼굴을 찾는다. 결과는 앱 문서 폴더 `garment-drafts/<초안 ID>/` 에 둔다.
- * - 손본 값(붓 자국, 자르기, 돌리기)은 garment-bake 가 Skia 로 굽는다. 웹 어댑터와 같은 순서다.
- * - 옷 폴더 `garments/<옷 ID>/` 에는 PNG 누끼와 카드 그림만 쓴다. 원본 사진은 옷 폴더에 두지 않는다.
- */
 /** 그림을 긴 변 `UPLOAD_MAX_SIDE` 안으로 다시 구워 바이트로 읽는다. 투명할 수 있는 그림은 PNG, 나머지는 JPEG 다 */
 async function encodeForUpload(uri: string): Promise<Uint8Array<ArrayBuffer>> {
   const head = new Uint8Array(await new File(uri).arrayBuffer()).slice(0, 12);
@@ -121,6 +114,13 @@ async function encodeForUpload(uri: string): Promise<Uint8Array<ArrayBuffer>> {
   }
 }
 
+/**
+ * 아이폰 옷 그림 어댑터.
+ * - prepare 는 네이티브 모듈 garment-vision 이 사진을 바로 세워 긴 변 1024 PNG 로 다시 쓰고(위치 정보가 빠진다),
+ *   Apple Vision 으로 배경을 지우고 얼굴을 찾는다. 결과는 앱 문서 폴더 `garment-drafts/<초안 ID>/` 에 둔다.
+ * - 손본 값(붓 자국, 자르기, 돌리기)은 garment-bake 가 Skia 로 굽는다. 웹 어댑터와 같은 순서다.
+ * - 옷 폴더 `garments/<옷 ID>/` 에는 PNG 누끼와 카드 그림만 쓴다. 원본 사진은 옷 폴더에 두지 않는다.
+ */
 export const garmentMedia: GarmentMedia = {
   editable: true,
   keepsDrafts: true,

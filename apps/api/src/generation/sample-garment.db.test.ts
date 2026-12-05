@@ -15,6 +15,8 @@ import { runNextJob, type WorkerDeps } from "./worker.ts";
 
 // 기본 제공 옷만 입힌 코디의 공급사 입력. 앱이 기본 제공 옷 그림도 내 옷처럼 올리면(`s:<견본 키>`, 옷장 칸 null)
 // worker 가 그 그림을 입력 목록 차례대로 공급사에 넘긴다. worker 는 가장 오래된 접수 작업부터 선점하므로 2043년 시각만 쓴다.
+// 서버는 `s:` 와 `g:` 줄을 가리지 않는다. 이 시험은 `s:` 줄의 올리기를 받아들이는 서버 계약만 지키고,
+// 앱이 기본 제공 옷 올리기를 빼먹는 회귀는 e2e `generate-upload.spec.ts` U3 이 잡는다.
 const apiUrl = process.env.TEST_DATABASE_API_URL;
 const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
 if (!apiUrl || !adminUrl) {
