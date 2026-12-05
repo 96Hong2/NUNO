@@ -97,13 +97,16 @@ def main() -> int:
 
         out = Path(args.out) / key
         out.mkdir(parents=True, exist_ok=True)
-        # 앱 판 기본 사진(base.jpg)이 있으면 마스크를 그 크기로 줄인다. 점은 비율이라 크기와 상관없다.
+        # 앱 판 기본 사진(base.jpg)이 있으면 마스크를 그 크기로 줄이고, image 도 그 크기로 적는다.
+        # 점은 비율이라 값이 그대로다. image 가 base.jpg 와 다르면 앱의 그림 자리와 무대 옷 자리가 어긋난다.
         mask_image = Image.fromarray((mask * 255).astype(np.uint8))
+        size = rgb.size
         if (out / "base.jpg").exists():
-            mask_image = mask_image.resize(Image.open(out / "base.jpg").size, Image.LANCZOS)
+            size = Image.open(out / "base.jpg").size
+            mask_image = mask_image.resize(size, Image.LANCZOS)
         mask_image.save(out / "mask.png", optimize=True)
         (out / "landmarks.json").write_text(json.dumps({
-            "image": {"width": rgb.width, "height": rgb.height},
+            "image": {"width": size[0], "height": size[1]},
             "coords": "0~1, 왼쪽 위 원점",
             "face": face,
             "pose": pose,

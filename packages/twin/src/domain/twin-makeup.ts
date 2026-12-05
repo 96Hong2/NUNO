@@ -20,16 +20,12 @@ interface Size {
 }
 
 /**
- * 얼굴 점 하나를 사진 픽셀 좌표로 바꾼다. 점은 landmarks `image` 크기 기준 0~1 이고,
- * 사진은 그 크기 가운데에 원래 크기로 놓인다(트윈 그림이 fit="none" 으로 펼치는 자리와 같다).
+ * 얼굴 점 하나를 사진 픽셀 좌표로 바꾼다. 점은 사진 전체 폭과 높이를 1 로 둔 비율이라
+ * 사진 크기만 곱한다. 트윈 그림도 사진을 그물 텍스처 사각에 꽉 채워 펼친다.
  */
 export function facePhotoPoint(landmarks: TwinLandmarks, photo: Size, index: number): PhotoPoint {
   const point = landmarks.face[index] ?? [];
-  const { width, height } = landmarks.image;
-  return {
-    x: (point[0] ?? 0) * width - (width - photo.width) / 2,
-    y: (point[1] ?? 0) * height - (height - photo.height) / 2,
-  };
+  return { x: (point[0] ?? 0) * photo.width, y: (point[1] ?? 0) * photo.height };
 }
 
 function faceBox(landmarks: TwinLandmarks, photo: Size) {
