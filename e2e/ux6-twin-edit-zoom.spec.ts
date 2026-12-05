@@ -282,7 +282,7 @@ async function stageMiddleInSubject(page: Page) {
   };
 }
 
-test("W5, W6: 키를 바꿔 저장하고 돌아와도, 키가 다른 트윈에서 「처음과 비교」 를 눌러도 확대해 보던 얼굴 자리가 그대로다", async ({
+test("W5, W6, W11: 키를 바꿔 저장하고 돌아와도, 「처음과 비교」 를 눌러도 확대해 보던 얼굴 자리가 그대로다", async ({
   page,
 }) => {
   const errors = watchErrors(page);
@@ -304,11 +304,12 @@ test("W5, W6: 키를 바꿔 저장하고 돌아와도, 키가 다른 트윈에�
   expect(Math.abs(shorter.x - before.x)).toBeLessThan(0.01);
   expect(Math.abs(shorter.y - before.y)).toBeLessThan(0.01);
 
-  // 「처음과 비교」 를 누르는 동안 키가 162cm 로 돌아가도 보던 얼굴 자리가 그대로다.
+  // 「처음과 비교」 는 마지막으로 저장한 모습이라 누르는 동안에도 키 145cm 이고, 보던 얼굴 자리가 그대로다.
   const compare = page.getByRole("button", { name: "처음과 비교" });
   await compare.hover();
   await page.mouse.down();
-  await expect(figure).toHaveAttribute("aria-label", /키 162cm$/);
+  await expect(compare).toHaveAttribute("aria-pressed", "true");
+  await expect(figure).toHaveAttribute("aria-label", /키 145cm$/);
   const comparing = await stageMiddleInSubject(page);
   expect(Math.abs(comparing.x - before.x)).toBeLessThan(0.01);
   expect(Math.abs(comparing.y - before.y)).toBeLessThan(0.01);

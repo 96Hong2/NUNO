@@ -76,9 +76,6 @@ const EDIT_ITEMS = TWIN_EDIT_PARTS.filter((part) => part.key !== "body").flatMap
   (part) => part.items,
 );
 
-/** 「처음과 비교」 가 처음 값으로 그리는 항목. 체형 편집의 비교와 같이 모든 부위가 처음 값이다 */
-const ALL_ITEMS = TWIN_EDIT_PARTS.flatMap((part) => part.items);
-
 /** 알림 띠를 아래 막대와 탭 줄 위로 띄운다 */
 const TOAST_BOTTOM = 196;
 
@@ -211,7 +208,8 @@ export default function TwinEditScreen() {
     setSaving(true);
     try {
       await saveTwinLook(loaded.twinKey, pickTwinItems(draft, EDIT_ITEMS));
-      setLoaded({ ...loaded, saved: draft });
+      // 저장한 모습이 새 「처음 모습」 이다. 저장한 칸만 바꾸고 체형 칸은 읽어 둔 저장 값을 둔다.
+      setLoaded({ ...loaded, saved: { ...loaded.saved, ...pickTwinItems(draft, EDIT_ITEMS) } });
       setHistory([]);
       toast.show("트윈을 저장했어요", undefined, { bottom: TOAST_BOTTOM });
     } catch {
@@ -232,9 +230,10 @@ export default function TwinEditScreen() {
   const twin = loaded ? presetTwin(loaded.twinKey) : null;
   const siblings = twin ? PRESET_TWINS.filter((item) => item.kind === twin.kind) : [];
   // 그림에 넘기는 값은 같은 객체를 유지한다(렌더마다 새 값이면 그림이 다시 그려진다).
+  // 「처음과 비교」 의 처음 모습은 마지막으로 저장한 트윈이다.
   const shown = useMemo(
-    () => (comparing ? resetTwinItems(draft, ALL_ITEMS) : draft),
-    [comparing, draft],
+    () => (comparing && loaded ? loaded.saved : draft),
+    [comparing, loaded, draft],
   );
   // 「처음과 비교」 를 누르는 동안에도 꾸미는 중인 헤어와 메이크업 그림을 붙들어 둔다.
   const hold = useMemo(
