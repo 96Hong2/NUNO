@@ -3,6 +3,7 @@ import { requireUser, type AuthEnv } from "../account/require-user.ts";
 import type { SqlClient } from "../db/sql-client.ts";
 import type { ResultStore } from "../generation/ports.ts";
 import { badRequest } from "../http/request-body.ts";
+import { withPostLikes } from "../feed/likes.ts";
 import { decodeCursor, encodeCursor, feedOn, postCardOf, urlSigner, type CardRow } from "../feed/post-card.ts";
 import { PUBLIC_STYLE_TAGS } from "../social/public-profile.ts";
 import {
@@ -80,7 +81,7 @@ export function exploreRoutes({ db, now, store }: ExploreDeps): Hono<AuthEnv> {
     const urlOf = urlSigner(store, now);
     const more = posts.length === EXPLORE_POSTS_PAGE || looks.length === EXPLORE_LOOKS_PAGE;
     return c.json({
-      posts: await Promise.all(posts.map((row) => postCardOf(row, viewer, urlOf))),
+      posts: await withPostLikes(db, viewer, await Promise.all(posts.map((row) => postCardOf(row, viewer, urlOf)))),
       looks: await Promise.all(
         looks.map(async (row) => ({
           ownerId: row.owner_id,
@@ -109,7 +110,7 @@ export function exploreRoutes({ db, now, store }: ExploreDeps): Hono<AuthEnv> {
     // 마지막 쪽 너머를 부르면 줄이 없어 수를 모른다. 그때는 수 없이 빈 목록을 준다(앱은 첫 쪽 수를 쓴다).
     return c.json({
       total: rows[0]?.total ?? (cursor ? null : 0),
-      posts: await Promise.all(rows.map((row) => postCardOf(row, viewer, urlOf))),
+      posts: await withPostLikes(db, viewer, await Promise.all(rows.map((row) => postCardOf(row, viewer, urlOf)))),
       nextCursor: rows.length === FIND_POSTS_PAGE && last ? encodeCursor(last.cursor_at, last.post_id) : null,
     });
   });

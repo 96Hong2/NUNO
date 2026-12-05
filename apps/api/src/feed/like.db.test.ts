@@ -192,7 +192,7 @@ describe("게시물 좋아요", () => {
     expect(await detailLikes(viewer, postId)).toEqual({ likeCount: 1, liked: true });
   });
 
-  it("D2: 피드, 상세, 남의 프로필 게시물 카드마다 수가 있고 활성 계정 줄만 센다. 「나만 보기」 계정 좋아요도 센다", async () => {
+  it("D2: 피드, 상세, 남의 프로필, 탐색 게시물 카드마다 수가 있고 활성 계정 줄만 센다. 「나만 보기」 계정 좋아요도 센다", async () => {
     const author = await newUser();
     const viewer = await newUser();
     const young = await newUser("only_me");
@@ -215,6 +215,28 @@ describe("게시물 좋아요", () => {
     const profile = await call(`/v1/users/${author.userId}/posts`, viewer.token);
     const { posts } = (await profile.json()) as { posts: Liked[] };
     expect(posts.map((post) => [post.postId, post.likeCount, post.liked])).toEqual([[postId, 2, true]]);
+
+    // 탐색 「코디」 와 「추천」 카드도 같은 수를 준다.
+    const exploreCard = async (path: string): Promise<Liked | undefined> => {
+      let next: string | null = null;
+      for (let page = 0; page < 200; page += 1) {
+        const response = await call(`${path}${next ? `?cursor=${next}` : ""}`, viewer.token);
+        expect(response.status).toBe(200);
+        const body = (await response.json()) as { posts: Liked[]; nextCursor: string | null };
+        const found = body.posts.find((post) => post.postId === postId);
+        if (found) return found;
+        next = body.nextCursor;
+        if (!next) return undefined;
+      }
+      return undefined;
+    };
+    for (const path of ["/v1/explore/posts", "/v1/explore/recommended"]) {
+      const found = await exploreCard(path);
+      expect({ path, likes: found && { likeCount: found.likeCount, liked: found.liked } }).toEqual({
+        path,
+        likes: { likeCount: 2, liked: true },
+      });
+    }
   });
 
   it("좋아요 수 함수는 보는 사람에게 닫힌 게시물 줄을 내지 않는다", async () => {

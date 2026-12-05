@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { requireUser, type AuthEnv } from "../account/require-user.ts";
 import type { SqlClient } from "../db/sql-client.ts";
 import { UUID } from "../generation/routes.ts";
-import { feedOn } from "./feed-routes.ts";
+import { feedOn } from "./post-card.ts";
 
 export interface LikeDeps {
   db: SqlClient;

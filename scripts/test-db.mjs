@@ -225,6 +225,8 @@ const EXPLORE_DENIED = [
   "SELECT count(*) FROM follows",
   "SELECT nuno_post_listable(gen_random_uuid(), gen_random_uuid())",
   "SELECT nuno_post_commenters(gen_random_uuid(), gen_random_uuid(), gen_random_uuid())",
+];
+
 /** 출시용 DB 에서 nuno_api 가 찜과 좋아요에 닿는 길. 함수는 부르고, 세 표와 스위치 판정은 권한 오류다. */
 const WISH_LIKE_ALLOWED = [
   "SELECT nuno_wish_add(gen_random_uuid(), 'sample', 'w01', now())",

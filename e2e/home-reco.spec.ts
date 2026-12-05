@@ -19,6 +19,11 @@ test.beforeEach(async ({ page }) => {
   await pinReleaseScope(page, "first");
 });
 
+// 시험이 화면을 옮기자마자 끝나면 아직 받던 스위치 응답 바꾸기가 끝난 시험에 오류를 낸다. 끝날 때 응답 바꾸기를 걷는다.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 /** 빈 저장소에서 생년월일, 하린, 「건너뛰기」 로 온보딩을 넘기고 둘러보기를 닫는다. 룩도 옷도 없다. */
 async function skipOnboardingAsHarin(page: Page) {
   await page.goto("/");

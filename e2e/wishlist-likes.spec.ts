@@ -213,11 +213,11 @@ test("D7: 1차 출시 범위, wishlist 꺼짐, 로그인 전에는 「찜」 탭
   await shot(page, "D7-3-market-off-wish");
 });
 
-test("D8: 2차 범위로 로그인하면 하단 탭이 넷이고 「찜」 빈 상태 두 칸과 「마켓 보러 가기」 가 있다", async ({ page }) => {
+test("D8: 2차 범위로 로그인하면 하단 탭이 홈, 탐색, 피팅룸, 찜, 마이 다섯이고 「찜」 빈 상태 두 칸과 「마켓 보러 가기」 가 있다", async ({ page }) => {
   await signInAsA(page);
   await page.goto("/home");
   await expect(wishTab(page)).toBeVisible();
-  await expect(bottomTabs(page)).toHaveText(["홈", "피팅룸", "찜", "마이"]);
+  await expect(bottomTabs(page)).toHaveText(["홈", "탐색", "피팅룸", "찜", "마이"]);
   await expect(wishTab(page).getByTestId("찜 아이콘").first()).toBeVisible();
   await wishTab(page).click();
   await expect(page.getByRole("heading", { name: "찜", level: 1 })).toBeVisible();
@@ -436,6 +436,41 @@ test("D13: 홈 피드 카드 하트와 사진 두 번 누르기", async ({ page 
   await shot(page, "D13-2-card-double-tap");
   await photo.click();
   await expect(page.getByTestId("post-detail")).toBeVisible();
+  await call(page.request, a.token, "DELETE", `/v1/posts/${world.postId}/like`);
+});
+
+test("D13: 탐색 검색 「코디」 카드에도 피드 카드와 같은 하트가 있고, 상세에서 끈 값이 돌아오면 카드에 맞춰진다", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const a = await signInAsA(page);
+  await page.goto("/explore-search");
+  const input = page.getByRole("textbox", { name: "검색어" });
+  await input.fill(world.title);
+  await input.press("Enter");
+  const card = page.getByTestId("feed-card").filter({ hasText: world.title });
+  const like = () => card.getByRole("button", { name: new RegExp(`^${world.title} 좋아요 \\d+$`) });
+  const count = async () => Number(((await like().getAttribute("aria-label")) ?? "").split(" ").at(-1));
+  await expect(like()).toHaveAttribute("aria-pressed", "false");
+  const start = await count();
+  await like().click();
+  await expect(like()).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(count).toBe(start + 1);
+  await shot(page, "D13-3-explore-card-liked");
+  await card.getByRole("button", { name: `${world.title} 게시물 보기` }).click();
+  await expect(page.getByTestId("post-like")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("post-like").click();
+  await expect(page.getByTestId("post-like")).toHaveAttribute("aria-pressed", "false");
+  await page.goBack();
+  await expect(page.getByTestId("post-detail")).toHaveCount(0);
+  await expect(like()).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(count).toBe(start);
+  // 두 번 누르면 상세로 가지 않고 켜기만 한다.
+  await card.getByRole("button", { name: `${world.title} 게시물 보기` }).dblclick();
+  await expect(like()).toHaveAttribute("aria-pressed", "true");
+  await page.waitForTimeout(600);
+  await expect(page.getByTestId("post-detail")).toHaveCount(0);
+  await expect.poll(count).toBe(start + 1);
   await call(page.request, a.token, "DELETE", `/v1/posts/${world.postId}/like`);
 });
 
