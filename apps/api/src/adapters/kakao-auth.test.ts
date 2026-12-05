@@ -43,4 +43,10 @@ describe("카카오 액세스 토큰 확인", () => {
     await expect(auth().verifyAccessToken(kakao.failingToken, NOW)).rejects.toThrow("500");
     await expect(auth(200).verifyAccessToken(kakao.hangingToken, NOW)).rejects.toThrow();
   });
+
+  it("머리글에 넣을 수 없는 글자(한글, 줄바꿈, 공백)가 든 토큰은 던지지 않고 틀린 토큰으로 받지 않는다", async () => {
+    for (const token of ["가", "a\r\nb", "a b"]) {
+      expect(await auth().verifyAccessToken(token, NOW)).toEqual({ ok: false, reason: "invalid" });
+    }
+  });
 });

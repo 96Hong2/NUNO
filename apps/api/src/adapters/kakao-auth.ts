@@ -4,6 +4,12 @@ const KAKAO_API_URL = "https://kapi.kakao.com";
 /** 카카오가 늦으면 이 시간 뒤 끊는다. 로그인 요청이 오래 붙잡히지 않게 한다. */
 export const KAKAO_TIMEOUT_MS = 5_000;
 
+/**
+ * 머리글에 그대로 넣을 수 있는 토큰 꼴(공백 없는 ASCII). 한글이나 줄바꿈이 든 토큰은 fetch 가 보내기 전에 던지므로,
+ * 카카오를 부르지 않고 틀린 토큰으로 돌려 공급자 장애(502)로 잡히지 않게 한다.
+ */
+const HEADER_SAFE_TOKEN = /^[\x21-\x7e]+$/;
+
 export interface KakaoConfig {
   /** 카카오 디벨로퍼스의 앱 ID(숫자). 토큰의 app_id 와 대조한다. */
   appId: string;
@@ -20,6 +26,7 @@ export function createKakaoAuth(config: KakaoConfig): KakaoAuth {
   const url = `${config.apiUrl ?? KAKAO_API_URL}/v1/user/access_token_info`;
   return {
     async verifyAccessToken(accessToken) {
+      if (!HEADER_SAFE_TOKEN.test(accessToken)) return { ok: false, reason: "invalid" };
       const response = await fetch(url, {
         headers: { Authorization: `Bearer ${accessToken}` },
         signal: AbortSignal.timeout(config.timeoutMs ?? KAKAO_TIMEOUT_MS),
