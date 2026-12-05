@@ -376,6 +376,8 @@ test("D12: 트윈 마켓 카드 하트, 「찜 목록」, 찜 탭 「꾸미기�
   const makeupName = ((await makeupHeart.getAttribute("aria-label")) ?? "").replace(/ 찜하기$/, "");
   expect(makeupName.length).toBeGreaterThan(0);
   await makeupHeart.click();
+  // 찜 넣기 응답이 오기 전에 화면을 옮기면 요청이 끊긴다. 하트가 「찜 해제」 로 바뀐 뒤 옮긴다.
+  await expect(page.getByRole("button", { name: `${makeupName} 찜 해제` })).toBeVisible();
   await page.goto("/wish?tab=market");
   await page.getByRole("button", { name: `${makeupName} 트윈 마켓에서 보기` }).click();
   await expect(page.getByRole("heading", { name: "트윈 마켓", level: 1 })).toBeVisible();
