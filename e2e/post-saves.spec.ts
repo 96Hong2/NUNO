@@ -464,6 +464,7 @@ test("D16: 저장한 게시물은 작성자 「나만 보기」, 프로필 차�
   await page.getByTestId("post-save").click();
   await expect(toast(page)).toHaveText(SAVED);
   await openSaved(page, "저장");
+  await expect(savedCells(page)).toHaveCount(2);
   expect(await cellTitles(page)).toEqual([cPost.title, gPost.title]);
 
   // G 가 이 휴대폰에서 설정 「공개 범위」 를 「나만 보기」 로 바꾸면 빠지고, 「전체 공개」 로 돌리면 돌아온다.
@@ -529,6 +530,7 @@ test("D17: 19세 미만(나만 보기) 계정 E 의 게시물은 남에게 닫�
   await page.getByTestId("post-save").click();
   await expect(toast(page)).toHaveText(SAVED);
   await openSaved(page, "저장");
+  await expect(savedCells(page)).toHaveCount(2);
   expect(await cellTitles(page)).toEqual([bPost.title, ePost.title]);
   await shot(page, "D17-2-minor-saved");
 });
