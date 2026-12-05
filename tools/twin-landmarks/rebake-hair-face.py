@@ -173,7 +173,7 @@ def rebake(base_img, base_face, hair_img, hair_face):
     # 섞을 자리 밖은 원본 화소를 그대로 둔다.
     reach = cv2.GaussianBlur(region.astype(np.float32) / 255, (0, 0), sigma * 4) > 0.002
     result = np.where(reach[..., None], out, hair_img).astype(np.uint8)
-    return result, moved_face, matrix, soft
+    return result, moved_face, matrix, reach
 
 
 def rebake_photo(base_img, base_marks, hair_img, hair_marks):
@@ -190,11 +190,26 @@ def rebake_photo(base_img, base_marks, hair_img, hair_marks):
 
 
 def load_outfit(dir_path):
-    """outfit.png 를 흰 바탕에 얹은 RGB 와 원래 알파."""
-    rgba = np.asarray(Image.open(os.path.join(dir_path, "outfit.png")).convert("RGBA")).astype(np.float32)
-    alpha = rgba[..., 3:4] / 255
-    rgb = rgba[..., :3] * alpha + 255 * (1 - alpha)
-    return np.round(rgb).astype(np.uint8), rgba[..., 3].astype(np.uint8)
+    """outfit.png 를 흰 바탕에 얹은 RGB 와 원래 RGBA. 얼굴 맞추기는 흰 바탕 RGB 로 하고 저장은 원래 RGBA 위에 한다."""
+    rgba = np.asarray(Image.open(os.path.join(dir_path, "outfit.png")).convert("RGBA"))
+    alpha = rgba[..., 3:4].astype(np.float32) / 255
+    rgb = rgba[..., :3].astype(np.float32) * alpha + 255 * (1 - alpha)
+    return np.round(rgb).astype(np.uint8), rgba
+
+
+def put_back_outfit(composited, reach, original):
+    """흰 바탕에서 다시 구운 화소를 원래 RGBA 에 되돌린다.
+
+    섞은 자리 밖은 원래 RGBA 를 그대로 둔다. 흰 바탕 RGB 를 그대로 저장하면 반투명 가장자리에 알파가 두 번 걸린다.
+    섞은 자리 안은 흰 바탕을 걷어 낸다(알파가 0 인 화소는 원래 색을 둔다).
+    """
+    out = original.copy()
+    alpha = original[..., 3:4].astype(np.float32) / 255
+    unmixed = (composited.astype(np.float32) - 255 * (1 - alpha)) / np.maximum(alpha, 1e-6)
+    unmixed = np.clip(np.round(unmixed), 0, 255).astype(np.uint8)
+    inside = reach & (original[..., 3] > 0)
+    out[..., :3][inside] = unmixed[inside]
+    return out
 
 
 def outfit_face(photo, photo_face, outfit):
@@ -261,12 +276,12 @@ def main():
             with open(os.path.join(dest, "landmarks.json"), "w", encoding="utf-8") as fp:
                 json.dump(new_marks, fp, ensure_ascii=False)
 
-            # 홈 무대 사진도 트윈 기본 무대 사진의 얼굴로 맞춘다. 알파는 원래 것을 쓴다.
-            hair_outfit, hair_alpha = load_outfit(os.path.join(hair_root, hair))
+            # 홈 무대 사진도 트윈 기본 무대 사진의 얼굴로 맞춘다. 알파와 섞은 자리 밖 화소는 원래 것을 쓴다.
+            hair_outfit, hair_rgba = load_outfit(os.path.join(hair_root, hair))
             hair_outfit_face = outfit_face(hair_img, face_px(hair_marks, (hair_img.shape[1], hair_img.shape[0])),
                                            hair_outfit)
-            outfit_result, _, _, _ = rebake(base_outfit, base_outfit_face, hair_outfit, hair_outfit_face)
-            rgba = np.dstack([outfit_result, hair_alpha])
+            outfit_result, _, _, reach = rebake(base_outfit, base_outfit_face, hair_outfit, hair_outfit_face)
+            rgba = put_back_outfit(outfit_result, reach, hair_rgba)
             Image.fromarray(rgba, mode="RGBA").save(os.path.join(dest, "outfit.png"), optimize=True)
             print(f"{twin}/{hair}")
             if args.check:
