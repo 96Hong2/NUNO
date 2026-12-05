@@ -27,7 +27,15 @@ import {
 } from "react-native";
 import { loadCurrentTwin } from "../../../src/composition/twin";
 import { useImageAspect } from "../../../src/ui/coordi-stage";
-import { garmentFrame, slotBox, type Landmarks } from "../../../src/ui/stage-layout";
+import { useGarmentAlpha } from "../../../src/ui/garment-alpha";
+import { GarmentPicture } from "../../../src/ui/garment-picture";
+import {
+  garmentFrame,
+  garmentLegs,
+  legFitCandidate,
+  slotBox,
+  type Landmarks,
+} from "../../../src/ui/stage-layout";
 import {
   clearDraft,
   currentDraft,
@@ -165,6 +173,12 @@ export default function FitScreen() {
   }, [edit]);
 
   const garmentAspect = useImageAspect(source?.cutoutUri);
+  const formSlot = form ? slotOf(form.category, form.accessorySpot ?? undefined) : null;
+  // 무대처럼 하의와 다리 액세서리는 그림 알파로 두 다리를 트윈 다리에 맞춰 보여 준다.
+  const garmentAlpha = useGarmentAlpha(
+    source?.cutoutUri ?? "",
+    !!form && !!formSlot && !!source && legFitCandidate(form.category, formSlot),
+  );
 
   if (edit && (!form || !source)) return <View style={styles.loading} />;
   if (!form || !source) return <Redirect href="/fitting/closet" />;
@@ -236,6 +250,16 @@ export default function FitScreen() {
         garmentAspect ?? null,
       )
     : null;
+  const garmentLegFit = landmarks
+    ? garmentLegs(
+        form.category,
+        slot,
+        landmarks,
+        { placement: form.placement },
+        garmentAspect ?? null,
+        garmentAlpha,
+      )
+    : null;
   live.current = {
     placement: form.placement,
     boxHeight: landmarks ? slotBox(form.category, slot, landmarks.pose).height * photoHeight : 0,
@@ -275,7 +299,7 @@ export default function FitScreen() {
             {...responder.panHandlers}
             style={[
               styles.abs,
-              garmentAspect === undefined && styles.measuring,
+              (garmentAspect === undefined || garmentAlpha === undefined) && styles.measuring,
               {
                 left: photoLeft + garmentBox.x * photoWidth,
                 top: photoTop + garmentBox.y * photoHeight,
@@ -284,12 +308,11 @@ export default function FitScreen() {
               },
             ]}
           >
-            <Image
-              role="img"
-              aria-label="맞춰 보는 옷"
+            <GarmentPicture
+              label="맞춰 보는 옷"
               source={{ uri: rendered.cutoutUri }}
-              resizeMode="contain"
-              style={styles.fill}
+              legs={garmentLegFit}
+              stretched={false}
             />
             <View pointerEvents="none" style={styles.selection} />
             {(["topLeft", "topRight", "bottomLeft", "bottomRight"] as const).map((corner) => (
@@ -434,7 +457,6 @@ const styles = StyleSheet.create({
   },
   measuring: { opacity: 0 },
   abs: { position: "absolute" },
-  fill: { width: "100%", height: "100%" },
   // 옷 둘레 점선 선택 상자와 모서리 손잡이 넷
   selection: {
     ...StyleSheet.absoluteFill,

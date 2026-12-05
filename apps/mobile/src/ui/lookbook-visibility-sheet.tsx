@@ -188,7 +188,7 @@ export function LookbookVisibilitySheet({
                   onPress={() => toggle(look.lookId)}
                   style={[styles.cell, on && styles.cellOn]}
                 >
-                  <Image source={{ uri: look.imageUrl }} resizeMode="cover" style={styles.fill} />
+                  <Image source={{ uri: look.imageUrl }} resizeMode="contain" style={styles.fill} />
                   <View style={[styles.check, on && styles.checkOn]}>
                     {on ? <Text style={styles.checkMark}>✓</Text> : null}
                   </View>

@@ -138,7 +138,7 @@ function LinkCard({
             role="img"
             aria-label="완성 룩 사진"
             source={{ uri: link.imageUrl }}
-            resizeMode="cover"
+            resizeMode="contain"
             style={styles.fill}
           />
         ) : null}

@@ -47,7 +47,7 @@ export function BookCover({
         ) : "look" in picture ? (
           <BookLookImage look={picture.look} />
         ) : (
-          <Image source={{ uri: picture.url }} resizeMode="cover" style={styles.fill} />
+          <Image source={{ uri: picture.url }} resizeMode="contain" style={styles.fill} />
         )}
       </View>
       <View style={styles.info}>

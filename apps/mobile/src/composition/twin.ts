@@ -13,7 +13,6 @@ import {
 } from "@nuno/twin";
 import { systemClock } from "../adapters/system-clock";
 import { getDeviceDb } from "./device-db";
-import { uploadTwinReferenceAfterSave } from "./generation";
 import { recordUsage } from "./usage";
 
 const twinListeners = new Set<() => void>();
@@ -99,7 +98,11 @@ export async function saveTwinLook(key: PresetTwinKey, patch: Partial<TwinParams
     await saveTwinParams(tx, key, { ...current, ...patch }, now);
   });
   for (const listener of lookListeners) listener();
-  uploadTwinReferenceAfterSave(key);
+  // generation 은 무대 그림을 거쳐 outfit 을 부르고 outfit 은 이 파일을 부른다. 정적 import 로 두면 아이폰 출시 번들에서
+  // 이 파일의 듣는 쪽 목록이 만들어지기 전에 outfit 이 onTwinChange 를 불러 앱이 시작하자마자 멈춘다.
+  void import("./generation").then(({ uploadTwinReferenceAfterSave }) =>
+    uploadTwinReferenceAfterSave(key),
+  );
 }
 
 /** 프리셋 여섯의 저장한 헤어. 얼굴 원이 그 트윈의 저장한 머리로 보이게 쓴다 */

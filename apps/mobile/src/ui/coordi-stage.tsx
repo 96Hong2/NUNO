@@ -16,8 +16,16 @@ import {
   type LayoutChangeEvent,
 } from "react-native";
 import { lookPhotoOf, type CatalogItem } from "./coordi-catalog";
+import { useGarmentAlpha } from "./garment-alpha";
+import { GarmentPicture } from "./garment-picture";
 import { drawnOnStage, onStageConfigChange, showLandmarks, STAGE_PINK } from "./stage-config";
-import { garmentFrame, slotBox, type Landmarks } from "./stage-layout";
+import {
+  garmentFrame,
+  garmentLegs,
+  legFitCandidate,
+  slotBox,
+  type Landmarks,
+} from "./stage-layout";
 import { twinAssetsFor } from "./twin-assets";
 import { TwinFigure } from "./twin-figure";
 import { twinFrame } from "./twin-figure-frame";
@@ -294,7 +302,10 @@ function StagePiece({
 }) {
   const uri = typeof item.image === "object" && "uri" in item.image ? item.image.uri : undefined;
   const aspect = useImageAspect(uri, item.aspect);
+  // 하의와 다리 액세서리는 그림 알파로 두 다리를 트윈 다리에 맞춘다. 읽기 전에는 숨겨 자리가 튀지 않게 한다.
+  const alpha = useGarmentAlpha(item.image, legFitCandidate(piece.category, piece.slot));
   const plain = garmentFrame(piece.category, piece.slot, landmarks, item, aspect ?? null);
+  const legs = garmentLegs(piece.category, piece.slot, landmarks, item, aspect ?? null, alpha);
   const base = warp ? warp(plain) : plain;
   // 체형 변형이 자리를 바꿨을 때만 늘려 맞춘다. 그대로면 처음 값과 같은 그리기로 화소까지 같게 둔다.
   const stretched =
@@ -345,12 +356,18 @@ function StagePiece({
         disabled={!onTap}
         pointerEvents={onTap ? "auto" : "none"}
         onPress={() => onTap?.(piece)}
-        style={[styles.abs, frame, rotate, aspect === undefined && styles.loading]}
+        style={[
+          styles.abs,
+          frame,
+          rotate,
+          (aspect === undefined || alpha === undefined) && styles.loading,
+        ]}
       >
-        <Image
+        <GarmentPicture
           source={item.image}
-          resizeMode={stretched ? "stretch" : "contain"}
-          style={[styles.fill, adjust.flipped && styles.flipped]}
+          legs={legs}
+          stretched={stretched}
+          flipped={adjust.flipped}
         />
       </Pressable>
       {selected && aspect !== undefined ? (
@@ -428,9 +445,7 @@ function LandmarkOverlay({
 const styles = StyleSheet.create({
   stage: { flex: 1, overflow: "hidden", backgroundColor: STAGE_PINK },
   abs: { position: "absolute" },
-  fill: { width: "100%", height: "100%" },
   loading: { opacity: 0 },
-  flipped: { transform: [{ scaleX: -1 }] },
   selection: { borderWidth: 1.5, borderStyle: "dashed", borderColor: "#fff" },
   handle: {
     position: "absolute",

@@ -107,7 +107,7 @@ export function FeaturedLookPickerSheet({
               onPress={() => press(candidate)}
               style={[styles.cell, order >= 0 && styles.cellOn]}
             >
-              <Image source={{ uri: candidate.imageUrl }} resizeMode="cover" style={styles.fill} />
+              <Image source={{ uri: candidate.imageUrl }} resizeMode="contain" style={styles.fill} />
               {open ? null : (
                 <View style={styles.privateBadge}>
                   <Text style={styles.privateLabel}>비공개</Text>

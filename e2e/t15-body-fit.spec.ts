@@ -13,11 +13,11 @@ import {
   type BodyEdit,
   type Exposure,
 } from "./body-fit-stage";
-import { decodePng } from "./png-pixels";
+import { decodePng, type Pixels } from "./png-pixels";
 
 // 체형을 바꿔 저장한 하린에게 견본 옷 다섯 벌을 입히면, 처음 체형처럼 옷이 몸을 덮는다.
 // 기대값은 plan_T15 DoD: 비치는 몸 화소 비율이 처음 체형보다 1%p 넘게 크지 않다,
-// 처음 체형 무대는 고치기 전 main 에서 찍은 그림과 같다, 「이대로 입히기」 결과 그림은 무대 화면과 같다,
+// 처음 체형 무대는 레깅스 상자 위 끝보다 위가 고치기 전 main 에서 찍은 그림과 같다, 「이대로 입히기」 결과 그림은 무대 화면과 같다,
 // 꾸민 트윈에서 「옷 조정」 크기는 체형에 맞춘 옷 자리에 곱해지고 「내 코디」 로 다시 입혀도 같다.
 test.use({ viewport: { width: 402, height: 874 } });
 
@@ -25,6 +25,8 @@ const EVIDENCE = "docs/plans/evidence/T15";
 /** 고치기 전 main 에서 찍은 처음 체형 무대 그림 */
 const BEFORE = "e2e/fixtures/t15";
 const API_URL = `http://localhost:${process.env.NUNO_E2E_API_PORT ?? 8877}`;
+/** 다섯 벌 가운데 두 다리를 트윈 다리에 맞추는 옷은 레깅스와 레그워머이고, 레깅스 상자 위 끝이 더 높다 */
+const LEG_FIT = "차콜 기모 레깅스";
 /** 처음 체형보다 더 비쳐도 되는 몫 */
 const ALLOWED_EXTRA = 0.01;
 /** 비치는 몸을 재는 무대 그림의 화소 배율 */
@@ -104,7 +106,17 @@ interface Dom {
   };
 }
 
-/** 무대 그림이 고치기 전 그림과 같은지. 채널 차이 8 넘는 화소가 0.1% 이하여야 한다 */
+/** 그림의 위쪽 rows 줄만 남긴다 */
+function topRows(pixels: Pixels, rows: number): Pixels {
+  const height = Math.max(0, Math.min(pixels.height, rows));
+  return { ...pixels, height, rgba: pixels.rgba.subarray(0, pixels.width * height * 4) };
+}
+
+/**
+ * 무대 그림이 고치기 전 그림과 같은지. 채널 차이 8 넘는 화소가 0.1% 이하여야 한다.
+ * 두 다리를 트윈 다리에 맞추는 옷(plan_UX7 결정 6)은 일부러 바뀌었으므로, 그 옷 상자 위 끝보다 위만 견준다.
+ * 그 아래는 ux7-stage-polish.spec.ts 의 다리 띠 재기가 맡는다.
+ */
 async function expectSameAsBefore(
   page: Page,
   name: string,
@@ -115,7 +127,17 @@ async function expectSameAsBefore(
     path: `${EVIDENCE}/E2-${name}.png`,
   });
   expect(existsSync(file), `${file} 기대 그림이 없어요`).toBe(true);
-  const share = changedShare(decodePng(now), decodePng(readFileSync(file)));
+  const [stageBox, legsBox] = [
+    await stage.boundingBox(),
+    await stage
+      .getByTestId("stage-piece")
+      .and(page.getByLabel(`무대의 ${LEG_FIT}`, { exact: true }))
+      .boundingBox(),
+  ];
+  if (!stageBox || !legsBox) throw new Error(`무대나 ${LEG_FIT} 상자가 없어요`);
+  const [nowPixels, beforePixels] = [decodePng(now), decodePng(readFileSync(file))];
+  const rows = Math.floor(((legsBox.y - stageBox.y) / stageBox.height) * nowPixels.height);
+  const share = changedShare(topRows(nowPixels, rows), topRows(beforePixels, rows));
   console.log(`${name}: 바뀐 화소 ${(share * 100).toFixed(3)}%`);
   expect(share).toBeLessThanOrEqual(0.001);
 }
