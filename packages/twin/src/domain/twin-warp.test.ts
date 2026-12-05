@@ -343,4 +343,21 @@ describe("warpBox", () => {
     expect(moved.width).toBeCloseTo(LEGS.width * 0.9, 9);
     expect(moved.height).toBeCloseTo(LEGS.height * 1.08, 9);
   });
+
+  it("어깨 폭을 늘리거나 어깨가 넓은 체형이면, 상자에 늘려 맞춘 옷의 어깨 자리가 트윈 어깨보다 안쪽에 남지 않는다", () => {
+    for (const patch of [{ shoulderWidth: 5 }, { bodyPreset: "athletic" as const }]) {
+      const p = withParams(patch);
+      const moved = warpBox(LANDMARKS, p, OUTER);
+      const warped = warpPose(LANDMARKS, p);
+      for (const index of [11, 12]) {
+        const x = POSE[index]![0]!;
+        const u = (x - OUTER.x) / OUTER.width;
+        const drawn = moved.x + u * moved.width;
+        const body = warped[index]![0]!;
+        // 오른쪽 어깨(11)는 옷이 더 바깥(오른쪽), 왼쪽 어깨(12)는 더 바깥(왼쪽)이어야 한다.
+        if (index === 11) expect(drawn).toBeGreaterThanOrEqual(body - 1e-9);
+        else expect(drawn).toBeLessThanOrEqual(body + 1e-9);
+      }
+    }
+  });
 });

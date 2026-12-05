@@ -5,6 +5,7 @@ import {
   changedShare,
   fittingCell,
   measureExposure,
+  OUTER,
   readyFigure,
   saveBody,
   settleStage,
@@ -16,7 +17,8 @@ import { decodePng } from "./png-pixels";
 
 // 체형을 바꿔 저장한 하린에게 견본 옷 다섯 벌을 입히면, 처음 체형처럼 옷이 몸을 덮는다.
 // 기대값은 plan_T15 DoD: 비치는 몸 화소 비율이 처음 체형보다 1%p 넘게 크지 않다,
-// 처음 체형 무대는 고치기 전 main 에서 찍은 그림과 같다, 「이대로 입히기」 결과 그림은 무대 화면과 같다.
+// 처음 체형 무대는 고치기 전 main 에서 찍은 그림과 같다, 「이대로 입히기」 결과 그림은 무대 화면과 같다,
+// 꾸민 트윈에서 「옷 조정」 크기는 체형에 맞춘 옷 자리에 곱해지고 「내 코디」 로 다시 입혀도 같다.
 test.use({ viewport: { width: 402, height: 874 } });
 
 const EVIDENCE = "docs/plans/evidence/T15";
@@ -25,6 +27,8 @@ const BEFORE = "e2e/fixtures/t15";
 const API_URL = `http://localhost:${process.env.NUNO_E2E_API_PORT ?? 8877}`;
 /** 처음 체형보다 더 비쳐도 되는 몫 */
 const ALLOWED_EXTRA = 0.01;
+/** 비치는 몸을 재는 무대 그림의 화소 배율 */
+const SCALE = 3;
 
 test.beforeAll(() => mkdirSync(EVIDENCE, { recursive: true }));
 
@@ -53,6 +57,8 @@ const STATES: readonly (readonly [string, BodyEdit])[] = [
 ];
 
 test.describe("체형을 바꾼 트윈에 입힌 옷", () => {
+  // 402x874 휴대폰처럼 3배 화소로 찍는다. 1배로 찍으면 옷 가장자리 번짐 화소가 비율을 흔든다.
+  test.use({ deviceScaleFactor: SCALE });
   let baseline: Exposure | null = null;
 
   test.beforeAll(async ({ browser }) => {
@@ -60,6 +66,7 @@ test.describe("체형을 바꾼 트윈에 입힌 옷", () => {
     const context = await browser.newContext({
       storageState: test.info().project.use.storageState,
       viewport: { width: 402, height: 874 },
+      deviceScaleFactor: SCALE,
       baseURL: test.info().project.use.baseURL,
     });
     const page = await context.newPage();
@@ -170,7 +177,10 @@ test("어깨 폭을 줄인 트윈으로 「이대로 입히기」 하면 결과 
     readFileSync("apps/mobile/assets/twins/harin/landmarks.json", "utf8"),
   ) as { image: { width: number; height: number } };
   const aspect = landmarks.image.width / landmarks.image.height;
-  const fit = Math.min(box.width / landmarks.image.width, (box.height * 0.92) / landmarks.image.height);
+  const fit = Math.min(
+    box.width / landmarks.image.width,
+    (box.height * 0.92) / landmarks.image.height,
+  );
   const photoWidth = landmarks.image.width * fit;
   const photoHeight = landmarks.image.height * fit;
   const stageCrop = {
@@ -247,4 +257,57 @@ test("어깨 폭을 줄인 트윈으로 「이대로 입히기」 하면 결과 
   );
   console.log(`결과 그림과 무대 차이 ${diff.toFixed(4)}`);
   expect(diff).toBeLessThan(0.04);
+});
+
+test("어깨 폭을 줄인 트윈에서 「옷 조정」 크기는 체형에 맞춘 옷 자리에 곱해지고, 「내 코디」 로 다시 입혀도 같다", async ({
+  page,
+}) => {
+  await saveBody(page, { shoulder: -5 });
+  await fittingCell(page, "코디").click();
+  await readyFigure(page, "coordi-stage-figure");
+  await wearBodyFitOutfit(page);
+  const stage = page.getByTestId("coordi-stage-box");
+  const outer = page
+    .getByTestId("stage-piece")
+    .and(page.getByLabel(`무대의 ${OUTER}`, { exact: true }));
+  // 무대 폭에 대한 비율로 견줘, 시트 높이가 바뀌어 무대 크기가 달라져도 같은 값을 본다.
+  const share = async () => {
+    const [piece, box] = [await outer.boundingBox(), await stage.boundingBox()];
+    if (!piece || !box) throw new Error("무대나 아우터가 그려지지 않았어요");
+    return piece.width / box.width;
+  };
+  const plain = await share();
+
+  await page.getByRole("button", { name: "조정하기", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "옷 조정" })).toBeVisible();
+  await page
+    .getByRole("radiogroup", { name: "입은 옷" })
+    .getByRole("radio", { name: OUTER })
+    .click();
+  const size = page.getByRole("slider", { name: "크기" });
+  await size.focus();
+  for (let i = 0; i < 15; i += 1) await page.keyboard.press("ArrowRight");
+  await expect(size).toHaveAttribute("aria-valuenow", "115");
+  await page.getByRole("button", { name: "완료", exact: true }).click();
+  await expect(page).toHaveURL(/\/fitting\/coordi/);
+  await settleStage(page);
+  const adjusted = await share();
+  expect(adjusted / plain).toBeCloseTo(1.15, 2);
+  await stage.screenshot({ path: `${EVIDENCE}/adjust-custom-shoulder-min.png` });
+
+  await page.getByRole("button", { name: "내 코디", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "내 코디" });
+  await sheet.getByRole("button", { name: "지금 코디 담기", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("내 코디에 저장했어요");
+  await sheet.getByRole("button", { name: "닫기" }).click();
+  await page.getByRole("button", { name: "옷 비우기" }).click();
+  await expect(page.getByTestId("stage-piece")).toHaveCount(0);
+  await page.getByRole("button", { name: "내 코디", exact: true }).click();
+  await sheet
+    .getByRole("button", { name: /코디 입히기$/ })
+    .first()
+    .click();
+  await expect(outer).toBeVisible();
+  await settleStage(page);
+  expect(await share()).toBeCloseTo(adjusted, 3);
 });

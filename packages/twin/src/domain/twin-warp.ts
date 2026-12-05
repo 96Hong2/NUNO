@@ -279,11 +279,16 @@ function warpOne(model: WarpModel, x: number, y: number): TwinPoint {
     shiftY += shift.y;
   }
   if (model.body) shiftX += bodyShift(model.body, px, py);
-  let nx = shiftX === 0 ? x : x + shiftX / model.width;
-  let ny = shiftY === 0 ? y : y + shiftY / model.height;
-  if (model.stretchX !== 1) nx = model.anchor.x + (nx - model.anchor.x) * model.stretchX;
-  if (model.stretchY !== 1) ny = model.anchor.y + (ny - model.anchor.y) * model.stretchY;
-  return { x: nx, y: ny };
+  const nx = shiftX === 0 ? x : x + shiftX / model.width;
+  const ny = shiftY === 0 ? y : y + shiftY / model.height;
+  return stretch(model, nx, ny);
+}
+
+function stretch(model: WarpModel, x: number, y: number): TwinPoint {
+  return {
+    x: model.stretchX === 1 ? x : model.anchor.x + (x - model.anchor.x) * model.stretchX,
+    y: model.stretchY === 1 ? y : model.anchor.y + (y - model.anchor.y) * model.stretchY,
+  };
 }
 
 function gridSize(value: number): number {
@@ -374,7 +379,7 @@ const BOX_SAMPLES = 16;
 
 /**
  * 꾸미지 않은 사진 몸 점으로 잡은 상자에 그물과 같은 변형을 건다. 「코디」 무대가 옷 그림을 꾸민 트윈에 놓을 때 쓴다.
- * 네 변의 점을 옮긴 뒤 모두 감싸는 상자를 낸다. 상자 높이 안에서 몸이 가장 넓어진 만큼 넓어지고,
+ * 네 변의 점을 옮긴 뒤 모두 감싸는 상자를 낸다. 상자 높이 안에서 몸 가운데가 가장 넓어진 배율만큼 넓어지고,
  * 좁아진 체형이어도 원래 폭보다 좁아지지 않는 높이가 있으면 그 폭을 지킨다. 처음 값이면 상자가 그대로다.
  */
 export function warpBox(landmarks: TwinLandmarks, params: TwinParams, box: TwinBox): TwinBox {
@@ -392,6 +397,19 @@ export function warpBox(landmarks: TwinLandmarks, params: TwinParams, box: TwinB
     top = Math.min(top, moved.y);
     bottom = Math.max(bottom, moved.y);
   };
+  // 몸이 넓어지는 높이에서는 상자 옆 변을 몸 가운데 배율 그대로 민다. 그물은 몸 바깥으로 갈수록 덜 밀어서,
+  // 변의 점만 옮기면 늘린 옷 그림 속 어깨와 골반이 트윈 어깨와 골반보다 덜 벌어진다.
+  const widen = (x: number, y: number) => {
+    const body = model.body;
+    if (!body) return;
+    const factor = bodyFactor(body, y * model.height);
+    if (factor <= 1) return;
+    const px = body.cx + (x * model.width - body.cx) * factor;
+    const moved = stretch(model, px / model.width, y);
+    changed = true;
+    left = Math.min(left, moved.x);
+    right = Math.max(right, moved.x);
+  };
   for (let i = 0; i <= BOX_SAMPLES; i += 1) {
     const t = i / BOX_SAMPLES;
     const y = box.y + box.height * t;
@@ -400,6 +418,18 @@ export function warpBox(landmarks: TwinLandmarks, params: TwinParams, box: TwinB
     add(box.x + box.width, y);
     add(x, box.y);
     add(x, box.y + box.height);
+    widen(box.x, y);
+    widen(box.x + box.width, y);
+  }
+  // 배율이 꺾이는 어깨, 허리, 골반 높이는 고르게 짚은 점 사이에 들 수 있어 따로 짚는다.
+  const body = model.body;
+  if (body) {
+    for (const py of [body.shoulderY, body.waistY, body.hipY]) {
+      const y = py / model.height;
+      if (y < box.y || y > box.y + box.height) continue;
+      widen(box.x, y);
+      widen(box.x + box.width, y);
+    }
   }
   // 옮긴 점이 없으면 감싸는 상자를 다시 계산하며 생기는 소수 오차 없이 그대로 낸다.
   if (!changed) return { ...box };

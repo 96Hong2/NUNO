@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { decodePng, type Pixels } from "./png-pixels";
 
@@ -14,8 +15,6 @@ export const BODY_FIT_OUTFIT: readonly (readonly [string, string])[] = [
 ];
 
 export const OUTER = "라벤더 후드 숏패딩";
-export const LEGGINGS = "차콜 기모 레깅스";
-export const SHOES = "베이지 퍼 트리밍 부츠";
 
 /** 무대 분홍 바탕(apps/mobile/src/ui/stage-config.ts STAGE_PINK) */
 const STAGE_PINK = [0xcd, 0xb7, 0xb9] as const;
@@ -110,113 +109,136 @@ export async function settleStage(
     .toBe(true);
 }
 
-interface Rect {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
-
-/** 화면 요소에서 읽는 몫. e2e 타입에는 DOM 이 없어 쓰는 것만 적는다 */
-interface Measured {
-  getBoundingClientRect(): { left: number; top: number; right: number; bottom: number };
-  getAttribute(name: string): string | null;
-}
-
-/** 무대 위 옷 그림 자리(무대 상자 기준 픽셀). 접근 이름 「무대의 <옷 이름>」 으로 찾는다 */
-async function pieceRects(page: Page): Promise<Map<string, Rect>> {
-  const stage = await page.getByTestId("coordi-stage-box").boundingBox();
-  if (!stage) throw new Error("무대 상자가 없어요");
-  const rows = await page.getByTestId("stage-piece").evaluateAll((elements) =>
-    elements.map((node) => {
-      const element = node as unknown as Measured;
-      const rect = element.getBoundingClientRect();
-      return {
-        name: element.getAttribute("aria-label") ?? "",
-        left: rect.left,
-        top: rect.top,
-        right: rect.right,
-        bottom: rect.bottom,
-      };
-    }),
-  );
-  return new Map(
-    rows.map((row) => [
-      row.name.replace(/^무대의 /, ""),
-      {
-        left: row.left - stage.x,
-        top: row.top - stage.y,
-        right: row.right - stage.x,
-        bottom: row.bottom - stage.y,
-      },
-    ]),
-  );
-}
-
 /** 화면 요소의 style. e2e 타입에는 DOM 이 없어 쓰는 몫만 적는다 */
 interface Styled {
   style: { visibility: string };
 }
 
 export interface Exposure {
-  /** 아우터 자리에서 비치는 몸 화소 비율 */
+  /** 몸통 띠(어깨 높이부터 골반 높이)의 몸 화소 가운데 옷 밖으로 비치는 비율 */
   outer: number;
-  /** 다리 자리(레깅스 폭, 레깅스 위 끝부터 부츠 아래 끝)에서 비치는 몸 화소 비율 */
+  /** 다리 띠(골반 높이부터 발끝)의 몸 화소 가운데 옷 밖으로 비치는 비율 */
   legs: number;
+}
+
+/** 하린 사진 몸 점에서 띠 경계로 쓰는 높이와, 사진 사람 가림판이 차지하는 위아래 끝(0~1) */
+interface BodyBands {
+  top: number;
+  bottom: number;
+  shoulder: number;
+  hip: number;
+}
+
+const HARIN = "apps/mobile/assets/twins/harin";
+/** 한 줄에 몸 화소가 이만큼은 있어야 사람이 있는 줄로 본다. 가장자리 번짐을 세지 않는다 */
+const ROW_MIN_PIXELS = 3;
+
+let bands: BodyBands | null = null;
+
+/**
+ * 띠 경계를 사진 사람 높이에 대한 비율로 낸다. 체형 변형은 몸을 좌우로만 옮기고,
+ * 키와 위아래 늘리기는 사람 전체를 위아래로 고르게 늘리므로, 이 비율은 상태가 바뀌어도 사람 위 같은 자리다.
+ */
+function bodyBands(): BodyBands {
+  if (bands) return bands;
+  const landmarks = JSON.parse(readFileSync(`${HARIN}/landmarks.json`, "utf8")) as {
+    pose: number[][];
+  };
+  const mask = decodePng(readFileSync(`${HARIN}/mask.png`));
+  const rows = personRows(mask, (i) => (mask.rgba[i] ?? 0) > 127);
+  const y = (index: number) => landmarks.pose[index]?.[1] ?? Number.NaN;
+  bands = {
+    top: rows.top / mask.height,
+    bottom: rows.bottom / mask.height,
+    shoulder: (y(11) + y(12)) / 2,
+    hip: (y(23) + y(24)) / 2,
+  };
+  return bands;
+}
+
+/** 사람이 있는 줄의 위아래 끝(화소 줄 번호, bottom 은 끝 줄 다음) */
+function personRows(pixels: Pixels, isPerson: (index: number) => boolean) {
+  let top = -1;
+  let bottom = -1;
+  for (let y = 0; y < pixels.height; y += 1) {
+    let count = 0;
+    for (let x = 0; x < pixels.width; x += 1) {
+      if (isPerson((y * pixels.width + x) * 4)) count += 1;
+    }
+    if (count < ROW_MIN_PIXELS) continue;
+    if (top < 0) top = y;
+    bottom = y + 1;
+  }
+  if (top < 0) throw new Error("사람이 있는 줄이 없어요");
+  return { top, bottom };
+}
+
+/** 옷을 숨긴 무대에서 무대 바탕색이 아닌 화소. 트윈 몸(기본 회색 옷 포함)이다 */
+const isBody = (bare: Pixels, i: number) =>
+  [0, 1, 2].some((c) => Math.abs((bare.rgba[i + c] ?? 0) - (STAGE_PINK[c] ?? 0)) > 24);
+
+/**
+ * 옷 그림과 무대 위에 겹친 단추(트윈 고르기, 「옷 비우기」, 「내 코디」, 「조정하기」)를 숨기고 무대만 찍는다.
+ * 무대 바탕 위에 남는 것은 트윈 그림뿐이다.
+ */
+async function bareStage(page: Page, stage: Locator): Promise<Buffer> {
+  const hide = async (on: boolean) => {
+    await page.locator("body").evaluate((body, hidden) => {
+      (body as unknown as Styled).style.visibility = hidden ? "hidden" : "";
+    }, on);
+    await stage.evaluate((box, hidden) => {
+      (box as unknown as Styled).style.visibility = hidden ? "visible" : "";
+    }, on);
+    await page.getByTestId("stage-piece").evaluateAll((elements, hidden) => {
+      for (const element of elements) {
+        (element as unknown as Styled).style.visibility = hidden ? "hidden" : "";
+      }
+    }, on);
+  };
+  await hide(true);
+  const png = await stage.screenshot();
+  await hide(false);
+  return png;
 }
 
 /**
  * 옷 밖으로 비치는 몸 화소의 비율. 옷을 입은 무대와 옷 그림만 숨긴 무대를 견준다.
  * 숨긴 그림에서 무대 바탕색이 아닌 화소는 트윈 몸이고, 입은 그림에서도 같은 색이면 옷이 덮지 못한 몸이다.
+ * 띠는 무대 폭 전체이고 옷 상자와 상관없이 몸 높이로 정한다. 분모는 그 띠의 몸 화소라 바탕이 섞이지 않는다.
  */
 export async function measureExposure(page: Page, evidence: string): Promise<Exposure> {
   const stage = page.getByTestId("coordi-stage-box");
   const dressed = decodePng(await stage.screenshot({ path: evidence }));
-  const rects = await pieceRects(page);
-  const pieces = page.getByTestId("stage-piece");
-  await pieces.evaluateAll((elements) => {
-    for (const element of elements) (element as unknown as Styled).style.visibility = "hidden";
-  });
-  const bare = decodePng(await stage.screenshot());
-  await pieces.evaluateAll((elements) => {
-    for (const element of elements) (element as unknown as Styled).style.visibility = "";
-  });
-  const box = await stage.boundingBox();
-  if (!box) throw new Error("무대 상자가 없어요");
-  const scale = dressed.width / box.width;
-  const outer = rects.get(OUTER);
-  const leggings = rects.get(LEGGINGS);
-  const shoes = rects.get(SHOES);
-  if (!outer || !leggings || !shoes) throw new Error("견본 옷이 무대에 없어요");
-  const legs = { left: leggings.left, right: leggings.right, top: leggings.top, bottom: shoes.bottom };
+  const bare = decodePng(await bareStage(page, stage));
+  const photo = bodyBands();
+  const person = personRows(bare, (i) => isBody(bare, i));
+  const toRow = (y: number) =>
+    Math.round(
+      person.top + ((y - photo.top) / (photo.bottom - photo.top)) * (person.bottom - person.top),
+    );
+  const shoulder = toRow(photo.shoulder);
+  const hip = toRow(photo.hip);
   return {
-    outer: exposedShare(dressed, bare, outer, scale),
-    legs: exposedShare(dressed, bare, legs, scale),
+    outer: exposedShare(dressed, bare, shoulder, hip),
+    legs: exposedShare(dressed, bare, hip, person.bottom),
   };
 }
 
-function exposedShare(dressed: Pixels, bare: Pixels, rect: Rect, scale: number): number {
-  const x0 = Math.max(0, Math.round(rect.left * scale));
-  const x1 = Math.min(bare.width, Math.round(rect.right * scale));
-  const y0 = Math.max(0, Math.round(rect.top * scale));
-  const y1 = Math.min(bare.height, Math.round(rect.bottom * scale));
+function exposedShare(dressed: Pixels, bare: Pixels, y0: number, y1: number): number {
   let exposed = 0;
-  let total = 0;
-  for (let y = y0; y < y1; y += 1) {
-    for (let x = x0; x < x1; x += 1) {
+  let body = 0;
+  for (let y = Math.max(0, y0); y < Math.min(bare.height, y1); y += 1) {
+    for (let x = 0; x < bare.width; x += 1) {
       const i = (y * bare.width + x) * 4;
-      total += 1;
-      const body = [0, 1, 2].some(
-        (c) => Math.abs((bare.rgba[i + c] ?? 0) - (STAGE_PINK[c] ?? 0)) > 24,
-      );
-      if (!body) continue;
+      if (!isBody(bare, i)) continue;
+      body += 1;
       const same = [0, 1, 2].every(
         (c) => Math.abs((bare.rgba[i + c] ?? 0) - (dressed.rgba[i + c] ?? 0)) <= 10,
       );
       if (same) exposed += 1;
     }
   }
-  return total === 0 ? 0 : exposed / total;
+  return body === 0 ? 0 : exposed / body;
 }
 
 /** 두 그림에서 채널 차이가 threshold 를 넘는 화소의 비율. 크기가 다르면 1 이다 */
