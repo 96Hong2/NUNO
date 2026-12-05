@@ -28,7 +28,7 @@ export interface ProviderCatalogEntry {
 export const PROVIDER_CATALOG: readonly ProviderCatalogEntry[] = [
   {
     provider: "seedream",
-    label: "Seedream 5.5",
+    label: "BytePlus Seedream",
     model: "dola-seedream-5-5-261028",
     modelVersion: "261028",
     country: "말레이시아",
@@ -39,7 +39,7 @@ export const PROVIDER_CATALOG: readonly ProviderCatalogEntry[] = [
   },
   {
     provider: "openai",
-    label: "GPT Image 2.6 Sunburst",
+    label: "OpenAI GPT-Image",
     model: "gpt-image-2.6-sunburst",
     modelVersion: "2.6",
     country: "미국",
@@ -50,7 +50,7 @@ export const PROVIDER_CATALOG: readonly ProviderCatalogEntry[] = [
   },
   {
     provider: "fashn",
-    label: "FASHN Try-On Max",
+    label: "FASHN",
     model: "tryon-max",
     modelVersion: "fast-1k",
     country: "미국",
@@ -63,7 +63,7 @@ export const PROVIDER_CATALOG: readonly ProviderCatalogEntry[] = [
   },
   {
     provider: "gemini",
-    label: "Gemini 3.1 Flash Image",
+    label: "Google Gemini",
     model: "gemini-3.1-flash-image",
     modelVersion: "3.1",
     country: "미국",

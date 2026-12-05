@@ -10,7 +10,7 @@ import {
 const option = (patch: Partial<TestProviderOption>): TestProviderOption => ({
   configId: "c",
   provider: "openai",
-  label: "GPT Image 2.6 Sunburst",
+  label: "OpenAI GPT-Image",
   priceUsd: 0.09,
   availability: "ready",
   releaseAllowed: true,
@@ -20,16 +20,16 @@ const option = (patch: Partial<TestProviderOption>): TestProviderOption => ({
 });
 
 describe("설정 「생성 공급사」", () => {
-  it("시트 줄에 한 장 값(원)과 키 있음, 키 없음을 적는다", () => {
-    expect(providerOptionDetail(option({}))).toBe("한 장 약 126원, 키 있음");
+  it("시트 줄에 한 장 값(원)과 키 있음, API 키 미등록을 적는다", () => {
+    expect(providerOptionDetail(option({}))).toBe("한 장 약 126원, API 키 등록됨");
     expect(providerOptionDetail(option({ availability: "key_missing", priceUsd: 0.045 }))).toBe(
-      "한 장 약 63원, 키 없음",
+      "한 장 약 63원, API 키 미등록",
     );
   });
 
   it("출시 설정에서 막는 공급사(Gemini)는 개발 시험 전용이라고 적는다", () => {
     expect(providerOptionDetail(option({ provider: "gemini", releaseAllowed: false, priceUsd: 0.039 }))).toBe(
-      "한 장 약 55원, 키 있음, 개발 시험 전용",
+      "한 장 약 55원, API 키 등록됨, 개발 시험 전용",
     );
   });
 
@@ -45,8 +45,8 @@ describe("설정 「생성 공급사」", () => {
     expect(providerRowValue(null)).toBe("");
   });
 
-  it("완성 룩 아래에 만든 공급사를 적고, 공급사를 모르면 적지 않는다", () => {
-    expect(generatedByNote("seedream", "Seedream 5.5")).toBe("만든 공급사: Seedream 5.5");
+  it("완성 룩 아래에 생성 공급사를 적고, 공급사를 모르면 적지 않는다", () => {
+    expect(generatedByNote("seedream", "BytePlus Seedream")).toBe("생성 공급사: BytePlus Seedream");
     expect(generatedByNote(null, null)).toBeNull();
   });
 });

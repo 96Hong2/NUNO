@@ -1,6 +1,6 @@
 // 설정 「시험 도구」 의 「생성 공급사」 줄과 시트, 완성 룩 화면의 공급사 표시. 시험 빌드에서만 보인다.
 
-/** 서버가 판정한 공급사 상태: 쓸 수 있음, 키 없음, 출시 설정에서 막음 */
+/** 서버가 판정한 공급사 상태: 쓸 수 있음, API 키 미등록, 출시 설정에서 막음 */
 export type ProviderAvailability = "ready" | "key_missing" | "release_blocked";
 
 export interface TestProviderOption {
@@ -43,9 +43,9 @@ export function providerOptionDetail(option: TestProviderOption): string {
   if (option.provider !== "fake") {
     parts.push(
       option.availability === "ready"
-        ? "키 있음"
+        ? "API 키 등록됨"
         : option.availability === "key_missing"
-          ? "키 없음"
+          ? "API 키 미등록"
           : "출시 설정에서 사용 불가",
     );
     if (!option.releaseAllowed) parts.push("개발 시험 전용");
@@ -61,5 +61,5 @@ export function providerSelectable(option: TestProviderOption): boolean {
 /** 완성 룩 사진 아래 작은 글자(시험 빌드만) */
 export function generatedByNote(provider: string | null, label: string | null): string | null {
   if (!provider) return null;
-  return `만든 공급사: ${providerDisplayName(provider, label)}`;
+  return `생성 공급사: ${providerDisplayName(provider, label)}`;
 }

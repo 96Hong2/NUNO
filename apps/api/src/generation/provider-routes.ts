@@ -5,7 +5,7 @@ import { badRequest, readJsonObject } from "../http/request-body.ts";
 import { catalogEntry } from "./provider-catalog.ts";
 import { UUID } from "./routes.ts";
 
-/** 이 서버에서 공급사를 쓸 수 있는지: 쓸 수 있음, 키 없음, 출시 설정에서 막음. */
+/** 이 서버에서 공급사를 쓸 수 있는지: 쓸 수 있음, API 키 미등록, 출시 설정에서 막음. */
 export type ProviderAvailability = "ready" | "key_missing" | "release_blocked";
 
 export interface ProviderRouteDeps {
