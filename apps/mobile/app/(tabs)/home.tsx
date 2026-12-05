@@ -261,18 +261,21 @@ export default function HomeScreen() {
   useEffect(() => onTwinChange(loadLook), [loadLook]);
   useEffect(() => onTwinLookChange(loadLook), [loadLook]);
 
+  // 키를 다 읽은 뒤에 시트를 연다. 먼저 열면 지난번 키가 잠깐 보이고, 키 줄이 생기며 시트 높이가 바뀐다.
   const openSwitch = () => {
-    setSwitching(true);
     if (feedOn !== true) {
       setHeights(undefined);
+      setSwitching(true);
       return;
     }
     void Promise.all(
       PRESET_TWINS.map((item) => loadTwinParams(item.key).then((params) => [item.key, params.heightCm] as const)),
-    ).then(
-      (pairs) => setHeights(Object.fromEntries(pairs)),
-      () => setHeights(undefined),
-    );
+    )
+      .then(
+        (pairs) => setHeights(Object.fromEntries(pairs)),
+        () => setHeights(undefined),
+      )
+      .finally(() => setSwitching(true));
   };
 
   const pick = async (key: PresetTwinKey) => {

@@ -4,7 +4,7 @@ import { API_URL, signInWithGold } from "./server-looks";
 import { uniqueNickname } from "./signup";
 
 // 2차 출시 홈의 머리글 장바구니, 무대 「마켓」, 「추천」 의 「트윈 마켓 새 상품」 줄, 빈 「팔로잉」 의 「유저 찾아보기」,
-// 「트윈 바꾸기」 시트의 키 글자. 기대값은 plan_W4A DoD D2~D8 과 와이어프레임 v34 「S02 홈」, 「트윈 바꾸기」 시트에서 가져온다.
+// 「트윈 바꾸기」 시트의 키 글자. 기대값은 와이어프레임 v34 「S02 홈」, 「트윈 바꾸기」 시트에서 가져온다.
 // 온보딩 준비 단계가 하린을 대표 트윈으로 두므로 하린의 기본 머리 「리본 묶음」 은 마켓 줄에서 빠진다.
 // e2e DB 에는 release_scope_2, 피드, twin_market 스위치가 켜져 있고 이번 주 「가을 레이어드」 견본 챌린지가 있다.
 
@@ -184,7 +184,7 @@ test.beforeAll(async ({ playwright }) => {
   await request.dispose();
 });
 
-test("D2: 2차 홈 무대 오른쪽 열은 「트윈 꾸미기」, 「코디」, 「마켓」 이고 「마켓」 은 「헤어」 칩의 트윈 마켓을 연다", async ({
+test("2차 홈 무대 오른쪽 열은 「트윈 꾸미기」, 「코디」, 「마켓」 이고 「마켓」 은 「헤어」 칩의 트윈 마켓을 연다", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -210,7 +210,7 @@ test("D2: 2차 홈 무대 오른쪽 열은 「트윈 꾸미기」, 「코디」,
   await shot(page, "D2-2-market");
 });
 
-test("D3: 머리글은 장바구니, 종 차례이고 배지는 담은 수를 따라간다", async ({ page }) => {
+test("머리글은 장바구니, 종 차례이고 배지는 담은 수를 따라간다", async ({ page }) => {
   test.setTimeout(120_000);
   await pinReleaseScope(page, "second");
   await signIn(page);
@@ -261,7 +261,7 @@ test("D3: 머리글은 장바구니, 종 차례이고 배지는 담은 수를 �
   await expect(page).toHaveURL("/notifications");
 });
 
-test("D4: 「추천」 챌린지 카드 아래 「트윈 마켓 새 상품」 줄, 칸은 그 칩의 마켓, 「팔로잉」 에는 없다", async ({ page }) => {
+test("「추천」 챌린지 카드 아래 「트윈 마켓 새 상품」 줄, 칸은 그 칩의 마켓, 「팔로잉」 에는 없다", async ({ page }) => {
   test.setTimeout(120_000);
   await pinReleaseScope(page, "second");
   await fixMarketItems(page);
@@ -306,7 +306,7 @@ test("D4: 「추천」 챌린지 카드 아래 「트윈 마켓 새 상품」 �
   await expect(marketRow(page)).toHaveCount(0);
 });
 
-test("D5: 산 상품은 줄에서 빠지고, 목록 오류면 줄과 알림이 없으며, 게시물 0건이면 빈 상태 글 위에 있다", async ({
+test("산 상품은 줄에서 빠지고, 목록 오류면 줄과 알림이 없으며, 게시물 0건이면 빈 상태 글 위에 있다", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -357,7 +357,7 @@ test("D5: 산 상품은 줄에서 빠지고, 목록 오류면 줄과 알림이 �
   await shot(page, "D5-3-empty-feed");
 });
 
-test("D6: 빈 「팔로잉」 에 「팔로우한 유저의 글이 아직 없어요」 와 「유저 찾아보기」, 누르면 탐색 「유저」 칸", async ({
+test("빈 「팔로잉」 에 「팔로우한 유저의 글이 아직 없어요」 와 「유저 찾아보기」, 누르면 탐색 「유저」 칸", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -378,7 +378,7 @@ test("D6: 빈 「팔로잉」 에 「팔로우한 유저의 글이 아직 없어
   await shot(page, "D6-2-explore-users");
 });
 
-test("D7: 2차 「트윈 바꾸기」 시트 이름 아래 키, 하린 키를 165 로 저장하면 하린만 「165cm」", async ({ page }) => {
+test("2차 「트윈 바꾸기」 시트 이름 아래 키, 하린 키를 165 로 저장하면 하린만 「165cm」", async ({ page }) => {
   test.setTimeout(120_000);
   await pinReleaseScope(page, "second");
   await signIn(page);
@@ -416,7 +416,7 @@ test("D7: 2차 「트윈 바꾸기」 시트 이름 아래 키, 하린 키를 16
   await shot(page, "D7-2-sheet-165");
 });
 
-test("D8: 1차 범위는 종 하나, 오른쪽 열 둘, 키 없음. 2차에 twin_market 꺼짐은 장바구니, 「마켓」, 줄이 없고 키는 있다", async ({
+test("1차 범위는 종 하나, 오른쪽 열 둘, 키 없음. 2차에 twin_market 꺼짐은 장바구니, 「마켓」, 줄이 없고 키는 있다", async ({
   page,
 }) => {
   test.setTimeout(120_000);

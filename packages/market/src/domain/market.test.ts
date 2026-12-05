@@ -86,7 +86,7 @@ describe("카드 단추와 구매 결과", () => {
   });
 });
 
-// 기대값은 와이어프레임 「S02 홈」 「트윈 마켓 새 상품」 줄(상품 넷, 헤어와 메이크업이 섞임)과 plan_W4A 결정 4 다.
+// 기대값은 와이어프레임 「S02 홈」 「트윈 마켓 새 상품」 줄(상품 넷, 헤어와 메이크업이 섞임)이다.
 describe("홈 「트윈 마켓 새 상품」 줄", () => {
   const ids = (list: MarketItem[]) => list.map((item) => item.id);
   const noDefault = () => false;
