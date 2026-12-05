@@ -1,5 +1,6 @@
 import { TWIN_LOOK_SUBTITLE, twinLookHeader } from "@nuno/feed";
 import { EMPTY_REPORT_DRAFT, reportOutcomeMessage, type ReportDraft } from "@nuno/safety";
+import { AI_IMAGE_NOTE } from "@nuno/generation";
 import { lookTitleFromNames } from "@nuno/lookbook";
 import {
   FOLLOW_FAILED,
@@ -41,7 +42,7 @@ import { COLOR, SPACE } from "../../../src/ui/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // 남의 대표 룩만 넘겨 보는 화면(2차 출시). 머리 줄 「<이름>의 대표 룩」, 작성자 줄(「대표 룩 n / N」, 「팔로우」),
-// 사진(「AI 생성」, 「n / N」, 점 표시, 「이전 대표 룩」, 「다음 대표 룩」, 「입은 옷 N」), 룩 제목, 작은 사진 줄,
+// 사진(「n / N」, 점 표시, 「이전 대표 룩」, 「다음 대표 룩」, 「입은 옷 N」), 사진 아래 「AI로 만든 이미지」, 룩 제목, 작은 사진 줄,
 // 아래 고정 「트윈에 입혀 보기」. 넓은 단추는 코디 전체를 그 룩으로 바꾸고 「코디」 무대에 「되돌리기」 를 남긴다.
 // result=<결과 ID> 로 열면 탐색 「트윈 룩」 한 장 보기다. 머리 줄 「<이름>의 룩」, 작성자 줄 「트윈이 입은 룩」 이고
 // 쪽 번호, 점, 작은 사진 줄이 없다. 그 결과가 대표 룩이나 공개 룩북 룩에 있을 때만 열린다(대표 룩이 없어도 된다).
@@ -218,9 +219,6 @@ export default function FeaturedLookViewer() {
               }}
               overlay={
                 <>
-                  <View style={styles.aiBadge} pointerEvents="none">
-                    <Text style={styles.aiLabel}>AI 생성</Text>
-                  </View>
                   {looks.length > 1 ? (
                     <View style={styles.dots} pointerEvents="none">
                       {looks.map((item, page) => (
@@ -239,6 +237,7 @@ export default function FeaturedLookViewer() {
                 </>
               }
             />
+            <Text style={styles.aiNote}>{AI_IMAGE_NOTE}</Text>
             <Text role="heading" aria-level={2} style={styles.title}>
               {title}
             </Text>
@@ -255,9 +254,6 @@ export default function FeaturedLookViewer() {
                     style={[styles.thumb, page === index && styles.thumbOn]}
                   >
                     <Image source={{ uri: item.imageUrl }} resizeMode="cover" style={styles.fill} />
-                    <View style={styles.thumbAiBadge} pointerEvents="none">
-                      <Text style={styles.thumbAiLabel}>AI 생성</Text>
-                    </View>
                   </Pressable>
                 ))}
               </View>
@@ -312,6 +308,7 @@ function viewLooks(profile: UserProfile, result: string | undefined): PublicLook
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLOR.canvas },
+  aiNote: { marginTop: 6, paddingHorizontal: SPACE.gutter, fontSize: 11, color: COLOR.sub },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   deadTitle: { fontSize: 18, fontWeight: "700", color: COLOR.ink, textAlign: "center" },
   more: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
@@ -328,16 +325,6 @@ const styles = StyleSheet.create({
   authorName: { fontSize: 15, fontWeight: "700", color: COLOR.ink },
   authorCount: { fontSize: 13, color: COLOR.sub },
   fill: { width: "100%", height: "100%", backgroundColor: COLOR.stage },
-  aiBadge: {
-    position: "absolute",
-    top: 12,
-    left: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-    backgroundColor: "rgba(21,19,20,0.6)",
-  },
-  aiLabel: { color: "#fff", fontSize: 11, fontWeight: "700" },
   dots: { position: "absolute", top: 18, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 4 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.6)" },
   dotOn: { width: 18, backgroundColor: "#fff" },
@@ -364,16 +351,6 @@ const styles = StyleSheet.create({
     borderColor: "transparent",
   },
   thumbOn: { borderColor: COLOR.ink },
-  thumbAiBadge: {
-    position: "absolute",
-    top: 3,
-    left: 3,
-    paddingHorizontal: 3,
-    paddingVertical: 1,
-    borderRadius: 5,
-    backgroundColor: "rgba(21,19,20,0.6)",
-  },
-  thumbAiLabel: { color: "#fff", fontSize: 8, fontWeight: "700" },
   footer: { backgroundColor: COLOR.canvas },
   primary: { height: 52, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: COLOR.ink },
   primaryLabel: { color: "#fff", fontSize: 16, fontWeight: "700" },

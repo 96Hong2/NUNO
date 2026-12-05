@@ -386,6 +386,9 @@ test("D10~D13, D16: 받는 화면에서 프로필로 가고, 팔로우, 링크, 
   await expect(cards.nth(1)).toContainText("주말");
   await expect(cards.nth(1)).toContainText("1 / 2");
   await expect(page.getByText("비밀", { exact: true })).toHaveCount(0);
+  // 룩북 카드는 사진 위 딱지 대신 사진 아래 「AI로 만든 이미지」 한 줄이다(UX8).
+  await expect(cards.nth(0).getByText("AI로 만든 이미지", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("user-profile").getByText("AI 생성")).toHaveCount(0);
   await cards.nth(1).scrollIntoViewIfNeeded();
   await shot(page, "D16-1-book-view");
   await cards.nth(1).getByRole("button", { name: "다음 룩" }).click();
@@ -420,6 +423,9 @@ test("D14, D15: 대표 룩 화면을 넘기고 입은 옷 시트를 보고, 「�
   const viewer = page.getByTestId("featured-viewer");
   await expect(viewer.getByText("대표 룩 2 / 3")).toBeVisible();
   await expect(viewer.getByText("2 / 3", { exact: true })).toBeVisible();
+  // 큰 사진 아래 「AI로 만든 이미지」 한 줄만 있고, 큰 사진과 작은 사진 줄에 「AI 생성」 딱지가 없다(UX8).
+  await expect(viewer.getByText("AI로 만든 이미지", { exact: true })).toBeVisible();
+  await expect(viewer.getByText("AI 생성")).toHaveCount(0);
   await shot(page, "D14-1-featured-2");
   await viewer.getByRole("button", { name: "다음 대표 룩" }).click();
   await viewer.getByRole("button", { name: "다음 대표 룩" }).click();

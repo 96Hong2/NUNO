@@ -1,3 +1,4 @@
+import { AI_IMAGE_NOTE } from "@nuno/generation";
 import { lookTitleFromNames } from "@nuno/lookbook";
 import { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
@@ -96,9 +97,6 @@ function BookCard({
       }}
       overlay={
         <>
-          <View style={styles.aiBadge} pointerEvents="none">
-            <Text style={styles.aiLabel}>AI 생성</Text>
-          </View>
           {look ? (
             <Pressable
               role="button"
@@ -133,6 +131,7 @@ function BookCard({
       ) : (
         <View style={styles.photoFrame}>{pager}</View>
       )}
+      <Text style={styles.aiNote}>{AI_IMAGE_NOTE}</Text>
       {isBook ? (
         <View style={styles.caption}>
           <Text style={styles.bookTitle} numberOfLines={1}>
@@ -159,6 +158,7 @@ const styles = StyleSheet.create({
   chipLabel: { fontSize: 14, fontWeight: "700", color: COLOR.ink },
   chipLabelOn: { color: "#fff" },
   card: { gap: 8 },
+  aiNote: { fontSize: 11, color: COLOR.sub },
   cover: { paddingRight: 12 },
   backPage: {
     position: "absolute",
@@ -180,16 +180,6 @@ const styles = StyleSheet.create({
   },
   photoFrame: { borderRadius: 16, overflow: "hidden", backgroundColor: COLOR.stage },
   fill: { width: "100%", height: "100%", backgroundColor: COLOR.stage },
-  aiBadge: {
-    position: "absolute",
-    top: 12,
-    left: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-    backgroundColor: "rgba(21,19,20,0.6)",
-  },
-  aiLabel: { color: "#fff", fontSize: 11, fontWeight: "700" },
   wornPill: {
     position: "absolute",
     paddingHorizontal: 12,

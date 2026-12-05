@@ -296,7 +296,8 @@ test("D9, D10: 「추천」 큰 판, 얼굴 줄, 카드, 「+」, 「팔로잉�
   await expect(feed.getByRole("button", { name: "내 룩북" }).locator('[data-testid^="twin-face-"]').first()).toBeVisible();
   await expect(feed.getByRole("button", { name: `${world.b.name}의 최근 게시물 보기` })).toBeVisible();
   await expect(feed.getByTestId("feed-card").first()).toBeVisible();
-  await expect(feed.getByTestId("feed-card").first().getByText("AI 생성")).toBeVisible();
+  // 피드의 큰 판과 카드에는 사진 위 「AI 생성」 딱지가 없다. 표시는 게시물 상세 사진 아래 한 줄이다(UX8).
+  await expect(feed.getByText("AI 생성")).toHaveCount(0);
   // 위에서 아래로 큰 판, 얼굴 줄, 카드 차례다.
   const ys = await Promise.all(
     [feed.getByTestId("feed-hero"), feed.getByTestId("feed-story-row"), feed.getByTestId("feed-card").first()].map(
@@ -415,7 +416,8 @@ test("D12~D14: 게시물 상세, 이 사진의 옷 시트, 「트윈에 입혀 �
   await expect(detail.getByRole("button", { name: `${b.name} 프로필 보기` })).toBeVisible();
   await expect(detail.getByText(/^\d{1,2}월 \d{1,2}일 협찬$/)).toBeVisible();
   await expect(detail.getByRole("button", { name: "팔로잉", exact: true })).toBeVisible();
-  await expect(detail.getByText("AI 생성")).toBeVisible();
+  await expect(detail.getByText("AI로 만든 이미지", { exact: true })).toBeVisible();
+  await expect(detail.getByText("AI 생성")).toHaveCount(0);
   await expect(detail.getByRole("button", { name: "옷 정보 3 보기" })).toBeVisible();
   await expect(detail.getByRole("heading", { name: coat.title, level: 2 })).toBeVisible();
   await expect(detail.getByRole("button", { name: "댓글 0", exact: true })).toBeVisible();

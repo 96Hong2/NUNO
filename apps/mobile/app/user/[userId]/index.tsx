@@ -263,9 +263,6 @@ export default function UserProfileScreen() {
                     style={styles.featuredThumb}
                   >
                     <Image source={{ uri: look.imageUrl }} resizeMode="cover" style={styles.fill} />
-                    <View style={styles.aiBadge} pointerEvents="none">
-                      <Text style={styles.aiLabel}>AI 생성</Text>
-                    </View>
                   </Pressable>
                 ))}
               </View>
@@ -311,9 +308,6 @@ export default function UserProfileScreen() {
                     style={styles.postCell}
                   >
                     <Image source={{ uri: post.imageUrl }} resizeMode="cover" style={styles.fill} />
-                    <View style={styles.aiBadge} pointerEvents="none">
-                      <Text style={styles.aiLabel}>AI 생성</Text>
-                    </View>
                   </Pressable>
                 ))}
               </View>
@@ -407,17 +401,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLOR.stage,
   },
   fill: { width: "100%", height: "100%" },
-  // 남의 룩 그림에는 「AI 생성」 이 박혀 있지 않아 작은 사진에도 배지를 붙인다.
-  aiBadge: {
-    position: "absolute",
-    top: 4,
-    left: 4,
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderRadius: 6,
-    backgroundColor: "rgba(21,19,20,0.6)",
-  },
-  aiLabel: { color: "#fff", fontSize: 9, fontWeight: "700" },
   tabs: { flexDirection: "row", marginTop: 20, borderBottomWidth: 1, borderBottomColor: COLOR.line },
   tabOn: {
     flex: 1,

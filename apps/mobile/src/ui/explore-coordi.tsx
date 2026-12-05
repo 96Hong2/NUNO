@@ -138,9 +138,6 @@ export function ExploreCoordi({
               style={{ width: cell, height: (cell * 4) / 3 }}
             >
               <Image source={{ uri: post.imageUrl }} resizeMode="cover" style={styles.fill} />
-              <View style={styles.aiBadge} pointerEvents="none">
-                <Text style={styles.aiLabel}>AI 생성</Text>
-              </View>
             </Pressable>
           ))}
         </View>
@@ -191,16 +188,6 @@ const styles = StyleSheet.create({
   viewButtonOn: { backgroundColor: COLOR.neutral },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: GRID_GAP },
   fill: { width: "100%", height: "100%", backgroundColor: COLOR.stage },
-  aiBadge: {
-    position: "absolute",
-    top: 6,
-    left: 6,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 6,
-    backgroundColor: "rgba(21,19,20,0.6)",
-  },
-  aiLabel: { color: "#fff", fontSize: 9, fontWeight: "700" },
   big: { flexDirection: "row", flexWrap: "wrap", gap: BIG_GAP, rowGap: 16, paddingHorizontal: SIDE },
   empty: { marginTop: 32, textAlign: "center", fontSize: 14, color: COLOR.sub },
 });

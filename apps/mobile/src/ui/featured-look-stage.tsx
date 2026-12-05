@@ -4,6 +4,7 @@ import {
   featuredCountLabel,
   lookTitleFromNames,
 } from "@nuno/lookbook";
+import { AI_IMAGE_NOTE } from "@nuno/generation";
 import { useState } from "react";
 import {
   Image,
@@ -87,9 +88,6 @@ export function FeaturedLookStage({
               return (
                 <View key={look.resultId} style={[styles.photo, { width }]}>
                   <Image source={{ uri: look.imageUrl }} resizeMode="contain" style={styles.fill} />
-                  <View style={styles.aiBadge}>
-                    <Text style={styles.aiLabel}>AI 생성</Text>
-                  </View>
                   <Text style={styles.lookTitle} numberOfLines={1}>
                     {title}
                   </Text>
@@ -105,6 +103,7 @@ export function FeaturedLookStage({
               );
             })}
           </ScrollView>
+          <Text style={styles.aiNote}>{AI_IMAGE_NOTE}</Text>
           <View style={styles.dots} aria-label={`${current + 1}번째 대표 룩`}>
             {looks.map((look, index) => (
               <View
@@ -125,6 +124,7 @@ export function FeaturedLookStage({
 }
 
 const styles = StyleSheet.create({
+  aiNote: { fontSize: 11, color: COLOR.sub },
   stage: { paddingHorizontal: SPACE.gutter, gap: SPACE.s8, paddingBottom: SPACE.s16 },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   count: { ...TEXT.section, color: COLOR.ink },
@@ -137,16 +137,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLOR.stage,
   },
   fill: { width: "100%", height: "100%" },
-  aiBadge: {
-    position: "absolute",
-    top: 10,
-    left: 10,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-    backgroundColor: "rgba(21,19,20,0.6)",
-  },
-  aiLabel: { color: "#fff", fontSize: 11, fontWeight: "700" },
   lookTitle: {
     position: "absolute",
     left: 12,
