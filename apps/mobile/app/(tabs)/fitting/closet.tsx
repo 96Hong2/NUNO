@@ -14,12 +14,13 @@ import {
   wantedSellerLabel,
 } from "@nuno/wardrobe";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { loadGarmentLookCounts } from "../../../src/composition/lookbook";
 import {
   discardStoredDraft,
   loadCloset,
+  loadFeedSourceNicknames,
   loadStoredDraft,
   moveToCloset,
   onClosetChange,
@@ -91,7 +92,7 @@ export default function ClosetScreen() {
   const [view, setView] = useState<ClosetView | null>(null);
   // 「<닉네임> 피드에서」 는 게시물이 있는 2차 출시 범위에서만 그린다
   const { scope } = useReleaseScope();
-  const feedNicknames = scope === "second" ? (view?.feedNicknames ?? {}) : {};
+  const [feedNicknames, setFeedNicknames] = useState<Record<string, string>>({});
   const [lookCounts, setLookCounts] = useState<Record<string, number> | null>(null);
   const [lookCountsFailed, setLookCountsFailed] = useState(false);
   const [chipBy, setChipBy] = useState<Record<ClosetKey, GarmentFilter>>({
@@ -113,9 +114,23 @@ export default function ClosetScreen() {
   const filter = filterBy[closet];
   const filterCount = closetFilterCount(filter);
 
+  // 칸을 바꾸거나 다시 읽으면 앞서 보낸 읽기 결과는 버린다. 늦게 온 다른 칸 옷이 화면을 덮지 않게 한다.
+  const readSeq = useRef(0);
   const reload = useCallback(async () => {
-    setView(await loadCloset(closet));
-  }, [closet]);
+    const seq = ++readSeq.current;
+    const next = await loadCloset(closet);
+    if (seq !== readSeq.current) return;
+    setView(next);
+    // 출처 글은 글쓴이 프로필을 서버에서 읽어 늦게 붙인다. 옷 목록은 먼저 그린다.
+    if (closet !== "wanted" || scope !== "second") {
+      setFeedNicknames({});
+      return;
+    }
+    const nicknames = await loadFeedSourceNicknames(next.garments.map((garment) => garment.id)).catch(
+      () => ({}),
+    );
+    if (seq === readSeq.current) setFeedNicknames(nicknames);
+  }, [closet, scope]);
 
   useFocusEffect(
     useCallback(() => {
@@ -131,6 +146,7 @@ export default function ClosetScreen() {
       });
       const stopCloset = onClosetChange(() => void reload());
       return () => {
+        readSeq.current += 1;
         stopDraft();
         stopCloset();
       };

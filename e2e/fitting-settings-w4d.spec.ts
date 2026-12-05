@@ -24,6 +24,17 @@ function watchErrors(page: Page, allowed?: RegExp): string[] {
   return errors;
 }
 
+// 출처 글을 숨길 글쓴이의 프로필은 서버가 404 로 답하고, 브라우저는 그것을 콘솔 오류로 적는다.
+// 그 404 는 허용하되, 404 가 난 주소가 모두 그 글쓴이 프로필인지 따로 본다.
+const NOT_FOUND_LOG = /status of 404/;
+function watchNotFound(page: Page): string[] {
+  const urls: string[] = [];
+  page.on("response", (response) => {
+    if (response.status() === 404) urls.push(new URL(response.url()).pathname);
+  });
+  return urls;
+}
+
 async function call<T>(
   request: APIRequestContext,
   token: string | null,
@@ -201,7 +212,8 @@ test("D7, D8: 남의 게시물에서 담은 옷 카드에 「<닉네임> 피드�
   page,
 }) => {
   test.setTimeout(150_000);
-  const errors = watchErrors(page);
+  const errors = watchErrors(page, NOT_FOUND_LOG);
+  const notFound = watchNotFound(page);
   const b = await person(page.request, "리아");
   const bLook = await keepResult(page, b.token, await makeResult(page, b.token, COAT), COAT);
   const { postId } = await call<{ postId: string }>(page.request, b.token, "POST", "/v1/posts", {
@@ -268,6 +280,7 @@ test("D7, D8: 남의 게시물에서 담은 옷 카드에 「<닉네임> 피드�
   await expect(source).toHaveCount(0);
   await shot(page, "D8-3-first-scope");
   expect(errors).toEqual([]);
+  for (const path of notFound) expect(path).toBe(`/v1/users/${b.userId}/profile`);
 });
 
 test("D8: 게시물이 아닌 곳(룩북 크게 보기)에서 담은 옷 카드에는 출처 글이 없다", async ({
@@ -294,6 +307,107 @@ test("D8: 게시물이 아닌 곳(룩북 크게 보기)에서 담은 옷 카드�
   await expect(page.getByText(/ 피드에서$/)).toHaveCount(0);
   await shot(page, "D8-4-lookbook-no-source");
   expect(errors).toEqual([]);
+});
+
+test("D8: 남의 프로필 대표 룩 화면의 입은 옷 시트에서 담은 옷 카드에는 출처 글이 없다", async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const errors = watchErrors(page);
+  const b = await person(page.request, "리아");
+  const jobId = await makeResult(page, b.token, COAT);
+  const { resultId } = await call<{ resultId: string }>(
+    page.request,
+    b.token,
+    "GET",
+    `/v1/generation-jobs/${jobId}`,
+  );
+  const bLook = await keepResult(page, b.token, jobId, COAT);
+  const { id: bookId } = await call<{ id: string }>(page.request, b.token, "POST", "/v1/lookbooks", {
+    title: "주말",
+  });
+  await call(page.request, b.token, "POST", `/v1/looks/${bLook}/copy`, { lookbookId: bookId });
+  await call(page.request, b.token, "PUT", `/v1/lookbooks/${bookId}/visibility`, {
+    visibility: "public",
+  });
+  await call(page.request, b.token, "PUT", "/v1/featured-looks", { resultIds: [resultId] });
+
+  await pinReleaseScope(page, "second");
+  await signInApp(page);
+  await page.goto(`/user/${b.userId}/featured?i=0`);
+  const viewer = page.getByTestId("featured-viewer");
+  await expect(viewer).toBeVisible();
+  await viewer.getByRole("button", { name: "입은 옷 1벌 보기" }).click();
+  const worn = page.getByRole("dialog", { name: "입은 옷 1벌" });
+  await worn.getByRole("checkbox", { name: `${COAT.name} 고르기` }).click();
+  await worn.getByRole("button", { name: "옷장에 담기 1" }).click();
+  await expect(toast(page)).toContainText("1벌을 옷장에 담았어요");
+  await shot(page, "D8-5-profile-featured-take");
+  await page.goto("/fitting/closet?closet=wanted");
+  await expect(page.getByRole("button", { name: COAT.name, exact: true })).toBeVisible();
+  await expect(page.getByText(/ 피드에서$/)).toHaveCount(0);
+  await expect(page.getByText(`${b.name} 피드에서`, { exact: true })).toHaveCount(0);
+  await shot(page, "D8-6-profile-no-source");
+  expect(errors).toEqual([]);
+});
+
+test("D7, D8: 「<닉네임> 피드에서」 는 글쓴이의 지금 닉네임이고, 글쓴이가 나를 차단하거나 계정을 삭제하면 숨는다", async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const errors = watchErrors(page, NOT_FOUND_LOG);
+  const notFound = watchNotFound(page);
+  const b = await person(page.request, "리아");
+  const bLook = await keepResult(page, b.token, await makeResult(page, b.token, COAT), COAT);
+  const { postId } = await call<{ postId: string }>(page.request, b.token, "POST", "/v1/posts", {
+    lookId: bLook,
+    body: "주말 코트 코디",
+    tags: [],
+    sponsored: false,
+    visibility: "public",
+    clientRequestId: crypto.randomUUID(),
+  });
+
+  await pinReleaseScope(page, "second");
+  const a = await signInApp(page);
+  await page.goto(`/post/${postId}`);
+  await expect(page.getByTestId("post-detail")).toBeVisible();
+  await page.getByRole("button", { name: "이 사진의 옷 보기" }).click();
+  await page
+    .getByRole("dialog", { name: "이 사진의 옷 1" })
+    .getByRole("button", { name: /^옷장에 담기/ })
+    .click();
+  await toast(page).getByRole("button", { name: "옷장에서 보기" }).click();
+  const coat = page.getByRole("button", { name: COAT.name, exact: true });
+  await expect(page.getByText(`${b.name} 피드에서`, { exact: true })).toBeVisible();
+
+  // 글쓴이가 닉네임을 바꾸면 담은 때 닉네임이 아니라 새 닉네임이 보인다.
+  const renamed = uniqueNickname("새리아");
+  await call(page.request, b.token, "PUT", "/v1/me/nickname", { nickname: renamed });
+  await page.goto("/fitting/closet?closet=wanted");
+  await expect(coat).toBeVisible();
+  await expect(page.getByText(`${renamed} 피드에서`, { exact: true })).toBeVisible();
+  await expect(page.getByText(`${b.name} 피드에서`, { exact: true })).toHaveCount(0);
+  await shot(page, "D7-2-renamed-source");
+
+  // 글쓴이가 나를 차단하면 숨는다.
+  await call(page.request, b.token, "POST", `/v1/users/${a.userId}/block`);
+  await page.goto("/fitting/closet?closet=wanted");
+  await expect(coat).toBeVisible();
+  await expect(page.getByText(/ 피드에서$/)).toHaveCount(0);
+  await shot(page, "D8-7-blocked-by-author");
+
+  // 차단을 풀면 다시 보이고, 글쓴이가 계정 삭제를 신청하면 숨는다.
+  await call(page.request, b.token, "POST", `/v1/blocks/${a.userId}/remove`);
+  await page.goto("/fitting/closet?closet=wanted");
+  await expect(page.getByText(`${renamed} 피드에서`, { exact: true })).toBeVisible();
+  await call(page.request, b.token, "POST", "/v1/account/deletion-request");
+  await page.goto("/fitting/closet?closet=wanted");
+  await expect(coat).toBeVisible();
+  await expect(page.getByText(/ 피드에서$/)).toHaveCount(0);
+  await shot(page, "D8-8-author-deleted");
+  expect(errors).toEqual([]);
+  for (const path of notFound) expect(path).toBe(`/v1/users/${b.userId}/profile`);
 });
 
 test("D9: 열린 공유 링크가 있으면 「계정 삭제」 에 「공유 링크 N개」 와 「바로 공유 종료돼요」 가 있고, 모두 공유 중지하면 없다", async ({
