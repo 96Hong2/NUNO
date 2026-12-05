@@ -309,13 +309,14 @@ test("D10: 「코디」 칸 칩, 수, 격자 보기와 크게 보기, 다음 쪽
   await expect(page.getByRole("button", { name: "격자 보기" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "크게 보기" })).toBeVisible();
   const count = coordi.getByText(/^코디 \d+개$/);
+  // 첫 쪽을 받기 전에는 「코디 0개」 다. 첫 쪽 20칸이 선 뒤에 수를 읽는다.
+  const cells = coordi.getByRole("button", { name: /게시물 보기$/ });
+  await expect(cells).toHaveCount(20);
   const all = Number((await count.textContent())?.match(/\d+/)?.[0]);
   expect(all).toBeGreaterThan(20);
   await shot(page, "D10-1-coordi-grid");
 
   // 끝까지 내리면 다음 쪽이 붙는다.
-  const cells = coordi.getByRole("button", { name: /게시물 보기$/ });
-  await expect(cells).toHaveCount(20);
   for (let i = 0; i < 6 && (await cells.count()) <= 20; i += 1) {
     await page.mouse.move(195, 600);
     await page.mouse.wheel(0, 4000);
