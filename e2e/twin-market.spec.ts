@@ -309,3 +309,86 @@ test("D11: 담은 뒤 값이 바뀌면 「가격이 바뀌었어요」 가 뜨�
   }
   expect(errors).toEqual([]);
 });
+
+test("스위치가 꺼지면 주소로 연 트윈 마켓과 장바구니도 「트윈 마켓을 지금 이용할 수 없어요」 이고 값이 없다", async ({
+  page,
+}) => {
+  const errors = watchErrors(
+    page,
+    /^Failed to load resource: the server responded with a status of 503 /,
+  );
+  await page.goto("/");
+  await expect(page.getByRole("tab", { name: "홈" })).toBeVisible();
+  setMarketSwitch(false);
+  try {
+    await page.goto("/twin-market");
+    await expect(page.getByRole("heading", { name: "트윈 마켓", level: 1 })).toBeVisible();
+    await expect(page.getByText("트윈 마켓을 지금 이용할 수 없어요", { exact: true })).toBeVisible();
+    await expect(page.getByText(/^\d+골드$/)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /담기$/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^장바구니/ })).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: "헤어", exact: true })).toHaveCount(0);
+    await expect(footer(page)).toHaveCount(0);
+    await page.screenshot({ path: `${EVIDENCE}/switch-off-market.png` });
+
+    await page.goto("/twin-market/cart");
+    await expect(page.getByText("트윈 마켓을 지금 이용할 수 없어요", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /구매하기/ })).toHaveCount(0);
+    await page.screenshot({ path: `${EVIDENCE}/switch-off-cart.png` });
+  } finally {
+    setMarketSwitch(true);
+  }
+  expect(errors).toEqual([]);
+});
+
+test("하린을 보며 담은 「일자 앞머리」 는 세린으로 바꿔도 「담았어요」 이고 마켓에서 뺄 수 있다", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await openMarket(page);
+  await addToCart(page, "헤어", "일자 앞머리");
+  await expect(footer(page)).toHaveText("장바구니 1개 20골드");
+
+  await page.getByRole("button", { name: "트윈 고르기, 지금 하린" }).click();
+  await page
+    .getByRole("radiogroup", { name: "트윈", exact: true })
+    .getByRole("radio", { name: "세린" })
+    .click();
+  await expect(page.getByRole("heading", { name: "트윈 고르기" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "트윈 고르기, 지금 세린" })).toBeVisible();
+  const added = page.getByRole("button", { name: "일자 앞머리 담았어요" });
+  await added.scrollIntoViewIfNeeded();
+  await expect(added).toBeVisible();
+  await expect(page.getByLabel("일자 앞머리 기본")).toHaveCount(0);
+  await expect(toast(page)).toHaveCount(0, { timeout: 10_000 });
+  await page.screenshot({ path: `${EVIDENCE}/default-hair-in-cart.png` });
+
+  await added.click();
+  await expect(toast(page)).toHaveText("장바구니에서 삭제했어요");
+  await expect(page.getByLabel("일자 앞머리 기본")).toBeVisible();
+  await expect(footer(page)).toHaveText("장바구니가 비어 있어요");
+  await expect(page.getByRole("button", { name: "장바구니", exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("담아 둔 상품의 판매를 내리면 마켓을 다시 열 때 머리 줄 배지와 아래 줄이 함께 줄어든다", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await openMarket(page);
+  await addToCart(page, "헤어", "레이어드");
+  await addToCart(page, "메이크업", "핑크 블러셔");
+  await expect(page.getByRole("button", { name: "장바구니, 2개" })).toBeVisible();
+
+  sql("UPDATE market_items SET on_sale = false WHERE id = 'hair:layered'");
+  try {
+    await page.reload();
+    await expect(footer(page)).toHaveText("장바구니 1개 10골드", { timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "장바구니, 1개" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "장바구니, 2개" })).toHaveCount(0);
+    await page.screenshot({ path: `${EVIDENCE}/cart-badge-after-drop.png` });
+  } finally {
+    sql("UPDATE market_items SET on_sale = true WHERE id = 'hair:layered'");
+  }
+  expect(errors).toEqual([]);
+});

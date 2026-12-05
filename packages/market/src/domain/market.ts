@@ -22,6 +22,8 @@ export const MARKET_CARD_BODY = "헤어와 메이크업을 골라요";
 export const MARKET_CARD_BUTTON = "둘러보기";
 export const MARKET_TRYING = "입어 보는 중";
 export const MARKET_EMPTY_LIST = "판매 중인 상품이 없어요";
+/** 스위치가 꺼진 트윈 마켓. 마켓 화면, 장바구니, 구매 알림이 함께 쓴다 */
+export const MARKET_CLOSED = "트윈 마켓을 지금 이용할 수 없어요";
 export const MARKET_LOAD_FAILED = "트윈 마켓을 불러오지 못했어요. 잠시 후 다시 시도해 주세요";
 export const CART_TITLE = "장바구니";
 export const CART_EMPTY_LINE = "장바구니가 비어 있어요";
@@ -35,7 +37,10 @@ export const CART_ADDED = "장바구니에 담았어요";
 export const CART_REMOVED = "장바구니에서 삭제했어요";
 export const MARKET_BUY = "구매하기";
 
-/** 카드 단추. 「기본」 은 보고 있는 트윈의 기본 머리라 담을 수 없다 */
+/**
+ * 카드 단추. 「기본」 은 보고 있는 트윈의 기본 머리라 담을 수 없다.
+ * 다른 트윈을 보며 담은 상품이면 「기본」 보다 「담았어요」 가 먼저라 마켓에서 뺄 수 있다.
+ */
 export type MarketCardButton = "담기" | "담았어요" | "보유" | "기본";
 
 export function marketCardButton(
@@ -43,8 +48,8 @@ export function marketCardButton(
   state: { inCart: boolean; isDefault: boolean },
 ): MarketCardButton {
   if (item.owned) return "보유";
-  if (state.isDefault) return "기본";
-  return state.inCart ? "담았어요" : "담기";
+  if (state.inCart) return "담았어요";
+  return state.isDefault ? "기본" : "담기";
 }
 
 /**
@@ -150,7 +155,7 @@ export function marketPurchaseMessage(result: MarketPurchaseResult): string | nu
     case "priceChanged":
       return "가격이 바뀌었어요. 장바구니를 다시 확인해 주세요";
     case "closed":
-      return "트윈 마켓을 지금 이용할 수 없어요";
+      return MARKET_CLOSED;
     case "unreachable":
     case "failed":
       return "구매하지 못했어요. 잠시 후 다시 시도해 주세요";

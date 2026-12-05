@@ -34,7 +34,7 @@
   - `apps/api/src/gold/routes.ts` 가 거절 코드를 HTTP 상태로 바꾸고, `ledger.ts` 의 `LABELS` 가 「내 골드」 내역 이름을 정한다.
 - 기능 스위치: 판 0001 `feature_switches`, `GET /v1/feature-switches` 는 로그인 없이 이름과 켜짐만 준다.
   - 앱은 `composition/account.ts` 의 `loadSwitches` 로 읽고, 못 읽으면 모두 꺼진 것으로 본다.
-  - 개발 DB, e2e DB, 개발 서버 DB 는 `scripts/e2e-api.mjs` 한 곳이 스위치를 켠다.
+  - 개발 DB, e2e DB 는 `scripts/e2e-api.mjs` 한 곳이 스위치를 켠다. 개발 서버 DB(`--remote`)의 스위치는 그 DB 운영자가 정한다.
 - 판 번호: 서버 판 옮기기(`apps/api/src/db/migrate.ts`)는 번호가 이어지지 않으면 멈춘다. main 은 0027 까지다. 0028, 0029 는 다른 Task 몫이다.
 - 기기 DB 판: `apps/mobile/src/composition/migrations.ts` 는 15 까지다.
 - 골드 사용 시트 본보기: `apps/mobile/src/ui/closet-slot-sheets.tsx`(가입 시트, 「4골드 사용」, 충전하고 계속하기, 요청 ID 보관).
@@ -54,9 +54,10 @@
   - 상품은 서버 표 `market_items` 가 정본이라, 판매 목록을 새 판에서 바꾸거나 비울 수 있다. 화면은 목록이 비면 「판매 중인 상품이 없어요」 를 보인다.
 - 결정 4. 스위치는 서버 `feature_switches` 의 새 키 `twin_market` 이다. T16 의 「출시 범위」 스위치가 머지되면 메인 세션이 잇는다.
   - 판 0030 이 `twin_market` 을 꺼짐으로 넣는다. 출시 DB 기본값은 꺼짐이다.
-  - `scripts/e2e-api.mjs` 가 켜는 목록에 더해 개발 DB, e2e DB, 개발 서버 DB 에서 켠다. DB 시험은 시험 안에서 켜고 끈다.
+  - `scripts/e2e-api.mjs` 가 켜는 목록에 더해 개발 DB, e2e DB 에서 켠다. 개발 서버 DB(`--remote`)는 그 DB 운영자가 `ops switch` 로 켠다. DB 시험은 시험 안에서 켜고 끈다.
   - 앱은 스위치가 꺼졌거나 못 읽으면 「트윈 마켓」 카드와 「구매 필요」 배지를 모두 숨긴다. 1차 출시 화면과 같다.
-  - 서버 구매 함수도 스위치를 본다. 꺼져 있으면 골드를 쓰지 않고 `switch_off` 다. HTTP 는 다른 주소와 같은 503 이다.
+  - 서버 구매 함수와 상품 목록 주소 `GET /v1/market/items` 도 스위치를 본다. 꺼져 있으면 골드를 쓰지 않고 `switch_off` 다. HTTP 는 다른 주소와 같은 503 이다.
+  - 주소나 딥링크로 연 마켓 화면과 장바구니는 목록 주소의 `switch_off` 를 받으면 「트윈 마켓을 지금 이용할 수 없어요」 만 보이고 값과 담기를 보이지 않는다.
   - 앱은 `switch_off` 를 받으면 같은 요청 ID 로 다시 보내지 않고 「트윈 마켓을 지금 이용할 수 없어요」 를 알린다. 마켓 화면은 목록을 다시 읽는다.
 - 결정 5. 서버 판 0030 `market` 이 만드는 것.
   - 표 `market_items`(id 예 `hair:side-braid`, kind `hair`/`makeup`, code, price_gold > 0, on_sale, sort). 13줄을 넣는다.
@@ -115,7 +116,7 @@
 
 - [x] D1 [DB] 판 0030 뒤 `market_items` 에 헤어 8줄(20골드), 메이크업 5줄(10골드)이 있고 `twin_market` 스위치는 꺼짐이다. (DB 시험) 출시 DB 꼴(`scripts/test-db.mjs` 의 `releaseCheck`)에서 `nuno_api` 는 두 함수를 실행하고, 두 표의 SELECT, INSERT 는 42501 이며, `twin_market` 은 꺼짐이다.
 - [x] D2 [명령] 구매 함수 DB 시험(2041년): 성공하면 무상 골드부터 빠진 거래 하나와 보유 줄이 생기고 원장 합이 0 이다. 같은 요청 ID 를 다시 보내면 골드가 다시 빠지지 않는다.
-- [x] D3 [명령] 같은 DB 시험: 스위치 꺼짐 `market_closed`, 이미 보유 `already_owned`, 합계 다름 `price_changed`, 잔액 부족과 유상 음수 `insufficient_gold`, 남의 요청 ID `request_mismatch`, 판매 안 하는 ID와 겹친 ID `invalid_items` 에서 원장 줄이 늘지 않는다. 다른 계정이 같은 요청 ID 를 먼저 쓴 뒤 보내면 `request_mismatch` 다.
+- [x] D3 [명령] 같은 DB 시험: 스위치 꺼짐 `switch_off`, 이미 보유 `already_owned`, 합계 다름 `price_changed`, 잔액 부족과 유상 음수 `insufficient_gold`, 남의 요청 ID `request_mismatch`, 판매 안 하는 ID와 겹친 ID `invalid_items` 에서 원장 줄이 늘지 않는다. 다른 계정이 같은 요청 ID 를 먼저 쓴 뒤 보내면 `request_mismatch` 다.
 - [x] D4 [명령] 한 사용자가 같은 상품을 다른 요청 ID 로 동시에 5번 사면 한 번만 성공하고 나머지는 `already_owned` 다. 계정 삭제 확정 뒤 보유 줄은 지워지고 원장 거래는 사용자 연결만 끊긴다. (DB 시험)
 - [x] D5 [명령] `GET /v1/market/items` 는 로그인 없이 13개를 보유 아님으로 주고, 로그인하면 산 상품을 보유로 준다. `POST /v1/market/purchases` 거절 코드가 결정 7 의 상태로 온다. `GET /v1/gold` 내역에 「트윈 마켓 구매」 줄이 있다.
 - [x] D6 [웹화면] 스위치가 켜진 e2e 서버에서 피팅룸 「트윈」 칸에 「트윈 마켓」 카드(「헤어와 메이크업을 골라요」, 「둘러보기」)가 보인다. 시험이 스위치를 끄고 다시 열면 카드가 없다. 시험은 끝에 스위치를 켜짐으로 되돌린다.
@@ -172,7 +173,7 @@
 - 위험 3. 기기 DB 판 16 도 다른 Task 가 함께 쓸 수 있다. main 에 들어가기 전이라 다시 올릴 때 번호를 맞춘다.
 - 위험 4. 거래 종류 CHECK 를 지우고 다시 거는 동안 표 잠금이 걸린다. 지금 원장 줄이 적어 짧다. 판 0009 가 같은 방법을 썼다.
 - 위험 5. 계정 삭제 확정 함수는 판 7 까지의 표만 지운다. `market_ownerships` 는 CASCADE 외래 키라 함께 지워진다. `deletion.db.test.ts` 의 외래 키 목록 시험으로 본다.
-- 되돌리기: 운영에서 문제가 나면 `pnpm --filter api ops switch twin_market off --reason <까닭>` 으로 끈다. 카드, 배지, 구매 주소가 함께 닫힌다.
+- 되돌리기: 운영에서 문제가 나면 `pnpm --filter api ops switch twin_market off --reason <까닭>` 으로 끈다. 「트윈」 칸 카드, 마켓 화면과 장바구니, 상품 목록 주소, 구매 주소가 함께 닫힌다.
 
 ## 리뷰 반영
 
@@ -187,6 +188,8 @@
 - 반영: D13 에 `EXPO_PUBLIC_DEV_SIGN_IN=1` 빌드와 시험 골드 넣는 길을 적었다. 충전 흐름은 웹에서만 본다.
 - 반영: 트윈 고르기는 `TwinSwitchSheet` 를 다시 쓴다. `market-sheets.tsx` 에는 골드 사용 시트만 둔다.
 - 반영: 함수에 상품 수 13 을 박지 않고 판매 중인 상품 수와 비교한다.
+- 반영(PR 리뷰): 스위치가 꺼지면 상품 목록 주소도 503 `switch_off` 이고, 주소로 연 마켓과 장바구니는 「트윈 마켓을 지금 이용할 수 없어요」 만 보인다.
+- 반영(PR 리뷰): 다른 트윈을 보며 담은 상품은 「기본」 카드라도 「담았어요」 로 보여 마켓에서 뺄 수 있다. 목록을 읽다 장바구니 줄을 지우면 머리 줄 배지도 다시 읽는다.
 - 반영 안 함: T22-3 을 더 쪼개기. 배지를 빼서 크기가 줄었고, 세 subtask 를 한 PR 로 올리는 까닭은 subtask 절에 적었다.
 - 확인만: 19세 미만 안전은 위험 1에 한 줄 더했다. DB 시험 해 2041 을 쓴다.
 
@@ -215,4 +218,4 @@
 | D11 | 통과 | `evidence/T22/D11-price-changed.png`(「1개 구매하기 25골드」, 골드 50 그대로) |
 | D12 | 통과 | 스위치 켜진 e2e 서버에서 `twin-style.spec.ts` 3건, `twin-edit.spec.ts` 통과 |
 | D13 | 확인 못 함 | Xcode 는 있으나 시뮬레이터 빌드와 시험 서버 연결을 이 세션에서 하지 않았다. 기획자 확인 남음 |
-| D14 | 부분 | `pnpm verify:fast` 통과(단위 405건), `pnpm test:db` 두 DB 각 325건과 출시 DB 꼴 통과, e2e 10개 파일 40건 통과. CI verify 는 판 0028, 0029 머지 전이라 판 번호에서 멈춘다 |
+| D14 | 부분 | `pnpm verify:fast` 통과(단위 405건), `pnpm test:db` 두 DB 각 326건과 출시 DB 꼴 통과(로컬에서만 빈 판 0028, 0029 를 잠시 두고 돌림), e2e 9개 파일 43건 통과. CI verify 는 판 0028, 0029 머지 전이라 판 번호에서 멈춘다 |

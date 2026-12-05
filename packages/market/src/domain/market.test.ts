@@ -69,6 +69,7 @@ describe("카드 단추와 구매 결과", () => {
   it("산 상품은 보유, 기본 머리는 기본, 담은 상품은 담았어요, 나머지는 담기다", () => {
     expect(marketCardButton({ owned: true }, { inCart: true, isDefault: true })).toBe("보유");
     expect(marketCardButton({ owned: false }, { inCart: false, isDefault: true })).toBe("기본");
+    expect(marketCardButton({ owned: false }, { inCart: true, isDefault: true })).toBe("담았어요");
     expect(marketCardButton({ owned: false }, { inCart: true, isDefault: false })).toBe("담았어요");
     expect(marketCardButton({ owned: false }, { inCart: false, isDefault: false })).toBe("담기");
   });

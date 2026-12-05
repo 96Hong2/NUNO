@@ -4,6 +4,7 @@ import {
   cartLine,
   cartTotal,
   MARKET_BUY,
+  MARKET_CLOSED,
   MARKET_EMPTY_LIST,
   MARKET_LOAD_FAILED,
   MARKET_TABS,
@@ -46,7 +47,11 @@ const SUB = "#5F5C56";
 const CARD = "#F6F5F3";
 const CHERRY = "#B8233F";
 
-type Load = { kind: "loading" } | { kind: "ready"; market: MarketState } | { kind: "failed" };
+type Load =
+  | { kind: "loading" }
+  | { kind: "ready"; market: MarketState }
+  | { kind: "closed" }
+  | { kind: "failed" };
 
 interface Viewing {
   twinKey: PresetTwinKey;
@@ -97,7 +102,13 @@ export default function TwinMarketScreen() {
 
   const reload = useCallback(() => {
     void loadMarket().then((market) =>
-      setLoad(market ? { kind: "ready", market } : { kind: "failed" }),
+      setLoad(
+        market === "closed"
+          ? { kind: "closed" }
+          : market
+            ? { kind: "ready", market }
+            : { kind: "failed" },
+      ),
     );
   }, []);
   // 장바구니에서 사고 돌아오면 보유와 장바구니를 다시 읽는다.
@@ -184,7 +195,11 @@ export default function TwinMarketScreen() {
 
   return (
     <View style={styles.screen}>
-      <OverlayHeader title={MARKET_TITLE} onBack={back} right={<CartButton onPress={openCart} />} />
+      <OverlayHeader
+        title={MARKET_TITLE}
+        onBack={back}
+        right={load.kind === "closed" ? undefined : <CartButton onPress={openCart} />}
+      />
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.stage}>
           {viewing && stageParams ? (
@@ -206,7 +221,7 @@ export default function TwinMarketScreen() {
             </Pressable>
           ) : null}
         </View>
-        <View role="tablist" style={styles.chips}>
+        <View role="tablist" style={[styles.chips, load.kind === "closed" && styles.hidden]}>
           {MARKET_TABS.map(({ key, label }) => {
             const on = key === tab;
             return (
@@ -224,6 +239,14 @@ export default function TwinMarketScreen() {
         </View>
         {load.kind === "loading" ? (
           <ActivityIndicator aria-label="트윈 마켓을 불러오는 중" color={INK} />
+        ) : null}
+        {load.kind === "closed" ? (
+          <View style={styles.missing}>
+            <Text style={styles.missingText}>{MARKET_CLOSED}</Text>
+            <Pressable role="button" onPress={back} style={styles.retry}>
+              <Text style={styles.retryLabel}>돌아가기</Text>
+            </Pressable>
+          </View>
         ) : null}
         {load.kind === "failed" ? (
           <View style={styles.missing}>
@@ -304,14 +327,16 @@ export default function TwinMarketScreen() {
           </View>
         ) : null}
       </ScrollView>
-      <OverlayFooter row style={styles.footer}>
-        <Text style={styles.footerLine}>{cartLine(sum.count, sum.total)}</Text>
-        {sum.count > 0 ? (
-          <Pressable role="button" onPress={openCart} style={styles.buy}>
-            <Text style={styles.buyLabel}>{MARKET_BUY}</Text>
-          </Pressable>
-        ) : null}
-      </OverlayFooter>
+      {load.kind === "closed" ? null : (
+        <OverlayFooter row style={styles.footer}>
+          <Text style={styles.footerLine}>{cartLine(sum.count, sum.total)}</Text>
+          {sum.count > 0 ? (
+            <Pressable role="button" onPress={openCart} style={styles.buy}>
+              <Text style={styles.buyLabel}>{MARKET_BUY}</Text>
+            </Pressable>
+          ) : null}
+        </OverlayFooter>
+      )}
       {viewing ? (
         <TwinSwitchSheet
           visible={picking}
@@ -329,6 +354,7 @@ const THUMB = 76;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
+  hidden: { display: "none" },
   body: { paddingBottom: 24 },
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   countBadge: {

@@ -78,19 +78,22 @@ export interface MarketState {
 }
 
 /**
- * 상품 목록과 장바구니. 목록을 받지 못하면 null 이다.
- * 이미 샀거나 판매를 내린 상품은 이때 기기 장바구니에서 지운다.
+ * 상품 목록과 장바구니. 스위치가 꺼졌으면 "closed", 목록을 받지 못하면 null 이다.
+ * 이미 샀거나 판매를 내린 상품은 이때 기기 장바구니에서 지우고 머리 줄 배지가 다시 읽게 한다.
  */
-export async function loadMarket(): Promise<MarketState | null> {
+export async function loadMarket(): Promise<MarketState | "closed" | null> {
   const token = await sessionToken();
   const result = await apiRequest<{ signedIn: boolean; items: MarketItem[] }>("/v1/market/items", {
     token,
   });
-  if (!result.ok) return null;
+  if (!result.ok) return result.error === "switch_off" ? "closed" : null;
   const items = result.data.items.filter(knownItem);
   const { db } = await getDeviceDb();
   const { keep, drop } = splitCart(await listCartItems(db), items);
-  if (drop.length > 0) await removeCartItems(db, drop);
+  if (drop.length > 0) {
+    await removeCartItems(db, drop);
+    marketChanged();
+  }
   return { items, cart: keep, signedIn: result.data.signedIn };
 }
 

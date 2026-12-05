@@ -38,7 +38,12 @@ export function marketRoutes({ db, now }: MarketDeps): Hono<AuthEnv> {
   const routes = new Hono<AuthEnv>();
 
   // 판매 중인 상품. 로그인 없이도 부르고, 살아 있는 세션 토큰이 오면 보유 여부를 함께 준다.
+  // 스위치가 꺼져 있으면 구매 주소와 같은 503 switch_off 다. 딥링크로 연 마켓도 값을 보이지 않는다.
   routes.get("/v1/market/items", async (c) => {
+    const [switchRow] = await db.query<{ enabled: boolean }>(
+      "SELECT enabled FROM feature_switches WHERE key = 'twin_market'",
+    );
+    if (switchRow?.enabled !== true) return c.json({ error: "switch_off" }, 503);
     const match = BEARER.exec(c.req.header("Authorization") ?? "");
     const userId = match?.[1] ? await sessionUser(db, hashSessionToken(match[1]), now()) : null;
     const rows = await db.query<ItemRow>(

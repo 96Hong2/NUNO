@@ -116,6 +116,21 @@ async function adminMove(userId: string, userKind: string, systemKind: string, a
   });
 }
 
+/** 다른 연결이 그 거래 번호의 잠금을 기다리는 상태가 될 때까지 기다린다. 10초 안에 안 되면 실패다. */
+async function waitForLockWaiter(xid: string): Promise<void> {
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    const rows = await admin.query(
+      `SELECT 1 FROM pg_locks
+       WHERE locktype = 'transactionid' AND NOT granted AND transactionid::text = $1`,
+      [xid],
+    );
+    if (rows.length > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(`거래 ${xid} 를 기다리는 요청이 10초 안에 생기지 않았다`);
+}
+
 interface ItemView {
   id: string;
   kind: string;
@@ -171,6 +186,17 @@ describe("트윈 마켓 상품", () => {
     expect(mine.items.filter((item) => item.owned).map((item) => item.id)).toEqual([
       "hair:layered",
     ]);
+  });
+
+  it("스위치가 꺼지면 상품 목록 주소도 503 switch_off 이고 값을 주지 않는다", async () => {
+    await setSwitch(false);
+    try {
+      const closed = await call("/v1/market/items", null);
+      expect(closed.status).toBe(503);
+      expect(await closed.json()).toEqual({ error: "switch_off" });
+    } finally {
+      await setSwitch(true);
+    }
   });
 });
 
@@ -304,8 +330,11 @@ describe("트윈 마켓 구매", () => {
         [third.userId, raceId, ["makeup:glossy-rose"], 10, NOW],
       );
       expect(row?.error_code).toBeNull();
+      const [xact] = await tx.query<{ xid: string }>("SELECT txid_current()::text AS xid");
       late.push(Promise.resolve(buy(fourth.token, ["makeup:glossy-rose"], 10, raceId)));
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      // 늦은 요청이 같은 요청 ID 의 거래 줄 INSERT 에서 이 거래를 기다릴 때까지 커밋하지 않는다.
+      // 그래야 늦은 쪽이 앞의 멱등 조회가 아니라 거래 줄을 만들지 못한 분기에서 request_mismatch 를 낸다.
+      await waitForLockWaiter(xact?.xid ?? "");
     });
     const [response] = await Promise.all(late);
     expect(response?.status).toBe(409);

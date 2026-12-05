@@ -10,6 +10,7 @@ import {
   cartBuyLabel,
   cartSelectedLabel,
   cartTotal,
+  MARKET_CLOSED,
   MARKET_LOAD_FAILED,
   type MarketItem,
 } from "@nuno/market";
@@ -36,7 +37,11 @@ const CARD = "#F6F5F3";
 const LINE = "#EDECEA";
 const CHERRY = "#B8233F";
 
-type Load = { kind: "loading" } | { kind: "ready"; market: MarketState } | { kind: "failed" };
+type Load =
+  | { kind: "loading" }
+  | { kind: "ready"; market: MarketState }
+  | { kind: "closed" }
+  | { kind: "failed" };
 
 /** 장바구니. 고른 줄만 사거나 지운다. 처음 열면 모든 줄이 골라져 있다 */
 export default function CartScreen() {
@@ -49,8 +54,8 @@ export default function CartScreen() {
 
   const reload = useCallback(() => {
     void loadMarket().then((market) => {
-      if (!market) {
-        setLoad({ kind: "failed" });
+      if (market === "closed" || !market) {
+        setLoad({ kind: market === "closed" ? "closed" : "failed" });
         return;
       }
       setLoad({ kind: "ready", market });
@@ -106,6 +111,14 @@ export default function CartScreen() {
       <ScrollView contentContainerStyle={styles.body}>
         {load.kind === "loading" ? (
           <ActivityIndicator aria-label="장바구니를 불러오는 중" color={INK} />
+        ) : null}
+        {load.kind === "closed" ? (
+          <View style={styles.center}>
+            <Text style={styles.sub}>{MARKET_CLOSED}</Text>
+            <Pressable role="button" onPress={back} style={styles.ghost}>
+              <Text style={styles.ghostLabel}>돌아가기</Text>
+            </Pressable>
+          </View>
         ) : null}
         {load.kind === "failed" ? (
           <View style={styles.center}>
