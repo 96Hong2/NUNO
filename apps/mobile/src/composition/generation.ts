@@ -30,7 +30,7 @@ import {
   type TwinReferenceLatest,
 } from "@nuno/generation";
 import type { SqlExecutor } from "@nuno/device-db";
-import type { Outfit } from "@nuno/outfit";
+import { isSampleGarmentKey, type Outfit, type SampleGarmentKey } from "@nuno/outfit";
 import {
   currentTwinParams,
   isDefaultTwinPhoto,
@@ -41,6 +41,7 @@ import {
 } from "@nuno/twin";
 import { listGarmentsWithPerson, readGarment } from "@nuno/wardrobe";
 import { apiRequest, type ApiResult } from "../adapters/api-client";
+import { assetFileUri } from "../adapters/asset-file";
 import { garmentMedia } from "../adapters/garment-media";
 import { sha256Hex } from "../adapters/sha256";
 import { systemClock } from "../adapters/system-clock";
@@ -48,13 +49,14 @@ import { uuidGenerator } from "../adapters/uuid";
 import { renderTwinFront } from "../ui/twin-front-render";
 import { renderStagePreview } from "../ui/stage-preview-render";
 import type { CatalogItem } from "../ui/coordi-catalog";
+import { SAMPLE_GARMENT_IMAGES } from "../ui/sample-assets";
 import { canDevSignIn, canUploadTwinReference, forgetSession, sessionToken } from "./account";
 import { getDeviceDb } from "./device-db";
 import { recordTryOnRequested } from "./usage";
 
 // 「이대로 입히기」: 접수, 작업 조회, 결과 저장과 「나가기」, 작업 감시.
 // 요청 ID 는 보내기 전에 기기 표 generation_requests 에 적어, 응답 전에 앱이 꺼져도 같은 ID 로 다시 묻는다.
-// 접수를 새로 보낼 때마다 무대의 내 옷 그림을 올리고 입력 목록에 올리기 ID 와 서버가 받은 해시를 적는다.
+// 접수를 새로 보낼 때마다 무대의 옷 그림(내 옷, 기본 제공 옷)을 올리고 입력 목록에 올리기 ID 와 서버가 받은 해시를 적는다.
 // 꾸민 트윈은 옷보다 먼저 정면 사진의 서버 판 번호를 정해 입력 목록 twin.version 에 적는다.
 
 export interface JobView {
@@ -116,7 +118,31 @@ interface ConfirmedUpload {
 type Uploaded =
   { ok: true; items: ManifestGarment[] } | { ok: false; status: number; error: string };
 
-/** 내 옷 그림을 한 벌씩 발급받아 올린다. 한 벌이라도 못 올리면 그 응답의 상태와 오류 코드를 준다 */
+/** 무대 옷 키가 기본 제공 옷(`s:<견본 키>`)이면 그 견본 키, 아니면 null */
+function sampleKeyOf(item: Pick<ManifestGarment, "id">): SampleGarmentKey | null {
+  const key = item.id.startsWith("s:") ? item.id.slice(2) : "";
+  return isSampleGarmentKey(key) ? key : null;
+}
+
+/** 올릴 옷 그림 바이트. 내 옷은 저장한 그림, 기본 제공 옷은 설치 파일 그림이다. 둘 다 아니면 null */
+async function garmentBytes(
+  db: SqlExecutor,
+  item: ManifestGarment,
+): Promise<Uint8Array<ArrayBuffer> | "missing" | null> {
+  const garmentId = garmentIdOf(item);
+  if (garmentId) {
+    const garment = await readGarment(db, garmentId);
+    return garment ? garmentMedia.readForUpload(garment.cutoutPath) : "missing";
+  }
+  const sampleKey = sampleKeyOf(item);
+  if (!sampleKey) return null;
+  return garmentMedia.readImageForUpload(await assetFileUri(SAMPLE_GARMENT_IMAGES[sampleKey]));
+}
+
+/**
+ * 무대 옷 그림을 한 벌씩 발급받아 올린다. 기본 제공 옷도 내 옷과 같은 올리기로 보내, 공급사가 옷 그림을 받는다.
+ * 한 벌이라도 못 올리면 그 응답의 상태와 오류 코드를 준다.
+ */
 async function uploadGarments(
   db: SqlExecutor,
   token: string,
@@ -124,14 +150,12 @@ async function uploadGarments(
 ): Promise<Uploaded> {
   const uploaded: ManifestGarment[] = [];
   for (const item of items) {
-    const garmentId = garmentIdOf(item);
-    if (!garmentId) {
+    const bytes = await garmentBytes(db, item);
+    if (bytes === "missing") return { ok: false, status: 0, error: "garment_missing" };
+    if (!bytes) {
       uploaded.push({ ...item });
       continue;
     }
-    const garment = await readGarment(db, garmentId);
-    if (!garment) return { ok: false, status: 0, error: "garment_missing" };
-    const bytes = await garmentMedia.readForUpload(garment.cutoutPath);
     const put = await uploadBytes(token, bytes);
     if (!put.ok) return put;
     uploaded.push({ ...item, uploadId: put.data.uploadId, imageHash: put.data.sha256 });

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 
 // 「이대로 입히기」 접수 전 옷 그림 올리기. 기대값은 plan_T7 「4차 묶음 계획」 의 확인 항목 U1~U6 이다.
+// 기본 제공 옷도 내 옷과 같이 올린다(plan_T6 「기본 제공 옷 입력」). 그래서 U1, U2 는 무대 옷 수만큼, U3 은 한 장을 올린다.
 // API 와 worker 는 playwright.config.ts 가 scripts/e2e-api.mjs 로 nuno_e2e DB 에 띄운다. 공급사는 가짜다.
 
 const API_URL = `http://localhost:${process.env.NUNO_E2E_API_PORT ?? 8877}`;
@@ -163,6 +164,17 @@ const jobsOf = (userId: string) =>
 /** 무대 옷 목록에서 내 옷(`g:`)만 */
 const myItems = (items: ManifestItem[]) => items.filter((item) => item.id.startsWith("g:"));
 
+/** 접수 옷 줄의 올리기 ID 와 해시가 이 페이지에서 확정한 올리기와 하나씩 맞는지 본다 */
+function expectUploadedEach(items: ManifestItem[], log: UploadLog) {
+  for (const item of items) {
+    const upload = garmentConfirmed(log).find((one) => one.uploadId === item.uploadId);
+    expect(upload, item.id).toBeDefined();
+    expect(upload?.pathId).toBe(upload?.uploadId);
+    expect(item.imageHash).toBe(upload?.sha256);
+    expect(item.imageHash).toMatch(/^[0-9a-f]{64}$/);
+  }
+}
+
 test("U1, U2: 내 옷을 입혀 접수하면 그 옷 그림을 올려 올리기 ID 와 해시를 적고, 「나가기」 뒤 다시 접수하면 새로 올린다", async ({
   page,
 }) => {
@@ -176,28 +188,21 @@ test("U1, U2: 내 옷을 입혀 접수하면 그 옷 그림을 올려 올리기 
   });
 
   expect(log.jobs).toHaveLength(1);
-  const [first] = myItems(log.jobs[0] ?? []);
+  const firstItems = log.jobs[0] ?? [];
+  const [first] = myItems(firstItems);
   expect(first).toBeDefined();
-  expect(myItems(log.jobs[0] ?? [])).toHaveLength(1);
+  expect(myItems(firstItems)).toHaveLength(1);
   expect(log.previews).toHaveLength(1);
-  expect(garmentIssued(log)).toBe(1);
-  await expect.poll(() => garmentConfirmed(log).length).toBe(1);
-  const upload = garmentConfirmed(log)[0];
-  expect(upload?.pathId).toBe(upload?.uploadId);
-  expect(first?.uploadId).toBe(upload?.uploadId);
-  expect(first?.imageHash).toBe(upload?.sha256);
-  expect(first?.imageHash).toMatch(/^[0-9a-f]{64}$/);
+  // 무대의 옷마다(내 옷 한 벌과 기본 제공 옷) 한 장씩 올린다
+  expect(garmentIssued(log)).toBe(firstItems.length);
+  await expect.poll(() => garmentConfirmed(log).length).toBe(firstItems.length);
+  expectUploadedEach(firstItems, log);
   const userId = await userIdOf(page);
   expect(
     sql(
       `SELECT status || ' ' || sha256 FROM uploads WHERE id = '${first?.uploadId}' AND user_id = '${userId}'`,
     ),
   ).toBe(`confirmed ${first?.imageHash}`);
-  // 기본 제공 옷은 올리지 않는다
-  for (const item of (log.jobs[0] ?? []).filter((piece) => !piece.id.startsWith("g:"))) {
-    expect(item.uploadId).toBeUndefined();
-    expect(item.imageHash).toBe("");
-  }
 
   await page.getByRole("button", { name: "뒤로" }).click();
   await page
@@ -211,11 +216,13 @@ test("U1, U2: 내 옷을 입혀 접수하면 그 옷 그림을 올려 올리기 
   });
 
   expect(log.jobs).toHaveLength(2);
-  const [second] = myItems(log.jobs[1] ?? []);
+  const secondItems = log.jobs[1] ?? [];
+  const [second] = myItems(secondItems);
   expect(log.previews).toHaveLength(2);
-  expect(garmentIssued(log)).toBe(2);
-  await expect.poll(() => garmentConfirmed(log).length).toBe(2);
-  expect(second?.uploadId).toBe(garmentConfirmed(log)[1]?.uploadId);
+  expect(secondItems).toHaveLength(firstItems.length);
+  expect(garmentIssued(log)).toBe(firstItems.length * 2);
+  await expect.poll(() => garmentConfirmed(log).length).toBe(firstItems.length * 2);
+  expectUploadedEach(secondItems, log);
   expect(second?.uploadId).not.toBe(first?.uploadId);
   expect(second?.imageHash).toBe(first?.imageHash);
   expect(
@@ -223,10 +230,12 @@ test("U1, U2: 내 옷을 입혀 접수하면 그 옷 그림을 올려 올리기 
       `SELECT count(*) FROM uploads WHERE user_id = '${userId}' AND status = 'confirmed'
        AND id NOT IN ('${log.previews.join("', '")}')`,
     ),
-  ).toBe("2");
+  ).toBe(String(firstItems.length * 2));
 });
 
-test("U3: 기본 제공 옷만 입힌 코디는 올리기 없이 접수되고 결과가 나온다", async ({ page }) => {
+test("U3: 기본 제공 옷만 입힌 코디도 그 옷 그림을 PNG 로 올려 입력 목록에 적고, worker 가 그 그림으로 결과를 만든다", async ({
+  page,
+}) => {
   const log = watchUploads(page);
   await wearSampleCoat(page);
   await signUpAndAgree(page);
@@ -235,11 +244,29 @@ test("U3: 기본 제공 옷만 입힌 코디는 올리기 없이 접수되고 �
     timeout: 20_000,
   });
 
-  expect(garmentIssued(log)).toBe(0);
-  expect(garmentConfirmed(log)).toHaveLength(0);
   expect(log.jobs).toHaveLength(1);
-  expect(myItems(log.jobs[0] ?? [])).toHaveLength(0);
-  for (const item of log.jobs[0] ?? []) expect(item.uploadId).toBeUndefined();
+  const items = log.jobs[0] ?? [];
+  expect(myItems(items)).toHaveLength(0);
+  expect(items.map((item) => item.id)).toEqual(["s:w21"]);
+  expect(garmentIssued(log)).toBe(1);
+  await expect.poll(() => garmentConfirmed(log).length).toBe(1);
+  expectUploadedEach(items, log);
+  const [coat] = items;
+  const userId = await userIdOf(page);
+  // 설치 파일 WebP 를 서버가 받는 PNG 로 구워 올렸다
+  expect(
+    sql(
+      `SELECT status || ' ' || content_type || ' ' || sha256 FROM uploads
+       WHERE id = '${coat?.uploadId}' AND user_id = '${userId}'`,
+    ),
+  ).toBe(`confirmed image/png ${coat?.imageHash}`);
+  // worker 는 옷 그림을 읽지 못하거나 해시가 다르면 input_invalid 로 끝낸다. 완료는 옷 그림 한 장을 공급사에 넘긴 것이다.
+  expect(
+    sql(
+      `SELECT status || ' ' || jsonb_array_length(input_manifest->'items') FROM generation_jobs
+       WHERE user_id = '${userId}'`,
+    ),
+  ).toBe("succeeded 1");
 });
 
 test("U4: 그날 올리기가 하루 상한에 걸린 계정은 접수 없이 하루 상한 알림이 뜬다", async ({
