@@ -5,7 +5,7 @@ import { releaseApiUrlErrors, releaseConfigErrors } from "./release-config.ts";
 // 출시 설정 예시에는 R2 저장소(NUNO_STORAGE=r2)를 함께 넣는다. 빠졌을 때는 따로 본다.
 // 주소는 예약된 예시 도메인이다. 실제 출시 주소는 저장소에 두지 않는다.
 const RELEASE_URL = "https://api.example.com";
-const API = { role: "api", imageCheck: "real" } as const;
+const API = { role: "api", imageCheck: "real", kakao: "real", google: "real" } as const;
 const FAKE_WORKER = { role: "worker", provider: "fake", imageCheck: "fake" } as const;
 const REAL_WORKER = { role: "worker", provider: "real", imageCheck: "real" } as const;
 
@@ -27,10 +27,29 @@ describe("releaseConfigErrors", () => {
 
   it("출시 설정 API 에 가짜 이미지 검사를 꽂으면 시작하지 않고, 실제 검사면 오류가 없다", () => {
     const env = { NUNO_RELEASE: "1", NUNO_STORAGE: "r2", NUNO_PUBLIC_API_URL: RELEASE_URL };
-    const errors = releaseConfigErrors(env, { role: "api", imageCheck: "fake" });
+    const errors = releaseConfigErrors(env, { ...API, imageCheck: "fake" });
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain("이미지 검사");
-    expect(releaseConfigErrors(env, { role: "api", imageCheck: "real" })).toEqual([]);
+    expect(releaseConfigErrors(env, API)).toEqual([]);
+  });
+
+  it("출시 설정 API 에 카카오나 Google 실제 검증기가 없으면(키 누락) 시작하지 않는다", () => {
+    const env = { NUNO_RELEASE: "1", NUNO_STORAGE: "r2", NUNO_PUBLIC_API_URL: RELEASE_URL };
+    const kakaoMissing = releaseConfigErrors(env, { ...API, kakao: "none" });
+    expect(kakaoMissing).toHaveLength(1);
+    expect(kakaoMissing[0]).toContain("KAKAO_APP_ID");
+    const googleMissing = releaseConfigErrors(env, { ...API, google: "none" });
+    expect(googleMissing).toHaveLength(1);
+    expect(googleMissing[0]).toContain("GOOGLE_CLIENT_IDS");
+    expect(releaseConfigErrors(env, { ...API, kakao: "none", google: "none" })).toHaveLength(2);
+  });
+
+  it("출시 설정 API 에 가짜 카카오, Google 검증기를 꽂으면 시작하지 않는다", () => {
+    const env = { NUNO_RELEASE: "1", NUNO_STORAGE: "r2", NUNO_PUBLIC_API_URL: RELEASE_URL };
+    const errors = releaseConfigErrors(env, { ...API, kakao: "fake", google: "fake" });
+    expect(errors).toHaveLength(2);
+    expect(errors.join("\n")).toContain("카카오 로그인에 가짜 검증기");
+    expect(errors.join("\n")).toContain("Google 로그인에 가짜 검증기");
   });
 
   it("출시 설정 worker 에 실제 생성 공급사와 실제 출력 검사가 없으면 오류다", () => {

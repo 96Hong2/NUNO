@@ -2,6 +2,8 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import type { AppleAuth } from "./account/apple.ts";
+import type { GoogleAuth } from "./account/google.ts";
+import type { KakaoAuth } from "./account/kakao.ts";
 import { accountRoutes, devAccountRoutes } from "./account/routes.ts";
 import { schemaVersion } from "./db/migrate.ts";
 import type { SqlClient } from "./db/sql-client.ts";
@@ -44,6 +46,10 @@ export interface AppOptions {
   now?: () => Date;
   /** Apple 설정이 없으면 null 이고 `/v1/auth/apple` 이 503 을 낸다. */
   apple?: AppleAuth | null;
+  /** 카카오 검증기가 없으면 null 이고 `/v1/auth/kakao` 가 503 을 낸다. */
+  kakao?: KakaoAuth | null;
+  /** Google 검증기가 없으면 null 이고 `/v1/auth/google` 이 503 을 낸다. */
+  google?: GoogleAuth | null;
   /** 결과 사진 저장. 없으면 작업 주소(`/v1/generation-jobs`)와 룩북 주소를 달지 않는다. */
   results?: ResultStore | null;
   /** 올린 트윈 사진의 이미지 검사. 없거나 결과 저장이 없으면 트윈 사진 주소(`/v1/twin-references`)를 달지 않는다. */
@@ -77,6 +83,8 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
     webOrigins = [],
     now = () => new Date(),
     apple = null,
+    kakao = null,
+    google = null,
     results = null,
     imageCheck = null,
     files = null,
@@ -121,7 +129,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
     return c.json({ switches: rows });
   });
 
-  app.route("/", accountRoutes({ db, now, apple, alerts: alerts ?? NO_ALERTS }));
+  app.route("/", accountRoutes({ db, now, apple, kakao, google, alerts: alerts ?? NO_ALERTS }));
   app.route("/", goldRoutes({ db, now }));
   app.route("/", notificationRoutes({ db, now }));
   app.route("/", blockRoutes({ db, now }));

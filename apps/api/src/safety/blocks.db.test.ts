@@ -56,7 +56,9 @@ describe("차단 목록과 차단 풀기", () => {
     const me = await devLogin();
     const named = await devLogin();
     const unnamed = await devLogin();
-    await admin.query("UPDATE users SET nickname = '차단 대상' WHERE id = $1", [named.userId]);
+    // 닉네임은 겹치지 않아야 한다(판 27). 덤프 복원본에서 다시 돌아도 겹치지 않게 실행마다 다르게 짓는다.
+    const name = `차단 대상 ${randomUUID().slice(0, 8)}`;
+    await admin.query("UPDATE users SET nickname = $2 WHERE id = $1", [named.userId, name]);
     await block(me.userId, unnamed.userId, "2030-04-01T00:00:00Z");
     await block(me.userId, named.userId, "2030-04-02T00:00:00Z");
 
@@ -64,7 +66,7 @@ describe("차단 목록과 차단 풀기", () => {
     expect(list.status).toBe(200);
     expect(await list.json()).toEqual({
       blocks: [
-        { userId: named.userId, name: "차단 대상" },
+        { userId: named.userId, name },
         { userId: unnamed.userId, name: null },
       ],
     });

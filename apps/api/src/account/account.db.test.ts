@@ -112,7 +112,7 @@ describe("가입과 로그인", () => {
     const me = await call("/v1/me", signedIn.token);
     expect(me.status).toBe(200);
     expect(await me.json()).toEqual({
-      user: { id: signedIn.userId },
+      user: { id: signedIn.userId, nickname: null },
       consent: { agreed: false, textVersion: null, currentVersion: CONSENT_TEXT_VERSION },
     });
 
