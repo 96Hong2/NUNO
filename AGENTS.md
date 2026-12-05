@@ -34,6 +34,7 @@
 | 「이대로 입히기」 화면 글자, 접수 거절 판정, 기기 생성 요청 표, 알림 문구와 읽은 알림 표 | `packages/generation`: T7 에서 new:context 로 만들었다 |
 | 「이대로 입히기」 트윈 판 번호 정하기, 꾸민 정면 사진 올리기 | 규칙 `packages/generation` `twin-reference.ts`, 해시 재료 `packages/twin`, 연결 `apps/mobile/src/composition/generation.ts` |
 | 남의 프로필, 팔로우, 팔로워 목록 문구와 수 글자, 남의 룩 입혀 보기 문구 | 규칙 `packages/social`(T18 에서 new:context 로 만들었다), 잇기 `apps/mobile/src/composition/social.ts`, 서버 `apps/api/src/social`. 프로필 차단은 `apps/api/src/safety/block-routes.ts` |
+| 소셜 알림 문구와 칩, 서버 알림 표와 트리거, 두 알림 목록 합치기 | 규칙 `packages/social` 의 `notification.ts`, 서버 판 `0038_social_notifications.sql` 과 `apps/api/src/social/notification-routes.ts`, 합치기 `apps/mobile/src/composition/notifications.ts` |
 | 홈 피드, 게시물 올리기와 상세, 댓글의 문구와 글, 태그 규칙 | 규칙 `packages/feed`(T19 에서 new:context 로 만들었다), 잇기 `apps/mobile/src/composition/feed.ts`, 서버 `apps/api/src/feed` 와 판 `0034_feed_posts.sql` |
 | 골드 원장, 묶음 | `apps/api/src/gold`(서버 업무 코드 자리, ADR 0002) |
 | 트윈 마켓 상품과 값, 구매 / 장바구니 규칙과 화면 문구 | 서버 `apps/api/src/market` 와 판 `0031_market.sql` / `packages/market`, 잇기 `apps/mobile/src/composition/market.ts` |

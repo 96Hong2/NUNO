@@ -111,6 +111,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   T20 탐색(`explore/explore.db.test.ts`)은 2047년이다.
   T21 찜(`wishlist/wishlist.db.test.ts`)은 2048년 1~6월, 좋아요(`feed/like.db.test.ts`)는 7~12월이다.
   T23 챌린지(`feed/challenge.db.test.ts`)는 2049년이다.
+  소셜 알림(`social/notification.db.test.ts`)은 2050년이다. 다른 묶음은 2051년부터 받는다.
   T16 배정: 2039년. 출시 범위 스위치 시험은 시각을 쓰지 않아 `db/api-db.db.test.ts` 에 더했다.
   기본 제공 옷 입력(`generation/sample-garment.db.test.ts`)은 2043년이다.
   T24 룩의 트윈 키(`lookbook/twin-preset.db.test.ts`)는 2045년이다.
@@ -238,6 +239,8 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 - 팔로우와 차단은 두 사용자 쌍 키 advisory 잠금(`nuno_follow_pair_lock`)으로 한 줄로 선다. 차단을 만드는 길을 더하면 `blocks` 트리거가 팔로우를 지운다.
 - 공개 프로필 값의 꼴 검사는 `social/public-profile.ts` 다. 앱 `@nuno/profile` 규칙과 같은지 `public-profile.test.ts` 가 본다.
 - 남의 룩 입은 옷은 `nuno_visible_worn_items` 로만 낸다. 주인이 직접 넣은 옷(`g:`)의 ID 는 내보내지 않는다.
+- 소셜 알림(판 38)은 `follows`, `post_comments`, `post_likes` 트리거가 `social_notifications` 에 쓴다. 쌍 잠금 뒤 판정한다.
+  읽기와 좋아요 묶기는 `nuno_social_notifications`, 주소는 `social/notification-routes.ts`. 새 소셜 행동의 알림도 트리거로 더한다.
 
 ## 피드와 게시물
 

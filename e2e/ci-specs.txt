@@ -45,5 +45,7 @@ feed-posts.spec.ts
 explore.spec.ts
 # 찜과 좋아요, 차단 뒤 좋아요 지우기, 1차 출시와 스위치 꺼짐에서 찜 닫힘
 wishlist-likes.spec.ts
+# 소셜 알림(팔로우, 댓글, 좋아요 묶음), 차단한 사이 알림 지우기, 1차 출시 범위의 알림 목록
+social-notifications.spec.ts
 photo-retention.spec.ts
 usage-events.spec.ts

@@ -27,6 +27,7 @@ import type { OperatorAlert } from "./safety/ports.ts";
 import { reportRoutes } from "./safety/report-routes.ts";
 import { publicShareRoutes } from "./share/public-routes.ts";
 import { shareRoutes, type ShareDeps } from "./share/routes.ts";
+import { socialNotificationRoutes } from "./social/notification-routes.ts";
 import { socialRoutes } from "./social/profile-routes.ts";
 import { challengeRoutes } from "./feed/challenge-routes.ts";
 import { feedRoutes } from "./feed/feed-routes.ts";
@@ -147,6 +148,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
   app.route("/", wishlistRoutes({ db, now }));
   app.route("/", likeRoutes({ db, now }));
   app.route("/", notificationRoutes({ db, now }));
+  app.route("/", socialNotificationRoutes({ db, now }));
   app.route("/", blockRoutes({ db, now }));
   app.route("/", reportRoutes({ db, now, alerts: alerts ?? NO_ALERTS }));
   app.route("/", resultFeedbackRoutes({ db, now }));

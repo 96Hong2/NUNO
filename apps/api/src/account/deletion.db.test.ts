@@ -1019,6 +1019,11 @@ describe("확정 뒤 보존한 표", () => {
       `INSERT INTO follows (follower_id, followee_id, created_at) VALUES ($1, $2, $3), ($2, $1, $3)`,
       [x.userId, stays.userId, at],
     );
+    // 소셜 알림 두 방향. 차단 사이라 트리거가 쓰지 않으므로 관리자로 넣는다.
+    await admin.query(
+      `INSERT INTO social_notifications (recipient_id, actor_id, kind, created_at) VALUES ($1, $2, 'follow', $3), ($2, $1, 'follow', $3)`,
+      [x.userId, stays.userId, at],
+    );
     await admin.query(
       `INSERT INTO purchase_attempts (user_id, product_id, opened_at) VALUES ($1, 'gold_50', $2)`,
       [x.userId, at],
@@ -1054,6 +1059,7 @@ describe("확정 뒤 보존한 표", () => {
       "looks",
       "purchase_attempts",
       "reports",
+      "social_notifications",
       "uploads",
       "users",
     ]);
@@ -1145,6 +1151,8 @@ describe("확정 뒤 보존한 표", () => {
         { fk: "purchase_attempts.user_id", action: "c" },
         { fk: "reports.reporter_id", action: "n" },
         { fk: "share_links.user_id", action: "c" },
+        { fk: "social_notifications.actor_id", action: "c" },
+        { fk: "social_notifications.recipient_id", action: "c" },
         { fk: "twin_reference_sets.user_id", action: "c" },
         { fk: "wishlist_items.user_id", action: "c" },
       ].sort((a, b) => a.fk.localeCompare(b.fk)),
