@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { sql } from "./e2e-db";
+import { decodePng } from "./png-pixels";
 import { API_URL, lookbookWith, saveLooks, signInWithGold } from "./server-looks";
 import { passSignup } from "./signup";
 
@@ -262,10 +263,13 @@ test("D3~D8: 「룩북」 칸 카드와 시트, 크게 보기 칩과 배지, 목
   await page.reload();
   await expect(homeStageLook(page, secondTitle)).toBeVisible();
   await expect(defaultStage(page, "하린")).toHaveCount(0);
-  await expect(homeStageLook(page, secondTitle).locator("img")).toHaveAttribute(
-    "src",
-    new RegExp(homeResult),
-  );
+  const stageLook = homeStageLook(page, secondTitle);
+  const backdrop = stageLook.getByTestId("home-look-backdrop");
+  await expect(stageLook.locator("img").last()).toHaveAttribute("src", new RegExp(homeResult));
+  // 웹은 오린 그림이 없어 원본을 그린다. 사진 상자 바깥 양옆은 사진 끝 줄을 늘려 무대 끝까지 채운다.
+  await expect(backdrop.locator("img")).toHaveCount(2);
+  await expect(backdrop.locator("img").first()).toHaveAttribute("src", new RegExp(homeResult));
+  await expectStageFilled(page);
   await expect(page.getByTestId("stage-twin-face")).toBeVisible();
   await page.screenshot({ path: `${EVIDENCE}/D7-home-stage.png` });
   // 시트를 끝까지 올리면 머리글의 코디 이름 자리가 그 룩 제목이다.
@@ -447,3 +451,43 @@ test.describe("빈 저장소", () => {
     await page.screenshot({ path: `${EVIDENCE}/D10-after-reset.png` });
   });
 });
+
+/**
+ * 홈 무대에 흰 띠가 없고, 사진 상자 경계 양쪽의 색이 이어지는지 잰다.
+ * 사진 상자 자리는 무대 크기와 사진 원래 비율로 셈한다.
+ */
+async function expectStageFilled(page: Page) {
+  const stage = page.getByTestId("home-stage");
+  const box = await stage.boundingBox();
+  if (!box) throw new Error("홈 무대 크기를 재지 못했다");
+  const ratio = await stage
+    .getByTestId("home-look-backdrop")
+    .locator("img")
+    .first()
+    .evaluate((img) => {
+      const photo = img as unknown as { naturalWidth: number; naturalHeight: number };
+      return photo.naturalWidth / photo.naturalHeight;
+    });
+  const photoWidth = Math.min(box.width, box.height * ratio);
+  const margin = Math.round((box.width - photoWidth) / 2);
+  expect(margin).toBeGreaterThan(8);
+  const shot = decodePng(await stage.screenshot());
+  const scale = shot.width / box.width;
+  const at = (x: number, y: number) => {
+    const i = (Math.round(y * scale) * shot.width + Math.round(x * scale)) * 4;
+    return [shot.rgba[i] ?? 0, shot.rgba[i + 1] ?? 0, shot.rgba[i + 2] ?? 0];
+  };
+  // 무대 버튼이 없는 아래쪽 줄들에서 본다
+  for (const y of [box.height * 0.55, box.height * 0.75, box.height * 0.95]) {
+    for (const [outside, inside] of [
+      [2, margin + 3],
+      [box.width - 3, box.width - margin - 4],
+    ] as const) {
+      const a = at(outside, y);
+      const b = at(inside, y);
+      expect(Math.min(...a), `무대 끝(${outside}, ${Math.round(y)})이 흰 띠다`).toBeLessThan(245);
+      const gap = Math.max(...a.map((value, index) => Math.abs(value - (b[index] ?? 0))));
+      expect(gap, `사진 경계 양쪽 색 차이(${Math.round(y)})`).toBeLessThan(12);
+    }
+  }
+}
