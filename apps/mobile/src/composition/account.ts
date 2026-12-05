@@ -53,6 +53,8 @@ export interface AccountState {
   chargeOn: boolean;
   /** 서버 주소가 있고 create_share_link 스위치가 켜져 있다. 거짓이면 「공유 링크 만들기」 를 누를 수 없다 */
   shareOn: boolean;
+  /** 서버 주소가 있는데 기능 스위치를 읽지 못했다(서버에 닿지 못함 등). 무대는 「서버 연결 확인」 단추를 보인다 */
+  switchesUnread: boolean;
   signedIn: boolean;
   consent: ConsentState | null;
   gold: GoldSummary | null;
@@ -63,6 +65,7 @@ const SIGNED_OUT: AccountState = {
   generateOn: false,
   chargeOn: false,
   shareOn: false,
+  switchesUnread: false,
   signedIn: false,
   consent: null,
   gold: null,
@@ -107,9 +110,11 @@ interface Switches {
   shareOn: boolean;
   /** 꾸민 트윈 정면 사진 올리기. 꺼져 있으면 「이대로 입히기」 는 프리셋 기본 사진 판 1 을 보낸다 */
   twinUploadOn: boolean;
+  /** 스위치 목록을 받지 못했다. 이때 위 값은 모두 거짓이다 */
+  switchesUnread: boolean;
 }
 
-/** 켜진 기능 스위치. 읽지 못하면 모두 꺼진 것으로 본다 */
+/** 켜진 기능 스위치. 읽지 못하면 모두 꺼진 것으로 보고 switchesUnread 로 알린다 */
 async function loadSwitches(): Promise<Switches> {
   const result = await apiRequest<{ switches: { key: string; enabled: boolean }[] }>(
     "/v1/feature-switches",
@@ -121,6 +126,7 @@ async function loadSwitches(): Promise<Switches> {
     chargeOn: on("charge_gold") && hasPurchaseGateway(),
     shareOn: on("create_share_link"),
     twinUploadOn: on("twin_reference_upload"),
+    switchesUnread: !result.ok,
   };
 }
 
