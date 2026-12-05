@@ -29,6 +29,7 @@ import { publicShareRoutes } from "./share/public-routes.ts";
 import { shareRoutes, type ShareDeps } from "./share/routes.ts";
 import { socialRoutes } from "./social/profile-routes.ts";
 import { feedRoutes } from "./feed/feed-routes.ts";
+import { exploreRoutes } from "./explore/explore-routes.ts";
 import type { PurchaseSource } from "./purchase/ports.ts";
 import type { WebhookSecrets } from "./purchase/webhook-auth.ts";
 import { devPurchaseRoutes, purchaseRoutes } from "./purchase/routes.ts";
@@ -156,6 +157,7 @@ export function createApp(db: SqlClient, options: AppOptions = {}): Hono {
     app.route("/", visibilityRoutes({ db, now, store: results }));
     app.route("/", socialRoutes({ db, now, store: results }));
     app.route("/", feedRoutes({ db, now, store: results }));
+    app.route("/", exploreRoutes({ db, now, store: results }));
     if (share) {
       app.route("/", shareRoutes({ ...share, db, now, store: results }));
       // 받는 화면 HTML 은 /v1 밖 /l 에 둔다. 링크 주소가 짧고 앱 API 와 섞이지 않는다.

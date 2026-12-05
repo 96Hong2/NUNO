@@ -4,6 +4,7 @@ import type { SqlClient } from "../db/sql-client.ts";
 import { UUID } from "../generation/routes.ts";
 import type { ResultStore } from "../generation/ports.ts";
 import { badRequest, readJsonObject } from "../http/request-body.ts";
+import { decodeCursor, encodeCursor, feedOn, postCardOf, urlSigner, type CardRow } from "./post-card.ts";
 import { readCommentBody, readPostInput } from "./post-input.ts";
 
 export interface FeedDeps {
@@ -31,53 +32,6 @@ const REJECTIONS: Record<string, 403 | 404 | 429 | 503> = {
   switch_off: 503,
 };
 
-/** 피드 스위치가 열렸는지. 판 34 nuno_feed_on 과 같이 프로필이 열리는 두 스위치를 함께 본다 */
-export async function feedOn(db: SqlClient): Promise<boolean> {
-  const rows = await db.query<{ key: string }>(
-    `SELECT key FROM feature_switches
-     WHERE key IN ('feed_posts', 'profile_follow', 'lookbook_visibility') AND enabled`,
-  );
-  return rows.length === 3;
-}
-
-interface CardRow {
-  post_id: string;
-  author_id: string;
-  nickname: string | null;
-  title: string;
-  r2_key: string;
-  created_at: Date;
-  comment_count: number;
-  sponsored: boolean;
-  viewer_follows: boolean;
-}
-
-/** Postgres timestamptz 글자 꼴(「2046-03-02 03:00:00.123+00」) */
-const CURSOR_AT = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?[+-]\d{2}(:\d{2})?$/;
-
-/** 다음 쪽 커서: 만든 시각 글자와 게시물 또는 댓글 ID */
-const encodeCursor = (at: string, id: string) => Buffer.from(JSON.stringify([at, id])).toString("base64url");
-
-function decodeCursor(raw: string | undefined): { at: string; id: string } | null | "invalid" {
-  if (!raw) return null;
-  try {
-    const value: unknown = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
-    if (
-      Array.isArray(value) &&
-      value.length === 2 &&
-      typeof value[0] === "string" &&
-      CURSOR_AT.test(value[0]) &&
-      typeof value[1] === "string" &&
-      UUID.test(value[1])
-    ) {
-      return { at: value[0], id: value[1] };
-    }
-  } catch {
-    // 아래 invalid
-  }
-  return "invalid";
-}
-
 /**
  * 홈 피드, 얼굴 줄, 게시물, 댓글, 숨김, 삭제, 남의 프로필 게시물. 열림 판정과 쓰기는 판 34 의 함수로만 한다.
  * 닫힌 게시물과 없는 게시물은 같은 404 다. 그림 주소는 결과 서명 주소이고 화면에 다시 들어올 때 다시 받는다.
@@ -90,31 +44,8 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
     await next();
   };
 
-  const signer = () => {
-    const urls = new Map<string, string>();
-    return async (key: string) => {
-      const known = urls.get(key);
-      if (known) return known;
-      const { url } = await store.signedUrl(key, now());
-      urls.set(key, url);
-      return url;
-    };
-  };
-
-  const cardOf = async (row: CardRow, viewer: string, urlOf: (key: string) => Promise<string>) => ({
-    postId: row.post_id,
-    author: {
-      userId: row.author_id,
-      nickname: row.nickname,
-      following: row.viewer_follows,
-      isMe: row.author_id === viewer,
-    },
-    imageUrl: await urlOf(row.r2_key),
-    title: row.title,
-    createdAt: new Date(row.created_at).toISOString(),
-    commentCount: row.comment_count,
-    sponsored: row.sponsored,
-  });
+  const signer = () => urlSigner(store, now);
+  const cardOf = postCardOf;
 
   routes.get("/v1/feed", auth, switchOn, async (c) => {
     const tab = c.req.query("tab") ?? "recommended";

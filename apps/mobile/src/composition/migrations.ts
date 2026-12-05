@@ -12,13 +12,17 @@ import { addOutfitItemAdjust, createOutfitTables } from "@nuno/outfit";
 import { createDeviceEventTable } from "@nuno/usage";
 import { createShareNoticeTable } from "@nuno/share";
 import { createMarketCartTable } from "@nuno/market";
+import { createExploreRecentSearchTable } from "@nuno/feed";
 import {
   addGenerationRequestLeft,
   createGenerationRequestTable,
   createNotificationReadTable,
 } from "@nuno/generation";
 
-/** 기기 DB 판 순서. 각 컨텍스트가 낸 옮기기 단계에 여기서 판 번호를 붙인다. main 에 머지된 판은 고치지 않는다. */
+/**
+ * 기기 DB 판 순서. 각 컨텍스트가 낸 옮기기 단계에 여기서 판 번호를 붙인다. main 에 머지된 판은 고치지 않는다.
+ * 판 번호는 1 부터 빈칸 없이 이어야 한다(`@nuno/device-db` 가 검사한다). 갈래끼리 같은 번호를 잡으면 나중에 머지하는 쪽이 다음 번호로 옮긴다.
+ */
 export const MIGRATIONS: Migration[] = [
   { version: 1, ...createProfileTable },
   { version: 2, ...createTwinChoiceTable },
@@ -38,6 +42,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 16, ...addGarmentAccessorySpot },
   { version: 17, ...createMarketCartTable },
   { version: 18, ...createHomeLookTable },
+  { version: 19, ...createExploreRecentSearchTable },
 ];
 
 export const VERSION_TABLE = "schema_migrations";

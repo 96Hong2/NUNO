@@ -8,6 +8,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@nuno/clock": "workspace:*"
+    "@nuno/clock": "workspace:*",
+    "@nuno/device-db": "workspace:*"
   }
 }

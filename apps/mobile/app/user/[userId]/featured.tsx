@@ -1,3 +1,4 @@
+import { TWIN_LOOK_SUBTITLE, twinLookHeader } from "@nuno/feed";
 import { EMPTY_REPORT_DRAFT, reportOutcomeMessage, type ReportDraft } from "@nuno/safety";
 import { lookTitleFromNames } from "@nuno/lookbook";
 import {
@@ -25,6 +26,7 @@ import {
   loadUserProfile,
   setFollowing,
   tryOnPublicLook,
+  type PublicLook,
   type UserProfile,
 } from "../../../src/composition/social";
 import { toastAboveFooter, useAppToast } from "../../../src/ui/app-toast";
@@ -41,8 +43,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 // 남의 대표 룩만 넘겨 보는 화면(2차 출시). 머리 줄 「<이름>의 대표 룩」, 작성자 줄(「대표 룩 n / N」, 「팔로우」),
 // 사진(「AI 생성」, 「n / N」, 점 표시, 「이전 대표 룩」, 「다음 대표 룩」, 「입은 옷 N」), 룩 제목, 작은 사진 줄,
 // 아래 고정 「트윈에 입혀 보기」. 넓은 단추는 코디 전체를 그 룩으로 바꾸고 「코디」 무대에 「되돌리기」 를 남긴다.
+// result=<결과 ID> 로 열면 탐색 「트윈 룩」 한 장 보기다. 머리 줄 「<이름>의 룩」, 작성자 줄 「트윈이 입은 룩」 이고
+// 쪽 번호, 점, 작은 사진 줄이 없다. 그 결과가 대표 룩이나 공개 룩북 룩에 있을 때만 열린다(대표 룩이 없어도 된다).
 export default function FeaturedLookViewer() {
-  const params = useLocalSearchParams<{ userId: string; i?: string }>();
+  const params = useLocalSearchParams<{ userId: string; i?: string; result?: string }>();
+  const one = params.result;
   const router = useRouter();
   const toast = useAppToast();
   const insets = useSafeAreaInsets();
@@ -65,10 +70,10 @@ export default function FeaturedLookViewer() {
       let live = true;
       void loadUserProfile(params.userId).then((next) => {
         if (!live) return;
-        if (next.kind === "ready" && next.profile.featured.length > 0) {
+        if (next.kind === "ready" && viewLooks(next.profile, one).length > 0) {
           setProfile(next.profile);
           setFollow({ following: next.profile.following, followerCount: next.profile.followerCount });
-          setIndex((current) => Math.min(current, next.profile.featured.length - 1));
+          setIndex((current) => Math.min(current, viewLooks(next.profile, one).length - 1));
           setState("ready");
         } else if (next.kind === "failed") setState("failed");
         else if (next.kind === "me") router.replace("/my");
@@ -77,11 +82,11 @@ export default function FeaturedLookViewer() {
       return () => {
         live = false;
       };
-    }, [params.userId, router]),
+    }, [params.userId, router, one]),
   );
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/home"));
-  const looks = profile?.featured ?? [];
+  const looks = profile ? viewLooks(profile, one) : [];
   const look = looks[index];
   const title = look ? lookTitleFromNames(look.wornItems.map((item) => item.name)) : "";
   const photoHeight = Math.round((width * 4) / 3);
@@ -135,7 +140,7 @@ export default function FeaturedLookViewer() {
   return (
     <View style={styles.screen}>
       <OverlayHeader
-        title={profile ? featuredHeader(profile.name) : undefined}
+        title={profile ? (one ? twinLookHeader(profile.name) : featuredHeader(profile.name)) : undefined}
         onBack={close}
         right={
           profile ? (
@@ -176,7 +181,7 @@ export default function FeaturedLookViewer() {
                 <View>
                   <Text style={styles.authorName}>{profile.name}</Text>
                   <Text style={styles.authorCount}>
-                    대표 룩 {index + 1} / {looks.length}
+                    {one ? TWIN_LOOK_SUBTITLE : `대표 룩 ${index + 1} / ${looks.length}`}
                   </Text>
                 </View>
               </Pressable>
@@ -193,7 +198,8 @@ export default function FeaturedLookViewer() {
               width={width}
               height={photoHeight}
               onIndex={setIndex}
-              label="대표 룩 사진"
+              label={one ? "트윈 룩 사진" : "대표 룩 사진"}
+              pageBadge={!one}
               prevLabel="이전 대표 룩"
               nextLabel="다음 대표 룩"
               renderPage={(page) => {
@@ -293,6 +299,15 @@ export default function FeaturedLookViewer() {
       {worn.sheet}
     </View>
   );
+}
+
+/** 넘겨 볼 룩: 한 장 보기면 그 결과 하나(대표 룩, 공개 룩북 룩 순으로 찾음), 아니면 대표 룩 모두 */
+function viewLooks(profile: UserProfile, result: string | undefined): PublicLook[] {
+  if (!result) return profile.featured;
+  const found =
+    profile.featured.find((look) => look.resultId === result) ??
+    profile.lookbooks.flatMap((book) => book.looks).find((look) => look.resultId === result);
+  return found ? [found] : [];
 }
 
 const styles = StyleSheet.create({

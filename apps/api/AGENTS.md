@@ -107,6 +107,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   시험 공급사 고르기(`generation/provider-choice.db.test.ts`)는 2042년이다.
   T18 프로필과 팔로우(`social/social.db.test.ts`)는 2044년이다. 2043년은 비워 둔다.
   T19 피드와 게시물(`feed/feed.db.test.ts`)은 2046년이다.
+  T20 탐색(`explore/explore.db.test.ts`)은 2047년이다.
   T16 배정: 2039년. 출시 범위 스위치 시험은 시각을 쓰지 않아 `db/api-db.db.test.ts` 에 더했다.
   기본 제공 옷 입력(`generation/sample-garment.db.test.ts`)은 2043년이다.
   T24 룩의 트윈 키(`lookbook/twin-preset.db.test.ts`)는 2045년이다.
@@ -235,3 +236,11 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 - 댓글 수는 목록과 같은 조건(`nuno_comment_row_visible`)으로 센다. 나만 보기 계정은 남의 게시물에 댓글을 달지 못한다.
 - 게시물 입은 옷은 `nuno_public_worn_items` 로 다듬은 사본이다. 주인이 직접 넣은 옷의 ID 는 남지 않는다.
 - 글과 태그 검사, 제목 만들기는 `feed/post-input.ts` 다. 앱 `@nuno/feed` 와 같은지 `post-input.test.ts` 가 본다.
+
+## 탐색
+
+- 판 35 는 표 없이 읽기 함수만 더했다. 주소는 `explore/explore-routes.ts`, 꼴 검사는 `explore/explore-input.ts`.
+- 탐색 목록의 게시물은 `nuno_post_listable`(판 34 `nuno_post_visible` 에 내가 숨긴 게시물 빼기) 하나로 거른다. 사용자 줄은 `nuno_social_row_visible` 이다.
+- 따로 스위치가 없다. 피드 스위치(`feedOn`)가 꺼지면 탐색 주소도 503 이다.
+- 게시물 카드 꼴, 서명 주소 묶음, 시각 커서는 `feed/post-card.ts` 한 곳이다. 피드와 탐색이 같이 쓴다.
+- 해시태그 목록은 `social/public-profile.ts` 의 `PUBLIC_STYLE_TAGS` 다. 새 목록을 만들지 않는다.

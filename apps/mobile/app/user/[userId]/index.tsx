@@ -31,6 +31,7 @@ import { OverlaySheet } from "../../../src/ui/overlay-sheet";
 import { ProfileLookbooks } from "../../../src/ui/profile-lookbooks";
 import { usePublicWornSheet } from "../../../src/ui/public-worn-sheet";
 import { COLOR, SPACE } from "../../../src/ui/theme";
+import { useFeedOn } from "../../../src/ui/use-feed-on";
 
 type Load = { kind: "loading" } | UserProfileLoad;
 
@@ -41,6 +42,8 @@ type Load = { kind: "loading" } | UserProfileLoad;
 export default function UserProfileScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
   const router = useRouter();
+  // 탐색이 열렸으면 해시태그 칩을 눌러 「탐색」 의 「유저」 칸을 그 칩을 켠 채 연다. 닫혔으면 누르지 않는 칩이다.
+  const exploreOn = useFeedOn() === true;
   const toast = useAppToast();
   const worn = usePublicWornSheet();
   const [load, setLoad] = useState<Load>({ kind: "loading" });
@@ -193,8 +196,26 @@ export default function UserProfileScreen() {
           {profile.styleTags.length > 0 ? (
             <View role="list" aria-label="해시태그" style={styles.tags}>
               {profile.styleTags.map((tag) => (
-                <View key={tag} role="listitem" style={styles.tag}>
-                  <Text style={styles.tagLabel}>#{tag}</Text>
+                <View key={tag} role="listitem">
+                  {exploreOn ? (
+                    <Pressable
+                      role="link"
+                      aria-label={`#${tag} 유저 찾기`}
+                      onPress={() =>
+                        router.navigate({
+                          pathname: "/explore",
+                          params: { tab: "users", tag, n: String(Date.now()) },
+                        })
+                      }
+                      style={styles.tag}
+                    >
+                      <Text style={styles.tagLabel}>#{tag}</Text>
+                    </Pressable>
+                  ) : (
+                    <View style={styles.tag}>
+                      <Text style={styles.tagLabel}>#{tag}</Text>
+                    </View>
+                  )}
                 </View>
               ))}
             </View>

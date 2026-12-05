@@ -41,5 +41,7 @@ blocks.spec.ts
 profile-follow.spec.ts
 # 홈 피드와 게시물, 댓글, 게시물과 댓글 신고, 숨김, 19세 미만 계정 보호
 feed-posts.spec.ts
+# 하단 탭 「탐색」 과 탐색 검색, 19세 미만 기본값 계정 빼기, 차단, 숨김, 신고
+explore.spec.ts
 photo-retention.spec.ts
 usage-events.spec.ts

@@ -17,3 +17,4 @@ export {
   tryOnMessage,
   UNVIEWABLE_PROFILE,
 } from "./domain";
+export { isMatchedTag, orderStyleChips, userFindMeta, visibleTags } from "./domain";

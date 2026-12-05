@@ -211,6 +211,22 @@ const FEED_DENIED = [
   "SELECT nuno_feed_on()",
 ];
 
+/** 출시용 DB 에서 nuno_api 가 탐색에 닿는 길. 읽기 함수는 부르고, 사용자와 팔로우 표, 내부 판정 함수는 권한 오류다. */
+const EXPLORE_ALLOWED = [
+  "SELECT * FROM nuno_explore_creators(gen_random_uuid(), now(), 10)",
+  "SELECT * FROM nuno_explore_posts(gen_random_uuid(), now(), 0, 20)",
+  "SELECT * FROM nuno_explore_looks(gen_random_uuid(), 0, 10)",
+  "SELECT * FROM nuno_find_posts(gen_random_uuid(), '', '{}', NULL, NULL, 20)",
+  "SELECT * FROM nuno_find_users(gen_random_uuid(), '', NULL, NULL, 50)",
+  "SELECT * FROM nuno_trending_tags(gen_random_uuid(), now(), '{오피스룩}', 2, 8)",
+];
+const EXPLORE_DENIED = [
+  "SELECT count(*) FROM users",
+  "SELECT count(*) FROM follows",
+  "SELECT nuno_post_listable(gen_random_uuid(), gen_random_uuid())",
+  "SELECT nuno_post_commenters(gen_random_uuid(), gen_random_uuid(), gen_random_uuid())",
+];
+
 /** nuno_api 로 SQL 한 줄을 돌려 종료 코드와 SQLSTATE 가 든 출력을 돌려준다. */
 function asApi(service, db, sql) {
   const result = spawnSync(
@@ -388,6 +404,20 @@ function releaseCheck(service) {
   );
   if (feedErrors.length > 0)
     throw new Error(`출시 DB 꼴의 피드와 게시물 권한이 어긋났다: ${feedErrors.join(" / ")}`);
+
+  const exploreErrors = [];
+  for (const sql of EXPLORE_ALLOWED) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    if (status !== 0) exploreErrors.push(`${sql}: ${output}`);
+  }
+  for (const sql of EXPLORE_DENIED) {
+    const { status, output } = asApi(service, RELEASE_DB, sql);
+    if (status === 0 || !output.includes("42501")) exploreErrors.push(`${sql}: ${output}`);
+  }
+  console.log(
+    `  탐색 읽기 함수는 부르고 사용자, 팔로우 표와 내부 판정 함수는 권한 오류: ${exploreErrors.length === 0 ? "확인" : "어긋남"}`,
+  );
+  if (exploreErrors.length > 0) throw new Error(`출시 DB 꼴의 탐색 권한이 어긋났다: ${exploreErrors.join(" / ")}`);
 }
 
 /** NUNO_R2_* 꼴 설정 파일을 읽는다. 값은 출력하지 않는다. */

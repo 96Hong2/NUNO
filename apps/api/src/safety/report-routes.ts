@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { requireUser, type AuthEnv } from "../account/require-user.ts";
 import type { SqlClient } from "../db/sql-client.ts";
 import { UUID } from "../generation/routes.ts";
-import { feedOn } from "../feed/feed-routes.ts";
+import { feedOn } from "../feed/post-card.ts";
 import { badRequest, readJsonObject } from "../http/request-body.ts";
 import { SHARE_TOKEN } from "../share/public-routes.ts";
 import type { OperatorAlert } from "./ports.ts";
