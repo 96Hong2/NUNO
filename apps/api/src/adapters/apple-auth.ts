@@ -16,8 +16,16 @@ import {
 const JWKS_URL = "https://appleid.apple.com/auth/keys";
 const TOKEN_URL = "https://appleid.apple.com/auth/token";
 const REVOKE_URL = "https://appleid.apple.com/auth/revoke";
-/** Apple 공개 키를 다시 받는 간격. 모르는 kid 가 오면 기다리지 않고 한 번 다시 받는다. */
-const JWKS_TTL_MS = 60 * 60 * 1000;
+/** Apple 공개 키 목록을 두는 시간. */
+export const JWKS_TTL_MS = 60 * 60 * 1000;
+/**
+ * 모르는 kid 로 키 목록을 다시 받는 최소 간격. 마지막으로 받은 뒤 이 시간 안에는 다시 받지 않는다.
+ * 틀린 kid 를 단 토큰을 연달아 보내 Apple 을 계속 부르게 하는 것을 막는다.
+ * 받는 중인 요청은 동시에 들어온 확인이 함께 기다려, 한꺼번에 몰린 토큰도 한 번만 부른다.
+ */
+export const JWKS_REFETCH_MIN_MS = 5 * 60 * 1000;
+/** 공개 키를 받는 요청이 늦으면 이 시간 뒤 끊는다. */
+export const APPLE_TIMEOUT_MS = 5_000;
 /** client secret 은 짧게 쓰고 버린다. Apple 상한은 6개월이다. */
 const CLIENT_SECRET_SECONDS = 5 * 60;
 
@@ -29,6 +37,8 @@ export interface AppleConfig {
   privateKey: string;
   /** refresh token 암호화 키(base64, 32바이트) */
   tokenEncryptionKey: string;
+  /** 시험이 로컬 JWKS 서버 주소를 넣는다. 없으면 Apple 공개 키 주소다. */
+  jwksUrl?: string;
 }
 
 const b64url = (value: string | Buffer) => Buffer.from(value).toString("base64url");
@@ -84,22 +94,34 @@ export function createAppleAuth(config: AppleConfig): AppleAuth {
   // 환경 변수에 줄바꿈을 \n 글자로 넣은 PEM 도 받는다.
   const privateKey = createPrivateKey(config.privateKey.replace(/\\n/g, "\n"));
 
+  const jwksUrl = config.jwksUrl ?? JWKS_URL;
   let cached: { keys: AppleJwk[]; fetchedAt: number } | null = null;
-  async function loadKeys(force: boolean, now: Date): Promise<AppleJwk[]> {
-    if (!force && cached && now.getTime() - cached.fetchedAt < JWKS_TTL_MS) return cached.keys;
-    const response = await fetch(JWKS_URL);
+  let inFlight: Promise<AppleJwk[]> | null = null;
+
+  async function download(now: Date): Promise<AppleJwk[]> {
+    const response = await fetch(jwksUrl, { signal: AbortSignal.timeout(APPLE_TIMEOUT_MS) });
     if (!response.ok) throw new Error(`Apple 공개 키를 받지 못했다: ${response.status}`);
     const body = (await response.json()) as { keys?: AppleJwk[] };
     cached = { keys: body.keys ?? [], fetchedAt: now.getTime() };
     return cached.keys;
   }
 
+  function fetchKeys(now: Date): Promise<AppleJwk[]> {
+    inFlight ??= download(now).finally(() => {
+      inFlight = null;
+    });
+    return inFlight;
+  }
+
   return {
     async verifyIdentityToken(identityToken, rawNonce, now) {
       const expected = { bundleId: config.bundleId, rawNonce, now };
-      const first = verifyAppleIdentityToken(identityToken, await loadKeys(false, now), expected);
+      const fresh = cached && now.getTime() - cached.fetchedAt < JWKS_TTL_MS;
+      const keys = fresh && cached ? cached.keys : await fetchKeys(now);
+      const first = verifyAppleIdentityToken(identityToken, keys, expected);
       if (first.ok || first.reason !== "unknown_key") return first;
-      return verifyAppleIdentityToken(identityToken, await loadKeys(true, now), expected);
+      if (cached && now.getTime() - cached.fetchedAt < JWKS_REFETCH_MIN_MS) return first;
+      return verifyAppleIdentityToken(identityToken, await fetchKeys(now), expected);
     },
 
     async exchangeAuthorizationCode(authorizationCode, now) {

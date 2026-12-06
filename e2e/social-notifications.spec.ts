@@ -334,3 +334,54 @@ test("D12: 1차 출시 범위의 알림 목록은 지금 1차 화면이고 소�
   await shot(page, "D12-first-scope");
   expect(socialCalls).toEqual([]);
 });
+
+// plan_W4G D4, D5: 2차 알림 목록에서 두 알림 주소 가운데 하나가 401 이면, 받은 다른 목록도 보이지 않고 빈 문구다.
+// 기기 세션이 지워져, 주소를 원래대로 돌려도 알림 목록을 다시 열 때 두 주소를 부르지 않는다.
+for (const [label, path] of [
+  ["D4: 소셜 알림 주소", "/v1/social-notifications"],
+  ["D5: 완성 룩 알림 주소", "/v1/notifications"],
+] as const) {
+  test(`W4G ${label}가 401 이면 알림 목록은 빈 문구이고 기기 세션이 지워진다`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const me = await signInAsRecipient(page, "받는이");
+    await postOf(page.request, me);
+    const haru = await person(page.request, "하루");
+    await follow(page.request, haru, me);
+
+    // 401 전에는 완성 룩 알림과 팔로우 알림이 함께 보인다.
+    await page.goto("/");
+    await openNotifications(page);
+    await expect(rows(page)).toHaveCount(2);
+
+    const calls = { looks: 0, socials: 0 };
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname === "/v1/notifications") calls.looks += 1;
+      if (url.pathname === "/v1/social-notifications") calls.socials += 1;
+    });
+    await page.route(`**${path}`, (route) =>
+      route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "unauthorized" }) }),
+    );
+    await page.goto("/");
+    await openNotifications(page);
+    await expect(page.getByText(EMPTY, { exact: true })).toBeVisible();
+    await expect(rows(page)).toHaveCount(0);
+    await expect(page.getByText(LOOK_READY)).toHaveCount(0);
+    await expect(page.getByText(followText(haru.name))).toHaveCount(0);
+    await shot(page, `../W4G/${path.includes("social") ? "D4" : "D5"}-1-unauthorized`);
+    // 401 을 낸 주소를 앱이 실제로 불렀는지 본다. 이 수가 0 이면 아래 「다시 부르지 않는다」 판정이 뜻을 잃는다.
+    expect(path.includes("social") ? calls.socials : calls.looks).toBeGreaterThan(0);
+
+    // 주소를 원래대로 돌려도 세션이 없어 알림 목록은 빈 문구이고, 두 주소를 다시 부르지 않는다.
+    await page.unroute(`**${path}`);
+    const before = { ...calls };
+    await page.goto("/");
+    await openNotifications(page);
+    await expect(page.getByText(EMPTY, { exact: true })).toBeVisible();
+    await back(page).click();
+    await openNotifications(page);
+    await expect(page.getByText(EMPTY, { exact: true })).toBeVisible();
+    expect(calls).toEqual(before);
+    await shot(page, `../W4G/${path.includes("social") ? "D4" : "D5"}-2-signed-out`);
+  });
+}

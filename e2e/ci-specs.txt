@@ -51,5 +51,7 @@ social-notifications.spec.ts
 post-touchups.spec.ts
 # 게시물 저장(북마크)과 「저장」 화면, 1차 출시와 스위치 꺼짐에서 닫힘, 차단, 공개 범위, 신고, 19세 미만 보호
 post-saves.spec.ts
+# 「담은 옷」 출처 글의 「나만 보기」 글쓴이 닉네임 숨김, 읽은 좋아요 묶음 읽음 유지, 알림 목록 일부 실패 안내
+w4f-review-fixes.spec.ts
 photo-retention.spec.ts
 usage-events.spec.ts
