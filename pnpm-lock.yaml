@@ -235,6 +235,9 @@ importers:
       '@nuno/feed':
         specifier: workspace:*
         version: link:../../packages/feed
+      '@nuno/outfit':
+        specifier: workspace:*
+        version: link:../../packages/outfit
       '@nuno/profile':
         specifier: workspace:*
         version: link:../../packages/profile

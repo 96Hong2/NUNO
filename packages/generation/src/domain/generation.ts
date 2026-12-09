@@ -26,8 +26,11 @@ export function consentNeeded(
 /** 프리셋 기본 사진의 서버 트윈 판 번호. 꾸민 사진은 2 부터다. */
 export const TWIN_PRESET_VERSION = 1;
 
-/** 공급사에 보내는 만들기 지시문의 판 */
-export const PROMPT_VERSION = 1;
+/**
+ * 공급사에 보내는 만들기 지시문의 판. 2 부터 무대에 그리는 옷에 자리와 겹침 순위가 있고, 서버가 겹침 지시문을 만든다.
+ * 서버 `apps/api/src/generation/try-on-prompt.ts` 가 이 판만 받으므로 올릴 때 함께 고친다.
+ */
+export const PROMPT_VERSION = 2;
 
 /** 서버 작업 상태. 앞 셋은 아직 끝나지 않은 상태다. */
 export type GenerationJobStatus = "queued" | "generating" | "checking" | "succeeded" | "failed";
@@ -328,12 +331,28 @@ export function ledgerDateLabel(at: string): string {
 /** 옷이 든 옷장 칸. 옷장에 넣지 않은 기본 제공 옷은 null 이다. */
 export type ManifestCloset = "mine" | "wanted" | null;
 
+/** 입력 목록 옷의 무대 자리. 서버가 겹침 지시문을 만든다(`@nuno/outfit` 의 자리와 같은 값) */
+export type ManifestSlot =
+  | "legwear"
+  | "shoes"
+  | "bottom"
+  | "top"
+  | "outer"
+  | "bag"
+  | "hands"
+  | "neck"
+  | "head";
+
 /** 접수 입력 목록의 옷 한 벌 */
 export interface ManifestGarment {
   /** 무대 옷 키(`g:<옷 ID>`, `s:<견본 키>`) */
   id: string;
   name: string;
   category: string;
+  /** 무대 자리. 판 1 입력 목록과 무대에 그리지 않는 옷에는 없다 */
+  slot?: ManifestSlot;
+  /** 무대 겹침 순위. 안쪽이 0 이다. 자리가 있는 옷에만 있다 */
+  layer?: number;
   closet: ManifestCloset;
   /** 올린 그림의 SHA-256(서버가 받은 바이트). 올리기 전의 무대 옷은 빈 값이다 */
   imageHash: string;
@@ -368,9 +387,14 @@ export function buildManifest(
   };
 }
 
-/** 같은 코디인지 가리는 키. 트윈과 옷 키를 정렬해 잇는다. */
+/**
+ * 같은 코디인지 가리는 키. 트윈과 옷 키를 정렬해 잇는다. 겹침 순위가 있는 옷은 순위와 자리를 붙인다.
+ * 「옷 조정」 으로 겹침만 바꾼 코디는 다른 키라서, 응답을 못 받은 앞 요청의 옛 겹침을 다시 보내지 않는다.
+ */
 export function outfitKeyOf(manifest: GenerationManifest): string {
-  const ids = manifest.items.map((item) => item.id).sort();
+  const ids = manifest.items
+    .map((item) => (item.layer === undefined ? item.id : `${item.id}@${item.layer}${item.slot ?? ""}`))
+    .sort();
   return `${manifest.twin.preset}|${ids.join(",")}`;
 }
 

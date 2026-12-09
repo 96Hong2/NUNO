@@ -30,6 +30,7 @@ export {
   samplePiece,
   savedOutfitTitle,
   searchOutfits,
+  slotLayer,
   slotOf,
   closetGarmentPiece,
   closetGarmentOnStage,

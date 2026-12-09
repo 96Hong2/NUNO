@@ -25,6 +25,7 @@ export {
   refKey,
   sameOutfit,
   sameRef,
+  slotLayer,
   slotOf,
   closetGarmentPiece,
   closetGarmentOnStage,

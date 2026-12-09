@@ -8,7 +8,7 @@ import {
   type ManifestGarment,
   type PaymentKind,
 } from "@nuno/generation";
-import { refKey, type Outfit } from "@nuno/outfit";
+import { layered, refKey, type Outfit } from "@nuno/outfit";
 import { isSignedIn, signInNotice } from "@nuno/safety";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -31,6 +31,7 @@ import { useAppToast } from "./app-toast";
 import type { CatalogItem } from "./coordi-catalog";
 import { GENERATE_CHERRY, JoinSheet, MakeLookSheet } from "./generate-sheets";
 import { useGoldCharge } from "./gold-charge";
+import { drawnOnStage } from "./stage-config";
 
 const INK = "#151314";
 
@@ -118,14 +119,24 @@ export function useGenerateFlow(
 
   const notify = (message: string) => toast.show(message);
 
+  // 무대에 그리는 옷은 자리와 겹침 순위(안쪽이 0)를 싣는다. 서버가 그 순위로 옷 그림을 붙이고 겹침 지시문을 만든다.
+  // 그리지 않는 옷(착용 위치 없는 액세서리 등)이 하나라도 있으면 서버는 고정 지시문을 쓴다.
+  // 순위는 무대 그림처럼 그리는 옷끼리만 0 부터 매긴다. 그리지 않는 옷의 자리가 바뀌어도 같은 순위다.
+  const layerOf = new Map(
+    layered(outfit ?? [])
+      .filter((piece) => drawnOnStage(piece, catalog))
+      .map((piece, index) => [refKey(piece.ref), index]),
+  );
   const items: ManifestGarment[] = (outfit ?? []).flatMap((piece) => {
     const item = catalog.get(refKey(piece.ref));
     if (!item) return [];
+    const drawn = drawnOnStage(piece, catalog);
     return [
       {
         id: refKey(piece.ref),
         name: item.name,
         category: piece.category,
+        ...(drawn ? { slot: piece.slot, layer: layerOf.get(refKey(piece.ref)) } : {}),
         closet: item.sample ? null : "mine",
         imageHash: "",
       },

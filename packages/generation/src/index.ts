@@ -72,6 +72,7 @@ export type {
   MakeLookSheetView,
   ManifestCloset,
   ManifestGarment,
+  ManifestSlot,
   NotificationKind,
   NotificationTarget,
   PaymentKind,

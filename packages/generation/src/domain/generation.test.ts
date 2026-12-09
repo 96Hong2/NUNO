@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildManifest,
   freeLooksNow,
   goldConfirmCopy,
   ledgerDateLabel,
   mayHaveBeenAccepted,
+  outfitKeyOf,
   payWithFor,
   progressStep,
   stagePriceLabel,
@@ -49,5 +51,28 @@ describe("접수 응답을 받았는지 모를 때", () => {
     expect(mayHaveBeenAccepted(503, "switch_off")).toBe(false);
     expect(mayHaveBeenAccepted(402, "insufficient_gold")).toBe(false);
     expect(mayHaveBeenAccepted(409, "payment_changed")).toBe(false);
+  });
+});
+
+describe("같은 코디 키", () => {
+  const garment = (id: string, layer?: number) => ({
+    id,
+    name: "옷",
+    category: "top",
+    ...(layer === undefined ? {} : { slot: "top" as const, layer }),
+    closet: null,
+    imageHash: "",
+  });
+
+  it("옷을 담은 차례가 달라도 겹침이 같으면 같은 키다", () => {
+    const a = outfitKeyOf(buildManifest("lulu", [garment("s:w57", 1), garment("s:w59", 0)]));
+    const b = outfitKeyOf(buildManifest("lulu", [garment("s:w59", 0), garment("s:w57", 1)]));
+    expect(a).toBe(b);
+  });
+
+  it("「옷 조정」 으로 겹침 순위만 바꾸면 다른 키다", () => {
+    const before = outfitKeyOf(buildManifest("lulu", [garment("s:w57", 1), garment("s:w59", 0)]));
+    const after = outfitKeyOf(buildManifest("lulu", [garment("s:w57", 0), garment("s:w59", 1)]));
+    expect(after).not.toBe(before);
   });
 });

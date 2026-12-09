@@ -9,6 +9,7 @@ import {
   type ProviderOutcome,
 } from "./provider.ts";
 import { TRY_ON_PROMPT } from "./provider-catalog.ts";
+import { tryOnPlan } from "./try-on-prompt.ts";
 import { manifestTwin, readTwinReference } from "./twin-reference.ts";
 import {
   manifestStagePreviewId,
@@ -185,8 +186,12 @@ interface UploadRow {
  * 그 사용자의 쓸 수 있는 확정 줄이 아니거나, 파일이 없거나, 해시가 확정 때와 다르면 null 이다.
  * 해시가 같으면 올릴 때 크기와 형식 검사를 통과한 그 바이트다. 그때만 공급사를 부른다.
  */
-async function loadGarmentImages(deps: WorkerDeps, job: ClaimedJob): Promise<Uint8Array[] | null> {
-  const ids = manifestUploadIds(job.manifest);
+async function loadGarmentImages(
+  deps: WorkerDeps,
+  job: ClaimedJob,
+  planned: readonly string[] | undefined,
+): Promise<Uint8Array[] | null> {
+  const ids = planned ? [...planned] : manifestUploadIds(job.manifest);
   if (!ids) return null;
   if (ids.length === 0) return [];
   const rows = await deps.db.query<UploadRow>("SELECT * FROM nuno_job_uploads($1, $2, $3)", [
@@ -248,11 +253,14 @@ async function runClaimed(
   const { db, store, now } = deps;
   const twinImage = await loadTwinImage(deps, job);
   if (!twinImage) return failJob(deps, job, leaseToken, "input_invalid");
-  const garmentImages = await loadGarmentImages(deps, job);
+  // 겹침 지시문을 만들 수 있는 입력 목록(판 2)이면 옷 그림을 겹침 순위 차례로 붙이고, 같은 차례로 지시문을 쓴다.
+  // 만들 수 없으면 적힌 차례의 그림과 고정 지시문이다.
+  const plan = tryOnPlan(job.manifest);
+  const garmentImages = await loadGarmentImages(deps, job, plan?.uploadIds);
   if (!garmentImages) return failJob(deps, job, leaseToken, "input_invalid");
   const choice = await deps.chooseProvider(job);
   // 「다시 만들기」 둘째 차례도 같은 요청을 다시 보낸다. 입력은 입력 목록의 판 번호로 한 번만 읽는다.
-  const request: GenerationRequest = { twinImage, garmentImages, prompt: TRY_ON_PROMPT };
+  const request: GenerationRequest = { twinImage, garmentImages, prompt: plan?.prompt ?? TRY_ON_PROMPT };
   if (choice.wantsStagePreview) request.stagePreview = await loadStagePreview(deps, job);
 
   for (const round of [1, 2]) {
