@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { SAMPLE_GARMENTS } from "@nuno/outfit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createFakeImageCheck } from "../adapters/fake-image-check.ts";
 import { createFakeProvider } from "../adapters/fake-provider.ts";
@@ -10,6 +11,7 @@ import { openPostgres } from "../adapters/postgres.ts";
 import { CONSENT_KIND, CONSENT_TEXT_VERSION } from "../account/consent.ts";
 import { createApp } from "../app.ts";
 import { seedPresetTwins } from "../composition/seed-preset-twins.ts";
+import { TRY_ON_PROMPT } from "./provider-catalog.ts";
 import type { GenerationProvider, GenerationRequest } from "./provider.ts";
 import { runNextJob, type WorkerDeps } from "./worker.ts";
 
@@ -98,12 +100,12 @@ function at(now: Date) {
     return (await put.json()) as { uploadId: string; sha256: string };
   }
 
-  async function submit(token: string, items: unknown[]) {
+  async function submit(token: string, items: unknown[], promptVersion = 1) {
     return call("/v1/generation-jobs", token, {
       method: "POST",
       json: {
         requestId: `req-${randomUUID()}`,
-        manifest: { twin: { preset: "noel", version: 1 }, items, promptVersion: 1 },
+        manifest: { twin: { preset: "noel", version: 1 }, items, promptVersion },
         consentVersion: CONSENT_TEXT_VERSION,
       },
     });
@@ -159,6 +161,35 @@ describe("기본 제공 옷 입력", () => {
     expect(await runNextJob(recordingWorker(t.now, seen))).toEqual({ jobId, outcome: "succeeded" });
     expect(seen).toHaveLength(1);
     expect(seen[0]?.garmentImages.map((bytes) => Buffer.from(bytes))).toEqual([PNG, JPEG]);
+    // 자리와 겹침 순위가 없는 판 1 목록은 고정 지시문이다
+    expect(seen[0]?.prompt).toBe(TRY_ON_PROMPT);
+  });
+
+  it("판 2 목록은 겹침 순위 차례로 그림을 넘기고, 니트를 스커트 밑으로 보낸 겹침을 지시문에 적는다", async () => {
+    const t = at(nextAt());
+    const user = await t.readyUser();
+    const knit = await t.upload(user.token, PNG);
+    const skirt = await t.upload(user.token, JPEG);
+    // 코디에 담은 차례는 스커트, 니트다. 니트를 「뒤로」 보내 니트가 안쪽(순위 0)이다
+    const response = await t.submit(
+      user.token,
+      [
+        { ...sampleItem("w08", "앱이 보낸 이름", skirt), category: "bottom", slot: "bottom", layer: 1 },
+        { ...sampleItem("w07", "앱이 보낸 이름", knit), slot: "top", layer: 0 },
+      ],
+      2,
+    );
+    expect(response.status).toBe(202);
+    const { jobId } = (await response.json()) as { jobId: string };
+
+    const seen: GenerationRequest[] = [];
+    expect(await runNextJob(recordingWorker(t.now, seen))).toEqual({ jobId, outcome: "succeeded" });
+    expect(seen[0]?.garmentImages.map((bytes) => Buffer.from(bytes))).toEqual([PNG, JPEG]);
+    const prompt = seen[0]?.prompt ?? "";
+    expect(prompt).toContain(`Image 2: top, "${SAMPLE_GARMENTS.w07.name}".`);
+    expect(prompt).toContain(`Image 3: bottom, "${SAMPLE_GARMENTS.w08.name}".`);
+    expect(prompt).toContain("the top is tucked into the bottom");
+    expect(prompt).not.toContain("앱이 보낸 이름");
   });
 
   it("남이 올린 그림을 기본 제공 옷 자리에 적으면 접수가 invalid_upload 로 거절된다", async () => {

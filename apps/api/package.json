@@ -15,6 +15,7 @@
   "dependencies": {
     "@nuno/clock": "workspace:*",
     "@nuno/feed": "workspace:*",
+    "@nuno/outfit": "workspace:*",
     "@nuno/profile": "workspace:*",
     "@hono/node-server": "2.1.8",
     "aws4fetch": "1.0.20",

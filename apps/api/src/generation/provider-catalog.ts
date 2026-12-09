@@ -84,7 +84,8 @@ export function providerKey(env: Env, entry: ProviderCatalogEntry): string | nul
 }
 
 /**
- * 공급사에 보내는 지시문. 첫 그림이 트윈이고 뒤 그림이 옷이다.
+ * 고정 지시문. 첫 그림이 트윈이고 뒤 그림이 옷이다. 판 2 입력 목록은 겹침 지시문(`try-on-prompt.ts`)을 쓰고,
+ * 겹침 지시문을 만들 수 없는 목록(판 1, 무대에 그리지 않는 옷이 든 코디 등)만 이 글을 쓴다.
  * 옷을 한 벌씩 받는 공급사(FASHN)는 지시문을 쓰지 않는다.
  */
 export const TRY_ON_PROMPT = [

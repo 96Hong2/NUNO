@@ -50,6 +50,11 @@ const LAYER: Record<OutfitSlot, number> = {
   head: 8,
 };
 
+/** 자리의 기본 겹침 순위. 작을수록 안쪽이다. 서버 지시문이 사용자가 바꾼 겹침을 가릴 때 쓴다. */
+export function slotLayer(slot: OutfitSlot): number {
+  return LAYER[slot];
+}
+
 /** 액세서리는 3개까지 겹친다. 넷째를 넣으면 가장 먼저 넣은 것이 빠진다. */
 export const MAX_ACCESSORIES = 3;
 

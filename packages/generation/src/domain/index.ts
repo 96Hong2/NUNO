@@ -33,6 +33,7 @@ export type {
   MakingCopy,
   ManifestCloset,
   ManifestGarment,
+  ManifestSlot,
   PaymentKind,
   SheetRow,
   SubmitNext,
