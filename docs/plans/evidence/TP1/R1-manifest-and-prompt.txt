@@ -1,0 +1,25 @@
+그림 차례: s:w58, s:w61, s:w62, s:w57, s:w59, s:w60
+Image 1 is a full-body photo of a person. Images 2 to 7 show 6 clothing items, ordered from the innermost layer to the outermost layer:
+Image 2: outerwear, "블랙 울 싱글 롱코트".
+Image 3: legwear, "그레이 니트 레그워머".
+Image 4: shoes, "블랙 스웨이드 미들 부츠".
+Image 5: top, "그레이 버튼 하이넥 니트".
+Image 6: bottom, "블랙 울 쇼츠".
+Image 7: bag, "블랙 스웨이드 호보백".
+Dress the person in all 6 items. Do not add any garment or accessory that is not shown, such as extra stockings, belts or bags.
+If no item replaces the top or the bottom the person is wearing in image 1, keep that garment from image 1 as it is.
+The wearer chose this layering on purpose. Follow it exactly, even if it looks unusual:
+- "블랙 울 싱글 롱코트" (image 2) is worn underneath "그레이 버튼 하이넥 니트" (image 5) and "블랙 울 쇼츠" (image 6) (the outerwear is worn as an inner layer under the top and the bottom). Where they overlap, the outerwear is covered and shows only where they do not reach.
+- "그레이 버튼 하이넥 니트" (image 5) is worn underneath "블랙 울 쇼츠" (image 6) (the top is tucked into the bottom). Where they overlap, the top is covered and shows only where it does not reach.
+Every other overlap follows the image numbers: the larger number is on top.
+Keep the person exactly as in image 1: the same face, eye color, facial features, makeup, hair color, hairstyle, hair length and the way the hair falls over the shoulders, body shape, proportions, skin tone and pose.
+Keep the background, floor, lighting and framing of image 1, and show the full body from head to toe.
+Copy each item's color, material, pattern, length, closures and details from its photo. Photorealistic.
+
+입력 목록(겹침 순위 차례), 판 2
+0 outer s:w58 블랙 울 싱글 롱코트
+1 legwear s:w61 그레이 니트 레그워머
+2 shoes s:w62 블랙 스웨이드 미들 부츠
+3 top s:w57 그레이 버튼 하이넥 니트
+4 bottom s:w59 블랙 울 쇼츠
+5 bag s:w60 블랙 스웨이드 호보백

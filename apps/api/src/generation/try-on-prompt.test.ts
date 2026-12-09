@@ -57,6 +57,30 @@ describe("겹침 지시문", () => {
     expect(plan?.prompt).toContain("the top is tucked into the bottom");
   });
 
+  it("롱코트를 「맨 뒤로」 보낸 목록은 롱코트를 첫 그림으로 붙이고, 쇼츠와 니트 밑에 입힌다고 적는다", () => {
+    const coatBack = [
+      sample("w57", "top", 4, 1),
+      sample("w58", "outer", 0, 2),
+      sample("w59", "bottom", 3, 3),
+      sample("w60", "bag", 5, 4),
+      sample("w61", "legwear", 1, 5),
+      sample("w62", "shoes", 2, 6),
+    ];
+    const plan = tryOnPlan(manifest(coatBack));
+    expect(plan?.uploadIds).toEqual([2, 5, 6, 3, 1, 4].map(uploadOf));
+    expect(plan?.prompt).toContain("The wearer chose this layering on purpose");
+    expect(plan?.prompt).toContain(
+      `"${SAMPLE_GARMENTS.w58.name}" (image 2) is worn underneath "${SAMPLE_GARMENTS.w59.name}" (image 5) and "${SAMPLE_GARMENTS.w57.name}" (image 6)`,
+    );
+    expect(plan?.prompt).toContain("the outerwear is worn as an inner layer under the bottom and the top");
+  });
+
+  it("옷이 한 벌이면 그림 한 장을 단수로 적는다", () => {
+    const plan = tryOnPlan(manifest([sample("w58", "outer", 0, 1)]));
+    expect(plan?.prompt).toContain("Image 2 shows 1 clothing item:");
+    expect(plan?.prompt).toContain("Dress the person in this item.");
+  });
+
   it("내 옷은 사용자가 적은 이름 대신 자리 말만, 기본 제공 옷은 앱이 보낸 이름 대신 서버 견본 이름을 쓴다", () => {
     const mine = {
       id: "g:9b1f",
@@ -89,6 +113,9 @@ describe("겹침 지시문", () => {
     expect(tryOnPlan(manifest([without("layer")]))).toBeNull();
     expect(tryOnPlan(manifest([without("uploadId")]))).toBeNull();
     expect(tryOnPlan(manifest([{ ...sample("w57", "top", 0, 1), slot: "face" }]))).toBeNull();
+    // 순위는 0 이상의 정수다
+    expect(tryOnPlan(manifest([sample("w57", "top", -1, 1)]))).toBeNull();
+    expect(tryOnPlan(manifest([sample("w57", "top", 1.5, 1)]))).toBeNull();
     // 같은 순위 둘, 같은 그림 둘
     expect(
       tryOnPlan(manifest([sample("w57", "top", 0, 1), sample("w59", "bottom", 0, 2)])),

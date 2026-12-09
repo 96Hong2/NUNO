@@ -121,7 +121,12 @@ export function useGenerateFlow(
 
   // 무대에 그리는 옷은 자리와 겹침 순위(안쪽이 0)를 싣는다. 서버가 그 순위로 옷 그림을 붙이고 겹침 지시문을 만든다.
   // 그리지 않는 옷(착용 위치 없는 액세서리 등)이 하나라도 있으면 서버는 고정 지시문을 쓴다.
-  const layerOf = new Map(layered(outfit ?? []).map((piece, index) => [refKey(piece.ref), index]));
+  // 순위는 무대 그림처럼 그리는 옷끼리만 0 부터 매긴다. 그리지 않는 옷의 자리가 바뀌어도 같은 순위다.
+  const layerOf = new Map(
+    layered(outfit ?? [])
+      .filter((piece) => drawnOnStage(piece, catalog))
+      .map((piece, index) => [refKey(piece.ref), index]),
+  );
   const items: ManifestGarment[] = (outfit ?? []).flatMap((piece) => {
     const item = catalog.get(refKey(piece.ref));
     if (!item) return [];

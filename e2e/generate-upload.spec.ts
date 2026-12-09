@@ -61,6 +61,8 @@ interface ManifestItem {
   id: string;
   imageHash: string;
   uploadId?: string;
+  slot?: string;
+  layer?: number;
 }
 
 interface UploadLog {
@@ -363,4 +365,6 @@ test("옷 조정한 코디로 접수해도 「이대로 입히기」 요청 옷 
     expect(Object.keys(item).every((key) => allowed.includes(key))).toBe(true);
   }
   expect(JSON.stringify(log.jobs[0])).not.toMatch(/offset|scale|rotation|flipped/);
+  // 무대에 그린 옷은 하프코트 하나라 자리는 아우터, 겹침 순위는 맨 안쪽 0 이다.
+  expect(log.jobs[0]?.map(({ slot, layer }) => ({ slot, layer }))).toEqual([{ slot: "outer", layer: 0 }]);
 });

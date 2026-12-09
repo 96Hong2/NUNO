@@ -140,6 +140,7 @@ export interface TryOnPlan {
  */
 export function tryOnPlan(manifest: unknown): TryOnPlan | null {
   const { items: raw, promptVersion } = (manifest ?? {}) as { items?: unknown; promptVersion?: unknown };
+  // 앱 @nuno/generation 의 PROMPT_VERSION 과 같은 판이다. 앱이 판을 올리면 여기도 함께 고친다.
   if (promptVersion !== 2 || !Array.isArray(raw)) return null;
   if (raw.length === 0 || raw.length > MAX_UPLOADS_PER_JOB) return null;
   const entries: ManifestEntry[] = [];
@@ -163,13 +164,17 @@ export function tryOnPlan(manifest: unknown): TryOnPlan | null {
 /** 그림 번호 차례(안쪽부터)로 놓인 옷의 지시문 */
 function promptFor(items: readonly PromptItem[]): string {
   const n = items.length;
+  const shown =
+    n === 1
+      ? "Image 2 shows 1 clothing item:"
+      : `Images 2 to ${n + 1} show ${n} clothing items, ordered from the innermost layer to the outermost layer:`;
   const lines = [
-    `Image 1 is a full-body photo of a person. Images 2 to ${n + 1} show ${n} clothing items, ordered from the innermost layer to the outermost layer:`,
+    `Image 1 is a full-body photo of a person. ${shown}`,
     ...items.map(
       (item) =>
         `Image ${item.image}: ${SLOT_WORD[item.slot]}${item.name ? `, "${item.name}"` : ""}.`,
     ),
-    `Dress the person in all ${n} items. Do not add any garment or accessory that is not shown, such as extra stockings, belts or bags.`,
+    `Dress the person in ${n === 1 ? "this item" : `all ${n} items`}. Do not add any garment or accessory that is not shown, such as extra stockings, belts or bags.`,
     "If no item replaces the top or the bottom the person is wearing in image 1, keep that garment from image 1 as it is.",
   ];
   const chosen = chosenRelations(items);

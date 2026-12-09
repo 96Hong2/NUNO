@@ -18,5 +18,8 @@ describe("서버에 옮긴 견본 옷 값", () => {
     for (const [slot, rank] of Object.entries(SLOT_LAYER)) {
       expect(slotLayer(slot as keyof typeof SLOT_LAYER)).toBe(rank);
     }
+    // 앱 쪽에만 있는 자리가 없다: 견본 옷이 쓰는 자리가 모두 서버 표에 있다
+    const used = new Set(Object.values(SAMPLE_TRY_ON).map(([, slot]) => slot));
+    for (const slot of used) expect(Object.keys(SLOT_LAYER)).toContain(slot);
   });
 });

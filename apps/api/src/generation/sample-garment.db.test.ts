@@ -188,6 +188,10 @@ describe("기본 제공 옷 입력", () => {
     const prompt = seen[0]?.prompt ?? "";
     expect(prompt).toContain(`Image 2: top, "${SAMPLE_GARMENTS.w07.name}".`);
     expect(prompt).toContain(`Image 3: bottom, "${SAMPLE_GARMENTS.w08.name}".`);
+    expect(prompt).toContain("The wearer chose this layering on purpose");
+    expect(prompt).toContain(
+      `"${SAMPLE_GARMENTS.w07.name}" (image 2) is worn underneath "${SAMPLE_GARMENTS.w08.name}" (image 3)`,
+    );
     expect(prompt).toContain("the top is tucked into the bottom");
     expect(prompt).not.toContain("앱이 보낸 이름");
   });

@@ -26,7 +26,10 @@ export function consentNeeded(
 /** 프리셋 기본 사진의 서버 트윈 판 번호. 꾸민 사진은 2 부터다. */
 export const TWIN_PRESET_VERSION = 1;
 
-/** 공급사에 보내는 만들기 지시문의 판. 2 부터 무대에 그리는 옷에 자리와 겹침 순위가 있고, 서버가 겹침 지시문을 만든다 */
+/**
+ * 공급사에 보내는 만들기 지시문의 판. 2 부터 무대에 그리는 옷에 자리와 겹침 순위가 있고, 서버가 겹침 지시문을 만든다.
+ * 서버 `apps/api/src/generation/try-on-prompt.ts` 가 이 판만 받으므로 올릴 때 함께 고친다.
+ */
 export const PROMPT_VERSION = 2;
 
 /** 서버 작업 상태. 앞 셋은 아직 끝나지 않은 상태다. */
