@@ -1,0 +1,17 @@
+작업 27f42e5d (세린 추천 코디, 가짜 공급사, 2026-12-10). 입력 목록을 개발 DB 에서 읽어 지시문 함수에 넣은 결과
+
+옷 차례: s:w06 outer 4, s:w07 top 3, s:w08 bottom 2, s:w09 legwear 0, s:w10 shoes 1, s:w11 bag 5
+Image 1 is a full-body photo of a person. Images 2 to 7 show 6 clothing items, ordered from the innermost layer to the outermost layer:
+Image 2: legwear, "블랙 불투명 타이츠".
+Image 3: shoes, "블랙 레더 롱부츠".
+Image 4: bottom, "블랙 울 H라인 롱스커트".
+Image 5: top, "베이지 골지 터틀넥 니트".
+Image 6: outerwear, "블랙 시어링 무스탕 자켓".
+Image 7: bag, "블랙 레더 미니 숄더백".
+Dress the person in all 6 items. Do not add any garment or accessory that is not shown, such as extra stockings, belts or bags.
+If no item replaces the top or the bottom the person is wearing in image 1, keep that garment from image 1 as it is.
+Wear the items in the usual way: where two items overlap, the one with the larger image number is on top.
+Wear "베이지 골지 터틀넥 니트" (image 5) untucked, outside "블랙 울 H라인 롱스커트" (image 4): do not tuck it in, and keep its hem outside the bottom.
+Keep the person exactly as in image 1: the same face, eye color, facial features, makeup, hair color, hairstyle, hair length and the way the hair falls over the shoulders, body shape, proportions, skin tone and pose.
+Keep the background, floor, lighting and framing of image 1, and show the full body from head to toe.
+Copy each item's color, material, pattern, length, closures and details from its photo. Photorealistic.
