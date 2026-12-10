@@ -41,7 +41,7 @@
 | 하단 탭 「탐색」(추천, 코디, 유저)과 탐색 검색, 최근 검색 기기 표 | 서버 `apps/api/src/explore` 와 판 `0035_explore.sql`, 규칙 `packages/feed` 의 `explore.ts` 와 `packages/social` 의 `user-find.ts`, 잇기 `apps/mobile/src/composition/explore.ts` |
 | 「검색」 맞춤 규칙, 「유사 상품」 점수 | 규칙은 `packages/wardrobe`, `packages/outfit`, `packages/lookbook` 도메인, 잇기는 `apps/mobile/src/composition/search.ts` |
 | 옷장 칸 상한과 「옷장 칸 추가」 | 문구와 자리 검사 `packages/wardrobe`, 주소 `apps/api/src/gold`, 시트 `apps/mobile/src/ui/closet-slot-sheets.tsx` |
-| 실제 생성 공급사 목록과 어댑터, 설정 「생성 공급사」 | 목록 `apps/api/src/generation/provider-catalog.ts`, 어댑터 `apps/api/src/adapters/*-provider.ts`, 열기 `composition/providers.ts`, 시트 `apps/mobile/src/ui/test-provider-sheet.tsx` |
+| 실제 생성 공급사 목록과 어댑터, 모델 바꿔 끼우기와 기본 모델(같은 공급사 첫 줄), 설정 「생성 공급사」 | 목록 `apps/api/src/generation/provider-catalog.ts`, 어댑터 `apps/api/src/adapters/*-provider.ts`, 열기 `composition/providers.ts`, 시트 `apps/mobile/src/ui/test-provider-sheet.tsx` |
 | 「이대로 입히기」 겹침 지시문과 서버에 옮긴 견본 옷 값 | `apps/api/src/generation/try-on-prompt.ts`, `try-on-samples.ts`. 입력 목록 자리와 순위는 `apps/mobile/src/ui/use-generate-flow.tsx` |
 | 충전, 구매 대조, 웹훅 | `apps/api/src/purchase`. RevenueCat 은 `adapters/revenuecat.ts`, 개발 가짜는 `adapters/fake-purchase-source.ts` |
 | 가입, 동의, 계정 삭제 | `apps/api/src/account`(서버 업무 코드 자리, ADR 0002) |

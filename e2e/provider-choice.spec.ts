@@ -35,9 +35,13 @@ test("P1, P2: 「생성 공급사」 시트는 공급사마다 한 장 값과 �
   const seedream = sheet(page).getByRole("radio", { name: "BytePlus Seedream" });
   await expect(seedream).toContainText("한 장 약 63원, API 키 미등록");
   await expect(seedream).toHaveAttribute("aria-disabled", "true");
-  await expect(sheet(page).getByRole("radio", { name: "OpenAI GPT-Image" })).toContainText(
-    "API 키 미등록",
-  );
+  // GPT Image 는 모델마다 한 줄이고, 기본 모델 2.5 가 2.6 위에 온다.
+  const gpt25 = sheet(page).getByRole("radio", { name: "OpenAI GPT-Image 2.5", exact: true });
+  const gpt26 = sheet(page).getByRole("radio", { name: "OpenAI GPT-Image 2.6", exact: true });
+  await expect(gpt25).toContainText("한 장 약 84원, API 키 미등록");
+  await expect(gpt26).toContainText("한 장 약 126원, API 키 미등록");
+  const [top25, top26] = await Promise.all([gpt25.boundingBox(), gpt26.boundingBox()]);
+  expect(top25 && top26 && top25.y < top26.y).toBe(true);
   await expect(sheet(page).getByRole("radio", { name: "FASHN" })).toContainText(
     "API 키 미등록",
   );
