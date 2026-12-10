@@ -1,6 +1,6 @@
 # plan_TP1: 「이대로 입히기」 지시문을 겹침 목록 지시문으로 교체
 
-> 로드맵 밖 작업, 작성 2026-12-09, 상태: 구현
+> 로드맵 밖 작업, 작성 2026-12-09, 상태: 완료(PR 165, 머지 커밋 fdfb0d4)
 
 ## 목표
 
@@ -118,6 +118,7 @@
 - 무대 그림 변경(`stage-preview-drawing.tsx`)은 이번 PR 에서 뺐다. 4차 시험의 P3 무대 그림을 만들 때 쓴 변경이다.
 - e2e `generate-upload.spec.ts` 의 plan_UX3 Y11 시험이 옷 줄의 `layer` 를 막고 있었다. 겹침 순위는 서버 지시문에 쓰므로 `slot`, `layer` 를 허용하고, 옮기기, 크기, 각도, 좌우 반전 값은 계속 막도록 고쳤다. 로드맵 Y11 의 「조정 값을 싣지 않는다」 는 이 넷을 말한다.
 - D9 비용은 개발 서버 설정 줄 기준 한 장 0.09달러(약 126원)였다.
+- 머지 뒤 기획자 지적(2026-12-09): 롱코트를 니트와 쇼츠 밑으로 보내는 겹침은 실제로 입지 않는다. D8, D9 의 동작은 맞지만, 현실적인 겹침인 「니트를 쇼츠 안에 넣어 입기」 로 화면과 실제 생성을 다시 확인했다(아래 판정 표의 D8 다시, D9 다시).
 
 ## DoD 판정
 
@@ -132,6 +133,8 @@
 | D7 | 통과 | `sample-garment.db.test.ts` 판 2 목록 시험(그림이 PNG, JPEG 차례, tucked into). `pnpm test:db` 452건 통과 |
 | D8 | 통과 | `evidence/TP1/D8-1-coat-to-back.jpg`, `D8-0-stage-before-submit.jpg`, `D8-2-making.jpg`, 조회와 지시문 `D8-3-manifest-and-prompt.txt`. 롱코트 0, 레그워머 1, 부츠 2, 쇼츠 3, 니트 4, 가방 5, 판 2 |
 | D9 | 통과 | `evidence/TP1/D9-gpt-image-result.jpg`. 롱코트가 니트와 쇼츠 밑에 깔리고 쇼츠 아래로만 보인다. 레그워머와 부츠는 코트 위, 가방은 어깨 |
+| D8 다시 | 통과 | 머지 뒤 현실적인 겹침으로 다시 했다. 루루 추천 코디에서 롱코트를 빼고 니트를 「뒤로」 한 칸 보냈다. `evidence/TP1/D8r-1-knit-tucked-stage.png`, `D8r-2-result-fake.jpg`, 조회와 지시문 `D8r-3-manifest-and-prompt.txt`. 레그워머 0, 부츠 1, 니트 2, 쇼츠 3, 가방 4 이고 지시문에 「the top is tucked into the bottom」 줄이 들어갔다 |
+| D9 다시 | 통과 | 같은 코디를 GPT Image 로 한 번 입혔다(작업 ab83ea12). `evidence/TP1/D9r-gpt-image-tucked-result.jpg`. 니트가 쇼츠 안에 들어가 쇼츠 허리가 니트 위로 보이고, 레그워머는 부츠 안, 가방은 어깨에 멨다 |
 | D10 | 통과 | `pnpm verify:fast` 단위 615건, `pnpm test:db` 452건, e2e 여섯 파일 28건(Y11 시험을 고친 뒤 `generate-upload.spec.ts` 7건 다시 통과). PR 리뷰 반영 뒤 다시: 단위 617건, `test:db` 452건, `generate.spec.ts` 와 `generate-upload.spec.ts` 14건 |
 
 PR 리뷰 반영 뒤 화면 재테스트: 같은 코디에서 니트를 「뒤로」 한 번 더 보내고 가짜 공급사로 접수했다. 입력 목록은 롱코트 0, 레그워머 1, 부츠 2, 니트 3, 쇼츠 4, 가방 5 이고, 서버 지시문에 니트를 쇼츠에 넣어 입는 줄이 더해졌다(`evidence/TP1/R1-knit-back.jpg`, `R1-result.jpg`, `R1-manifest-and-prompt.txt`).
