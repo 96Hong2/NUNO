@@ -93,10 +93,29 @@ describe("겹침 지시문", () => {
     const shortsAndLegwear = tryOnPlan(
       manifest([sample("w61", "legwear", 0, 1), sample("w59", "bottom", 1, 2)]),
     );
+    const knitOnly = tryOnPlan(manifest([sample("w57", "top", 0, 1)]));
     expect(coatOnly).not.toBeNull();
     expect(shortsAndLegwear).not.toBeNull();
+    expect(knitOnly).not.toBeNull();
     expect(coatOnly?.prompt).not.toContain("untucked");
     expect(shortsAndLegwear?.prompt).not.toContain("untucked");
+    expect(knitOnly?.prompt).not.toContain("untucked");
+  });
+
+  it("레그워머를 부츠 위로 올린 코디도 니트가 쇼츠를 덮으면 꺼내 입기를 적는다", () => {
+    const plan = tryOnPlan(
+      manifest([
+        sample("w57", "top", 3, 1),
+        sample("w59", "bottom", 2, 2),
+        sample("w61", "legwear", 1, 3),
+        sample("w62", "shoes", 0, 4),
+      ]),
+    );
+    expect(plan?.prompt).toContain("The wearer chose this layering on purpose");
+    expect(plan?.prompt).toContain("the legwear is pulled over the shoes");
+    expect(plan?.prompt).toContain(
+      `Wear "${SAMPLE_GARMENTS.w57.name}" (image 5) untucked, outside "${SAMPLE_GARMENTS.w59.name}" (image 4)`,
+    );
   });
 
   it("롱코트를 「맨 뒤로」 보낸 목록은 롱코트를 첫 그림으로 붙이고, 쇼츠와 니트 밑에 입힌다고 적는다", () => {
