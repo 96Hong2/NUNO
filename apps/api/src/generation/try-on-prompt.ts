@@ -91,6 +91,21 @@ const tag = (item: PromptItem) =>
     ? `"${item.name}" (image ${item.image})`
     : `the ${SLOT_WORD[item.slot]} (image ${item.image})`;
 
+/**
+ * 상의가 하의보다 바깥에 놓이고 몸에서 맞닿는 짝. 무대에서 상의가 하의를 덮은 모습이라 꺼내 입기로 적는다.
+ * 공급사는 겹침 순서만 적으면 상의를 하의 안에 넣어 입히는 일이 많다.
+ */
+function untuckedPairs(items: readonly PromptItem[]): [top: PromptItem, bottom: PromptItem][] {
+  const pairs: [PromptItem, PromptItem][] = [];
+  items.forEach((bottom, i) => {
+    if (bottom.slot !== "bottom") return;
+    for (const top of items.slice(i + 1)) {
+      if (top.slot === "top" && touches(bottom, top)) pairs.push([top, bottom]);
+    }
+  });
+  return pairs;
+}
+
 /** 한 옷 아래로 간 관계들의 풀어 쓴 말. 아우터와 가방은 위 옷을 한 문장으로 묶는다 */
 function hintsFor(under: PromptItem, overs: readonly PromptItem[]): string[] {
   if (under.slot === "outer" || under.slot === "bag") {
@@ -139,7 +154,10 @@ export interface TryOnPlan {
  * 순위와 그림이 서로 겹치지 않을 때만 만든다. 아니면 null 이고 worker 는 적힌 차례의 그림과 고정 지시문을 쓴다.
  */
 export function tryOnPlan(manifest: unknown): TryOnPlan | null {
-  const { items: raw, promptVersion } = (manifest ?? {}) as { items?: unknown; promptVersion?: unknown };
+  const { items: raw, promptVersion } = (manifest ?? {}) as {
+    items?: unknown;
+    promptVersion?: unknown;
+  };
   // 앱 @nuno/generation 의 PROMPT_VERSION 과 같은 판이다. 앱이 판을 올리면 여기도 함께 고친다.
   if (promptVersion !== 2 || !Array.isArray(raw)) return null;
   if (raw.length === 0 || raw.length > MAX_UPLOADS_PER_JOB) return null;
@@ -196,6 +214,11 @@ function promptFor(items: readonly PromptItem[]): string {
       );
     }
     lines.push("Every other overlap follows the image numbers: the larger number is on top.");
+  }
+  for (const [top, bottom] of untuckedPairs(items)) {
+    lines.push(
+      `Wear ${tag(top)} untucked, outside ${tag(bottom)}: do not tuck it in, and keep its hem outside the bottom.`,
+    );
   }
   lines.push(
     "Keep the person exactly as in image 1: the same face, eye color, facial features, makeup, hair color, hairstyle, hair length and the way the hair falls over the shoulders, body shape, proportions, skin tone and pose.",
