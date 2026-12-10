@@ -245,7 +245,7 @@ async function loadTwinImage(deps: WorkerDeps, job: ClaimedJob): Promise<Uint8Ar
   return readTwinReference(deps.db, deps.store, job.userId, twin);
 }
 
-/** 차례: 입력 검사 → 시도 줄 → 공급사 → 시도 마침 → gen30 저장 → 검사 중 → 검사 → 완료, 다시 만들기(한 번), 실패. */
+/** 차례: 입력 검사 → 공급사 열기 → 시도 줄 → 공급사 호출 → 시도 마침 → gen30 저장 → 검사 중 → 검사 → 완료, 다시 만들기(한 번), 실패. */
 async function runClaimed(
   deps: WorkerDeps,
   job: ClaimedJob,

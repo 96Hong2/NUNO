@@ -1,6 +1,6 @@
 // 실제 생성 공급사 목록. 모델마다 한 줄이고, 공급사 설정 줄(provider_configs)의 (공급사, 모델)이 이 목록의 한 줄과 같다.
 // 같은 공급사 줄 가운데 첫 줄이 그 공급사의 기본 모델이다. 운영에서 켤 설정 줄도 이 줄로 넣는다.
-// 모델을 바꿔 끼우는 법은 docs/plans/plan_TP3.md, 값의 근거는 plan_T6.md 「실제 공급사 연결」 절이다.
+// 값의 근거는 docs/plans/plan_T6.md 「실제 공급사 연결」 절이다.
 // 옛 모델 줄은 지우지 않는다. 지우면 그 설정 줄로 받은 작업이 공급사 오류로 끝난다.
 
 import { MAX_UPLOADS_PER_JOB } from "./upload-check.ts";
@@ -45,7 +45,7 @@ export const PROVIDER_CATALOG: readonly ProviderCatalogEntry[] = [
     model: "gpt-image-2.5-sunburst",
     modelVersion: "2.5",
     country: "미국",
-    // 5차 실제 생성 78장 평균 0.041, 최대 0.051 달러(2026-12-10)를 덮는 값
+    // 실제 생성 168장(2026-12-10) 평균 약 0.04, 최대 0.052 달러를 덮는 값
     priceUsd: 0.06,
     chargeUsd: 0.06,
     keyEnv: "OPENAI_API_KEY",

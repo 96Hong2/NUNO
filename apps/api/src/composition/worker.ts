@@ -19,18 +19,19 @@ import {
   type ProviderChoice,
   type WorkerDeps,
 } from "../generation/worker.ts";
+import { catalogEntry } from "../generation/provider-catalog.ts";
 import { reconcileRecentPurchasers } from "../purchase/worker.ts";
 import { escalateOverdueReports } from "../safety/worker.ts";
 import { sweepShareCopies, sweepShareCopyTrash } from "../share/worker.ts";
 import { appleFromEnv } from "./apple.ts";
-import { hasReleaseProvider, openRealProvider } from "./providers.ts";
+import { hasReleaseProvider, openRealProvider, providerAvailability } from "./providers.ts";
 import { isRelease, releaseConfigErrors, stopOnReleaseConfigErrors } from "./release-config.ts";
 import { openResultStoreOrExit } from "./result-store.ts";
 
 // 작업 worker 시작점. API 서버와 따로 돌고, 같은 DATABASE_URL(nuno_api)과 결과 폴더와 서명 키를 쓴다.
 // 공급사 호출 중에 내려가도 묶인 골드는 다음 예약 작업이 선점 기한을 보고 푼다.
 const env = process.env;
-// 생성 공급사는 작업을 받은 공급사 설정 줄의 공급사 이름으로 고른다. 출시 설정에서 쓸 수 있는 실제 공급사 키가
+// 생성 공급사는 작업을 받은 공급사 설정 줄의 (공급사, 모델)로 고른다. 출시 설정에서 쓸 수 있는 실제 공급사 키가
 // 하나도 없으면 가짜만 꽂은 것으로 본다. 출력 검사는 아직 가짜다. 실제 어댑터를 꽂을 때 이 값을 함께 바꾼다.
 // 출시 설정이면 가짜 어댑터와 개발 전용 값으로는 시작하지 않는다.
 stopOnReleaseConfigErrors(
@@ -78,7 +79,14 @@ async function chooseProvider(job: ClaimedJob): Promise<ProviderChoice> {
   const name = job.providerConfig?.provider ?? "fake";
   if (name !== "fake" || release) {
     const model = job.providerConfig?.model ?? name;
-    return { provider: openRealProvider(env, name, model), model, failCheckOnce: false };
+    const provider = openRealProvider(env, name, model);
+    if (!provider) {
+      // 시도 줄이 남지 않으므로 까닭을 로그에만 남긴다. 키 값은 적지 않는다
+      const entry = catalogEntry(name, model);
+      const why = entry ? providerAvailability(env, entry) : "목록에 없는 모델";
+      console.error(`작업 ${job.jobId}: 공급사 ${name}, 모델 ${model} 을 열 수 없다(${why}). 시도 없이 provider_error 로 끝낸다`);
+    }
+    return { provider, model, failCheckOnce: false };
   }
   const mode = devRoutes
     ? await devProviderMode(db, job.userId)
