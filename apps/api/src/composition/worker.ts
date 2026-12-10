@@ -19,7 +19,6 @@ import {
   type ProviderChoice,
   type WorkerDeps,
 } from "../generation/worker.ts";
-import type { GenerationProvider } from "../generation/provider.ts";
 import { reconcileRecentPurchasers } from "../purchase/worker.ts";
 import { escalateOverdueReports } from "../safety/worker.ts";
 import { sweepShareCopies, sweepShareCopyTrash } from "../share/worker.ts";
@@ -72,24 +71,14 @@ const db = openPostgres(url);
 const devRoutes = env.NUNO_DEV_ROUTES === "1";
 const release = isRelease(env);
 
-/** 키가 없거나 출시 설정에서 막은 공급사의 줄로 받은 작업. 부르지 않고 공급사 오류로 끝난다. */
-function unavailableProvider(name: string): GenerationProvider {
-  return {
-    name,
-    generate: () => Promise.reject(new Error(`${name} 공급사를 이 worker 에서 쓸 수 없다(키 없음)`)),
-  };
-}
-
-// 공급사 설정 줄이 가짜(fake)면 가짜 공급사, 실제 공급사 이름이면 그 어댑터다. 출시 설정은 가짜 줄을 부르지 않는다.
+// 공급사 설정 줄이 가짜(fake)면 가짜 공급사, 실제 공급사면 그 줄의 모델로 연 어댑터다. 출시 설정은 가짜 줄을 부르지 않는다.
+// 키가 없거나, 출시 설정에서 막았거나, 목록에 없는 모델이면 공급사 없이 돌려주고 작업은 시도 줄 없이 공급사 오류로 끝난다.
 // 모델은 작업을 받은 공급사 설정 줄의 값을 시도 줄에 적는다.
 async function chooseProvider(job: ClaimedJob): Promise<ProviderChoice> {
   const name = job.providerConfig?.provider ?? "fake";
   if (name !== "fake" || release) {
-    return {
-      provider: openRealProvider(env, name) ?? unavailableProvider(name),
-      model: job.providerConfig?.model ?? name,
-      failCheckOnce: false,
-    };
+    const model = job.providerConfig?.model ?? name;
+    return { provider: openRealProvider(env, name, model), model, failCheckOnce: false };
   }
   const mode = devRoutes
     ? await devProviderMode(db, job.userId)

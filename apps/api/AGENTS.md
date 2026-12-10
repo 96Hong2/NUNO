@@ -15,7 +15,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
 | `pnpm --filter api trial run <요청 목록.json> <호출 장부.csv> <채점 폴더> --provider fake` | 반증 실험 호출. 모델별 상한(`MODEL_CALL_CAPS`)에 닿으면 멈추고 종료 코드 2. `check`, `report` 는 plan_T6 참고 |
 | `pnpm --filter api start` | `DATABASE_URL`(nuno_api) 로 서버를 띄운다. 포트는 `PORT`, 없으면 8787 |
 | `pnpm --filter api seed-preset-twins` | 프리셋 트윈 여섯의 기본 사진(앱 `assets/twins/<프리셋>/base.jpg`)을 저장소 `preset/<프리셋>/1.jpg` 에 넣는다. 판 번호 1 작업의 입력이라 서버마다 한 번 돌린다. 트윈 기본 사진을 바꾸면 서버마다 다시 돌려 같은 키를 덮어쓴다. 판 0022 의 CHECK 가 프리셋 행을 판 1 로 묶어 판 번호는 올리지 않는다 |
-| `node src/composition/provider-smoke.ts <공급사> <결과> <트윈> <옷>...` | 키가 있는 공급사를 한 번 불러 결과 그림과 기록(.json)을 남긴다. 돈이 든다 |
+| `node src/composition/provider-smoke.ts [--model=<모델>] <공급사> <결과> <트윈> <옷>...` | 키가 있는 공급사를 한 번 불러 결과 그림과 기록(.json)을 남긴다. 모델이 없으면 기본 모델이다. 돈이 든다 |
 | `pnpm --filter api worker` | 작업 worker 를 띄운다. API 와 같은 `DATABASE_URL`, 결과 폴더, 서명 키를 쓴다 |
 | `pnpm api:dev` (루트) | 로컬 DB `nuno_dev` 에 판을 옮기고 개발 전용 주소를 켠 API 와 worker 를 8787 에 띄운다. e2e 는 같은 스크립트가 `nuno_e2e` 로 띄운다 |
 | `pnpm api:dev --s3` (루트) | 위와 같고, 결과 사진을 개발용 Garage(`s3` 프로필, 39000) 버킷에 둔다. 버킷과 키는 `scripts/garage.mjs` |
@@ -89,7 +89,9 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   게시물과 댓글 신고(`target_kind` `post`, `comment`, 판 34)는 신고자에게 열린 대상만 받는다. 밀리면 `feed_posts` 를 끈다.
   공유 링크 신고는 링크 열기 판정 뒤 `nuno_record_result_report` 로 넣는다. 남의 결과 ID 를 내보내는 주소는 이 판정에 기댄다.
 - 실제 공급사는 `generation/provider-catalog.ts` 목록과 `adapters/<공급사>-provider.ts` 다. 여는 곳은 `composition/providers.ts` 하나다.
-  worker 는 작업의 공급사 설정 줄 이름으로 고른다(`fake` 는 가짜). 키가 없거나 출시 설정에서 막은 공급사(Gemini)는 부르지 않고 provider_error 다.
+  목록은 모델마다 한 줄이고, 같은 공급사 줄 가운데 첫 줄이 기본 모델이다. 옛 모델 줄은 지우지 않는다(plan_TP3).
+  worker 는 작업의 공급사 설정 줄 (공급사, 모델)로 연다(`fake` 는 가짜). 키가 없거나, 출시 설정에서 막았거나(Gemini), 목록에 없는 모델이면
+  시도 줄(예산 예약) 없이 provider_error 로 끝난다.
   바깥 호출은 `callProvider` 시한 안에서 하고, 공급사가 준 결과 주소는 받는 즉시 내려받는다. 키는 오류 글과 기록에 넣지 않는다.
 - 시험 공급사 고르기(판 28): 사용자의 지금 줄은 `nuno_user_provider_config` 다. 동의, 접수, 시도 시작이 모두 이 함수를 쓴다.
   고른 줄은 `test_selectable` 줄만 받고, 고르는 함수와 `dev_provider_choices` 권한은 dev-grants 만 준다.
@@ -113,7 +115,8 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   T23 챌린지(`feed/challenge.db.test.ts`)는 2049년이다.
   소셜 알림(`social/notification.db.test.ts`)은 2050년이다.
   W4C 게시물과 댓글 손보기(`feed/post-touchups.db.test.ts`)는 2051년이다.
-  W4E 게시물 저장(`feed/save.db.test.ts`)은 2052년이다. 다른 묶음은 2053년부터 받는다.
+  W4E 게시물 저장(`feed/save.db.test.ts`)은 2052년이다.
+  열 수 없는 공급사의 작업(`generation/provider-unavailable.db.test.ts`)은 2053년이다. 다른 묶음은 2054년부터 받는다.
   T16 배정: 2039년. 출시 범위 스위치 시험은 시각을 쓰지 않아 `db/api-db.db.test.ts` 에 더했다.
   기본 제공 옷 입력(`generation/sample-garment.db.test.ts`)은 2043년이다.
   T24 룩의 트윈 키(`lookbook/twin-preset.db.test.ts`)는 2045년이다.

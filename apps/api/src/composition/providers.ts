@@ -5,6 +5,7 @@ import { createOpenAiImageProvider } from "../adapters/openai-image-provider.ts"
 import { createSeedreamProvider } from "../adapters/seedream-provider.ts";
 import type { GenerationProvider } from "../generation/provider.ts";
 import {
+  catalogEntry,
   PROVIDER_CATALOG,
   providerKey,
   type ProviderCatalogEntry,
@@ -31,9 +32,9 @@ export function providerAvailability(env: Env, entry: ProviderCatalogEntry): Pro
   return providerKey(env, entry) ? "ready" : "key_missing";
 }
 
-/** 공급사 이름으로 실제 어댑터를 연다. 목록에 없거나 쓸 수 없으면 null 이다. */
-export function openRealProvider(env: Env, provider: string): GenerationProvider | null {
-  const entry = PROVIDER_CATALOG.find((item) => item.provider === provider);
+/** 공급사 설정 줄의 (공급사, 모델)로 실제 어댑터를 연다. 목록에 없는 모델이거나 쓸 수 없으면 null 이다. */
+export function openRealProvider(env: Env, provider: string, model: string): GenerationProvider | null {
+  const entry = catalogEntry(provider, model);
   if (!entry || providerAvailability(env, entry) !== "ready") return null;
   return FACTORIES[entry.provider]({
     apiKey: providerKey(env, entry) ?? "",

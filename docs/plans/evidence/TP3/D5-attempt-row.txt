@@ -1,0 +1,5 @@
+ round |         model          |  status   | billing_status | cost_usd 
+-------+------------------------+-----------+----------------+----------
+     1 | gpt-image-2.5-sunburst | completed | billed         |   0.0600
+(1 row)
+

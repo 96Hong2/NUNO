@@ -50,7 +50,8 @@ const START_REFUSALS: ReadonlySet<string> = new Set([
 ]);
 
 export interface ProviderChoice {
-  provider: GenerationProvider;
+  /** 열 수 없는 공급사(키 없음, 출시 설정에서 막음, 목록에 없는 모델)면 null 이다. 시도 줄 없이 공급사 오류로 끝난다 */
+  provider: GenerationProvider | null;
   model: string;
   /** 개발 전용: 첫 회차 검사를 떨어뜨려 다시 만들기를 본다. */
   failCheckOnce: boolean;
@@ -259,6 +260,9 @@ async function runClaimed(
   const garmentImages = await loadGarmentImages(deps, job, plan?.uploadIds);
   if (!garmentImages) return failJob(deps, job, leaseToken, "input_invalid");
   const choice = await deps.chooseProvider(job);
+  // 부를 수 없는 공급사는 시도 줄(예산 예약)을 만들기 전에 끝낸다. 시도 뒤 실패는 청구 여부를 몰라 예약이 남는다.
+  const provider = choice.provider;
+  if (!provider) return failJob(deps, job, leaseToken, "provider_error");
   // 「다시 만들기」 둘째 차례도 같은 요청을 다시 보낸다. 입력은 입력 목록의 판 번호로 한 번만 읽는다.
   const request: GenerationRequest = { twinImage, garmentImages, prompt: plan?.prompt ?? TRY_ON_PROMPT };
   if (choice.wantsStagePreview) request.stagePreview = await loadStagePreview(deps, job);
@@ -266,12 +270,12 @@ async function runClaimed(
   for (const round of [1, 2]) {
     const [attempt] = await db.query<{ id: string | null }>(
       "SELECT nuno_start_attempt($1, $2, $3, $4, $5) AS id",
-      [job.jobId, leaseToken, choice.provider.name, choice.model, now()],
+      [job.jobId, leaseToken, provider.name, choice.model, now()],
     );
     if (!attempt?.id) return refusedBeforeCall(deps, job.jobId);
 
     const started = Date.now();
-    const result: CallResult = await callProvider(choice.provider, request, {
+    const result: CallResult = await callProvider(provider, request, {
       timeoutMs: deps.timeoutMs ?? PROVIDER_TIMEOUT_MS,
     }).catch((error: unknown) => ({
       kind: "error" as const,

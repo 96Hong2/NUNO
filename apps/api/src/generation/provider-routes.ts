@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { requireUser, type AuthEnv } from "../account/require-user.ts";
 import type { SqlClient } from "../db/sql-client.ts";
 import { badRequest, readJsonObject } from "../http/request-body.ts";
-import { catalogEntry } from "./provider-catalog.ts";
+import { catalogEntry, defaultCatalogEntry, PROVIDER_CATALOG } from "./provider-catalog.ts";
 import { UUID } from "./routes.ts";
 
 /** 이 서버에서 공급사를 쓸 수 있는지: 쓸 수 있음, API 키 미등록, 출시 설정에서 막음. */
@@ -32,7 +32,13 @@ export function devProviderRoutes({ db, now, availability }: ProviderRouteDeps):
   const routes = new Hono<AuthEnv>();
   const auth = requireUser(db, now);
   const availabilityOf = (provider: string): ProviderAvailability =>
-    availability[provider] ?? (catalogEntry(provider) ? "key_missing" : "ready");
+    availability[provider] ?? (defaultCatalogEntry(provider) ? "key_missing" : "ready");
+  // 실제 공급사인데 목록에 없는 모델의 줄. 부를 수 없어 시트에 내지 않고 고르지 못한다
+  const unknownModel = (row: ConfigRow): boolean =>
+    defaultCatalogEntry(row.provider) !== null && catalogEntry(row.provider, row.model) === null;
+  // 시트 차례: 기본 줄(가짜 공급사 등) 먼저, 그다음 목록 차례. 같은 공급사의 기본 모델이 위에 온다
+  const catalogIndex = (row: ConfigRow): number =>
+    PROVIDER_CATALOG.findIndex((entry) => entry.provider === row.provider && entry.model === row.model);
 
   routes.get("/providers", auth, async (c) => {
     const userId = c.get("userId");
@@ -41,27 +47,30 @@ export function devProviderRoutes({ db, now, availability }: ProviderRouteDeps):
               c.id = (SELECT g.id FROM nuno_current_provider_config() g) AS is_default
        FROM provider_configs c
        WHERE c.test_selectable OR c.id = (SELECT g.id FROM nuno_current_provider_config() g)
-       ORDER BY c.test_selectable, c.provider, c.id`,
+       ORDER BY c.id`,
     );
+    const listed = rows
+      .filter((row) => row.is_default || !unknownModel(row))
+      .sort(
+        (a, b) =>
+          Number(a.test_selectable) - Number(b.test_selectable) || catalogIndex(a) - catalogIndex(b),
+      );
     const [mine] = await db.query<{ id: string }>(
       "SELECT id FROM nuno_user_provider_config($1)",
       [userId],
     );
     return c.json({
-      providers: rows.map((row) => {
-        const entry = catalogEntry(row.provider);
-        return {
-          configId: row.id,
-          provider: row.provider,
-          label: entry?.label ?? row.provider,
-          model: row.model,
-          priceUsd: Number(row.price_usd),
-          availability: availabilityOf(row.provider),
-          releaseAllowed: entry?.releaseAllowed ?? false,
-          isDefault: row.is_default,
-          selected: row.id === mine?.id,
-        };
-      }),
+      providers: listed.map((row) => ({
+        configId: row.id,
+        provider: row.provider,
+        label: catalogEntry(row.provider, row.model)?.label ?? row.provider,
+        model: row.model,
+        priceUsd: Number(row.price_usd),
+        availability: availabilityOf(row.provider),
+        releaseAllowed: defaultCatalogEntry(row.provider)?.releaseAllowed ?? false,
+        isDefault: row.is_default,
+        selected: row.id === mine?.id,
+      })),
     });
   });
 
@@ -73,12 +82,12 @@ export function devProviderRoutes({ db, now, availability }: ProviderRouteDeps):
     let target: string | null = null;
     if (configId !== null) {
       const [row] = await db.query<ConfigRow>(
-        `SELECT c.id, c.provider, c.test_selectable,
+        `SELECT c.id, c.provider, c.model, c.test_selectable,
                 c.id = (SELECT g.id FROM nuno_current_provider_config() g) AS is_default
          FROM provider_configs c WHERE c.id = $1`,
         [configId],
       );
-      if (!row || (!row.test_selectable && !row.is_default)) {
+      if (!row || (!row.test_selectable && !row.is_default) || (!row.is_default && unknownModel(row))) {
         return c.json({ error: "provider_not_selectable" }, 422);
       }
       if (availabilityOf(row.provider) !== "ready") {

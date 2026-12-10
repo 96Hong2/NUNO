@@ -53,12 +53,13 @@ interface JobRow {
   hold_amount: number | null;
   hidden_at: Date | null;
   provider: string | null;
+  model: string | null;
 }
 
 const JOB_VIEW = `
   SELECT j.id, j.status, j.payment_kind, j.failure_code, r.id AS result_id, r.r2_key,
          r.storage_state, r.delete_due_at, h.status AS hold_status, h.amount AS hold_amount,
-         r.hidden_at, pc.provider
+         r.hidden_at, pc.provider, pc.model
   FROM generation_jobs j
   LEFT JOIN provider_configs pc ON pc.id = j.provider_config_id
   LEFT JOIN generation_results r ON r.job_id = j.id
@@ -100,7 +101,9 @@ export function generationRoutes({ db, now, store }: GenerationDeps): Hono<AuthE
       failureCode: row.failure_code,
       // 접수 때 고른 공급사 설정 줄의 공급사 이름. 시험 빌드의 완성 룩 화면이 작게 보인다
       provider: row.provider,
-      providerLabel: row.provider ? (catalogEntry(row.provider)?.label ?? row.provider) : null,
+      providerLabel: row.provider
+        ? (catalogEntry(row.provider, row.model ?? "")?.label ?? row.provider)
+        : null,
       // 「신고하기」 가 대상으로 보내는 결과 ID. 결과가 없거나 주소를 주지 않는 결과면 null 이다.
       resultId: showResult ? row.result_id : null,
       result: showResult && row.r2_key ? await store.signedUrl(row.r2_key, at, notAfter) : null,
