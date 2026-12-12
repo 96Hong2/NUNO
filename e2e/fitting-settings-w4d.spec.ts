@@ -243,9 +243,9 @@ test("D7, D8: 남의 게시물에서 담은 옷 카드에 「<닉네임> 피드�
   await expect(source).toBeVisible();
   await shot(page, "D7-1-closet-feed-source");
 
-  // 기기 판은 20 이다.
+  // 기기 판은 21 이다(얼굴 막대 값을 -100~100 으로 옮기는 판).
   await page.goto("/dev/storage");
-  await expect(page.getByText("판 번호: 20", { exact: true })).toBeVisible();
+  await expect(page.getByText("판 번호: 21", { exact: true })).toBeVisible();
 
   // 차단하면 숨는다.
   await page.goto(`/post/${postId}`);
