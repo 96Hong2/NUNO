@@ -81,7 +81,10 @@ async function figureShot(page: Page, figure: Locator): Promise<Buffer> {
   });
 }
 
-/** 막대 손잡이를 잡고 x 비율(0~1) 자리까지 끈다. */
+/**
+ * 손잡이를 잡아 toRatio 자리의 값까지 끈다. 막대는 손잡이를 잡으면 값을 그대로 두고 손가락이 움직인 만큼만 민다.
+ * 브라우저는 마우스 자리를 정수 화소로 잘라 넘기므로, 정수 자리로만 움직여 -100~100 막대의 한 칸(1~2px)을 정확히 맞춘다.
+ */
 async function dragSlider(page: Page, slider: Locator, toRatio: number) {
   const rect = await slider.boundingBox();
   if (!rect) throw new Error("막대가 화면에 그려지지 않았어요");
@@ -89,11 +92,14 @@ async function dragSlider(page: Page, slider: Locator, toRatio: number) {
   const min = Number(await slider.getAttribute("aria-valuemin"));
   const max = Number(await slider.getAttribute("aria-valuemax"));
   const thumb = 24;
-  const xAt = (ratio: number) => rect.x + thumb / 2 + ratio * (rect.width - thumb);
-  const y = rect.y + 42;
-  await page.mouse.move(xAt((now - min) / (max - min)), y);
+  const usable = rect.width - thumb;
+  const start = Math.round(rect.x + thumb / 2 + ((now - min) / (max - min)) * usable);
+  const target = Math.round(min + toRatio * (max - min));
+  const end = start + Math.round(((target - now) / (max - min)) * usable);
+  const y = Math.round(rect.y + 42);
+  await page.mouse.move(start, y);
   await page.mouse.down();
-  await page.mouse.move(xAt(toRatio), y, { steps: 8 });
+  await page.mouse.move(end, y, { steps: 8 });
   await page.mouse.up();
 }
 

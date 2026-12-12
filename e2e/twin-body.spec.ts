@@ -6,7 +6,8 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 test.use({ viewport: { width: 390, height: 844 } });
 
 const EVIDENCE = "docs/plans/evidence/T9";
-const DEFAULT_LABEL = "얼굴 폭 0, 눈 크기 0, 처음 체형, 어깨 폭 0, 좌우 100%, 위아래 100%, 키 162cm";
+const DEFAULT_LABEL =
+  "얼굴 폭 0, 눈 크기 0, 처음 체형, 어깨 폭 0, 좌우 100%, 위아래 100%, 키 162cm";
 
 // 콘솔 오류와 페이지 오류가 하나라도 있으면 통과가 아니다.
 function watchErrors(page: Page): string[] {
@@ -79,7 +80,10 @@ async function pressUntilDisabled(button: Locator, limit = 20): Promise<number> 
   return limit;
 }
 
-/** 막대 손잡이를 잡고 x 비율(0~1) 자리까지 끈다. */
+/**
+ * 손잡이를 잡아 toRatio 자리의 값까지 끈다. 막대는 손잡이를 잡으면 값을 그대로 두고 손가락이 움직인 만큼만 민다.
+ * 브라우저는 마우스 자리를 정수 화소로 잘라 넘기므로, 정수 자리로만 움직여 -100~100 막대의 한 칸(1~2px)을 정확히 맞춘다.
+ */
 async function dragSlider(page: Page, slider: Locator, toRatio: number) {
   const rect = await slider.boundingBox();
   if (!rect) throw new Error("막대가 화면에 그려지지 않았어요");
@@ -87,11 +91,14 @@ async function dragSlider(page: Page, slider: Locator, toRatio: number) {
   const min = Number(await slider.getAttribute("aria-valuemin"));
   const max = Number(await slider.getAttribute("aria-valuemax"));
   const thumb = 24;
-  const xAt = (ratio: number) => rect.x + thumb / 2 + ratio * (rect.width - thumb);
-  const y = rect.y + 42;
-  await page.mouse.move(xAt((now - min) / (max - min)), y);
+  const usable = rect.width - thumb;
+  const start = Math.round(rect.x + thumb / 2 + ((now - min) / (max - min)) * usable);
+  const target = Math.round(min + toRatio * (max - min));
+  const end = start + Math.round(((target - now) / (max - min)) * usable);
+  const y = Math.round(rect.y + 42);
+  await page.mouse.move(start, y);
   await page.mouse.down();
-  await page.mouse.move(xAt(toRatio), y, { steps: 8 });
+  await page.mouse.move(end, y, { steps: 8 });
   await page.mouse.up();
 }
 
@@ -418,7 +425,8 @@ function decodePng(png: Buffer): Pixels {
     }
     for (let x = 0; x < width; x += 1) {
       for (let c = 0; c < 4; c += 1) {
-        rgba[(y * width + x) * 4 + c] = c < channels ? (rows[y * stride + x * channels + c] ?? 0) : 255;
+        rgba[(y * width + x) * 4 + c] =
+          c < channels ? (rows[y * stride + x * channels + c] ?? 0) : 255;
       }
     }
   }
@@ -517,7 +525,9 @@ test("치수로 맞추기: 키를 넣고 저장하면 「트윈」 칸과 「코
     const fitWidth = Math.min(stageRect.width, stageRect.height * photoAspect);
     expect(Math.abs(photoRect.width - fitWidth)).toBeLessThan(1);
     expect(Math.abs(photoRect.height - fitWidth / photoAspect)).toBeLessThan(1);
-    expect(Math.abs(photoRect.x - (stageRect.x + (stageRect.width - fitWidth) / 2))).toBeLessThan(1);
+    expect(Math.abs(photoRect.x - (stageRect.x + (stageRect.width - fitWidth) / 2))).toBeLessThan(
+      1,
+    );
     expect(
       Math.abs(photoRect.y - (stageRect.y + (stageRect.height - fitWidth / photoAspect) / 2)),
     ).toBeLessThan(1);
@@ -592,7 +602,9 @@ test("치수로 맞추기: 145~185cm 밖의 키나 숫자가 아닌 글자는 �
   const input = page.getByRole("textbox", { name: "키", exact: true });
   const guideText = "키는 145~185cm 사이 숫자로 넣어 주세요";
   // 안내 글은 키 칸의 설명으로 붙는다. 같은 글의 알림과 섞이지 않게 칸의 설명으로 본다.
-  const guide = page.getByText(guideText, { exact: true }).and(page.locator(":not([role=alert] *)"));
+  const guide = page
+    .getByText(guideText, { exact: true })
+    .and(page.locator(":not([role=alert] *)"));
   const save = page.getByRole("button", { name: "저장", exact: true });
 
   for (const bad of ["200", "140", "186"]) {

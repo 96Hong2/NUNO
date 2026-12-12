@@ -17,6 +17,8 @@ const ACCENT = "#B8233F";
 const THUMB = 24;
 /** 값 풍선 너비. 「기본」 두 글자가 들어간다 */
 const BUBBLE = 40;
+/** 손잡이 가운데에서 이 거리 안을 누르면 손잡이를 잡은 것으로 본다. 손가락 폭(44)의 반이다 */
+const GRAB = 22;
 
 interface ValueSliderProps {
   /** 막대 이름. 화면 읽기 도구와 e2e 가 이 이름으로 막대를 찾는다 */
@@ -57,7 +59,7 @@ function bubbleLabel(value: number, centered: boolean): string {
 
 /**
  * 가운데 0 표시가 있는 막대. 손잡이 위에 지금 값을 보인다.
- * 손잡이를 끌거나 막대를 누르면 값이 바뀌고, 웹에서는 좌우 화살표 키로도 한 칸씩 민다.
+ * 손잡이를 끌면 움직인 만큼, 막대의 다른 자리를 누르면 그 자리로 값이 바뀐다. 웹에서는 키보드로도 민다.
  */
 export function ValueSlider({
   label,
@@ -77,11 +79,16 @@ export function ValueSlider({
   const untouched = useRef(false);
 
   const responder = useMemo(() => {
+    const usableWidth = () => Math.max(1, latest.current.trackWidth - THUMB);
     const valueAt = (x: number) => {
-      const { trackWidth: width, min: low, max: high } = latest.current;
-      const usable = Math.max(1, width - THUMB);
-      const ratio = Math.min(1, Math.max(0, (x - THUMB / 2) / usable));
+      const { min: low, max: high } = latest.current;
+      const ratio = Math.min(1, Math.max(0, (x - THUMB / 2) / usableWidth()));
       return Math.round(low + ratio * (high - low));
+    };
+    const thumbCenter = () => {
+      const { value: now, min: low, max: high } = latest.current;
+      const ratio = high > low ? (now - low) / (high - low) : 0;
+      return THUMB / 2 + ratio * usableWidth();
     };
     const set = (x: number) => {
       const next = valueAt(x);
@@ -98,8 +105,16 @@ export function ValueSlider({
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (event: GestureResponderEvent) => {
         untouched.current = true;
-        startX.current = event.nativeEvent.locationX;
-        set(startX.current);
+        const x = event.nativeEvent.locationX;
+        const thumbX = thumbCenter();
+        // 손잡이를 잡으면 값은 그대로 두고 손가락이 움직인 만큼만 민다. -100~100 막대는 한 칸이 1~2px 라,
+        // 누른 자리로 값을 다시 잡으면 손잡이를 잡기만 해도 값이 몇 칸 튄다. 막대의 다른 자리를 누르면 그 자리로 옮긴다.
+        if (Math.abs(x - thumbX) <= GRAB) {
+          startX.current = thumbX;
+          return;
+        }
+        startX.current = x;
+        set(x);
       },
       onPanResponderMove: (_event, gesture) => set(startX.current + gesture.dx),
     });

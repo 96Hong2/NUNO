@@ -24,8 +24,7 @@ const MAX_MEAN_DIFF = 0.04;
 
 const NOTICE = {
   uploadFailed: "트윈 사진을 올리지 못했어요. 잠시 후 다시 시도해 주세요",
-  blocked:
-    "지금 트윈 모습으로는 완성 룩을 만들 수 없어요. 「트윈 꾸미기」에서 모습을 바꿔 주세요",
+  blocked: "지금 트윈 모습으로는 완성 룩을 만들 수 없어요. 「트윈 꾸미기」에서 모습을 바꿔 주세요",
   dailyLimit: "오늘은 트윈 사진을 더 올릴 수 없어요. 내일 다시 시도해 주세요",
   requestFailed: "완성 룩 요청을 보내지 못했어요. 잠시 후 다시 시도해 주세요",
   unanswered: "완성 룩 요청이 접수됐는지 확인하고 있어요. 잠시 후 결과를 알려 드릴게요",
@@ -35,7 +34,21 @@ const NOTICE = {
 function sql(query: string): string {
   return execFileSync(
     "docker",
-    ["compose", "exec", "-T", "postgres", "psql", "-U", "postgres", "-d", "nuno_e2e", "-t", "-A", "-c", query],
+    [
+      "compose",
+      "exec",
+      "-T",
+      "postgres",
+      "psql",
+      "-U",
+      "postgres",
+      "-d",
+      "nuno_e2e",
+      "-t",
+      "-A",
+      "-c",
+      query,
+    ],
     { encoding: "utf8" },
   ).trim();
 }
@@ -46,7 +59,9 @@ const tokenOf = (page: Page) =>
 
 async function userIdOf(page: Page): Promise<string> {
   const subject = await page.evaluate(() => localStorage.getItem("nuno.dev-subject") ?? "");
-  return sql(`SELECT user_id FROM auth_identities WHERE provider = 'dev' AND subject = '${subject}'`);
+  return sql(
+    `SELECT user_id FROM auth_identities WHERE provider = 'dev' AND subject = '${subject}'`,
+  );
 }
 
 async function dev(page: Page, path: string, body: object) {
@@ -109,7 +124,9 @@ function watchTwin(page: Page): TwinLog {
   page.on("response", async (response) => {
     const path = new URL(response.url()).pathname;
     if (response.request().method() !== "PUT" || !path.startsWith("/v1/twin-references/")) return;
-    const body = (await response.json().catch(() => ({}))) as TwinLog["putResponses"][number]["body"];
+    const body = (await response
+      .json()
+      .catch(() => ({}))) as TwinLog["putResponses"][number]["body"];
     log.putResponses.push({ status: response.status(), body });
   });
   return log;
@@ -139,7 +156,10 @@ async function wearOnly(page: Page, name: string) {
   await expect(page.getByRole("button", { name: `무대의 ${name}` })).toBeVisible();
 }
 
-/** 막대 손잡이를 잡고 x 비율(0~1) 자리까지 끈다 */
+/**
+ * 손잡이를 잡아 toRatio 자리의 값까지 끈다. 막대는 손잡이를 잡으면 값을 그대로 두고 손가락이 움직인 만큼만 민다.
+ * 브라우저는 마우스 자리를 정수 화소로 잘라 넘기므로, 정수 자리로만 움직여 -100~100 막대의 한 칸(1~2px)을 정확히 맞춘다.
+ */
 async function dragSlider(page: Page, slider: Locator, toRatio: number) {
   const rect = await slider.boundingBox();
   if (!rect) throw new Error("막대가 화면에 그려지지 않았어요");
@@ -147,11 +167,14 @@ async function dragSlider(page: Page, slider: Locator, toRatio: number) {
   const min = Number(await slider.getAttribute("aria-valuemin"));
   const max = Number(await slider.getAttribute("aria-valuemax"));
   const thumb = 24;
-  const xAt = (ratio: number) => rect.x + thumb / 2 + ratio * (rect.width - thumb);
-  const y = rect.y + 42;
-  await page.mouse.move(xAt((now - min) / (max - min)), y);
+  const usable = rect.width - thumb;
+  const start = Math.round(rect.x + thumb / 2 + ((now - min) / (max - min)) * usable);
+  const target = Math.round(min + toRatio * (max - min));
+  const end = start + Math.round(((target - now) / (max - min)) * usable);
+  const y = Math.round(rect.y + 42);
+  await page.mouse.move(start, y);
   await page.mouse.down();
-  await page.mouse.move(xAt(toRatio), y, { steps: 8 });
+  await page.mouse.move(end, y, { steps: 8 });
   await page.mouse.up();
 }
 
@@ -206,7 +229,9 @@ async function openAndMake(page: Page) {
 /** 결과 화면이 열리고 「룩북에 저장」 이 뜰 때까지 기다린다. 룩북 크게 보기에도 「AI로 만든 이미지」 글자가 있어 쓰지 않는다 */
 async function resultShown(page: Page) {
   await expect(page).toHaveURL(/\/generate\/[0-9a-f-]{36}$/, { timeout: 30_000 });
-  await expect(page.getByRole("button", { name: "룩북에 저장", exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "룩북에 저장", exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
 }
 
 /** 결과 화면에서 저장하지 않고 나간다. 무대 단추가 「이대로 입히기」 로 돌아온다 */
@@ -379,7 +404,9 @@ test("D3~D6, D13, D19: 가입 뒤 첫 「이대로 입히기」 와 꾸민 값�
   const lookPhoto = book.getByRole("img", { name: "완성 룩 사진" }).locator("img");
   await expect(lookPhoto).toBeVisible();
   await expect
-    .poll(() => lookPhoto.evaluate((image) => (image as unknown as { naturalWidth: number }).naturalWidth))
+    .poll(() =>
+      lookPhoto.evaluate((image) => (image as unknown as { naturalWidth: number }).naturalWidth),
+    )
     .toBeGreaterThan(0);
   await page.screenshot({ path: `${EVIDENCE}/D13-lookbook-after-save.png` });
   expect(lookFile()).toBe(lookBefore);
@@ -426,8 +453,20 @@ test("D14: 트윈 사진 올리기가 500, 검사 거절, 하루 상한으로 �
   const goldBefore = await goldOf(page);
 
   const cases = [
-    { status: 500, error: "internal", notice: NOTICE.uploadFailed, ratio: 0.8, shot: "D14-put-500.png" },
-    { status: 422, error: "twin_image_blocked", notice: NOTICE.blocked, ratio: 0.2, shot: "D14-put-blocked.png" },
+    {
+      status: 500,
+      error: "internal",
+      notice: NOTICE.uploadFailed,
+      ratio: 0.8,
+      shot: "D14-put-500.png",
+    },
+    {
+      status: 422,
+      error: "twin_image_blocked",
+      notice: NOTICE.blocked,
+      ratio: 0.2,
+      shot: "D14-put-blocked.png",
+    },
     {
       status: 429,
       error: "twin_reference_daily_limit",
