@@ -681,7 +681,7 @@ const ALWAYS_HASHED_KEYS: readonly TwinEditItem["key"][] = [
 /**
  * 꾸민 값 해시의 재료. 프리셋 키, 그리기 판, 사진을 바꾸는 항목 값을 잇는다.
  * 늘 넣는 키를 이름 순으로 먼저 잇고, 그 밖의 사진 항목은 처음 값이 아닐 때만 이름 순으로 뒤에 붙인다.
- * 예: 「harin|draw5|bodyPreset=original;eyeSize=0;faceWidth=3;shoulderWidth=0;stretchX=100;stretchY=100」
+ * 예: 「harin|draw5|bodyPreset=original;eyeSize=0;faceWidth=60;shoulderWidth=0;stretchX=100;stretchY=100」
  * items 는 시험이 가짜 항목을 넣어 볼 때만 준다.
  */
 export function twinPhotoSource(

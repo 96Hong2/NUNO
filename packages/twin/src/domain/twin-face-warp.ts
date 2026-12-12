@@ -169,6 +169,8 @@ function halfWidths(oval: readonly Ab[], top: number, chin: number, floor: numbe
       .map((p) => ({ b: p.b, w: Math.abs(p.a) }))
       .sort((p, q) => p.b - q.b);
     const table = new Float64Array(HALF_SAMPLES + 1);
+    // 윤곽 점이 한쪽에 하나도 없는 점 자료는 그쪽 반폭을 바닥값으로 둔다.
+    if (points.length === 0) return table.fill(floor);
     let j = 0;
     for (let i = 0; i <= HALF_SAMPLES; i += 1) {
       const b = top + ((chin - top) * i) / HALF_SAMPLES;
@@ -442,7 +444,8 @@ export function faceWarpModel(
     const outer = p[eye.outer]!;
     const inner = p[eye.inner]!;
     const center = { a: (outer.a + inner.a) / 2, b: (outer.b + inner.b) / 2 };
-    const halfWidth = Math.abs(outer.a - inner.a) / 2;
+    // 눈꼬리 두 점이 겹친 점 자료에서도 영역 반경이 0 이 되지 않게 아래를 받친다.
+    const halfWidth = Math.max(1e-6, Math.abs(outer.a - inner.a) / 2);
     const browB = (p[eye.brow[0]]!.b + p[eye.brow[1]]!.b) / 2;
     const region: Region = {
       a: center.a,

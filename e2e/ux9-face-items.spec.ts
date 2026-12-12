@@ -420,14 +420,24 @@ test("U4, U6, U8, U9: 「얼굴형」, 「눈」, 「코」, 「입」 항목을
     decorated,
   );
   await page.screenshot({ path: `${EVIDENCE}/U9-twin-cell.png` });
-  await page
-    .getByRole("button", { name: "입", exact: true })
-    .or(page.getByRole("button", { name: "얼굴형", exact: true }))
-    .first()
-    .click();
+  // 「트윈」 칸 바로가기는 「얼굴형」, 「눈」, 「체형」 셋이다. 다시 열어도 저장한 값이다.
+  await page.getByRole("button", { name: "얼굴형", exact: true }).click();
   await expect(await readyFigure(page, "twin-edit-figure")).toHaveAttribute(
     "aria-label",
     decorated,
   );
+
+  // 「코디」 무대도 같은 꾸민 값으로 트윈을 그린다.
+  await page.getByRole("button", { name: "뒤로" }).click();
+  await expect(page).toHaveURL("/fitting/twin");
+  await page
+    .getByRole("tablist", { name: "피팅룸 칸" })
+    .getByRole("tab", { name: "코디", exact: true })
+    .click();
+  await expect(await readyFigure(page, "coordi-stage-figure")).toHaveAttribute(
+    "aria-label",
+    decorated,
+  );
+  await page.screenshot({ path: `${EVIDENCE}/U9-coordi-stage.png` });
   expect(errors).toEqual([]);
 });
