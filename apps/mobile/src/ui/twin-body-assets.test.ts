@@ -6,10 +6,12 @@ import {
   BODY_PRESETS,
   DEFAULT_TWIN_PARAMS,
   TWIN_EDIT_PARTS,
+  TWIN_PARAM_RANGES,
   warpFace,
   warpMesh,
   legLengthGrowth,
   warpPose,
+  type TwinEditPartKey,
   type TwinLandmarks,
   type TwinMesh,
   type TwinParams,
@@ -46,14 +48,22 @@ const BODIES: Body[] = readdirSync(TWINS)
     });
   });
 
-/** 몸 그물 접힘을 볼 격자. 얼굴 둘레 잔 격자는 얼굴 막대 시험이 본다. */
+/** 몸 그물 접힘을 볼 격자 */
 const GRID = { cols: 24, rows: 32 };
+/** 앱이 그리는 격자. 얼굴 둘레에 잔 격자를 더한다(twin-figure-canvas.tsx) */
+const APP_GRID = { cols: 24, rows: 32, face: 96 };
 /** 눌림을 볼 잔 격자. 사진 900 화소 폭을 5화소 칸으로 나눈다. */
 const FINE_GRID = { cols: 180, rows: 64 };
 
 const BODY_KEYS: TwinParamsNumberKey[] = (
   TWIN_EDIT_PARTS.find((part) => part.key === "body")?.items ?? []
 ).flatMap((item) => (item.control === "slider" ? [item.key] : []));
+const FACE_KEYS: TwinParamsNumberKey[] = (["face", "eyes", "nose", "mouth"] as TwinEditPartKey[]).flatMap(
+  (part) =>
+    (TWIN_EDIT_PARTS.find((entry) => entry.key === part)?.items ?? []).flatMap((item) =>
+      item.control === "slider" ? [item.key] : [],
+    ),
+);
 /** 몸통 띠와 다리 항목. 팔 굵기를 바꾸지 않는 항목이다. */
 const NOT_ARM_KEYS = BODY_KEYS.filter((key) => key !== "armWidth");
 
@@ -455,4 +465,36 @@ describe("체형 막대 그물 접힘", () => {
     }
     expect(failures).toEqual([]);
   }, 30_000);
+
+  it("얼굴 항목 끝값과 좌우, 위아래 늘리기 끝값을 체형 끝값과 섞어도 앱 격자(얼굴 둘레 잔 격자 포함)의 삼각형이 뒤집히지 않는다", () => {
+    const ends = (key: keyof typeof TWIN_PARAM_RANGES) => [
+      TWIN_PARAM_RANGES[key].min,
+      TWIN_PARAM_RANGES[key].max,
+    ];
+    expect(FACE_KEYS).toHaveLength(19);
+    const failures: string[] = [];
+    BODIES.forEach((body, index) => {
+      // 사진마다 칩을 돌려 가며 고른다. 칩 여섯 모두 여러 사진에 걸린다.
+      const bodyPreset = BODY_PRESETS[index % BODY_PRESETS.length]!;
+      for (const face of [-100, 100])
+        for (const bodyValue of [-100, 100])
+          for (const stretchX of ends("stretchX"))
+            for (const stretchY of ends("stretchY")) {
+              const params: TwinParams = {
+                ...withValues(FACE_KEYS, face),
+                ...Object.fromEntries(BODY_KEYS.map((key) => [key, bodyValue])),
+                bodyPreset,
+                stretchX,
+                stretchY,
+              };
+              const mesh = warpMesh(body.landmarks, params, APP_GRID);
+              if (!trianglesKeepOrientation(mesh) || !vertexOrderKept(mesh)) {
+                failures.push(
+                  `${body.name} ${bodyPreset} 얼굴 ${face} 체형 ${bodyValue} 가로 ${stretchX} 세로 ${stretchY}`,
+                );
+              }
+            }
+    });
+    expect(failures).toEqual([]);
+  }, 60_000);
 });

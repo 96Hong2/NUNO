@@ -9,7 +9,13 @@ const EVIDENCE = "docs/plans/evidence/UX10";
 const DEFAULT_LABEL =
   "얼굴 폭 0, 눈 크기 0, 처음 체형, 어깨 폭 0, 좌우 100%, 위아래 100%, 키 162cm";
 
-type Band = "shoulder" | "waist" | "hip" | "thigh" | "calf" | "arm" | "leg";
+type Band = "shoulder" | "waist" | "hip" | "thigh" | "calf" | "arm" | "leg" | "torso";
+
+/**
+ * 팔이 따라 옮겨지는 띠. 몸통 띠(어깨 폭, 허리, 골반)와 허벅지는 넓어진 몸에 팔이 묻히지 않게 팔을 기울이고,
+ * 팔 굵기는 팔 자체를 바꾼다. 종아리는 팔에 닿지 않는다. 다리 길이 띠는 팔을 이미 품는다.
+ */
+const MOVES_ARMS: ReadonlySet<Band> = new Set(["shoulder", "waist", "hip", "thigh", "arm", "torso"]);
 
 /** plan_UX10 항목 표: 항목 칩 이름, 막대 양 끝 글자, 움직이는 높이 띠 */
 const ITEMS: [string, string, string, Band][] = [
@@ -124,6 +130,9 @@ function band(kind: Band): [number, number] {
       return [line.armpit, line.hip];
     case "hip":
       return [line.waist, line.midThigh];
+    case "torso":
+      // 「체형 고르기」 칩은 어깨, 허리, 골반 배율만 바꾼다. 세 띠를 합친 높이다.
+      return [line.chin, line.midThigh];
     case "thigh":
       return [line.hip, line.knee];
     case "calf":
@@ -147,8 +156,8 @@ function frameOf(width: number, height: number) {
 }
 
 /**
- * 달라져도 되는 자리(화면 점 다각형): 항목 높이 띠 한 장과, 어깨에서 손끝 아래까지 팔 둘레 두 줄. 둘 다 그물 한 칸을 더한다.
- * 팔은 어깨에서 손끝까지 곧게 함께 옮겨지므로 띠 밖에서도 달라질 수 있다.
+ * 달라져도 되는 자리(화면 점 다각형): 항목 높이 띠 한 장과, 팔을 옮기는 항목이면 어깨에서 손끝 아래까지 팔 둘레 두 줄.
+ * 둘 다 그물 한 칸을 더한다. 팔은 어깨에서 손끝까지 곧게 함께 옮겨지므로 띠 밖에서도 달라질 수 있다.
  */
 function allowedRegions(kind: Band, width: number, height: number): Px[][] {
   const toScreen = frameOf(width, height);
@@ -163,6 +172,7 @@ function allowedRegions(kind: Band, width: number, height: number): Px[][] {
       { x: 0, y: bottom },
     ],
   ];
+  if (!MOVES_ARMS.has(kind)) return regions;
   const half = Math.abs(pose(11).x - pose(12).x) / 2;
   // 팔 둘레: 팔 축에서 어깨 반폭의 두 배까지. 팔 밖에서 옮김 양이 0 이 되는 자리까지 든다.
   const reach = 2 * half;
@@ -370,7 +380,7 @@ test("B5: 「세부 조절」 항목 칩 일곱을 하나씩 골라 막대를 �
   expect(errors).toEqual([]);
 });
 
-test("B1: 「곡선 체형」, 「가는 체형」 을 골라도 팔은 굵기를 지킨 채 곧게 옮겨진다(화면 증거)", async ({
+test("B1: 「곡선 체형」, 「가는 체형」 을 고르면 무대 그림은 몸통 띠와 팔 둘레 안에서만 바뀐다. 팔 굵기와 곧음은 단위 시험과 증거 그림으로 본다", async ({
   page,
 }) => {
   const errors = watchErrors(page);
@@ -387,11 +397,22 @@ test("B1: 「곡선 체형」, 「가는 체형」 을 골라도 팔은 굵기�
     await chips.getByRole("radio", { name }).click();
     await expect(figure).toHaveAttribute("aria-label", new RegExp(`, ${name}, `));
     await expect.poll(async () => (await page.screenshot({ clip })).equals(before)).toBe(false);
-    const after = await page.screenshot({ clip });
+    // 그리기가 멈춘 뒤 찍는다.
+    let after = await page.screenshot({ clip });
+    await expect
+      .poll(async () => {
+        const next = await page.screenshot({ clip });
+        const same = next.equals(after);
+        after = next;
+        return same;
+      })
+      .toBe(true);
     writeFileSync(`${EVIDENCE}/B1-${file}.png`, after);
-    const diff = await diffOutside(page, before, after, [], 2, 12);
+    const regions = allowedRegions("torso", rect.width, rect.height);
+    const diff = await diffOutside(page, before, after, regions, 2, 12);
     writeFileSync(`${EVIDENCE}/B1-${file}-diff.png`, Buffer.from(diff.image, "base64"));
-    expect(diff.changed).toBeGreaterThan(200);
+    expect(diff.changed, `${name} 그림이 바뀌어야 한다`).toBeGreaterThan(200);
+    expect(diff.outside, `${name} 몸통 띠와 팔 둘레 밖에서 바뀐 화소`).toBe(0);
   }
   expect(errors).toEqual([]);
 });

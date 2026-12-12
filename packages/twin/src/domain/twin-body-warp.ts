@@ -198,8 +198,11 @@ function bodyFrame(
     return null;
   }
   const nose = at(POSE.nose);
-  // 얼굴 점이 없으면 코와 어깨 사이 중간을 턱으로 본다.
-  const chinY = Math.min(chin ?? (nose ? (nose.y + shoulderY) / 2 : shoulderY), shoulderY);
+  // 얼굴 점이 없으면 코와 어깨 사이 중간을 턱으로 본다. 턱이 어깨에 붙거나 아래로 잡히면 「어깨 폭」 이
+  // 어깨선에서 계단으로 뛰므로, 어깨에서 골반 거리의 10% 위를 넘지 않게 둔다.
+  const chinCeiling = shoulderY - (hipY - shoulderY) * 0.1;
+  const chinY = Math.min(chin ?? (nose ? (nose.y + shoulderY) / 2 : chinCeiling), chinCeiling);
+  const handYs: number[] = [];
   const arms = POSE.shoulder.flatMap((shoulderIndex, side) => {
     const shoulder = at(shoulderIndex);
     const elbow = at(POSE.elbow[side]!);
@@ -208,6 +211,9 @@ function bodyFrame(
       elbow && wrist
         ? { x: wrist.x + (wrist.x - elbow.x) * HAND, y: wrist.y + (wrist.y - elbow.y) * HAND }
         : null;
+    // 팔 축이 곧지 않아 빠진 팔(손을 허리에 짚은 사진 등)도 손 높이는 「다리 길이」 늘이기 시작점에 셈한다.
+    const lowest = hand ?? wrist;
+    if (lowest) handYs.push(lowest.y);
     const arm = limb([shoulder, elbow, wrist, hand]);
     return arm ? [arm] : [];
   });
@@ -215,7 +221,7 @@ function bodyFrame(
     const leg = limb([at(hipIndex), at(POSE.knee[side]!), at(POSE.ankle[side]!)]);
     return leg ? [leg] : [];
   });
-  const armEnd = Math.max(hipY, ...arms.map((arm) => arm.bottom));
+  const armEnd = Math.max(hipY, ...handYs, ...arms.map((arm) => arm.bottom));
   return {
     cx: (ls.x + rs.x + lh.x + rh.x) / 4,
     shoulderHalf,
