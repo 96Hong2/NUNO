@@ -154,6 +154,9 @@ test("W5: 「얼굴형」, 「눈」, 「메이크업」 은 얼굴을 크게 �
 test("W4: 두 손가락으로 벌리면 커지고 오므리면 작아지며(1배~4배), 확대한 무대를 한 손가락으로 옮겨도 트윈이 무대 밖으로 다 나가지 않는다", async ({
   page,
 }) => {
+  // 4배 무대를 백 번 가까이 끌어 그림을 천 번쯤 다시 그린다. 헤드리스 Chromium 은 GPU 없이 그려,
+  // 2배 이상에서 겹치는 얼굴 확대용 그림까지 더하면 기계가 바쁠 때 30초를 넘는다(측정 32~40초).
+  test.setTimeout(90_000);
   const errors = watchErrors(page);
   await openEdit(page);
   await editTab(page, "기본 모습").click();

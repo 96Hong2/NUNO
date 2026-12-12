@@ -1,0 +1,296 @@
+{
+  "image": {
+    "width": 640,
+    "height": 800
+  },
+  "items": {
+    "harin": {
+      "x": 364,
+      "y": 56,
+      "width": 156,
+      "height": 195
+    },
+    "harin/hair/hime-bang": {
+      "x": 364,
+      "y": 55,
+      "width": 157,
+      "height": 196
+    },
+    "harin/hair/layered": {
+      "x": 367,
+      "y": 56,
+      "width": 157,
+      "height": 196
+    },
+    "harin/hair/long-seethrough": {
+      "x": 361,
+      "y": 52,
+      "width": 160,
+      "height": 200
+    },
+    "harin/hair/messy-bun": {
+      "x": 365,
+      "y": 52,
+      "width": 159,
+      "height": 199
+    },
+    "harin/hair/side-braid": {
+      "x": 366,
+      "y": 57,
+      "width": 155,
+      "height": 194
+    },
+    "harin/hair/wave-bang": {
+      "x": 364,
+      "y": 56,
+      "width": 157,
+      "height": 196
+    },
+    "harin/hair/wine-halfup": {
+      "x": 363,
+      "y": 53,
+      "width": 159,
+      "height": 199
+    },
+    "lulu": {
+      "x": 330,
+      "y": 80,
+      "width": 231,
+      "height": 289
+    },
+    "lulu/hair/hime-bang": {
+      "x": 332,
+      "y": 86,
+      "width": 224,
+      "height": 280
+    },
+    "lulu/hair/layered": {
+      "x": 332,
+      "y": 84,
+      "width": 225,
+      "height": 281
+    },
+    "lulu/hair/long-seethrough": {
+      "x": 332,
+      "y": 83,
+      "width": 226,
+      "height": 283
+    },
+    "lulu/hair/messy-bun": {
+      "x": 333,
+      "y": 85,
+      "width": 224,
+      "height": 280
+    },
+    "lulu/hair/ribbon-bun": {
+      "x": 333,
+      "y": 88,
+      "width": 221,
+      "height": 276
+    },
+    "lulu/hair/wave-bang": {
+      "x": 333,
+      "y": 85,
+      "width": 224,
+      "height": 280
+    },
+    "lulu/hair/wine-halfup": {
+      "x": 331,
+      "y": 84,
+      "width": 228,
+      "height": 285
+    },
+    "moa": {
+      "x": 351,
+      "y": 89,
+      "width": 197,
+      "height": 246
+    },
+    "moa/hair/hime-bang": {
+      "x": 349,
+      "y": 97,
+      "width": 197,
+      "height": 246
+    },
+    "moa/hair/layered": {
+      "x": 352,
+      "y": 90,
+      "width": 196,
+      "height": 245
+    },
+    "moa/hair/messy-bun": {
+      "x": 354,
+      "y": 92,
+      "width": 192,
+      "height": 240
+    },
+    "moa/hair/ribbon-bun": {
+      "x": 348,
+      "y": 90,
+      "width": 197,
+      "height": 246
+    },
+    "moa/hair/side-braid": {
+      "x": 352,
+      "y": 89,
+      "width": 197,
+      "height": 246
+    },
+    "moa/hair/wave-bang": {
+      "x": 351,
+      "y": 88,
+      "width": 198,
+      "height": 248
+    },
+    "moa/hair/wine-halfup": {
+      "x": 350,
+      "y": 90,
+      "width": 197,
+      "height": 246
+    },
+    "noel": {
+      "x": 356,
+      "y": 91,
+      "width": 188,
+      "height": 235
+    },
+    "noel/hair/hime-bang": {
+      "x": 355,
+      "y": 90,
+      "width": 191,
+      "height": 239
+    },
+    "noel/hair/layered": {
+      "x": 354,
+      "y": 89,
+      "width": 194,
+      "height": 243
+    },
+    "noel/hair/long-seethrough": {
+      "x": 355,
+      "y": 90,
+      "width": 190,
+      "height": 238
+    },
+    "noel/hair/messy-bun": {
+      "x": 351,
+      "y": 85,
+      "width": 197,
+      "height": 246
+    },
+    "noel/hair/ribbon-bun": {
+      "x": 352,
+      "y": 91,
+      "width": 193,
+      "height": 241
+    },
+    "noel/hair/side-braid": {
+      "x": 355,
+      "y": 90,
+      "width": 190,
+      "height": 238
+    },
+    "noel/hair/wave-bang": {
+      "x": 354,
+      "y": 89,
+      "width": 192,
+      "height": 240
+    },
+    "serin": {
+      "x": 362,
+      "y": 54,
+      "width": 163,
+      "height": 204
+    },
+    "serin/hair/layered": {
+      "x": 362,
+      "y": 53,
+      "width": 164,
+      "height": 205
+    },
+    "serin/hair/long-seethrough": {
+      "x": 362,
+      "y": 53,
+      "width": 164,
+      "height": 205
+    },
+    "serin/hair/messy-bun": {
+      "x": 362,
+      "y": 53,
+      "width": 164,
+      "height": 205
+    },
+    "serin/hair/ribbon-bun": {
+      "x": 364,
+      "y": 56,
+      "width": 162,
+      "height": 203
+    },
+    "serin/hair/side-braid": {
+      "x": 362,
+      "y": 53,
+      "width": 164,
+      "height": 205
+    },
+    "serin/hair/wave-bang": {
+      "x": 362,
+      "y": 53,
+      "width": 164,
+      "height": 205
+    },
+    "serin/hair/wine-halfup": {
+      "x": 364,
+      "y": 57,
+      "width": 160,
+      "height": 200
+    },
+    "yuna": {
+      "x": 370,
+      "y": 66,
+      "width": 167,
+      "height": 209
+    },
+    "yuna/hair/hime-bang": {
+      "x": 370,
+      "y": 65,
+      "width": 168,
+      "height": 210
+    },
+    "yuna/hair/layered": {
+      "x": 370,
+      "y": 67,
+      "width": 167,
+      "height": 209
+    },
+    "yuna/hair/messy-bun": {
+      "x": 369,
+      "y": 66,
+      "width": 167,
+      "height": 209
+    },
+    "yuna/hair/ribbon-bun": {
+      "x": 369,
+      "y": 67,
+      "width": 168,
+      "height": 210
+    },
+    "yuna/hair/side-braid": {
+      "x": 371,
+      "y": 67,
+      "width": 166,
+      "height": 208
+    },
+    "yuna/hair/wave-bang": {
+      "x": 370,
+      "y": 66,
+      "width": 167,
+      "height": 209
+    },
+    "yuna/hair/wine-halfup": {
+      "x": 371,
+      "y": 67,
+      "width": 167,
+      "height": 209
+    }
+  }
+}

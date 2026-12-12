@@ -362,3 +362,57 @@ describe("얼굴 둘레 잔 격자", () => {
     expect(failures).toEqual([]);
   });
 });
+
+describe("얼굴 확대용 그림", () => {
+  const manifest = JSON.parse(readFileSync(join(TWINS, "face-detail.json"), "utf8")) as {
+    image: { width: number; height: number };
+    items: Record<string, { x: number; y: number; width: number; height: number } | undefined>;
+  };
+
+  it("마흔여덟 벌 모두 그림과 자른 자리가 있고, 자리는 사진 안이며 그림과 같은 4:5 비율이다", () => {
+    const missing = FACES.filter(
+      (face) => !existsSync(join(TWINS, face.name, "face.jpg")) || !manifest.items[face.name],
+    ).map((face) => face.name);
+    expect(missing).toEqual([]);
+    const outside = FACES.filter((face) => {
+      const rect = manifest.items[face.name]!;
+      const { width, height } = face.landmarks.image;
+      const ratio = rect.height / rect.width;
+      return (
+        rect.x < 0 ||
+        rect.y < 0 ||
+        rect.x + rect.width > width ||
+        rect.y + rect.height > height ||
+        Math.abs(ratio - manifest.image.height / manifest.image.width) > 0.01
+      );
+    }).map((face) => face.name);
+    expect(outside).toEqual([]);
+  });
+
+  it("그림 가장자리를 흐리는 띠(타원 반지름 0.72 바깥)는 얼굴 윤곽에 걸리지 않는다", () => {
+    const touching = FACES.filter((face) => {
+      const rect = manifest.items[face.name]!;
+      const { width, height } = face.landmarks.image;
+      const cx = rect.x + rect.width / 2;
+      const cy = rect.y + rect.height / 2;
+      return FACE_OVAL.some((index) => {
+        const point = face.landmarks.face[index]!;
+        const dx = (point[0]! * width - cx) / (rect.width / 2);
+        const dy = (point[1]! * height - cy) / (rect.height / 2);
+        return Math.hypot(dx, dy) > 0.72;
+      });
+    }).map((face) => face.name);
+    expect(touching).toEqual([]);
+  });
+
+  it("앱 자산 목록의 마흔여덟 칸은 저마다 자기 폴더의 그림과 자리를 가리킨다", () => {
+    const source = readFileSync(join(TWINS, "../../src/ui/twin-assets.ts"), "utf8");
+    const pairs = [
+      ...source.matchAll(
+        /faceDetail\(\s*"([^"]+)",\s*require\("\.\.\/\.\.\/assets\/twins\/([^"]+)\/face\.jpg"\),?\s*\)/g,
+      ),
+    ].map((match) => [match[1], match[2]]);
+    expect(pairs.filter(([key, folder]) => key !== folder)).toEqual([]);
+    expect(pairs.map(([key]) => key).sort()).toEqual(FACES.map((face) => face.name).sort());
+  });
+});
