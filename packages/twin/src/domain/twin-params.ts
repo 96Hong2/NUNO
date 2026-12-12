@@ -80,8 +80,15 @@ export interface TwinParams {
   philtrum?: number;
   mouthCorner?: number;
   bodyPreset: BodyPreset;
-  /** 「어깨 폭」 막대. 0 이 고른 칩 그대로 */
+  /** 「어깨 폭」 막대(-100~100). 0 이 고른 칩 그대로 */
   shoulderWidth: number;
+  // 아래 체형 막대는 모두 -100~100 이고 없으면 0(고른 칩 그대로)이다.
+  waistWidth?: number;
+  hipWidth?: number;
+  thighWidth?: number;
+  calfWidth?: number;
+  armWidth?: number;
+  legLength?: number;
   /** 「직접 늘려 맞추기」 좌우 % */
   stretchX: number;
   /** 「직접 늘려 맞추기」 위아래 % */
@@ -169,6 +176,8 @@ export interface TwinEditPart {
 
 /** 얼굴 막대의 끝값. 셀카 보정 앱처럼 가운데 0, 양쪽 100 이다. */
 const FACE_RANGE: ParamRange = { min: -100, max: 100 };
+/** 체형 막대의 끝값. 얼굴 막대와 같다. */
+const BODY_RANGE: ParamRange = { min: -100, max: 100 };
 
 /**
  * 부위별 조절 항목. 새 얼굴 항목은 그 부위 items 에 optional 을 붙인 한 줄을 더하고
@@ -455,9 +464,77 @@ export const TWIN_EDIT_PARTS: readonly TwinEditPart[] = [
         control: "slider",
         key: "shoulderWidth",
         label: "어깨 폭",
-        range: { min: -5, max: 5 },
+        lowLabel: "좁게",
+        highLabel: "넓게",
+        range: BODY_RANGE,
         photo: true,
         describe: (value) => `어깨 폭 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "waistWidth",
+        label: "허리",
+        lowLabel: "가늘게",
+        highLabel: "넓게",
+        range: BODY_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `허리 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "hipWidth",
+        label: "골반",
+        lowLabel: "좁게",
+        highLabel: "넓게",
+        range: BODY_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `골반 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "thighWidth",
+        label: "허벅지",
+        lowLabel: "가늘게",
+        highLabel: "굵게",
+        range: BODY_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `허벅지 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "calfWidth",
+        label: "종아리",
+        lowLabel: "가늘게",
+        highLabel: "굵게",
+        range: BODY_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `종아리 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "armWidth",
+        label: "팔 굵기",
+        lowLabel: "가늘게",
+        highLabel: "굵게",
+        range: BODY_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `팔 굵기 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "legLength",
+        label: "다리 길이",
+        lowLabel: "짧게",
+        highLabel: "길게",
+        range: BODY_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `다리 길이 ${value}`,
       },
       {
         control: "stepper",
@@ -644,7 +721,7 @@ export function chooseTwinPick(
 /**
  * 트윈 그림의 접근 이름. 화면 읽기 도구와 e2e 가 캔버스 안 모습을 이 글로 읽는다.
  * 처음 값인 optional 항목은 넣지 않는다.
- * 예: 「얼굴 폭 0, 눈 크기 40, 콧볼 -20, 처음 체형, 어깨 폭 3, 좌우 104%, 위아래 100%, 키 162cm」
+ * 예: 「얼굴 폭 0, 눈 크기 40, 콧볼 -20, 처음 체형, 어깨 폭 60, 좌우 104%, 위아래 100%, 키 162cm」
  */
 export function describeTwinParams(params: TwinParams): string {
   return TWIN_EDIT_ITEMS.flatMap((item) => {
@@ -663,7 +740,7 @@ export function describeTwinParams(params: TwinParams): string {
 }
 
 /** 정면 사진 그리기 방식의 판. 같은 꾸민 값이라도 그리는 코드나 프리셋 기본 사진이 바뀌어 사진이 달라지면 올린다. */
-export const TWIN_PHOTO_DRAW_VERSION = 5;
+export const TWIN_PHOTO_DRAW_VERSION = 6;
 
 /**
  * 해시 재료에 값이 처음 값이어도 늘 넣는 키. 조절 항목 목록이 생기기 전의 해시 꼴을 지킨다.
@@ -681,7 +758,7 @@ const ALWAYS_HASHED_KEYS: readonly TwinEditItem["key"][] = [
 /**
  * 꾸민 값 해시의 재료. 프리셋 키, 그리기 판, 사진을 바꾸는 항목 값을 잇는다.
  * 늘 넣는 키를 이름 순으로 먼저 잇고, 그 밖의 사진 항목은 처음 값이 아닐 때만 이름 순으로 뒤에 붙인다.
- * 예: 「harin|draw5|bodyPreset=original;eyeSize=0;faceWidth=60;shoulderWidth=0;stretchX=100;stretchY=100」
+ * 예: 「harin|draw6|bodyPreset=original;eyeSize=0;faceWidth=60;shoulderWidth=0;stretchX=100;stretchY=100」
  * items 는 시험이 가짜 항목을 넣어 볼 때만 준다.
  */
 export function twinPhotoSource(

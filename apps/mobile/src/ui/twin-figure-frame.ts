@@ -22,11 +22,11 @@ export function twinFrame(
   boxWidth: number,
   boxHeight: number,
   image: { width: number; height: number },
-  params: Pick<TwinParams, "heightCm" | "stretchY"> = DEFAULT_TWIN_PARAMS,
+  params: Pick<TwinParams, "heightCm" | "stretchY" | "legLength"> = DEFAULT_TWIN_PARAMS,
 ): TwinFrame {
   const fit = Math.min(boxWidth / image.width, (boxHeight * HEIGHT_SHARE) / image.height);
   // 키가 커져도 상자 가로를 넘지 않는다.
-  const scale = Math.min(fit * stageHeightScale(params.heightCm, params.stretchY), boxWidth / image.width);
+  const scale = Math.min(fit * stageHeightScale(params.heightCm, params.stretchY, params.legLength), boxWidth / image.width);
   const width = image.width * scale;
   const height = image.height * scale;
   return {

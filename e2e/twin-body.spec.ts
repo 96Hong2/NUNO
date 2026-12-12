@@ -174,7 +174,7 @@ test("D13, Y20: 「체형 고르기」 칩을 누르면 무대 트윈 체형이 
   expect(errors).toEqual([]);
 });
 
-test("D14: 「어깨 폭」 막대를 오른쪽 끝까지 밀면 서버 요청 없이 무대 트윈 어깨 폭이 바뀌고, 「−」, 「+」 도 한 칸씩 민다", async ({
+test("D14: 「어깨 폭」 막대를 오른쪽 끝까지 밀면 서버 요청 없이 무대 트윈 어깨 폭이 바뀌고, 「−」, 「+」 는 10 씩 민다", async ({
   page,
 }) => {
   const errors = watchErrors(page);
@@ -187,17 +187,17 @@ test("D14: 「어깨 폭」 막대를 오른쪽 끝까지 밀면 서버 요청 �
   const slider = page.getByRole("slider", { name: "어깨 폭" });
   await expect(slider).toHaveAttribute("aria-valuenow", "0");
   await dragSlider(page, slider, 1);
-  await expect(slider).toHaveAttribute("aria-valuenow", "5");
-  await expect(figure).toHaveAttribute("aria-label", /, 어깨 폭 5, /);
+  await expect(slider).toHaveAttribute("aria-valuenow", "100");
+  await expect(figure).toHaveAttribute("aria-label", /, 어깨 폭 100, /);
   await expect.poll(async () => (await figureShot(page, figure)).equals(before)).toBe(false);
   expect(api.count).toBe(requestsBefore);
-  await page.screenshot({ path: `${EVIDENCE}/D14-body-shoulder-5.png` });
+  await page.screenshot({ path: `${EVIDENCE}/D14-body-shoulder-100.png` });
 
-  // 끝값 5 에서는 「어깨 폭 늘리기」 가 꺼지고, 「어깨 폭 줄이기」 는 한 칸씩 줄인다.
+  // 끝값 100 에서는 「어깨 폭 늘리기」 가 꺼지고, 「어깨 폭 줄이기」 는 10 씩 줄인다.
   await expect(page.getByRole("button", { name: "어깨 폭 늘리기" })).toBeDisabled();
   await page.getByRole("button", { name: "어깨 폭 줄이기" }).click();
-  await expect(slider).toHaveAttribute("aria-valuenow", "4");
-  await expect(figure).toHaveAttribute("aria-label", /, 어깨 폭 4, /);
+  await expect(slider).toHaveAttribute("aria-valuenow", "90");
+  await expect(figure).toHaveAttribute("aria-label", /, 어깨 폭 90, /);
   expect(errors).toEqual([]);
 });
 
@@ -290,7 +290,7 @@ test("D16: 「저장」 을 누르면 알림이 뜨고, 「트윈」 칸과 「�
   for (let i = 0; i < 3; i += 1) await wider.click();
   await page.getByRole("button", { name: "좌우 늘리기" }).click();
   await page.getByRole("button", { name: "좌우 늘리기" }).click();
-  const expected = "얼굴 폭 0, 눈 크기 0, 처음 체형, 어깨 폭 3, 좌우 104%, 위아래 100%, 키 162cm";
+  const expected = "얼굴 폭 0, 눈 크기 0, 처음 체형, 어깨 폭 30, 좌우 104%, 위아래 100%, 키 162cm";
   await expect(figure).toHaveAttribute("aria-label", expected);
 
   await page.getByRole("button", { name: "저장", exact: true }).click();
@@ -350,11 +350,11 @@ test("결정 38: 체형 칩 여섯과 막대 끝값 넷으로 체형 그림 10�
   await chips.getByRole("radio", { name: "처음 체형" }).click();
   const slider = page.getByRole("slider", { name: "어깨 폭" });
   await dragSlider(page, slider, 0);
-  await expect(figure).toHaveAttribute("aria-label", /, 어깨 폭 -5, /);
-  await shot("07-shoulder-minus-5");
+  await expect(figure).toHaveAttribute("aria-label", /, 어깨 폭 -100, /);
+  await shot("07-shoulder-minus-100");
   await dragSlider(page, slider, 1);
-  await expect(figure).toHaveAttribute("aria-label", /, 어깨 폭 5, /);
-  await shot("08-shoulder-plus-5");
+  await expect(figure).toHaveAttribute("aria-label", /, 어깨 폭 100, /);
+  await shot("08-shoulder-plus-100");
   await dragSlider(page, slider, 0.5);
   await expect(figure).toHaveAttribute("aria-label", /, 어깨 폭 0, /);
   await pressUntilDisabled(page.getByRole("button", { name: "좌우 줄이기" }));

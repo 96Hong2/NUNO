@@ -1,4 +1,4 @@
-import { TWIN_PARAM_RANGES } from "@nuno/twin";
+import { legLengthGrowth, TWIN_PARAM_RANGES } from "@nuno/twin";
 
 /** 꾸민 트윈 정면 사진의 폭. 프리셋 기본 사진(base.jpg) 폭과 같다. */
 export const TWIN_FRONT_WIDTH = 900;
@@ -7,10 +7,11 @@ export const TWIN_FRONT_WIDTH = 900;
 export const TWIN_FRONT_JPEG_QUALITY = 90;
 
 /**
- * 사진 위쪽 여백(사진 높이 대비). 「위아래」 를 끝값(108%)까지 늘리면 발목 기준으로 위로 자라므로
+ * 사진 위쪽 여백(사진 높이 대비). 「위아래」 를 끝값(108%)까지, 「다리 길이」 를 끝값까지 늘리면 발목 기준으로 위로 자라므로
  * 그만큼 위를 비워 머리카락이 잘리지 않게 한다.
  */
-export const TWIN_FRONT_TOP_PAD = TWIN_PARAM_RANGES.stretchY.max / 100 - 1;
+export const TWIN_FRONT_TOP_PAD =
+  (TWIN_PARAM_RANGES.stretchY.max / 100) * legLengthGrowth(TWIN_PARAM_RANGES.legLength.max) - 1;
 
 export interface TwinFrontLayout {
   /** 캔버스 폭과 높이(px) */

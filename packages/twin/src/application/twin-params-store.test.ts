@@ -7,6 +7,7 @@ import {
   currentTwinParams,
   readTwinParams,
   rescaleTwinFaceParams,
+  rescaleTwinShoulderParams,
   saveTwinParams,
 } from "./twin-params-store";
 
@@ -157,5 +158,58 @@ describe("얼굴 막대 범위 옮기기", () => {
     );
     await rescale();
     expect(await readTwinParams(db, "harin")).toEqual({ version: 1, params: DEFAULT_TWIN_PARAMS });
+  });
+});
+
+describe("어깨 폭 막대 범위 옮기기", () => {
+  const insertOld = (key: string, version: number, params: Record<string, unknown>) =>
+    db.run(
+      "INSERT INTO twin_params (preset_key, version, params, created_at) VALUES (?, ?, ?, ?)",
+      [key, version, JSON.stringify(params), NOW],
+    );
+  // 판 21 까지 돈 기기에 판 22 를 더한 차례 그대로 돈다.
+  const rescale = () =>
+    runMigrations(
+      db,
+      [
+        { version: 1, ...createTwinParamsTable },
+        { version: 2, ...rescaleTwinFaceParams },
+        { version: 3, ...rescaleTwinShoulderParams },
+      ],
+      { versionTable: "schema_migrations" },
+    );
+
+  it("저장한 판마다 어깨 폭에 20 을 곱하고 다른 값은 그대로 둔다", async () => {
+    // 판 21 을 이미 돈 기기에 저장한 값이라 얼굴 폭은 새 범위다.
+    await runMigrations(
+      db,
+      [
+        { version: 1, ...createTwinParamsTable },
+        { version: 2, ...rescaleTwinFaceParams },
+      ],
+      { versionTable: "schema_migrations" },
+    );
+    const old = { ...DEFAULT_TWIN_PARAMS, faceWidth: 40, shoulderWidth: 3, stretchX: 104 };
+    await insertOld("harin", 1, old);
+    await insertOld("harin", 2, { ...old, shoulderWidth: 0 });
+    await insertOld("moa", 1, { ...DEFAULT_TWIN_PARAMS, shoulderWidth: -5 });
+    await rescale();
+    const rows = await db.all<{ preset_key: string; version: number; params: string }>(
+      "SELECT preset_key, version, params FROM twin_params ORDER BY preset_key, version",
+    );
+    expect(rows.map((row) => ({ ...row, params: JSON.parse(row.params) as unknown }))).toEqual([
+      { preset_key: "harin", version: 1, params: { ...old, shoulderWidth: 60 } },
+      { preset_key: "harin", version: 2, params: { ...old, shoulderWidth: 0 } },
+      { preset_key: "moa", version: 1, params: { ...DEFAULT_TWIN_PARAMS, shoulderWidth: -100 } },
+    ]);
+    expect((await currentTwinParams(db, "harin")).shoulderWidth).toBe(0);
+    expect((await readTwinParams(db, "harin"))?.version).toBe(2);
+  });
+
+  it("옮긴 판을 한 번 더 열어도 값이 다시 곱해지지 않는다", async () => {
+    await insertOld("harin", 1, { ...DEFAULT_TWIN_PARAMS, shoulderWidth: 2 });
+    await rescale();
+    await rescale();
+    expect((await currentTwinParams(db, "harin")).shoulderWidth).toBe(40);
   });
 });

@@ -59,6 +59,33 @@ export const rescaleTwinFaceParams: Omit<Migration, "version"> = {
   },
 };
 
+/**
+ * 「어깨 폭」 막대가 -5~5 에서 -100~100 으로 바뀌어, 저장한 판마다 그 값에 20 을 곱한다.
+ * 한 칸 3% 이던 어깨 이동이 한 칸 0.15% 가 되어 같은 어깨 자리로 그린다. 다른 키와 처음 값(0)은 건드리지 않는다.
+ * 판 21(`rescaleTwinFaceParams`)은 머지된 단계라 손대지 않고 따로 둔다.
+ */
+export const rescaleTwinShoulderParams: Omit<Migration, "version"> = {
+  name: "rescale-twin-shoulder-params",
+  up: async (tx) => {
+    const rows = await tx.all<{ preset_key: string; version: number; params: string }>(
+      "SELECT preset_key, version, params FROM twin_params",
+    );
+    for (const row of rows) {
+      const parsed = parseJson(row.params);
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) continue;
+      const next: Record<string, unknown> = { ...parsed };
+      const value = next.shoulderWidth;
+      if (typeof value !== "number" || !Number.isFinite(value) || value === 0) continue;
+      next.shoulderWidth = value * RESCALE;
+      await tx.run("UPDATE twin_params SET params = ? WHERE preset_key = ? AND version = ?", [
+        JSON.stringify(next),
+        row.preset_key,
+        row.version,
+      ]);
+    }
+  },
+};
+
 export interface SavedTwinParams {
   version: number;
   params: TwinParams;

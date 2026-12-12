@@ -13,7 +13,8 @@ const MAX_EDGE_SHIFT = 0.015;
 // 무대 분홍과의 RGB 거리가 이보다 멀면 인물 화소로 본다. JPEG 흔들림(8 안팎)보다 넉넉히 크다.
 const FIGURE_DISTANCE = 24;
 // 정면 사진 위쪽 여백(사진 높이 대비). apps/mobile/src/ui/twin-front-layout.ts 의 TWIN_FRONT_TOP_PAD 와 같다.
-const TOP_PAD = 0.08;
+// 「위아래」 끝값 108% 에 「다리 길이」 끝값 배율(골반에서 발목 6%, 그 길이는 발목 높이의 0.47 이하)을 곱한 만큼이다.
+const TOP_PAD = 1.08 * (1 + 0.06 * 0.47) - 1;
 // 무대 분홍 바탕(apps/mobile/src/ui/stage-config.ts 의 STAGE_PINK, #CDB7B9)
 const PINK = [0xcd, 0xb7, 0xb9] as const;
 

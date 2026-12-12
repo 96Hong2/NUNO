@@ -41,13 +41,19 @@ async function pressUntilDisabled(button: Locator, limit = 30): Promise<void> {
 
 export interface BodyEdit {
   chip?: string;
-  /** 어깨 폭 막대를 몇 칸 옮기나. 음수는 줄이기 */
+  /** 「어깨 폭 늘리기」, 「어깨 폭 줄이기」 를 몇 번 누르나(한 번에 10). 음수는 줄이기 */
   shoulder?: number;
+  /** 「세부 조절」 항목 칩 이름과, 그 항목 늘리기와 줄이기를 몇 번 누르나(한 번에 10). 음수는 줄이기 */
+  items?: readonly (readonly [string, number])[];
   /** 「치수로 맞추기」 키 칸에 넣을 글자 */
   height?: string;
   /** 끝까지 누를 늘리기 버튼 이름 */
   stretch?: string;
 }
+
+/** 체형 편집에서 바꾼 「다리 길이」 막대 값 */
+export const legLengthOf = (edit: BodyEdit): number =>
+  (edit.items ?? []).reduce((sum, [item, presses]) => sum + (item === "다리 길이" ? presses * 10 : 0), 0);
 
 /** 하린 체형 편집을 열어 값을 바꾸고 저장한다. 저장하면 「트윈」 칸으로 돌아온다 */
 export async function saveBody(page: Page, edit: BodyEdit): Promise<void> {
@@ -70,6 +76,21 @@ export async function saveBody(page: Page, edit: BodyEdit): Promise<void> {
     name: shoulder < 0 ? "어깨 폭 줄이기" : "어깨 폭 늘리기",
   });
   for (let i = 0; i < Math.abs(shoulder); i += 1) await shoulderButton.click();
+  for (const [item, presses] of edit.items ?? []) {
+    const chip = page
+      .getByRole("tablist", { name: "조절 항목" })
+      .getByRole("tab", { name: item, exact: true });
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-selected", "true");
+    const button = page.getByRole("button", {
+      name: `${item} ${presses < 0 ? "줄이기" : "늘리기"}`,
+    });
+    for (let i = 0; i < Math.abs(presses); i += 1) await button.click();
+    await expect(page.getByRole("slider", { name: item, exact: true })).toHaveAttribute(
+      "aria-valuenow",
+      String(presses * 10),
+    );
+  }
   if (edit.height) await page.getByRole("textbox", { name: "키", exact: true }).fill(edit.height);
   if (edit.stretch) await pressUntilDisabled(page.getByRole("button", { name: edit.stretch }));
   await page.getByRole("button", { name: "저장", exact: true }).click();
@@ -127,6 +148,7 @@ interface BodyBands {
   bottom: number;
   shoulder: number;
   hip: number;
+  ankle: number;
 }
 
 const HARIN = "apps/mobile/assets/twins/harin";
@@ -136,8 +158,9 @@ const ROW_MIN_PIXELS = 3;
 let bands: BodyBands | null = null;
 
 /**
- * 띠 경계를 사진 사람 높이에 대한 비율로 낸다. 체형 변형은 몸을 좌우로만 옮기고,
+ * 띠 경계를 사진 사람 높이에 대한 비율로 낸다. 「다리 길이」 밖의 체형 변형은 몸을 좌우로만 옮기고,
  * 키와 위아래 늘리기는 사람 전체를 위아래로 고르게 늘리므로, 이 비율은 상태가 바뀌어도 사람 위 같은 자리다.
+ * 「다리 길이」 는 골반 위 몸을 통째로 올리고 다리만 늘이므로 `measureExposure` 가 따로 셈한다.
  */
 function bodyBands(): BodyBands {
   if (bands) return bands;
@@ -152,6 +175,7 @@ function bodyBands(): BodyBands {
     bottom: rows.bottom / mask.height,
     shoulder: (y(11) + y(12)) / 2,
     hip: (y(23) + y(24)) / 2,
+    ankle: (y(27) + y(28)) / 2,
   };
   return bands;
 }
@@ -206,15 +230,23 @@ async function bareStage(page: Page, stage: Locator): Promise<Buffer> {
  * 숨긴 그림에서 무대 바탕색이 아닌 화소는 트윈 몸이고, 입은 그림에서도 같은 색이면 옷이 덮지 못한 몸이다.
  * 띠는 무대 폭 전체이고 옷 상자와 상관없이 몸 높이로 정한다. 분모는 그 띠의 몸 화소라 바탕이 섞이지 않는다.
  */
-export async function measureExposure(page: Page, evidence: string): Promise<Exposure> {
+export async function measureExposure(
+  page: Page,
+  evidence: string,
+  legLength = 0,
+): Promise<Exposure> {
   const stage = page.getByTestId("coordi-stage-box");
   const dressed = decodePng(await stage.screenshot({ path: evidence }));
   const bare = decodePng(await bareStage(page, stage));
   const photo = bodyBands();
   const person = personRows(bare, (i) => isBody(bare, i));
+  // 「다리 길이」 는 골반에서 발목까지를 막대 끝에서 ±6% 바꾸고(plan_UX10 항목 표), 그만큼 사람 키가 바뀐다.
+  // 어깨와 골반은 통째로 옮겨지는 위 몸에 있어, 사람 맨 위에서 그 높이까지 거리는 그대로다.
+  const rise = ((0.06 * legLength) / 100) * (photo.ankle - photo.hip);
   const toRow = (y: number) =>
     Math.round(
-      person.top + ((y - photo.top) / (photo.bottom - photo.top)) * (person.bottom - person.top),
+      person.top +
+        ((y - photo.top) / (photo.bottom - photo.top + rise)) * (person.bottom - person.top),
     );
   const shoulder = toRow(photo.shoulder);
   const hip = toRow(photo.hip);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { legLengthGrowth } from "./twin-body-warp";
 import { heightScale, parseHeightCm, stageHeightScale, twinHeightText } from "./twin-height";
 import { DEFAULT_TWIN_PARAMS, describeTwinParams } from "./twin-params";
 
@@ -24,6 +25,20 @@ describe("키 배율", () => {
       expect(stageHeightScale(162, stretchY)).toBe(1);
     }
     expect(stageHeightScale(162)).toBe(1);
+  });
+
+  it("다리 길이를 늘려도 키 배율, 위아래 늘림, 다리 길이 배율을 곱한 값은 1.08 을 넘지 않고, 그 안이면 크기는 그대로다", () => {
+    expect(stageHeightScale(162, 100, 100)).toBe(1);
+    expect(stageHeightScale(162, 108, -100)).toBe(1);
+    for (const [height, stretchY] of [
+      [162, 108],
+      [185, 100],
+      [185, 108],
+      [175, 104],
+    ] as const) {
+      const total = stageHeightScale(height, stretchY, 100) * (stretchY / 100) * legLengthGrowth(100);
+      expect(total).toBeLessThanOrEqual(1.08 + 1e-9);
+    }
   });
 
   it("162cm 보다 작은 키는 키 배율 그대로 줄어든다", () => {

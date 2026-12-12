@@ -39,6 +39,7 @@ export {
   describeTwinParams,
   facePhotoPoint,
   heightScale,
+  legLengthGrowth,
   makeupClipPolygon,
   moveMakeupRect,
   isTwinHair,
@@ -85,5 +86,6 @@ export {
   readTwinChoice,
   readTwinParams,
   rescaleTwinFaceParams,
+  rescaleTwinShoulderParams,
   saveTwinParams,
 } from "./application";
