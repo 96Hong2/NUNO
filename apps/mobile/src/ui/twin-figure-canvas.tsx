@@ -1,11 +1,15 @@
 import {
+  Blend,
   BlendMode,
   Canvas,
   BlurStyle,
   Fill,
+  FilterMode,
   Group,
   ImageShader,
   loadData,
+  MipmapMode,
+  RadialGradient,
   Skia,
   vec,
   Vertices,
@@ -161,8 +165,53 @@ export interface TwinFigureLayersInput {
   mesh: TwinMeshPoints;
   image: { width: number; height: number };
   background: string;
+  /** 사진 위, 메이크업 아래에 같은 그물로 겹쳐 그리는 얼굴 확대용 그림 */
+  face?: TwinFaceTexture | null;
   /** 사진 위, 마스크 안에 같은 그물로 덧그리는 메이크업 */
   makeup?: TwinMakeupTexture | null;
+}
+
+/** 얼굴 확대용 그림과 그 그림을 펼칠 텍스처 좌표 사각(사진 픽셀) */
+export interface TwinFaceTexture {
+  image: SkImage;
+  rect: { x: number; y: number; width: number; height: number };
+}
+
+// 얼굴 확대용 그림은 자른 사각에 맞춘 타원 안쪽만 그대로 보이고, 바깥 띠에서 사진으로 흐려진다.
+// 얼굴 윤곽은 타원 반지름의 0.65 안에 들어 흐린 띠는 머리카락과 목에 걸린다.
+const FACE_FEATHER_COLORS = ["#000000ff", "#000000ff", "#00000000"];
+const FACE_FEATHER_STOPS = [0, 0.72, 0.97];
+// 확대용 그림은 화면에서 줄여 그리는 일이 많아 밉맵으로 표본을 뽑아 계단이 지지 않게 한다.
+const FACE_SAMPLING = { filter: FilterMode.Linear, mipmap: MipmapMode.Linear };
+
+// 텍스처 좌표와 삼각형 번호는 막대를 밀어도 같은 배열이라, 자른 사각마다 고른 삼각형을 한 벌만 둔다.
+const faceIndicesCache = new WeakMap<
+  TwinFaceTexture["rect"],
+  { textures: readonly { x: number; y: number }[]; indices: number[] }
+>();
+
+/**
+ * 텍스처 좌표(사진 픽셀)가 사각에 걸치는 삼각형만 남긴 indices.
+ * 얼굴 확대용 그림은 얼굴 둘레에만 있어, 몸 전체 그물을 한 번 더 그리지 않고 이 삼각형만 그린다.
+ */
+function indicesOver(mesh: TwinMeshPoints, rect: TwinFaceTexture["rect"]): number[] {
+  const textures: readonly { x: number; y: number }[] = mesh.textures;
+  const cached = faceIndicesCache.get(rect);
+  if (cached?.textures === textures) return cached.indices;
+  const right = rect.x + rect.width;
+  const bottom = rect.y + rect.height;
+  const picked: number[] = [];
+  for (let i = 0; i + 2 < mesh.indices.length; i += 3) {
+    const a = textures[mesh.indices[i] ?? -1];
+    const b = textures[mesh.indices[i + 1] ?? -1];
+    const c = textures[mesh.indices[i + 2] ?? -1];
+    if (!a || !b || !c) continue;
+    if (Math.max(a.x, b.x, c.x) < rect.x || Math.min(a.x, b.x, c.x) > right) continue;
+    if (Math.max(a.y, b.y, c.y) < rect.y || Math.min(a.y, b.y, c.y) > bottom) continue;
+    picked.push(...mesh.indices.slice(i, i + 3));
+  }
+  faceIndicesCache.set(rect, { textures, indices: picked });
+  return picked;
 }
 
 /**
@@ -176,6 +225,7 @@ export function twinFigureLayers({
   mesh,
   image,
   background,
+  face,
   makeup,
 }: TwinFigureLayersInput): ReactElement {
   const imageRect = { x: 0, y: 0, width: image.width, height: image.height };
@@ -191,6 +241,37 @@ export function twinFigureLayers({
         >
           <ImageShader image={photo} fit="fill" rect={imageRect} />
         </Vertices>
+        {face ? (
+          <Vertices
+            vertices={mesh.vertices}
+            textures={mesh.textures}
+            indices={indicesOver(mesh, face.rect)}
+            mode="triangles"
+          >
+            {/* 첫 자식(그림)에 둘째 자식(타원 그러데이션)의 투명도를 곱한다 */}
+            <Blend mode="dstIn">
+              <ImageShader
+                image={face.image}
+                fit="fill"
+                rect={face.rect}
+                tx="decal"
+                ty="decal"
+                sampling={FACE_SAMPLING}
+              />
+              <RadialGradient
+                c={vec(0, 0)}
+                r={face.rect.width / 2}
+                colors={FACE_FEATHER_COLORS}
+                positions={FACE_FEATHER_STOPS}
+                transform={[
+                  { translateX: face.rect.x + face.rect.width / 2 },
+                  { translateY: face.rect.y + face.rect.height / 2 },
+                  { scaleY: face.rect.height / face.rect.width },
+                ]}
+              />
+            </Blend>
+          </Vertices>
+        ) : null}
         {makeup ? (
           <Vertices
             vertices={mesh.vertices}
@@ -300,9 +381,13 @@ interface DrawSet {
   photo: SkImage;
   mask: SkImage;
   landmarks: TwinLandmarks;
+  face: TwinFaceTexture | null;
   makeup: TwinMakeupTexture | null;
   release: () => void;
 }
+
+/** 이 배율부터 얼굴 확대용 그림을 겹친다. 그 아래에서는 사진 해상도로도 흐려 보이지 않는다 */
+const FACE_DETAIL_ZOOM = 2;
 
 /**
  * 트윈 기본 사진을 그물로 휘어 그린다. 마스크의 밝기를 투명도로 바꿔 인물만 남기고 뒤는 무대색 단색이다.
@@ -322,15 +407,22 @@ export default function TwinFigureCanvas({
 }: TwinFigureCanvasProps) {
   const { hair, makeup: makeupKey } = params;
   const [drawn, setDrawn] = useState<DrawSet | null>(null);
+  const faceDetail = (view?.zoom ?? 1) >= FACE_DETAIL_ZOOM;
 
   // 그릴 칸의 사진, 마스크, 덧그림을 다 받은 뒤에만 그릴 묶음을 바꾼다. 점도 그때의 칸 점이다.
+  // 얼굴 확대용 그림은 확대했을 때만 받는다. 받지 못하면 사진만으로 그린다.
   useEffect(() => {
     const assets = twinAssetsFor(twinKey, hair);
     const layer = twinMakeupLayer(twinKey, makeupKey, hair);
-    const handles = [assets.base, assets.mask, ...(layer ? [layer.image] : [])].map(retainImage);
+    const face = faceDetail ? assets.face : null;
+    // 칸 순서는 사진, 마스크, 얼굴 확대용 그림, 덧그림이다. 쓰지 않는 칸은 null 이다.
+    const handles = [assets.base, assets.mask, face?.image, layer?.image].map((source) =>
+      source === undefined ? null : retainImage(source),
+    );
     let live = true;
     let owned = false;
-    void Promise.all(handles.map((handle) => handle.image)).then(([photo, mask, makeupImage]) => {
+    const pending = handles.map((handle) => handle?.image ?? Promise.resolve(null));
+    void Promise.all(pending).then(([photo, mask, faceImage, makeupImage]) => {
       if (!live || !photo || !mask) return;
       const landmarks = assets.landmarks as TwinLandmarks;
       const makeup =
@@ -340,18 +432,19 @@ export default function TwinFigureCanvas({
         photo,
         mask,
         landmarks,
+        face: face && faceImage ? { image: faceImage, rect: face.rect } : null,
         makeup,
         release: () => {
-          for (const handle of handles) handle.release();
+          for (const handle of handles) handle?.release();
           if (makeup) setTimeout(() => makeup.image.dispose(), DISPOSE_DELAY_MS);
         },
       });
     });
     return () => {
       live = false;
-      if (!owned) for (const handle of handles) handle.release();
+      if (!owned) for (const handle of handles) handle?.release();
     };
-  }, [twinKey, hair, makeupKey]);
+  }, [twinKey, hair, makeupKey, faceDetail]);
 
   // 앞 묶음은 새 묶음이 그려진 뒤나 캔버스가 내려갈 때 푼다.
   useEffect(() => () => drawn?.release(), [drawn]);
@@ -405,6 +498,7 @@ export default function TwinFigureCanvas({
             mesh,
             image: drawn.landmarks.image,
             background,
+            face: drawn.face,
             makeup: drawn.makeup,
           })}
         </Group>
