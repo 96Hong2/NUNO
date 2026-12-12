@@ -62,4 +62,4 @@ export type {
   TwinMesh,
   TwinPoint,
 } from "./twin-warp";
-export { warpBox, warpFace, warpMesh, warpPose } from "./twin-warp";
+export { pointsOnMesh, warpBox, warpFace, warpMesh, warpPose } from "./twin-warp";

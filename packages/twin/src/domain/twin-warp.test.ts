@@ -6,7 +6,15 @@ import {
   type BodyPreset,
   type TwinParams,
 } from "./twin-params";
-import { warpBox, warpMesh, warpPose, type TwinLandmarks, type TwinMesh } from "./twin-warp";
+import {
+  pointsOnMesh,
+  warpBox,
+  warpMesh,
+  warpPose,
+  type TwinLandmarks,
+  type TwinMesh,
+  type TwinPoint,
+} from "./twin-warp";
 
 // 하린 landmarks.json 의 몸 점 33개(소수 셋째 자리까지)와 얼굴 크기를 본뜬 시험용 점.
 const POSE: number[][] = [
@@ -322,5 +330,67 @@ describe("warpBox", () => {
         else expect(drawn).toBeLessThanOrEqual(body + 1e-9);
       }
     }
+  });
+});
+
+describe("pointsOnMesh 그물 위 점 옮기기", () => {
+  const FINE = { cols: 24, rows: 32, face: 96 };
+  // 다리 항목 끝값과 곡선 체형, 늘려 맞추기를 함께 건 그물
+  const bent = params({
+    bodyPreset: "curvy",
+    thighWidth: 100,
+    calfWidth: -100,
+    legLength: 100,
+    stretchX: TWIN_PARAM_RANGES.stretchX.max,
+  });
+  const close = (a: TwinPoint, b: TwinPoint) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+  it("그물 꼭짓점이면 그 꼭짓점이 옮겨진 자리를 낸다", () => {
+    const mesh = warpMesh(LANDMARKS, bent, FINE);
+    const moved = pointsOnMesh(mesh, mesh.textures);
+    const worst = Math.max(...moved.map((point, i) => close(point, mesh.positions[i]!)));
+    expect(worst).toBeLessThan(1e-9);
+  });
+
+  it("처음 값 그물이면 칸 안 점과 그물 밖 점을 그대로 낸다", () => {
+    const mesh = warpMesh(LANDMARKS, DEFAULT_TWIN_PARAMS, FINE);
+    const points: TwinPoint[] = [];
+    for (let i = 0; i <= 40; i += 1) {
+      points.push({ x: -0.05 + i * 0.0277, y: 1.04 - i * 0.0271 });
+    }
+    const moved = pointsOnMesh(mesh, points);
+    expect(Math.max(...moved.map((point, i) => close(point, points[i]!)))).toBeLessThan(1e-9);
+  });
+
+  it("칸 안 점은 그 칸 삼각형 세 꼭짓점의 옮긴 자리를 무게중심 좌표로 섞은 자리다", () => {
+    const mesh = warpMesh(LANDMARKS, bent, GRID);
+    const stride = mesh.cols + 1;
+    // 허벅지 높이(10행), 오른쪽 다리 칸(13열)의 위 삼각형과 아래 삼각형에서 한 점씩
+    const row = 20;
+    const col = 13;
+    const tl = row * stride + col;
+    const [x0, x1] = [mesh.textures[tl]!.x, mesh.textures[tl + 1]!.x];
+    const [y0, y1] = [mesh.textures[tl]!.y, mesh.textures[tl + stride]!.y];
+    const at = (u: number, v: number) => ({ x: x0 + (x1 - x0) * u, y: y0 + (y1 - y0) * v });
+    const p = (index: number) => mesh.positions[index]!;
+    const mix = (weights: readonly (readonly [number, number])[]) => ({
+      x: weights.reduce((sum, [index, w]) => sum + p(index).x * w, 0),
+      y: weights.reduce((sum, [index, w]) => sum + p(index).y * w, 0),
+    });
+    const [upper, lower] = pointsOnMesh(mesh, [at(0.7, 0.2), at(0.2, 0.7)]);
+    // 위 삼각형: 왼쪽 위 1-u, 오른쪽 위 u-v, 오른쪽 아래 v
+    const upperWant = mix([
+      [tl, 0.3],
+      [tl + 1, 0.5],
+      [tl + stride + 1, 0.2],
+    ]);
+    // 아래 삼각형: 왼쪽 위 1-v, 왼쪽 아래 v-u, 오른쪽 아래 u
+    const lowerWant = mix([
+      [tl, 0.3],
+      [tl + stride, 0.5],
+      [tl + stride + 1, 0.2],
+    ]);
+    expect(close(upper!, upperWant)).toBeLessThan(1e-9);
+    expect(close(lower!, lowerWant)).toBeLessThan(1e-9);
   });
 });

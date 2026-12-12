@@ -122,6 +122,8 @@ export async function settleStage(
 ): Promise<void> {
   await expect(page.getByRole("alert")).toHaveCount(0, { timeout: 10_000 });
   await page.waitForFunction("Array.from(document.images).every((image) => image.complete)");
+  // 꾸민 트윈의 다리 맞춤 옷은 그물 캔버스로 그린다. 그림을 읽어 그릴 때까지 표시가 남는다.
+  await expect(stage.getByTestId("stage-piece-loading")).toHaveCount(0, { timeout: 15_000 });
   // 옷 그림 비율을 읽은 뒤 자리를 다시 잡는다. 두 번 찍어 같을 때까지 기다린다.
   await expect
     .poll(async () => (await stage.screenshot()).equals(await stage.screenshot()), {
@@ -140,6 +142,8 @@ export interface Exposure {
   outer: number;
   /** 다리 띠(골반 높이부터 발끝)의 몸 화소 가운데 옷 밖으로 비치는 비율 */
   legs: number;
+  /** only 로 고른 옷 하나만 남긴 그림에서, 다리 띠 한 줄마다 몸 밖(무대 바탕)에 그려진 그 옷의 평균 폭(화면 px) */
+  spill: number | null;
 }
 
 /** 하린 사진 몸 점에서 띠 경계로 쓰는 높이와, 사진 사람 가림판이 차지하는 위아래 끝(0~1) */
@@ -205,7 +209,7 @@ const isBody = (bare: Pixels, i: number) =>
  * 옷 그림과 무대 위에 겹친 단추(트윈 고르기, 「옷 비우기」, 「내 코디」, 「조정하기」)를 숨기고 무대만 찍는다.
  * 무대 바탕 위에 남는 것은 트윈 그림뿐이다.
  */
-async function bareStage(page: Page, stage: Locator): Promise<Buffer> {
+async function bareStage(page: Page, stage: Locator, keep?: string): Promise<Buffer> {
   const hide = async (on: boolean) => {
     await page.locator("body").evaluate((body, hidden) => {
       (body as unknown as Styled).style.visibility = hidden ? "hidden" : "";
@@ -213,11 +217,17 @@ async function bareStage(page: Page, stage: Locator): Promise<Buffer> {
     await stage.evaluate((box, hidden) => {
       (box as unknown as Styled).style.visibility = hidden ? "visible" : "";
     }, on);
-    await page.getByTestId("stage-piece").evaluateAll((elements, hidden) => {
-      for (const element of elements) {
-        (element as unknown as Styled).style.visibility = hidden ? "hidden" : "";
-      }
-    }, on);
+    await page.getByTestId("stage-piece").evaluateAll(
+      (elements, [hidden, kept]) => {
+        for (const element of elements) {
+          const label = (element as unknown as { getAttribute(name: string): string | null })
+            .getAttribute("aria-label");
+          const show = kept !== null && label === kept;
+          (element as unknown as Styled).style.visibility = hidden && !show ? "hidden" : "";
+        }
+      },
+      [on, keep ? `무대의 ${keep}` : null] as const,
+    );
   };
   await hide(true);
   const png = await stage.screenshot();
@@ -229,11 +239,13 @@ async function bareStage(page: Page, stage: Locator): Promise<Buffer> {
  * 옷 밖으로 비치는 몸 화소의 비율. 옷을 입은 무대와 옷 그림만 숨긴 무대를 견준다.
  * 숨긴 그림에서 무대 바탕색이 아닌 화소는 트윈 몸이고, 입은 그림에서도 같은 색이면 옷이 덮지 못한 몸이다.
  * 띠는 무대 폭 전체이고 옷 상자와 상관없이 몸 높이로 정한다. 분모는 그 띠의 몸 화소라 바탕이 섞이지 않는다.
+ * only 에 옷 이름을 주면 그 옷 하나만 남긴 무대를 한 번 더 찍어 몸 밖으로 번진 폭(spill)도 잰다.
  */
 export async function measureExposure(
   page: Page,
   evidence: string,
   legLength = 0,
+  only?: string,
 ): Promise<Exposure> {
   const stage = page.getByTestId("coordi-stage-box");
   const dressed = decodePng(await stage.screenshot({ path: evidence }));
@@ -253,7 +265,34 @@ export async function measureExposure(
   return {
     outer: exposedShare(dressed, bare, shoulder, hip),
     legs: exposedShare(dressed, bare, hip, person.bottom),
+    spill: only
+      ? spilledWidth(
+          decodePng(await bareStage(page, stage, only)),
+          bare,
+          hip,
+          person.bottom,
+          await page.evaluate(() => (globalThis as unknown as { devicePixelRatio: number }).devicePixelRatio),
+        )
+      : null,
   };
+}
+
+/** 띠 한 줄마다 몸 밖(무대 바탕)에 옷이 그려진 화소 수의 평균을 화면 px 로 낸다 */
+function spilledWidth(worn: Pixels, bare: Pixels, y0: number, y1: number, scale: number): number {
+  let spilled = 0;
+  let rows = 0;
+  for (let y = Math.max(0, y0); y < Math.min(bare.height, y1); y += 1) {
+    rows += 1;
+    for (let x = 0; x < bare.width; x += 1) {
+      const i = (y * bare.width + x) * 4;
+      if (isBody(bare, i)) continue;
+      const drawn = [0, 1, 2].some(
+        (c) => Math.abs((bare.rgba[i + c] ?? 0) - (worn.rgba[i + c] ?? 0)) > 24,
+      );
+      if (drawn) spilled += 1;
+    }
+  }
+  return rows === 0 ? 0 : spilled / rows / scale;
 }
 
 function exposedShare(dressed: Pixels, bare: Pixels, y0: number, y1: number): number {
@@ -336,4 +375,154 @@ export async function measureMaskedExposure(
     }
   }
   return body === 0 ? 0 : exposed / body;
+}
+
+const API_URL = `http://localhost:${process.env.NUNO_E2E_API_PORT ?? 8877}`;
+
+/** 브라우저에서 그림을 읽는 데 쓰는 몫. e2e 타입에는 DOM 이 없어 쓰는 것만 적는다 */
+interface Bitmap {
+  width: number;
+  height: number;
+}
+interface Dom {
+  createImageBitmap(blob: Blob): Promise<Bitmap>;
+  OffscreenCanvas: new (
+    w: number,
+    h: number,
+  ) => {
+    getContext(kind: "2d"): {
+      drawImage(image: Bitmap, ...rect: number[]): void;
+      getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
+    } | null;
+  };
+}
+
+/** 사진 자리 안의 띠(사진 대비 0~1) */
+export interface PhotoRegion {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * 「코디」 무대를 찍어 둔 뒤 「이대로 입히기」 로 개발 서버 가짜 결과(기기에서 그린 무대 그림)를 받아,
+ * 두 그림의 사진 자리를 60x80 으로 줄여 가운데 60% 폭의 평균 채널 차이(0~1)를 낸다. 결과 화면은 screen 에 찍는다.
+ * region 을 주면 사진 자리 안 그 띠만 사진 폭 300px 비율로 한 번 더 견줘 region 에 낸다. 몇 px 어긋남도 값에 드러난다.
+ * 사진 자리는 무대 상자 높이 92% 와 처음 키 배율로 잡는다. 키와 「다리 길이」, 위아래 늘리기를 바꾼 트윈에는 쓰지 않는다.
+ */
+export async function stageResultDiff(
+  page: Page,
+  screen: string,
+  region?: PhotoRegion,
+): Promise<{ whole: number; region: number | null }> {
+  const stageBox = page.getByTestId("coordi-stage-box");
+  const stagePng = await stageBox.screenshot();
+  const box = await stageBox.boundingBox();
+  if (!box) throw new Error("무대 상자가 없어요");
+  // 꾸민 트윈은 무대 상자 아래 끝에 사진 높이 92% 로 맞춘다(twin-figure-frame.ts).
+  const landmarks = JSON.parse(
+    readFileSync("apps/mobile/assets/twins/harin/landmarks.json", "utf8"),
+  ) as { image: { width: number; height: number } };
+  const aspect = landmarks.image.width / landmarks.image.height;
+  const fit = Math.min(
+    box.width / landmarks.image.width,
+    (box.height * 0.92) / landmarks.image.height,
+  );
+  const photoWidth = landmarks.image.width * fit;
+  const photoHeight = landmarks.image.height * fit;
+  const stageCrop = {
+    base64: stagePng.toString("base64"),
+    type: "image/png",
+    rect: [(box.width - photoWidth) / 2, box.height - photoHeight, photoWidth, photoHeight],
+  };
+
+  await page.getByRole("button", { name: "이대로 입히기" }).click();
+  await page
+    .getByRole("dialog", { name: "완성 룩을 만들려면 가입이 필요해요" })
+    .getByRole("button", { name: "시험 계정으로 계속하기" })
+    .click();
+  await page.getByRole("button", { name: "모두 동의하기" }).click();
+  await page.getByRole("button", { name: "동의하고 만들기" }).click();
+  await page
+    .getByRole("dialog", { name: "완성 룩 만들기" })
+    .getByRole("button", { name: "무료로 만들기" })
+    .click();
+  await expect(page.getByText("AI로 만든 이미지", { exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.screenshot({ path: screen });
+
+  const jobId = page.url().split("/").pop() ?? "";
+  const token = await page.evaluate(() => localStorage.getItem("nuno.session-token") ?? "");
+  const view = await page.request.get(`${API_URL}/v1/generation-jobs/${jobId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const { result } = (await view.json()) as { result: { url: string } };
+  const photo = Buffer.from(await (await page.request.get(result.url)).body());
+  const size = await page.evaluate(async (base64) => {
+    const dom = globalThis as unknown as Dom;
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const image = await dom.createImageBitmap(new Blob([bytes], { type: "image/jpeg" }));
+    return { width: image.width, height: image.height };
+  }, photo.toString("base64"));
+  // 결과는 정면 사진 캔버스(폭 900, 위 여백 뒤 사진 자리)다.
+  const rectHeight = size.width / aspect;
+  const resultCrop = {
+    base64: photo.toString("base64"),
+    type: "image/jpeg",
+    rect: [0, size.height - rectHeight, size.width, rectHeight],
+  };
+  // region 이 있으면 두 그림 모두 사진 자리 안 그 띠로 좁히고, 사진 폭 300px 비율로 표본을 뽑는다.
+  const narrow = (crop: typeof stageCrop, band: PhotoRegion) => {
+    const [x, y, w, h] = crop.rect as [number, number, number, number];
+    return {
+      ...crop,
+      rect: [
+        x + band.left * w,
+        y + band.top * h,
+        (band.right - band.left) * w,
+        (band.bottom - band.top) * h,
+      ],
+    };
+  };
+  const compare = (a: typeof stageCrop, b: typeof stageCrop, W: number, H: number, whole: boolean) =>
+    page.evaluate(
+      async ({ a, b, W, H, whole }) => {
+        const dom = globalThis as unknown as Dom;
+        const pixels = async (crop: typeof a) => {
+          const bytes = Uint8Array.from(atob(crop.base64), (char) => char.charCodeAt(0));
+          const image = await dom.createImageBitmap(new Blob([bytes], { type: crop.type }));
+          const context = new dom.OffscreenCanvas(W, H).getContext("2d");
+          if (!context) throw new Error("2d 캔버스가 없어요");
+          const [x, y, w, h] = crop.rect as [number, number, number, number];
+          context.drawImage(image, x, y, w, h, 0, 0, W, H);
+          return context.getImageData(0, 0, W, H).data;
+        };
+        const [pa, pb] = [await pixels(a), await pixels(b)];
+        let sum = 0;
+        let count = 0;
+        // 띠를 고르지 않으면 가운데 60% 폭만 본다. 사진 양옆 바탕은 두 그림이 늘 같다.
+        const [x0, x1] = whole ? [0, W] : [Math.round(W * 0.2), Math.round(W * 0.8)];
+        for (let y = 0; y < H; y += 1) {
+          for (let x = x0; x < x1; x += 1) {
+            const index = (y * W + x) * 4;
+            for (let channel = 0; channel < 3; channel += 1) {
+              sum += Math.abs((pa[index + channel] ?? 0) - (pb[index + channel] ?? 0));
+              count += 1;
+            }
+          }
+        }
+        return sum / count / 255;
+      },
+      { a, b, W, H, whole },
+    );
+  const whole = await compare(resultCrop, stageCrop, 60, 80, false);
+  if (!region) return { whole, region: null };
+  const W = Math.round(300 * (region.right - region.left));
+  const H = Math.round((300 / aspect) * (region.bottom - region.top));
+  return {
+    whole,
+    region: await compare(narrow(resultCrop, region), narrow(stageCrop, region), W, H, true),
+  };
 }
