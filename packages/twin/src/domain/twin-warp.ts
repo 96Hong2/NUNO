@@ -1,3 +1,4 @@
+import { faceWarpModel, type FaceWarp } from "./twin-face-warp";
 import { BODY_PRESET_SHAPES, clampTwinParams, type TwinParams } from "./twin-params";
 
 /** 점 하나. 좌표는 트윈 사진 대비 0~1 비율이고 원점은 왼쪽 위다. */
@@ -29,8 +30,8 @@ export interface MeshGrid {
   cols: number;
   rows: number;
   /**
-   * 얼굴 둘레 상자(얼굴 폭 변형이 닿는 범위)를 가로세로 몇 칸으로 더 나눌지. 없으면 고른 격자만 쓴다.
-   * 눈 변형 반경은 고른 격자 한 칸보다 작아서, 얼굴 둘레를 잘게 나눠야 눈 크기가 그림에 드러난다.
+   * 얼굴 둘레 상자(얼굴 변형이 닿는 범위)를 가로세로 몇 칸으로 더 나눌지. 없으면 고른 격자만 쓴다.
+   * 눈, 코, 입 영역은 고른 격자 한 칸보다 작아서, 얼굴 둘레를 잘게 나눠야 변형이 꺾이지 않고 그려진다.
    */
   face?: number;
 }
@@ -47,16 +48,8 @@ export interface TwinMesh {
   indices: number[];
 }
 
-// 막대 한 칸이 바꾸는 비율. 막대 끝(±5)에서 얼굴 폭 ±15%, 눈 ±40%, 어깨 ±15% 다.
-const FACE_WIDTH_PER_STEP = 0.03;
-const EYE_SIZE_PER_STEP = 0.08;
+// 「어깨 폭」 막대 한 칸이 바꾸는 비율. 막대 끝(±5)에서 어깨 ±15% 다.
 const SHOULDER_PER_STEP = 0.03;
-
-// Face Mesh 눈꼬리 점 번호. 양쪽 눈 중심과 크기를 잡는다.
-const EYE_CORNERS: readonly (readonly [number, number])[] = [
-  [33, 133],
-  [362, 263],
-];
 
 // Pose 점 번호
 const POSE = {
@@ -95,19 +88,8 @@ function pointAt(points: LandmarkPoints, index: number, width: number, height: n
 }
 
 interface FaceModel {
-  cx: number;
-  cy: number;
-  halfW: number;
-  halfH: number;
+  /** 얼굴 점 가운데 가장 아래 점의 높이. 몸 변형이 턱 아래부터 시작한다. */
   chinY: number;
-  scale: number;
-}
-
-interface EyeModel {
-  cx: number;
-  cy: number;
-  radius: number;
-  scale: number;
 }
 
 interface BodyModel {
@@ -127,7 +109,7 @@ interface WarpModel {
   width: number;
   height: number;
   face: FaceModel | null;
-  eyes: EyeModel[];
+  faceWarp: FaceWarp | null;
   body: BodyModel | null;
   /** 늘려 맞추기의 기준점(비율 좌표). 몸 가운데 선과 발목 높이라 발이 바닥에서 뜨지 않는다. */
   anchor: TwinPoint;
@@ -135,48 +117,17 @@ interface WarpModel {
   stretchY: number;
 }
 
-function faceModel(landmarks: TwinLandmarks, params: TwinParams): FaceModel | null {
+function faceModel(landmarks: TwinLandmarks): FaceModel | null {
   const { width, height } = landmarks.image;
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
   let maxY = -Infinity;
+  let count = 0;
   for (let i = 0; i < landmarks.face.length; i += 1) {
     const p = pointAt(landmarks.face, i, width, height);
     if (!p) continue;
-    minX = Math.min(minX, p.x);
-    maxX = Math.max(maxX, p.x);
-    minY = Math.min(minY, p.y);
     maxY = Math.max(maxY, p.y);
+    count += 1;
   }
-  if (!(maxX > minX && maxY > minY)) return null;
-  return {
-    cx: (minX + maxX) / 2,
-    cy: (minY + maxY) / 2,
-    halfW: (maxX - minX) / 2,
-    halfH: (maxY - minY) / 2,
-    chinY: maxY,
-    scale: params.faceWidth * FACE_WIDTH_PER_STEP,
-  };
-}
-
-function eyeModels(landmarks: TwinLandmarks, params: TwinParams): EyeModel[] {
-  const { width, height } = landmarks.image;
-  const eyes: EyeModel[] = [];
-  for (const [a, b] of EYE_CORNERS) {
-    const p = pointAt(landmarks.face, a, width, height);
-    const q = pointAt(landmarks.face, b, width, height);
-    if (!p || !q) continue;
-    const span = Math.hypot(q.x - p.x, q.y - p.y);
-    if (!(span > 0)) continue;
-    eyes.push({
-      cx: (p.x + q.x) / 2,
-      cy: (p.y + q.y) / 2,
-      radius: span * 1.5,
-      scale: params.eyeSize * EYE_SIZE_PER_STEP,
-    });
-  }
-  return eyes;
+  return count > 1 ? { chinY: maxY } : null;
 }
 
 function bodyModel(
@@ -219,13 +170,13 @@ function bodyModel(
 function buildModel(landmarks: TwinLandmarks, input: TwinParams): WarpModel {
   const params = clampTwinParams(input);
   const { width, height } = landmarks.image;
-  const face = faceModel(landmarks, params);
+  const face = faceModel(landmarks);
   const body = bodyModel(landmarks, params, face);
   return {
     width,
     height,
     face,
-    eyes: eyeModels(landmarks, params),
+    faceWarp: faceWarpModel(landmarks.face, width, height, params),
     body,
     anchor: body ? { x: body.cx / width, y: body.ankleY / height } : { x: 0.5, y: 1 },
     stretchX: params.stretchX / 100,
@@ -244,22 +195,6 @@ function bodyFactor(body: BodyModel, y: number): number {
 // 각 변형은 화소 단위 옮김 양을 낸다. 영향 범위 밖으로 갈수록 0 으로 줄어 가장자리가 찢어지지 않는다.
 // 바꿀 값이 0 이면 옮김 양이 정확히 0 이라 처음 값에서는 점이 그대로다.
 
-function faceShift(face: FaceModel, x: number, y: number): number {
-  if (face.scale === 0) return 0;
-  const r = Math.hypot((x - face.cx) / face.halfW, (y - face.cy) / face.halfH);
-  return face.scale * (x - face.cx) * (1 - smoothstep(1, 2, r));
-}
-
-function eyeShift(eye: EyeModel, x: number, y: number): Px {
-  if (eye.scale === 0) return { x: 0, y: 0 };
-  const dx = x - eye.cx;
-  const dy = y - eye.cy;
-  const t2 = (dx * dx + dy * dy) / (eye.radius * eye.radius);
-  if (t2 >= 1) return { x: 0, y: 0 };
-  const weight = eye.scale * (1 - t2) * (1 - t2);
-  return { x: dx * weight, y: dy * weight };
-}
-
 function bodyShift(body: BodyModel, x: number, y: number): number {
   const factor = bodyFactor(body, y);
   if (factor === 1) return 0;
@@ -272,9 +207,8 @@ function warpOne(model: WarpModel, x: number, y: number): TwinPoint {
   const py = y * model.height;
   let shiftX = 0;
   let shiftY = 0;
-  if (model.face) shiftX += faceShift(model.face, px, py);
-  for (const eye of model.eyes) {
-    const shift = eyeShift(eye, px, py);
+  if (model.faceWarp?.active) {
+    const shift = model.faceWarp.shift(px, py);
     shiftX += shift.x;
     shiftY += shift.y;
   }
@@ -312,28 +246,18 @@ function gridLines(count: number, from: number, to: number, parts: number): numb
 
 /**
  * 트윈 사진을 grid 칸으로 나눈 그물의 꼭짓점을 막대 값대로 옮긴다.
- * 얼굴 폭과 눈 크기는 얼굴 점, 체형과 어깨 폭은 몸 점을 기준으로 옮기고, 늘려 맞추기는 마지막에 건다.
+ * 얼굴 막대는 얼굴 점, 체형과 어깨 폭은 몸 점을 기준으로 옮기고, 늘려 맞추기는 마지막에 건다.
  * grid.face 를 주면 얼굴 둘레 상자 안에 선을 더 긋는다. cols, rows 는 그 선까지 센 칸 수다.
  */
 export function warpMesh(landmarks: TwinLandmarks, params: TwinParams, grid: MeshGrid): TwinMesh {
   const model = buildModel(landmarks, params);
   const faceParts = grid.face === undefined ? 0 : gridSize(grid.face);
-  const face = faceParts > 0 ? model.face : null;
-  const xs = face
-    ? gridLines(
-        gridSize(grid.cols),
-        (face.cx - 2 * face.halfW) / model.width,
-        (face.cx + 2 * face.halfW) / model.width,
-        faceParts,
-      )
+  const box = faceParts > 0 ? model.faceWarp?.box : undefined;
+  const xs = box
+    ? gridLines(gridSize(grid.cols), box.left / model.width, box.right / model.width, faceParts)
     : gridLines(gridSize(grid.cols), 0, 0, 0);
-  const ys = face
-    ? gridLines(
-        gridSize(grid.rows),
-        (face.cy - 2 * face.halfH) / model.height,
-        (face.cy + 2 * face.halfH) / model.height,
-        faceParts,
-      )
+  const ys = box
+    ? gridLines(gridSize(grid.rows), box.top / model.height, box.bottom / model.height, faceParts)
     : gridLines(gridSize(grid.rows), 0, 0, 0);
   const cols = xs.length - 1;
   const rows = ys.length - 1;
@@ -366,6 +290,21 @@ export function warpMesh(landmarks: TwinLandmarks, params: TwinParams, grid: Mes
 export function warpPose(landmarks: TwinLandmarks, params: TwinParams): number[][] {
   const model = buildModel(landmarks, params);
   return landmarks.pose.map((point) => {
+    const x = point[0];
+    const y = point[1];
+    if (typeof x !== "number" || typeof y !== "number") return [...point];
+    const moved = warpOne(model, x, y);
+    return [moved.x, moved.y, ...point.slice(2)];
+  });
+}
+
+/**
+ * 얼굴 점에 그물과 같은 변형을 건다. 꾸민 얼굴의 눈, 코, 입 자리를 잴 때 쓴다.
+ * 점마다 x, y 만 바꾸고 셋째 값부터는 그대로 둔다.
+ */
+export function warpFace(landmarks: TwinLandmarks, params: TwinParams): number[][] {
+  const model = buildModel(landmarks, params);
+  return landmarks.face.map((point) => {
     const x = point[0];
     const y = point[1];
     if (typeof x !== "number" || typeof y !== "number") return [...point];

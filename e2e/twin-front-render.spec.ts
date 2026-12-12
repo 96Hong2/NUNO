@@ -20,8 +20,8 @@ const PINK_TOLERANCE = 8;
 
 // 「트윈 꾸미기」 와 체형 편집에서 여러 막대를 함께 민 꾸민 값
 const DECORATED = {
-  faceWidth: 3,
-  eyeSize: 2,
+  faceWidth: 60,
+  eyeSize: 40,
   bodyPreset: "curvy",
   shoulderWidth: 2,
   stretchX: 104,
@@ -250,11 +250,11 @@ test("꾸민 트윈 정면 사진이 같은 값의 무대 그림과 맞고, 꾸�
     ).toBeLessThan(againstPlain.meanDiff);
   }
 
-  // 「얼굴 폭」 -5, 5 사진의 바이트 비교: 서로 다르고 base.jpg 와도 다르다.
-  const narrow = await run("harin-face-5", "harin", { faceWidth: -5 });
-  const wide = await run("harin-face+5", "harin", { faceWidth: 5 });
-  writeFileSync(`${EVIDENCE}/front-harin-face-5.jpg`, narrow.photo);
-  writeFileSync(`${EVIDENCE}/front-harin-face+5.jpg`, wide.photo);
+  // 「얼굴 폭」 -100, 100 사진의 바이트 비교: 서로 다르고 base.jpg 와도 다르다.
+  const narrow = await run("harin-face-100", "harin", { faceWidth: -100 });
+  const wide = await run("harin-face+100", "harin", { faceWidth: 100 });
+  writeFileSync(`${EVIDENCE}/front-harin-face-100.jpg`, narrow.photo);
+  writeFileSync(`${EVIDENCE}/front-harin-face+100.jpg`, wide.photo);
   // 앱 번들에 들어가는 하린 기본 사진
   const base = readFileSync("apps/mobile/assets/twins/harin/base.jpg");
   expect(base.length).toBeGreaterThan(0);
@@ -266,7 +266,7 @@ test("꾸민 트윈 정면 사진이 같은 값의 무대 그림과 맞고, 꾸�
   }
 
   // 무대가 없어 canvaskit 이 실리지 않은 화면에서도 LoadSkiaWeb 길로 같은 사진을 그린다.
-  const alone = await drawFront(page, "harin", { faceWidth: 5 }, { stage: false });
+  const alone = await drawFront(page, "harin", { faceWidth: 100 }, { stage: false });
   expect(alone.stage).toBe("");
   expect(sha256(Buffer.from(alone.photo, "base64"))).toBe(sha256(wide.photo));
 
@@ -315,9 +315,9 @@ test("UX3 S: 헤어와 메이크업을 고른 정면 사진이 같은 값의 무
   const errors = watchErrors(page);
   const dir = "docs/plans/evidence/UX3/S";
   mkdirSync(dir, { recursive: true });
-  const styled = { faceWidth: 3, eyeSize: 2, hair: "wave-bang", makeup: "glossy-rose" };
+  const styled = { faceWidth: 60, eyeSize: 40, hair: "wave-bang", makeup: "glossy-rose" };
   for (const twin of ["yuna", "serin"] as const) {
-    const plain = await drawFront(page, twin, { faceWidth: 3, eyeSize: 2 });
+    const plain = await drawFront(page, twin, { faceWidth: 60, eyeSize: 40 });
     const result = await drawFront(page, twin, styled);
     const measured = await measure(page, result);
     writeFileSync(

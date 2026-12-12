@@ -11,6 +11,7 @@ import {
   sameTwinParams,
   STRETCH_STEP,
   twinEditPart,
+  twinParamValue,
   TWIN_PARAM_RANGES,
   type BodyPreset,
   type PresetTwinKey,
@@ -140,8 +141,9 @@ export default function TwinBodyScreen() {
     change({ bodyPreset });
   };
   const step = (key: TwinParamsNumberKey, delta: number) => {
-    const next = clampParam(key, draft[key] + delta);
-    if (next === draft[key]) return;
+    const current = twinParamValue(draft, key);
+    const next = clampParam(key, current + delta);
+    if (next === current) return;
     remember();
     change({ [key]: next });
   };

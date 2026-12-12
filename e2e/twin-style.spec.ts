@@ -157,18 +157,18 @@ test("Y33, Y34: 헤어와 메이크업을 고르면 무대 트윈이 바뀌고, 
   await editTab(page, "얼굴형").click();
   const faceWidth = page.getByRole("slider", { name: "얼굴 폭" });
   await faceWidth.focus();
-  for (let i = 0; i < 5; i += 1) await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("End");
   await editTab(page, "눈").click();
   const eye = page.getByRole("slider", { name: "눈 크기" });
   await eye.focus();
-  for (let i = 0; i < 5; i += 1) await page.keyboard.press("ArrowRight");
-  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 5, 눈 크기 5, 헤어 일자 앞머리/);
-  await page.screenshot({ path: `${EVIDENCE}/Y34-makeup-face5-eye5.png` });
-  // 막대는 처음 값으로 돌려 두고 헤어와 메이크업만 저장한다.
-  for (let i = 0; i < 5; i += 1) await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("End");
+  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 100, 눈 크기 100, 헤어 일자 앞머리/);
+  await page.screenshot({ path: `${EVIDENCE}/Y34-makeup-face100-eye100.png` });
+  // 막대는 처음 값으로 돌려 두고 헤어와 메이크업만 저장한다. Page Down 한 번이 10 칸이다.
+  for (let i = 0; i < 10; i += 1) await page.keyboard.press("PageDown");
   await editTab(page, "얼굴형").click();
   await faceWidth.focus();
-  for (let i = 0; i < 5; i += 1) await page.keyboard.press("ArrowLeft");
+  for (let i = 0; i < 10; i += 1) await page.keyboard.press("PageDown");
   await expect(figure).toHaveAttribute("aria-label", STYLED);
 
   await page.getByRole("button", { name: "저장", exact: true }).click();

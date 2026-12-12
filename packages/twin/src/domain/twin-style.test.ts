@@ -123,7 +123,7 @@ describe("고르기 항목의 저장 꼴과 읽기", () => {
 
 describe("고르기 항목과 해시 재료", () => {
   const before =
-    "harin|draw4|bodyPreset=original;eyeSize=0;faceWidth=3;shoulderWidth=0;stretchX=100;stretchY=100";
+    "harin|draw5|bodyPreset=original;eyeSize=0;faceWidth=3;shoulderWidth=0;stretchX=100;stretchY=100";
 
   it("헤어와 메이크업을 고르지 않은 트윈은 해시 재료가 고르기 항목 전과 같다", () => {
     const params = clampTwinParams({ ...DEFAULT_TWIN_PARAMS, faceWidth: 3 });

@@ -36,6 +36,18 @@ interface ValueSliderProps {
   onSlideStart?: () => void;
 }
 
+/** 웹 키보드 키마다 미는 양. big 은 막대 폭의 1/20 칸이다 */
+const KEY_STEPS: Record<string, number | "big" | "-big" | "min" | "max"> = {
+  ArrowRight: 1,
+  ArrowUp: 1,
+  ArrowLeft: -1,
+  ArrowDown: -1,
+  PageUp: "big",
+  PageDown: "-big",
+  Home: "min",
+  End: "max",
+};
+
 /** 손잡이 위 값 글자. 가운데 0 이 있는 막대는 0 을 「기본」, 양수를 「+3」 꼴로 보인다 */
 function bubbleLabel(value: number, centered: boolean): string {
   if (!centered) return String(value);
@@ -100,6 +112,7 @@ export function ValueSlider({
     onChange(next);
   };
 
+  const bigStep = Math.max(1, Math.round((max - min) / 20));
   const ratio = max > min ? (value - min) / (max - min) : 0;
   const thumbLeft = ratio * Math.max(0, trackWidth - THUMB);
   const zeroRatio = max > min ? (0 - min) / (max - min) : 0;
@@ -121,20 +134,21 @@ export function ValueSlider({
         aria-valuenow={value}
         accessibilityValue={{ min, max, now: value }}
         accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+        // 화면 읽기 프로그램의 위아래 쓸기는 큰 칸으로 민다. -100~100 막대를 한 칸씩 밀면 너무 길다.
         onAccessibilityAction={(event) =>
-          step(event.nativeEvent.actionName === "increment" ? 1 : -1)
+          step(event.nativeEvent.actionName === "increment" ? bigStep : -bigStep)
         }
         focusable
-        // 웹 키보드: 좌우 화살표로 한 칸씩 민다. react-native-web 이 onKeyDown 을 넘긴다.
+        // 웹 키보드: 화살표는 한 칸, Page Up/Down 은 큰 칸, Home/End 는 양 끝으로 민다.
+        // react-native-web 이 onKeyDown 을 넘긴다.
         {...({
           onKeyDown: (event: { key: string; preventDefault: () => void }) => {
-            if (event.key === "ArrowRight" || event.key === "ArrowUp") {
-              event.preventDefault();
-              step(1);
-            } else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
-              event.preventDefault();
-              step(-1);
-            }
+            const delta = KEY_STEPS[event.key];
+            if (delta === undefined) return;
+            event.preventDefault();
+            if (delta === "min") step(min - value);
+            else if (delta === "max") step(max - value);
+            else step(delta === "big" ? bigStep : delta === "-big" ? -bigStep : delta);
           },
         } as object)}
         onLayout={onLayout}

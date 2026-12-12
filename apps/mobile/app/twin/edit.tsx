@@ -80,7 +80,7 @@ const EDIT_ITEMS = TWIN_EDIT_PARTS.filter((part) => part.key !== "body").flatMap
 const TOAST_BOTTOM = 196;
 
 /** 고르면 얼굴을 크게 맞추는 탭. 나머지 탭은 전신으로 돌아온다 */
-const FACE_TABS: readonly EditTab[] = ["face", "eyes", "makeup"];
+const FACE_TABS: readonly EditTab[] = ["face", "eyes", "nose", "mouth", "makeup"];
 
 const isEditTab = (value: unknown): value is EditTab =>
   TWIN_EDIT_PARTS.some((part) => part.key !== "body" && part.key === value);
@@ -91,7 +91,7 @@ interface Loaded {
 }
 
 /**
- * 「트윈 꾸미기」. 「얼굴형」 의 「얼굴 폭」, 「눈」 의 「눈 크기」 막대로 트윈 얼굴을 다듬는다.
+ * 「트윈 꾸미기」. 「얼굴형」, 「눈」, 「코」, 「입」 탭의 항목 막대로 트윈 얼굴을 부위마다 다듬는다.
  * 「헤어」, 「메이크업」 은 샘플 썸네일 하나를 고른다.
  * 「저장」 은 막대 값을 그 트윈의 새 판으로 적는다. 저장하지 않고 나가면 먼저 묻는다.
  * 「기본 모습」 은 지금 트윈만 고를 수 있고, 다른 기본 모습을 누르면 바꿀 수 없다고 알린다.

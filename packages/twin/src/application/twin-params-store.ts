@@ -23,6 +23,42 @@ export const createTwinParamsTable: Omit<Migration, "version"> = {
     )`),
 };
 
+/** 막대 범위가 -5~5 에서 -100~100 으로 바뀐 두 항목 */
+const RESCALED_KEYS = ["faceWidth", "eyeSize"] as const;
+const RESCALE = 20;
+
+/**
+ * 「얼굴 폭」, 「눈 크기」 막대가 -5~5 에서 -100~100 으로 바뀌어, 저장한 판마다 두 값에 20 을 곱한다.
+ * 저장했던 막대 위치가 같은 자리로 읽힌다. 다른 키와 처음 값(0)은 건드리지 않는다.
+ */
+export const rescaleTwinFaceParams: Omit<Migration, "version"> = {
+  name: "rescale-twin-face-params",
+  up: async (tx) => {
+    const rows = await tx.all<{ preset_key: string; version: number; params: string }>(
+      "SELECT preset_key, version, params FROM twin_params",
+    );
+    for (const row of rows) {
+      const parsed = parseJson(row.params);
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) continue;
+      const next: Record<string, unknown> = { ...parsed };
+      let changed = false;
+      for (const key of RESCALED_KEYS) {
+        const value = next[key];
+        if (typeof value === "number" && Number.isFinite(value) && value !== 0) {
+          next[key] = value * RESCALE;
+          changed = true;
+        }
+      }
+      if (!changed) continue;
+      await tx.run("UPDATE twin_params SET params = ? WHERE preset_key = ? AND version = ?", [
+        JSON.stringify(next),
+        row.preset_key,
+        row.version,
+      ]);
+    }
+  },
+};
+
 export interface SavedTwinParams {
   version: number;
   params: TwinParams;

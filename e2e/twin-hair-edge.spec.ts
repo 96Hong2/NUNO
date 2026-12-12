@@ -97,7 +97,7 @@ async function photoLuma(
 async function pressSlider(
   page: Page,
   name: string,
-  key: "ArrowRight" | "ArrowLeft",
+  key: "ArrowRight" | "ArrowLeft" | "Home" | "End" | "PageUp",
   times: number,
 ) {
   await page.getByRole("slider", { name }).focus();
@@ -123,19 +123,23 @@ test("V5: 루루 「일자 앞머리」 의 팔 뒤 머리카락이 사진처럼
 
   // 얼굴형, 눈 막대를 양 끝까지 밀어도 머리 가장자리가 같은 그물로 따라간다.
   await editTab(page, "얼굴형").click();
-  await pressSlider(page, "얼굴 폭", "ArrowRight", 5);
+  await pressSlider(page, "얼굴 폭", "End", 1);
   await editTab(page, "눈").click();
-  await pressSlider(page, "눈 크기", "ArrowRight", 5);
-  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 5, 눈 크기 5, 헤어 일자 앞머리/);
-  await page.screenshot({ path: `${EVIDENCE}/lulu-hime-bang-face5-eye5.png` });
-  await pressSlider(page, "눈 크기", "ArrowLeft", 10);
+  await pressSlider(page, "눈 크기", "End", 1);
+  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 100, 눈 크기 100, 헤어 일자 앞머리/);
+  await page.screenshot({ path: `${EVIDENCE}/lulu-hime-bang-face100-eye100.png` });
+  await pressSlider(page, "눈 크기", "Home", 1);
   await editTab(page, "얼굴형").click();
-  await pressSlider(page, "얼굴 폭", "ArrowLeft", 10);
-  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 -5, 눈 크기 -5, 헤어 일자 앞머리/);
-  await page.screenshot({ path: `${EVIDENCE}/lulu-hime-bang-face-5-eye-5.png` });
-  await pressSlider(page, "얼굴 폭", "ArrowRight", 5);
+  await pressSlider(page, "얼굴 폭", "Home", 1);
+  await expect(figure).toHaveAttribute(
+    "aria-label",
+    /^얼굴 폭 -100, 눈 크기 -100, 헤어 일자 앞머리/,
+  );
+  await page.screenshot({ path: `${EVIDENCE}/lulu-hime-bang-face-100-eye-100.png` });
+  // Page Up 한 번이 10 칸이라 열 번이면 처음 값이다.
+  await pressSlider(page, "얼굴 폭", "PageUp", 10);
   await editTab(page, "눈").click();
-  await pressSlider(page, "눈 크기", "ArrowRight", 5);
+  await pressSlider(page, "눈 크기", "PageUp", 10);
 
   await editTab(page, "헤어").click();
   for (const [name, file] of [

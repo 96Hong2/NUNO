@@ -6,6 +6,7 @@ import {
   createTwinParamsTable,
   currentTwinParams,
   readTwinParams,
+  rescaleTwinFaceParams,
   saveTwinParams,
 } from "./twin-params-store";
 
@@ -21,7 +22,12 @@ beforeEach(async () => {
 });
 afterEach(() => db.close());
 
-const curvy: TwinParams = { ...DEFAULT_TWIN_PARAMS, bodyPreset: "curvy", shoulderWidth: 3, stretchX: 104 };
+const curvy: TwinParams = {
+  ...DEFAULT_TWIN_PARAMS,
+  bodyPreset: "curvy",
+  shoulderWidth: 3,
+  stretchX: 104,
+};
 
 describe("막대 값 표", () => {
   it("저장한 적이 없으면 판이 없고 프리셋 처음 값을 그린다", async () => {
@@ -67,7 +73,14 @@ describe("막대 값 표", () => {
   });
 
   it("키 칸이 생기기 전에 적은 판은 키 162cm 로 읽고, 키를 바꿔 저장하면 다음 판에 적는다", async () => {
-    const oldParams = { faceWidth: 1, eyeSize: 0, bodyPreset: "curvy", shoulderWidth: 3, stretchX: 104, stretchY: 100 };
+    const oldParams = {
+      faceWidth: 1,
+      eyeSize: 0,
+      bodyPreset: "curvy",
+      shoulderWidth: 3,
+      stretchX: 104,
+      stretchY: 100,
+    };
     await db.run(
       "INSERT INTO twin_params (preset_key, version, params, created_at) VALUES ('harin', 1, ?, ?)",
       [JSON.stringify(oldParams), NOW],
@@ -87,5 +100,62 @@ describe("막대 값 표", () => {
       [NOW],
     );
     expect(await currentTwinParams(db, "serin")).toEqual(DEFAULT_TWIN_PARAMS);
+  });
+});
+
+describe("얼굴 막대 범위 옮기기", () => {
+  /** 범위가 -5~5 이던 때의 저장 꼴을 그대로 적는다. */
+  const insertOld = (key: string, version: number, params: Record<string, unknown>) =>
+    db.run(
+      "INSERT INTO twin_params (preset_key, version, params, created_at) VALUES (?, ?, ?, ?)",
+      [key, version, JSON.stringify(params), NOW],
+    );
+  const rescale = () =>
+    runMigrations(
+      db,
+      [
+        { version: 1, ...createTwinParamsTable },
+        { version: 2, ...rescaleTwinFaceParams },
+      ],
+      { versionTable: "schema_migrations" },
+    );
+
+  it("저장한 판마다 얼굴 폭과 눈 크기에 20 을 곱하고 다른 값은 그대로 둔다", async () => {
+    const old = {
+      ...DEFAULT_TWIN_PARAMS,
+      faceWidth: -3,
+      eyeSize: 5,
+      shoulderWidth: 2,
+      stretchX: 104,
+    };
+    await insertOld("harin", 1, old);
+    await insertOld("harin", 2, { ...old, faceWidth: 1, eyeSize: 0 });
+    await insertOld("moa", 1, { ...DEFAULT_TWIN_PARAMS, eyeSize: -5 });
+    await rescale();
+    const rows = await db.all<{ preset_key: string; version: number; params: string }>(
+      "SELECT preset_key, version, params FROM twin_params ORDER BY preset_key, version",
+    );
+    expect(rows.map((row) => ({ ...row, params: JSON.parse(row.params) as unknown }))).toEqual([
+      { preset_key: "harin", version: 1, params: { ...old, faceWidth: -60, eyeSize: 100 } },
+      { preset_key: "harin", version: 2, params: { ...old, faceWidth: 20, eyeSize: 0 } },
+      { preset_key: "moa", version: 1, params: { ...DEFAULT_TWIN_PARAMS, eyeSize: -100 } },
+    ]);
+    expect((await currentTwinParams(db, "harin")).faceWidth).toBe(20);
+  });
+
+  it("옮긴 판을 한 번 더 열어도 값이 다시 곱해지지 않는다", async () => {
+    await insertOld("harin", 1, { ...DEFAULT_TWIN_PARAMS, faceWidth: 2 });
+    await rescale();
+    await rescale();
+    expect((await currentTwinParams(db, "harin")).faceWidth).toBe(40);
+  });
+
+  it("값을 읽을 수 없는 줄은 건너뛴다", async () => {
+    await db.run(
+      "INSERT INTO twin_params (preset_key, version, params, created_at) VALUES (?, ?, ?, ?)",
+      ["harin", 1, "{깨진", NOW],
+    );
+    await rescale();
+    expect(await readTwinParams(db, "harin")).toEqual({ version: 1, params: DEFAULT_TWIN_PARAMS });
   });
 });

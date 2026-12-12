@@ -142,10 +142,13 @@ test("D11, D32: 「얼굴형」, 「눈」 은 그 탭으로, 「체형」 은 �
   await expect(page).toHaveURL(/\/twin\/edit\?twin=harin&tab=face$/);
   const tabs = page.getByRole("tablist", { name: "꾸미기 항목" });
   // plan_UX3 S: 「트윈 꾸미기」 아래 탭에 「헤어」, 「메이크업」 이 「눈」 과 「체형」 사이에 생긴다.
+  // plan_UX9 U4: 「눈」 뒤에 「코」, 「입」 탭이 생긴다.
   await expect(tabs.getByRole("tab")).toHaveText([
     "기본 모습",
     "얼굴형",
     "눈",
+    "코",
+    "입",
     "헤어",
     "메이크업",
     "체형",
@@ -200,14 +203,14 @@ test("「트윈 꾸미기」: 「얼굴 폭」 을 밀면 서버 요청 없이 �
   const slider = page.getByRole("slider", { name: "얼굴 폭" });
   await expect(slider).toHaveAttribute("aria-valuenow", "0");
   await dragSlider(page, slider, 1);
-  await expect(slider).toHaveAttribute("aria-valuenow", "5");
-  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 5, 눈 크기 0,/);
+  await expect(slider).toHaveAttribute("aria-valuenow", "100");
+  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 100, 눈 크기 0,/);
   await expect.poll(async () => (await figureShot(page, figure)).equals(before)).toBe(false);
   expect(api.count).toBe(requestsBefore);
-  await page.screenshot({ path: `${EVIDENCE}/twin-edit-face-width-5.png` });
+  await page.screenshot({ path: `${EVIDENCE}/twin-edit-face-width-100.png` });
 
-  // 막대 가운데 값은 「기본」, 양수는 「+5」 로 보인다.
-  await expect(slider.getByText("+5", { exact: true })).toBeVisible();
+  // 막대 가운데 값은 「기본」, 양수는 「+100」 으로 보인다.
+  await expect(slider.getByText("+100", { exact: true })).toBeVisible();
 
   // 「처음과 비교」 는 누르고 있는 동안만 처음 모습과 「처음 모습」 표시를 보이고, 손을 떼면 꾸민 모습이다.
   const compare = page.getByRole("button", { name: "처음과 비교" });
@@ -221,7 +224,7 @@ test("「트윈 꾸미기」: 「얼굴 폭」 을 밀면 서버 요청 없이 �
   await page.mouse.up();
   await expect(compare).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByText("처음 모습", { exact: true })).toHaveCount(0);
-  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 5,/);
+  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 100,/);
 
   // 막대를 한 번 밀었으므로 되돌리기 한 번에 처음 값이고, 가운데 값은 「기본」 이다.
   const undoButton = page.getByRole("button", { name: "되돌리기" });
@@ -236,21 +239,19 @@ test("「트윈 꾸미기」: 「얼굴 폭」 을 밀면 서버 요청 없이 �
 
   // 손잡이를 눌렀다 떼기만 하면 값이 그대로라 「되돌리기」 목록에 쌓이지 않는다.
   // 그래서 「되돌리기」 한 번에 -1 을 민 앞 값인 0 으로 돌아간다.
-  await dragSlider(page, slider, 0.4);
+  await dragSlider(page, slider, (-1 + 100) / 200);
   await expect(slider).toHaveAttribute("aria-valuenow", "-1");
   await undoButton.click();
   await expect(figure).toHaveAttribute("aria-label", DEFAULT_LABEL);
   await expect.poll(async () => (await figureShot(page, figure)).equals(before)).toBe(true);
 
-  // 「눈」 탭의 「눈 크기」 를 화살표 키로 두 칸 민다.
+  // 「눈」 탭의 「눈 크기」 를 +40 까지 민다(-5~5 막대의 두 칸 자리).
   await page.getByRole("tablist", { name: "꾸미기 항목" }).getByRole("tab", { name: "눈" }).click();
   const eye = page.getByRole("slider", { name: "눈 크기" });
-  await eye.focus();
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("ArrowRight");
-  await expect(eye).toHaveAttribute("aria-valuenow", "2");
-  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 0, 눈 크기 2,/);
-  // 눈은 그림에서 작아도 눈 크기 2 칸이면 화소가 달라져야 한다(결정 39).
+  await dragSlider(page, eye, (40 + 100) / 200);
+  await expect(eye).toHaveAttribute("aria-valuenow", "40");
+  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 0, 눈 크기 40,/);
+  // 눈은 그림에서 작아도 눈 크기를 밀면 화소가 달라져야 한다(결정 39).
   await expect.poll(async () => (await figureShot(page, figure)).equals(before)).toBe(false);
   expect(api.count).toBe(requestsBefore);
 
@@ -271,16 +272,16 @@ test("「트윈 꾸미기」: 「얼굴 폭」 을 밀면 서버 요청 없이 �
   await page.getByRole("button", { name: "뒤로" }).click();
   await expect(page).toHaveURL("/fitting/twin");
   const cell = await readyFigure(page, "twin-cell-figure");
-  await expect(cell).toHaveAttribute("aria-label", /^얼굴 폭 0, 눈 크기 2,/);
+  await expect(cell).toHaveAttribute("aria-label", /^얼굴 폭 0, 눈 크기 40,/);
   await page.reload();
   await expect(await readyFigure(page, "twin-cell-figure")).toHaveAttribute(
     "aria-label",
-    /^얼굴 폭 0, 눈 크기 2,/,
+    /^얼굴 폭 0, 눈 크기 40,/,
   );
   // 「트윈」 칸도 처음 모습과 다르게 그린다.
   const cellAfter = await readyFigure(page, "twin-cell-figure");
   await expect.poll(async () => (await figureShot(page, cellAfter)).equals(cellBefore)).toBe(false);
-  await page.screenshot({ path: `${EVIDENCE}/twin-cell-saved-eye-2.png` });
+  await page.screenshot({ path: `${EVIDENCE}/twin-cell-saved-eye-40.png` });
   expect(errors).toEqual([]);
 });
 
@@ -292,7 +293,7 @@ test("「트윈 꾸미기」: 「나가기」 는 바꾼 값을 버리고, 다�
   await page.getByRole("button", { name: "얼굴형", exact: true }).click();
   const figure = await readyFigure(page, "twin-edit-figure");
   await dragSlider(page, page.getByRole("slider", { name: "얼굴 폭" }), 0);
-  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 -5,/);
+  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 -100,/);
 
   await page
     .getByRole("tablist", { name: "꾸미기 항목" })
@@ -312,11 +313,11 @@ test("「트윈 꾸미기」: 「나가기」 는 바꾼 값을 버리고, 다�
   );
   await page.screenshot({ path: `${EVIDENCE}/twin-edit-base-locked.png` });
 
-  // 「기본값으로」 는 얼굴 막대를 처음 값으로 돌리고, 「되돌리기」 로 다시 -5 가 된다.
+  // 「기본값으로」 는 얼굴 막대를 처음 값으로 돌리고, 「되돌리기」 로 다시 -100 이 된다.
   await page.getByRole("button", { name: "기본값으로" }).click();
   await expect(figure).toHaveAttribute("aria-label", DEFAULT_LABEL);
   await page.getByRole("button", { name: "되돌리기" }).click();
-  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 -5,/);
+  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 -100,/);
 
   await page.getByRole("button", { name: "뒤로" }).click();
   const leave = page.getByRole("dialog", { name: "저장하지 않고 나갈까요?" });
