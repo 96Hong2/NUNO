@@ -57,10 +57,28 @@ export const BODY_PRESET_SHAPES: Readonly<Record<BodyPreset, BodyShape>> = {
  * 새 조절 항목은 여기에 선택 키(`눈앞트임?: number` 꼴, 기본 0) 하나를 더한다. 이미 적은 판에는 그 키가 없다.
  */
 export interface TwinParams {
-  /** 「얼굴 폭」 막대. 0 이 사진 그대로 */
+  /** 「얼굴 폭」 막대(-100~100). 0 이 사진 그대로 */
   faceWidth: number;
-  /** 「눈 크기」 막대. 0 이 사진 그대로 */
+  /** 「눈 크기」 막대(-100~100). 0 이 사진 그대로 */
   eyeSize: number;
+  // 아래 얼굴 막대는 모두 -100~100 이고 없으면 0(사진 그대로)이다.
+  cheekWidth?: number;
+  jawWidth?: number;
+  chinTaper?: number;
+  chinLength?: number;
+  midFace?: number;
+  eyeWidth?: number;
+  eyeHeight?: number;
+  eyeGap?: number;
+  eyeTilt?: number;
+  noseSize?: number;
+  noseWing?: number;
+  noseLength?: number;
+  mouthSize?: number;
+  mouthWidth?: number;
+  lipThickness?: number;
+  philtrum?: number;
+  mouthCorner?: number;
   bodyPreset: BodyPreset;
   /** 「어깨 폭」 막대. 0 이 고른 칩 그대로 */
   shoulderWidth: number;
@@ -89,7 +107,8 @@ export interface ParamRange {
 }
 
 /** 꾸미기 부위. 「트윈 꾸미기」 아래 탭 순서다. 「체형」 은 체형 편집 화면이 맡는다 */
-export type TwinEditPartKey = "base" | "face" | "eyes" | "hair" | "makeup" | "body";
+export type TwinEditPartKey =
+  "base" | "face" | "eyes" | "nose" | "mouth" | "hair" | "makeup" | "body";
 
 /** 샘플 하나를 고르는 항목의 키 */
 export type TwinPickKey = "hair" | "makeup";
@@ -127,6 +146,8 @@ export type TwinEditItem =
       range: ParamRange;
       /** 정면 사진을 바꾸면 true. 해시 재료와 기본 사진 판정에 들어간다 */
       photo: boolean;
+      /** 처음 값이면 트윈 그림 접근 이름에서 뺀다. 나중에 더한 항목이라 옛 접근 이름을 지킨다 */
+      optional?: true;
       /** 트윈 그림 접근 이름에 넣는 조각 */
       describe: (value: number) => string;
     }
@@ -146,9 +167,12 @@ export interface TwinEditPart {
   items: readonly TwinEditItem[];
 }
 
+/** 얼굴 막대의 끝값. 셀카 보정 앱처럼 가운데 0, 양쪽 100 이다. */
+const FACE_RANGE: ParamRange = { min: -100, max: 100 };
+
 /**
- * 부위별 조절 항목. 새 항목(눈 앞트임, 애교살, 뒷트임, 밑트임, 눈동자 크기 등)은 그 부위 items 에 한 줄을 더하고
- * 트윈 그림 계산(`twin-warp.ts`)을 하나 더한다. 비교, 접근 이름, 해시 재료, 범위는 이 목록에서 뽑는다.
+ * 부위별 조절 항목. 새 얼굴 항목은 그 부위 items 에 optional 을 붙인 한 줄을 더하고
+ * 얼굴 변형(`twin-face-warp.ts`)에 계산을 하나 더한다. 비교, 접근 이름, 해시 재료, 범위는 이 목록에서 뽑는다.
  * 항목이 둘 이상인 부위는 「트윈 꾸미기」 막대 위에 항목 칩 줄이 생긴다.
  * 「헤어」, 「메이크업」 은 샘플 하나를 고르는 pick 항목이고, 그림은 앱이 샘플 키로 고른다.
  */
@@ -164,9 +188,64 @@ export const TWIN_EDIT_PARTS: readonly TwinEditPart[] = [
         label: "얼굴 폭",
         lowLabel: "갸름하게",
         highLabel: "넓게",
-        range: { min: -5, max: 5 },
+        range: FACE_RANGE,
         photo: true,
         describe: (value) => `얼굴 폭 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "cheekWidth",
+        label: "광대",
+        lowLabel: "좁게",
+        highLabel: "넓게",
+        range: FACE_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `광대 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "jawWidth",
+        label: "턱선",
+        lowLabel: "갸름하게",
+        highLabel: "넓게",
+        range: FACE_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `턱선 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "chinTaper",
+        label: "턱 끝",
+        lowLabel: "뾰족하게",
+        highLabel: "둥글게",
+        range: FACE_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `턱 끝 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "chinLength",
+        label: "턱 길이",
+        lowLabel: "짧게",
+        highLabel: "길게",
+        range: FACE_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `턱 길이 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "midFace",
+        label: "중안부",
+        lowLabel: "짧게",
+        highLabel: "길게",
+        range: FACE_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `중안부 ${value}`,
       },
     ],
   },
@@ -180,9 +259,153 @@ export const TWIN_EDIT_PARTS: readonly TwinEditPart[] = [
         label: "눈 크기",
         lowLabel: "작게",
         highLabel: "크게",
-        range: { min: -5, max: 5 },
+        range: FACE_RANGE,
         photo: true,
         describe: (value) => `눈 크기 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "eyeWidth",
+        label: "눈 가로",
+        lowLabel: "짧게",
+        highLabel: "길게",
+        range: FACE_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `눈 가로 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "eyeHeight",
+        label: "눈 세로",
+        lowLabel: "가늘게",
+        highLabel: "둥글게",
+        range: FACE_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `눈 세로 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "eyeGap",
+        label: "눈 간격",
+        lowLabel: "좁게",
+        highLabel: "넓게",
+        range: FACE_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `눈 간격 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "eyeTilt",
+        label: "눈꼬리",
+        lowLabel: "내려가게",
+        highLabel: "올라가게",
+        range: FACE_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `눈꼬리 ${value}`,
+      },
+    ],
+  },
+  {
+    key: "nose",
+    label: "코",
+    items: [
+      {
+        control: "slider",
+        key: "noseSize",
+        label: "코 크기",
+        lowLabel: "작게",
+        highLabel: "크게",
+        range: FACE_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `코 크기 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "noseWing",
+        label: "콧볼",
+        lowLabel: "좁게",
+        highLabel: "넓게",
+        range: FACE_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `콧볼 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "noseLength",
+        label: "코 길이",
+        lowLabel: "짧게",
+        highLabel: "길게",
+        range: FACE_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `코 길이 ${value}`,
+      },
+    ],
+  },
+  {
+    key: "mouth",
+    label: "입",
+    items: [
+      {
+        control: "slider",
+        key: "mouthSize",
+        label: "입 크기",
+        lowLabel: "작게",
+        highLabel: "크게",
+        range: FACE_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `입 크기 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "mouthWidth",
+        label: "입 너비",
+        lowLabel: "좁게",
+        highLabel: "넓게",
+        range: FACE_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `입 너비 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "lipThickness",
+        label: "입술 두께",
+        lowLabel: "얇게",
+        highLabel: "도톰하게",
+        range: FACE_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `입술 두께 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "philtrum",
+        label: "인중 길이",
+        lowLabel: "짧게",
+        highLabel: "길게",
+        range: FACE_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `인중 길이 ${value}`,
+      },
+      {
+        control: "slider",
+        key: "mouthCorner",
+        label: "입꼬리",
+        lowLabel: "내려가게",
+        highLabel: "올라가게",
+        range: FACE_RANGE,
+        photo: true,
+        optional: true,
+        describe: (value) => `입꼬리 ${value}`,
       },
     ],
   },
@@ -321,7 +544,7 @@ export function isBodyPreset(value: unknown): value is BodyPreset {
 
 /** 한 막대 값을 끝값 안으로 자른다. 숫자가 아니면 처음 값이다. */
 export function clampParam(key: TwinParamsNumberKey, value: unknown): number {
-  const fallback = (DEFAULT_TWIN_PARAMS[key] as number | undefined) ?? 0;
+  const fallback = DEFAULT_TWIN_PARAMS[key] ?? 0;
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
   const { min, max } = TWIN_PARAM_RANGES[key];
   return Math.min(max, Math.max(min, value));
@@ -341,7 +564,12 @@ export function clampTwinParams(input: unknown): TwinParams {
       const known = item.key === "hair" ? isTwinHair(value) : isTwinMakeup(value);
       return known ? [[item.key, value]] : [];
     }
-    if (item.control !== "chips") return [[item.key, clampParam(item.key, value)]];
+    if (item.control !== "chips") {
+      const clamped = clampParam(item.key, value);
+      // 나중에 더한 항목은 처음 값이면 적지 않는다. 그 항목이 생기기 전의 판과 같은 꼴이다.
+      if (item.optional && clamped === valueOf(DEFAULT_TWIN_PARAMS, item)) return [];
+      return [[item.key, clamped]];
+    }
     return [[item.key, isBodyPreset(value) ? value : DEFAULT_TWIN_PARAMS.bodyPreset]];
   });
   return Object.fromEntries(entries) as TwinParams;
@@ -357,11 +585,15 @@ export function isDefaultTwinParams(params: TwinParams): boolean {
   return sameTwinParams(params, DEFAULT_TWIN_PARAMS);
 }
 
-/** 고른 항목만 처음 값으로 되돌린 값. 「처음과 비교」 와 「기본값으로」 가 쓴다. 고르기 항목은 키를 지운다. */
+/**
+ * 고른 항목만 처음 값으로 되돌린 값. 「처음과 비교」 와 「기본값으로」 가 쓴다.
+ * 고르기 항목과 나중에 더한 항목은 키를 지운다.
+ */
 export function resetTwinItems(params: TwinParams, items: readonly TwinEditItem[]): TwinParams {
   const next: Record<string, unknown> = { ...params };
   for (const item of items) {
-    if (item.control === "pick") delete next[item.key];
+    if (item.control === "pick" || ("optional" in item && item.optional === true))
+      delete next[item.key];
     else next[item.key] = valueOf(DEFAULT_TWIN_PARAMS, item);
   }
   return next as unknown as TwinParams;
@@ -369,13 +601,22 @@ export function resetTwinItems(params: TwinParams, items: readonly TwinEditItem[
 
 /**
  * 고른 항목의 값만 뽑는다. 화면이 맡은 칸만 저장할 때 쓴다.
- * 고르지 않은 고르기 항목은 undefined 로 넣어, 저장한 판에 덮을 때 옛 샘플 키를 지운다.
+ * 고르지 않은 고르기 항목과 처음 값인 나중 항목은 undefined 로 넣어, 저장한 판에 덮을 때 옛 키를 지운다.
  */
 export function pickTwinItems(
   params: TwinParams,
   items: readonly TwinEditItem[],
 ): Partial<TwinParams> {
-  return Object.fromEntries(items.map((item) => [item.key, valueOf(params, item) ?? undefined]));
+  return Object.fromEntries(
+    items.map((item) => {
+      const value = valueOf(params, item);
+      const unset =
+        "optional" in item &&
+        item.optional === true &&
+        value === valueOf(DEFAULT_TWIN_PARAMS, item);
+      return [item.key, unset ? undefined : (value ?? undefined)];
+    }),
+  );
 }
 
 /** 「헤어」 썸네일에서 테두리를 그릴 샘플. 고르지 않았으면 그 트윈의 기본 머리다. */
@@ -402,7 +643,8 @@ export function chooseTwinPick(
 
 /**
  * 트윈 그림의 접근 이름. 화면 읽기 도구와 e2e 가 캔버스 안 모습을 이 글로 읽는다.
- * 예: 「얼굴 폭 0, 눈 크기 2, 처음 체형, 어깨 폭 3, 좌우 104%, 위아래 100%, 키 162cm」
+ * 처음 값인 optional 항목은 넣지 않는다.
+ * 예: 「얼굴 폭 0, 눈 크기 40, 콧볼 -20, 처음 체형, 어깨 폭 3, 좌우 104%, 위아래 100%, 키 162cm」
  */
 export function describeTwinParams(params: TwinParams): string {
   return TWIN_EDIT_ITEMS.flatMap((item) => {
@@ -415,12 +657,13 @@ export function describeTwinParams(params: TwinParams): string {
         : [item.describe(value as TwinMakeup)];
     }
     if (item.control === "chips") return [item.describe(value as BodyPreset)];
+    if (item.optional && value === valueOf(DEFAULT_TWIN_PARAMS, item)) return [];
     return [item.describe(value as number)];
   }).join(", ");
 }
 
 /** 정면 사진 그리기 방식의 판. 같은 꾸민 값이라도 그리는 코드나 프리셋 기본 사진이 바뀌어 사진이 달라지면 올린다. */
-export const TWIN_PHOTO_DRAW_VERSION = 4;
+export const TWIN_PHOTO_DRAW_VERSION = 5;
 
 /**
  * 해시 재료에 값이 처음 값이어도 늘 넣는 키. 조절 항목 목록이 생기기 전의 해시 꼴을 지킨다.
@@ -438,7 +681,7 @@ const ALWAYS_HASHED_KEYS: readonly TwinEditItem["key"][] = [
 /**
  * 꾸민 값 해시의 재료. 프리셋 키, 그리기 판, 사진을 바꾸는 항목 값을 잇는다.
  * 늘 넣는 키를 이름 순으로 먼저 잇고, 그 밖의 사진 항목은 처음 값이 아닐 때만 이름 순으로 뒤에 붙인다.
- * 예: 「harin|draw4|bodyPreset=original;eyeSize=0;faceWidth=3;shoulderWidth=0;stretchX=100;stretchY=100」
+ * 예: 「harin|draw5|bodyPreset=original;eyeSize=0;faceWidth=60;shoulderWidth=0;stretchX=100;stretchY=100」
  * items 는 시험이 가짜 항목을 넣어 볼 때만 준다.
  */
 export function twinPhotoSource(

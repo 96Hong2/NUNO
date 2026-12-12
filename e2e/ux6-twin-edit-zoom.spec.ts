@@ -232,14 +232,16 @@ test("W6: 확대한 무대에서도 막대 조절, 「처음과 비교」, 「�
   // 막대를 끌면 값이 바뀌고 무대 배율과 자리는 그대로다.
   const slider = page.getByRole("slider", { name: "얼굴 폭" });
   const rect = await box(slider);
+  // 손잡이(가운데 0)를 잡아 오른쪽 끝까지 끈다. 마우스 자리는 정수 화소로 잘리므로 정수 자리로만 움직인다.
   const thumb = 24;
-  const xAt = (ratio: number) => rect.x + thumb / 2 + ratio * (rect.width - thumb);
-  await page.mouse.move(xAt(0.5), rect.y + 42);
+  const start = Math.round(rect.x + thumb / 2 + 0.5 * (rect.width - thumb));
+  const y = Math.round(rect.y + 42);
+  await page.mouse.move(start, y);
   await page.mouse.down();
-  await page.mouse.move(xAt(1), rect.y + 42, { steps: 8 });
+  await page.mouse.move(start + Math.round(0.5 * (rect.width - thumb)), y, { steps: 8 });
   await page.mouse.up();
-  await expect(slider).toHaveAttribute("aria-valuenow", "5");
-  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 5, 눈 크기 0,/);
+  await expect(slider).toHaveAttribute("aria-valuenow", "100");
+  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 100, 눈 크기 0,/);
   expect(await stageView(page)).toEqual(zoomed);
   await page.screenshot({ path: `${EVIDENCE}/W6-web-zoomed-slider.png` });
 
@@ -254,7 +256,7 @@ test("W6: 확대한 무대에서도 막대 조절, 「처음과 비교」, 「�
   await page.screenshot({ path: `${EVIDENCE}/W6-web-zoomed-compare.png` });
   await page.mouse.up();
   await expect(compare).toHaveAttribute("aria-pressed", "false");
-  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 5,/);
+  await expect(figure).toHaveAttribute("aria-label", /^얼굴 폭 100,/);
 
   // 「되돌리기」 한 번에 막대가 처음 값으로 돌아온다.
   await page.getByRole("button", { name: "되돌리기" }).click();

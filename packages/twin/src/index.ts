@@ -70,6 +70,7 @@ export {
   twinParamValue,
   twinPhotoSource,
   warpBox,
+  warpFace,
   warpMesh,
   warpPose,
 } from "./domain";
@@ -83,5 +84,6 @@ export {
   listPresetTwinKeys,
   readTwinChoice,
   readTwinParams,
+  rescaleTwinFaceParams,
   saveTwinParams,
 } from "./application";

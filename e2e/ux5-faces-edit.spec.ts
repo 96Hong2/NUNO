@@ -110,18 +110,25 @@ async function readyFigure(page: Page, testID: string): Promise<Locator> {
 const editTab = (page: Page, name: string) =>
   page.getByRole("tablist", { name: "꾸미기 항목" }).getByRole("tab", { name, exact: true });
 
-/** 막대 손잡이를 잡고 x 비율(0~1) 자리까지 끈다 */
+/**
+ * 손잡이를 잡아 toRatio 자리의 값까지 끈다. 막대는 손잡이를 잡으면 값을 그대로 두고 손가락이 움직인 만큼만 민다.
+ * 브라우저는 마우스 자리를 정수 화소로 잘라 넘기므로, 정수 자리로만 움직여 -100~100 막대의 한 칸(1~2px)을 정확히 맞춘다.
+ */
 async function dragSlider(page: Page, slider: Locator, toRatio: number) {
   const rect = await slider.boundingBox();
   if (!rect) throw new Error("막대가 화면에 그려지지 않았어요");
   const now = Number(await slider.getAttribute("aria-valuenow"));
   const min = Number(await slider.getAttribute("aria-valuemin"));
   const max = Number(await slider.getAttribute("aria-valuemax"));
-  const xAt = (ratio: number) => rect.x + 12 + ratio * (rect.width - 24);
-  const y = rect.y + 42;
-  await page.mouse.move(xAt((now - min) / (max - min)), y);
+  const thumb = 24;
+  const usable = rect.width - thumb;
+  const start = Math.round(rect.x + thumb / 2 + ((now - min) / (max - min)) * usable);
+  const target = Math.round(min + toRatio * (max - min));
+  const end = start + Math.round(((target - now) / (max - min)) * usable);
+  const y = Math.round(rect.y + 42);
+  await page.mouse.move(start, y);
   await page.mouse.down();
-  await page.mouse.move(xAt(toRatio), y, { steps: 8 });
+  await page.mouse.move(end, y, { steps: 8 });
   await page.mouse.up();
 }
 
@@ -230,7 +237,7 @@ test("V3, V4: 꾸미던 모습이 저장 전에도 체형 화면으로 이어지
     .getByRole("radio", { name: "일자 앞머리" })
     .click();
   const styled =
-    "얼굴 폭 5, 눈 크기 0, 헤어 일자 앞머리, 처음 체형, 어깨 폭 0, 좌우 100%, 위아래 100%, 키 162cm";
+    "얼굴 폭 100, 눈 크기 0, 헤어 일자 앞머리, 처음 체형, 어깨 폭 0, 좌우 100%, 위아래 100%, 키 162cm";
   await expect(edit).toHaveAttribute("aria-label", styled);
 
   // 「체형」 으로 가면 체형 화면 무대가 꾸미던 모습이다. 체형 칸은 바뀌지 않아 「저장」 은 꺼져 있다.
@@ -256,7 +263,7 @@ test("V3, V4: 꾸미던 모습이 저장 전에도 체형 화면으로 이어지
   await page.getByRole("button", { name: "좌우 늘리기" }).click();
   await page.getByRole("button", { name: "위아래 늘리기" }).click();
   const changed =
-    "얼굴 폭 5, 눈 크기 0, 헤어 일자 앞머리, 곡선 체형, 어깨 폭 1, 좌우 102%, 위아래 102%, 키 163cm";
+    "얼굴 폭 100, 눈 크기 0, 헤어 일자 앞머리, 곡선 체형, 어깨 폭 1, 좌우 102%, 위아래 102%, 키 163cm";
   await expect(body).toHaveAttribute("aria-label", changed);
 
   // 체형 화면 「처음과 비교」: 누르는 동안 마지막으로 저장한 모습이다. 아직 아무것도 저장하지 않아 처음 값이다.
@@ -315,12 +322,14 @@ test("V3, V4: 꾸미던 모습이 저장 전에도 체형 화면으로 이어지
   const reopened = await readyFigure(page, "twin-edit-figure");
   await editTab(page, "얼굴형").click();
   await dragSlider(page, page.getByRole("slider", { name: "얼굴 폭" }), 1);
-  const savedFace = "얼굴 폭 5, 눈 크기 0, 곡선 체형, 어깨 폭 1, 좌우 102%, 위아래 102%, 키 163cm";
+  const savedFace =
+    "얼굴 폭 100, 눈 크기 0, 곡선 체형, 어깨 폭 1, 좌우 102%, 위아래 102%, 키 163cm";
   await expect(reopened).toHaveAttribute("aria-label", savedFace);
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("트윈을 저장했어요");
   await dragSlider(page, page.getByRole("slider", { name: "얼굴 폭" }), 0);
-  const afterSave = "얼굴 폭 -5, 눈 크기 0, 곡선 체형, 어깨 폭 1, 좌우 102%, 위아래 102%, 키 163cm";
+  const afterSave =
+    "얼굴 폭 -100, 눈 크기 0, 곡선 체형, 어깨 폭 1, 좌우 102%, 위아래 102%, 키 163cm";
   await expect(reopened).toHaveAttribute("aria-label", afterSave);
   await holdCompare(page);
   await expect(reopened).toHaveAttribute("aria-label", savedFace);
@@ -328,7 +337,7 @@ test("V3, V4: 꾸미던 모습이 저장 전에도 체형 화면으로 이어지
   await page.mouse.up();
   await expect(reopened).toHaveAttribute("aria-label", afterSave);
 
-  // 체형 화면 「처음과 비교」 도 저장한 얼굴 폭 5 를 보이고, 저장하지 않은 얼굴 폭 -5 는 저장 전 값으로 돌아간다.
+  // 체형 화면 「처음과 비교」 도 저장한 얼굴 폭 100 을 보이고, 저장하지 않은 얼굴 폭 -100 은 저장 전 값으로 돌아간다.
   await editTab(page, "체형").click();
   await expect(page).toHaveURL("/twin/body?twin=harin");
   const bodyAgain = await readyFigure(page, "twin-body-figure");

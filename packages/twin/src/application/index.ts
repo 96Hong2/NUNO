@@ -11,6 +11,7 @@ export {
   createTwinParamsTable,
   currentTwinParams,
   readTwinParams,
+  rescaleTwinFaceParams,
   saveTwinParams,
 } from "./twin-params-store";
 

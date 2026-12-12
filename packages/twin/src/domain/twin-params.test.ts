@@ -17,20 +17,35 @@ import {
   type TwinParamsNumberKey,
 } from "./twin-params";
 
-const NUMBER_KEYS: TwinParamsNumberKey[] = [
+const NUMBER_KEYS = Object.keys(TWIN_PARAM_RANGES) as TwinParamsNumberKey[];
+
+/** 얼굴형, 눈, 코, 입 막대의 키. 모두 -100~100 이다. */
+const FACE_KEYS: TwinParamsNumberKey[] = [
   "faceWidth",
+  "cheekWidth",
+  "jawWidth",
+  "chinTaper",
+  "chinLength",
+  "midFace",
   "eyeSize",
-  "shoulderWidth",
-  "stretchX",
-  "stretchY",
-  "heightCm",
+  "eyeWidth",
+  "eyeHeight",
+  "eyeGap",
+  "eyeTilt",
+  "noseSize",
+  "noseWing",
+  "noseLength",
+  "mouthSize",
+  "mouthWidth",
+  "lipThickness",
+  "philtrum",
+  "mouthCorner",
 ];
 
 describe("막대 값 범위", () => {
-  it("얼굴 폭, 눈 크기, 어깨 폭은 -5~5, 좌우는 85~115%, 위아래는 90~108%, 키는 145~185cm 다", () => {
+  it("얼굴 막대 열아홉은 -100~100, 어깨 폭은 -5~5, 좌우는 85~115%, 위아래는 90~108%, 키는 145~185cm 다", () => {
     expect(TWIN_PARAM_RANGES).toEqual({
-      faceWidth: { min: -5, max: 5 },
-      eyeSize: { min: -5, max: 5 },
+      ...Object.fromEntries(FACE_KEYS.map((key) => [key, { min: -100, max: 100 }])),
       shoulderWidth: { min: -5, max: 5 },
       stretchX: { min: 85, max: 115 },
       stretchY: { min: 90, max: 108 },
@@ -54,15 +69,16 @@ describe("막대 값 범위", () => {
   it("범위 밖 값은 가까운 끝값으로 잘리고, 범위 안 값은 그대로다", () => {
     for (const key of NUMBER_KEYS) {
       const { min, max } = TWIN_PARAM_RANGES[key];
+      const read = (value: number) => twinParamValue(clampTwinParams({ [key]: value }), key);
       for (const over of [max + 0.5, max + 1, max * 10 + 100, Number.MAX_VALUE]) {
-        expect(clampTwinParams({ [key]: over })[key]).toBe(max);
+        expect(read(over)).toBe(max);
       }
       for (const under of [min - 0.5, min - 1, -Number.MAX_VALUE]) {
-        expect(clampTwinParams({ [key]: under })[key]).toBe(min);
+        expect(read(under)).toBe(min);
       }
       for (let step = 0; step <= 10; step += 1) {
         const inside = min + ((max - min) * step) / 10;
-        expect(clampTwinParams({ [key]: inside })[key]).toBe(inside);
+        expect(read(inside)).toBe(inside);
       }
     }
   });
@@ -70,12 +86,7 @@ describe("막대 값 범위", () => {
   it("숫자가 아니거나 빠진 칸은 처음 값으로 채운다", () => {
     for (const bad of [Number.NaN, Infinity, -Infinity, "3", null, undefined, {}, true]) {
       const params = clampTwinParams({
-        faceWidth: bad,
-        eyeSize: bad,
-        shoulderWidth: bad,
-        stretchX: bad,
-        stretchY: bad,
-        heightCm: bad,
+        ...Object.fromEntries(NUMBER_KEYS.map((key) => [key, bad])),
         bodyPreset: bad,
       });
       expect(params).toEqual(DEFAULT_TWIN_PARAMS);
@@ -98,6 +109,15 @@ describe("막대 값 범위", () => {
     expect(isDefaultTwinParams({ ...DEFAULT_TWIN_PARAMS, stretchX: 102 })).toBe(false);
     expect(isDefaultTwinParams({ ...DEFAULT_TWIN_PARAMS, bodyPreset: "curvy" })).toBe(false);
     expect(isDefaultTwinParams({ ...DEFAULT_TWIN_PARAMS, heightCm: 163 })).toBe(false);
+    expect(isDefaultTwinParams({ ...DEFAULT_TWIN_PARAMS, mouthCorner: 1 })).toBe(false);
+  });
+
+  it("코, 입처럼 나중에 더한 얼굴 막대는 처음 값이면 저장 꼴에 키를 적지 않는다", () => {
+    const params = clampTwinParams({ ...DEFAULT_TWIN_PARAMS, noseWing: 0, lipThickness: 35 });
+    expect(params).toEqual({ ...DEFAULT_TWIN_PARAMS, lipThickness: 35 });
+    expect("noseWing" in params).toBe(false);
+    expect(resetTwinItems(params, twinEditPart("mouth").items)).toEqual(DEFAULT_TWIN_PARAMS);
+    expect(sameTwinParams({ ...DEFAULT_TWIN_PARAMS, noseWing: 0 }, DEFAULT_TWIN_PARAMS)).toBe(true);
   });
 });
 
@@ -115,23 +135,30 @@ describe("체형 고르기 칩", () => {
 });
 
 describe("꾸미기 부위와 조절 항목 목록", () => {
-  it("부위는 기본 모습, 얼굴형, 눈, 헤어, 메이크업, 체형 순서이고 항목은 저장 꼴의 키를 그대로 쓴다", () => {
+  it("부위는 기본 모습, 얼굴형, 눈, 코, 입, 헤어, 메이크업, 체형 순서이고 항목은 저장 꼴의 키를 그대로 쓴다", () => {
     expect(TWIN_EDIT_PARTS.map((part) => part.label)).toEqual([
       "기본 모습",
       "얼굴형",
       "눈",
+      "코",
+      "입",
       "헤어",
       "메이크업",
       "체형",
     ]);
-    expect(TWIN_EDIT_PARTS.map((part) => part.items.map((item) => item.key))).toEqual([
+    expect(TWIN_EDIT_PARTS.map((part) => part.items.map((item) => item.label))).toEqual([
       [],
-      ["faceWidth"],
-      ["eyeSize"],
-      ["hair"],
-      ["makeup"],
-      ["bodyPreset", "shoulderWidth", "stretchX", "stretchY", "heightCm"],
+      ["얼굴 폭", "광대", "턱선", "턱 끝", "턱 길이", "중안부"],
+      ["눈 크기", "눈 가로", "눈 세로", "눈 간격", "눈꼬리"],
+      ["코 크기", "콧볼", "코 길이"],
+      ["입 크기", "입 너비", "입술 두께", "인중 길이", "입꼬리"],
+      ["헤어"],
+      ["메이크업"],
+      ["체형 고르기", "어깨 폭", "좌우", "위아래", "키"],
     ]);
+    expect(TWIN_EDIT_PARTS.slice(1, 5).flatMap((part) => part.items.map((item) => item.key))).toEqual(
+      FACE_KEYS,
+    );
   });
 
   it("목록 구조 전에 저장한 판을 그대로 읽는다", () => {
@@ -149,10 +176,13 @@ describe("꾸미기 부위와 조절 항목 목록", () => {
     });
   });
 
-  it("접근 이름은 목록 순서로 잇는다", () => {
-    const params = { ...DEFAULT_TWIN_PARAMS, eyeSize: 2, shoulderWidth: 3, stretchX: 104 };
+  it("접근 이름은 목록 순서로 잇고, 나중에 더한 얼굴 막대는 처음 값이 아닐 때만 넣는다", () => {
+    const params = { ...DEFAULT_TWIN_PARAMS, eyeSize: 40, shoulderWidth: 3, stretchX: 104 };
     expect(describeTwinParams(params)).toBe(
-      "얼굴 폭 0, 눈 크기 2, 처음 체형, 어깨 폭 3, 좌우 104%, 위아래 100%, 키 162cm",
+      "얼굴 폭 0, 눈 크기 40, 처음 체형, 어깨 폭 3, 좌우 104%, 위아래 100%, 키 162cm",
+    );
+    expect(describeTwinParams({ ...params, noseWing: -20, mouthCorner: 15 })).toBe(
+      "얼굴 폭 0, 눈 크기 40, 콧볼 -20, 입꼬리 15, 처음 체형, 어깨 폭 3, 좌우 104%, 위아래 100%, 키 162cm",
     );
   });
 
@@ -179,8 +209,6 @@ describe("숫자 항목 값 읽기", () => {
     expect(twinParamValue({ ...old, eyeTail: 2 }, "eyeTail")).toBe(2);
     expectTypeOf(twinParamValue<WithEyeTail>)
       .parameter(1)
-      .toEqualTypeOf<
-        "faceWidth" | "eyeSize" | "shoulderWidth" | "stretchX" | "stretchY" | "heightCm" | "eyeTail"
-      >();
+      .toEqualTypeOf<TwinParamsNumberKey | "eyeTail">();
   });
 });

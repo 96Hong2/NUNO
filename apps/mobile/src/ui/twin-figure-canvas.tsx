@@ -14,15 +14,21 @@ import {
   type SkPaint,
   type SkPoint,
 } from "@shopify/react-native-skia";
-import { warpMesh, type PresetTwinKey, type TwinLandmarks, type TwinParams } from "@nuno/twin";
+import {
+  warpMesh,
+  type PresetTwinKey,
+  type TwinLandmarks,
+  type TwinMesh,
+  type TwinParams,
+} from "@nuno/twin";
 import { useEffect, useMemo, useState, type ReactElement, type RefObject } from "react";
 import type { TwinFrame } from "./twin-figure-frame";
 import type { StageView } from "./twin-stage-zoom";
 import { TWIN_ASSETS, twinAssetsFor, twinMakeupLayer, type TwinMakeupLayer } from "./twin-assets";
 
-// 격자 칸 수. 몸은 어깨 곡선이 각지지 않을 만큼만 나누고, 얼굴 둘레는 눈 크기 변형이 걸리도록
-// 48칸을 더 긋는다. 꼭짓점은 6천 개 안팎이다.
-const GRID = { cols: 24, rows: 32, face: 48 } as const;
+// 격자 칸 수. 몸은 어깨 곡선이 각지지 않을 만큼만 나누고, 얼굴 둘레는 눈, 코, 입 변형이 꺾여 보이지 않게
+// 96칸을 더 긋는다. 한 칸이 원본 1.5~2px 이고 꼭짓점은 1만 6천 개 안팎이다.
+const GRID = { cols: 24, rows: 32, face: 96 } as const;
 
 /** 그물의 0~1 좌표를 펼칠 사진 자리(그림 좌표) */
 export interface TwinDrawRect {
@@ -48,14 +54,31 @@ export function twinMeshPoints(
   rect: TwinDrawRect,
 ): TwinMeshPoints {
   const mesh = warpMesh(landmarks, params, GRID);
-  const { width: imageW, height: imageH } = landmarks.image;
   return {
     vertices: mesh.positions.map((point) =>
       vec(rect.left + point.x * rect.width, rect.top + point.y * rect.height),
     ),
+    ...meshTextures(landmarks, mesh),
+  };
+}
+
+// 그물의 사진 자리와 삼각형 번호는 얼굴 점과 격자로만 정해져 막대 값이 바뀌어도 같다.
+// 막대를 미는 동안 같은 배열을 다시 쓰도록 사진 점마다 한 벌만 둔다.
+const textureCache = new WeakMap<TwinLandmarks, Pick<TwinMeshPoints, "textures" | "indices">>();
+
+function meshTextures(
+  landmarks: TwinLandmarks,
+  mesh: TwinMesh,
+): Pick<TwinMeshPoints, "textures" | "indices"> {
+  const cached = textureCache.get(landmarks);
+  if (cached && cached.textures.length === mesh.textures.length) return cached;
+  const { width: imageW, height: imageH } = landmarks.image;
+  const made = {
     textures: mesh.textures.map((point) => vec(point.x * imageW, point.y * imageH)),
     indices: mesh.indices,
   };
+  textureCache.set(landmarks, made);
+  return made;
 }
 
 let maskPaint: SkPaint | null = null;

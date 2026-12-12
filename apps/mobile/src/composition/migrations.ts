@@ -1,6 +1,6 @@
 import type { Migration } from "@nuno/device-db";
 import { addProfileDetails, createProfileTable } from "@nuno/profile";
-import { createTwinChoiceTable, createTwinParamsTable } from "@nuno/twin";
+import { createTwinChoiceTable, createTwinParamsTable, rescaleTwinFaceParams } from "@nuno/twin";
 import { createHomeLookTable, createLookTables } from "@nuno/lookbook";
 import {
   addGarmentAccessorySpot,
@@ -45,6 +45,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 18, ...createHomeLookTable },
   { version: 19, ...createExploreRecentSearchTable },
   { version: 20, ...addGarmentFeedSource },
+  { version: 21, ...rescaleTwinFaceParams },
 ];
 
 export const VERSION_TABLE = "schema_migrations";
