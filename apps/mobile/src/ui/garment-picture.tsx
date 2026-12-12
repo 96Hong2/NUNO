@@ -1,5 +1,5 @@
 import { legBands, type LegBand, type LegFit } from "@nuno/wardrobe";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   Image,
   StyleSheet,
@@ -7,6 +7,8 @@ import {
   type ImageSourcePropType,
   type LayoutChangeEvent,
 } from "react-native";
+import type { GarmentMesh } from "./garment-mesh";
+import { GarmentMeshHost } from "./garment-mesh-host";
 
 
 /**
@@ -40,6 +42,51 @@ export function GarmentPicture({
     );
   }
   return <LegPieces a11y={a11y} source={source} legs={legs} flipped={flipped === true} />;
+}
+
+/**
+ * 다리를 맞춘 옷 그림을 꾸민 트윈과 같은 그물로 휘어 그린다. 그물을 감싼 상자가 옷 상자를 꽉 채운다.
+ * 그림을 읽어 그리기 전에는 「stage-piece-loading」 표시를 둔다. e2e 는 이 표시가 사라진 뒤 화면을 찍는다.
+ */
+export function GarmentMeshPicture({
+  source,
+  mesh,
+  width,
+  height,
+  flipped,
+}: {
+  source: ImageSourcePropType;
+  mesh: GarmentMesh;
+  /** 옷 상자 크기(화면 점) */
+  width: number;
+  height: number;
+  flipped?: boolean;
+}) {
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const onReady = useCallback(() => setReady(true), []);
+  const onFail = useCallback(() => {
+    setFailed(true);
+    setReady(true);
+  }, []);
+  return (
+    <View style={[styles.fill, flipped && styles.flipped]} pointerEvents="none">
+      {failed ? (
+        // Skia 가 읽지 못한 그림은 휘지 않고 그물을 감싼 상자에 늘여 그린다.
+        <Image source={source} resizeMode="stretch" style={styles.fill} />
+      ) : width > 0 && height > 0 ? (
+        <GarmentMeshHost
+          source={source}
+          mesh={mesh}
+          width={width}
+          height={height}
+          onReady={onReady}
+          onFail={onFail}
+        />
+      ) : null}
+      {ready ? null : <View testID="stage-piece-loading" style={styles.piece} />}
+    </View>
+  );
 }
 
 /**
