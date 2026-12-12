@@ -9,7 +9,7 @@ import {
   Vertices,
   type SkImage,
 } from "@shopify/react-native-skia";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ImageSourcePropType } from "react-native";
 import type { GarmentMesh } from "./garment-mesh";
 import { skiaDataSource } from "./skia-data-source";
@@ -22,6 +22,8 @@ export interface GarmentMeshCanvasProps {
   height: number;
   /** 옷 그림을 읽어 처음 그린 뒤 한 번 부른다 */
   onReady: () => void;
+  /** 옷 그림을 Skia 가 읽지 못하면 부른다 */
+  onFail: () => void;
 }
 
 // 큰 옷 그림을 작게 줄여 그리는 일이 많아 밉맵으로 표본을 뽑아 계단이 지지 않게 한다.
@@ -37,28 +39,43 @@ export default function GarmentMeshCanvas({
   width,
   height,
   onReady,
+  onFail,
 }: GarmentMeshCanvasProps) {
   const [image, setImage] = useState<SkImage | null>(null);
+  const shown = useRef<SkImage | null>(null);
+  // 화면이 돌아올 때마다 같은 주소의 소스 객체가 새로 와도 그림을 다시 읽지 않게 주소 값으로 견준다.
+  const data = skiaDataSource(source);
   useEffect(() => {
     let live = true;
-    let loaded: SkImage | null = null;
-    void loadData(skiaDataSource(source) as number, (data) =>
-      Skia.Image.MakeImageFromEncoded(data),
-    )
+    void loadData(data as number, (bytes) => Skia.Image.MakeImageFromEncoded(bytes))
       .then((made) => {
         if (!live) {
           made?.dispose();
           return;
         }
-        loaded = made;
+        if (!made) {
+          onFail();
+          return;
+        }
+        // 앞 그림은 새 그림으로 다시 그린 뒤에 지운다. 새 그림을 읽는 동안에는 앞 그림을 그대로 그린다.
+        const old = shown.current;
+        shown.current = made;
         setImage(made);
+        if (old) setTimeout(() => old.dispose(), 1000);
       })
-      .catch(() => undefined);
+      .catch(onFail);
     return () => {
       live = false;
-      setTimeout(() => loaded?.dispose(), 1000);
     };
-  }, [source]);
+  }, [data, onFail]);
+  useEffect(
+    () => () => {
+      const last = shown.current;
+      shown.current = null;
+      if (last) setTimeout(() => last.dispose(), 1000);
+    },
+    [],
+  );
 
   const points = useMemo(() => {
     if (!image) return null;

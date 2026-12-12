@@ -365,7 +365,7 @@ describe("pointsOnMesh 그물 위 점 옮기기", () => {
   it("칸 안 점은 그 칸 삼각형 세 꼭짓점의 옮긴 자리를 무게중심 좌표로 섞은 자리다", () => {
     const mesh = warpMesh(LANDMARKS, bent, GRID);
     const stride = mesh.cols + 1;
-    // 허벅지 높이(10행), 오른쪽 다리 칸(13열)의 위 삼각형과 아래 삼각형에서 한 점씩
+    // 허벅지 높이(32행 가운데 20행), 오른쪽 다리 칸(13열)의 위 삼각형과 아래 삼각형에서 한 점씩
     const row = 20;
     const col = 13;
     const tl = row * stride + col;
@@ -392,5 +392,31 @@ describe("pointsOnMesh 그물 위 점 옮기기", () => {
     ]);
     expect(close(upper!, upperWant)).toBeLessThan(1e-9);
     expect(close(lower!, lowerWant)).toBeLessThan(1e-9);
+  });
+
+  it("휜 그물 밖 점은 끝 칸 삼각형의 무게를 그대로 늘려 써, 가장자리에서 끊기지 않고 곧게 이어진다", () => {
+    const mesh = warpMesh(LANDMARKS, bent, FINE);
+    const xs = mesh.textures.map((point) => point.x);
+    const [left, right] = [Math.min(...xs), Math.max(...xs)];
+    for (const y of [0.3, 0.62, 0.9]) {
+      // 왼쪽 밖, 오른쪽 밖으로 같은 간격의 세 점과 가장자리 바로 안 점
+      const [far, mid, edge, inside] = pointsOnMesh(mesh, [
+        { x: left - 0.2, y },
+        { x: left - 0.1, y },
+        { x: left, y },
+        { x: left + 1e-9, y },
+      ]);
+      expect(close(mid!, { x: (far!.x + edge!.x) / 2, y: (far!.y + edge!.y) / 2 })).toBeLessThan(1e-9);
+      expect(close(edge!, inside!)).toBeLessThan(1e-6);
+      // 가장자리에서 멈추지 않고 밖으로 나간다
+      expect(edge!.x - far!.x).toBeGreaterThan(0.1);
+      const [rEdge, rMid, rFar] = pointsOnMesh(mesh, [
+        { x: right, y },
+        { x: right + 0.1, y },
+        { x: right + 0.2, y },
+      ]);
+      expect(close(rMid!, { x: (rEdge!.x + rFar!.x) / 2, y: (rEdge!.y + rFar!.y) / 2 })).toBeLessThan(1e-9);
+      expect(rFar!.x - rEdge!.x).toBeGreaterThan(0.1);
+    }
   });
 });

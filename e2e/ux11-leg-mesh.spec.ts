@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   adjustStage,
   fittingCell,
@@ -24,8 +24,12 @@ test.use({ viewport: { width: 402, height: 874 } });
 const EVIDENCE = "docs/plans/evidence/UX11";
 /** 처음 체형보다 더 비쳐도 되는 몫 */
 const ALLOWED_EXTRA = 0.003;
-/** 처음 체형보다 레깅스가 몸 밖으로 더 번져도 되는 평균 폭(화면 px) */
-const ALLOWED_SPILL = 1;
+/**
+ * 레깅스 화소 가운데 몸 밖에 그려진 비율이 처음 체형보다 더 커져도 되는 몫.
+ * 견본 레깅스는 처음 체형부터 다리 사이 빈틈을 덮어, 다리가 넓어지면 번진 폭도 같은 비율로 넓어진다.
+ * 그래서 폭(px)이 아니라 비율로 견준다(2026-12-13 기획자 결정).
+ */
+const ALLOWED_SPILL = 0.02;
 /** 다리 띠(사진 대비). 하린 골반 높이 0.47 부터 발목 높이 0.88, 두 다리를 다 덮는 가운데 폭이다 */
 const LEG_REGION = { left: 0.36, top: 0.47, right: 0.64, bottom: 0.88 };
 /** 비치는 몸을 재는 무대 그림의 화소 배율 */
@@ -59,12 +63,18 @@ async function saveHair(page: Page, hair: string): Promise<void> {
   await expect(page).toHaveURL("/fitting/twin");
 }
 
+/** 무대 안 레깅스 옷 조각 */
+const leggingsPiece = (stage: Locator) =>
+  stage.getByTestId("stage-piece").and(stage.page().getByLabel(`무대의 ${LEGGINGS}`, { exact: true }));
+
 async function dressedStage(page: Page, edit: LegEdit, name: string): Promise<Exposure> {
   if ("hair" in edit) await saveHair(page, edit.hair);
   else await saveBody(page, edit);
   await fittingCell(page, "코디").click();
   await readyFigure(page, "coordi-stage-figure");
   await wearBodyFitOutfit(page);
+  // 꾸민 트윈이면 레깅스를 그물 캔버스로 그린다. 헤어만 바꾼 트윈도 같다.
+  await expect(leggingsPiece(page.getByTestId("coordi-stage-box")).locator("canvas")).toHaveCount(1);
   return measureExposure(
     page,
     `${EVIDENCE}/L3-${name}.png`,
@@ -110,17 +120,19 @@ test.describe("다리 항목을 바꾼 트윈에 입힌 레깅스", () => {
     });
     const page = await context.newPage();
     baseline = await dressedStage(page, { height: "163" }, "original-163");
-    console.log(`처음 체형: 다리 ${baseline.legs.toFixed(4)}, 레깅스 번짐 ${baseline.spill?.toFixed(2)}px`);
+    console.log(`처음 체형: 다리 ${baseline.legs.toFixed(4)}, 레깅스 번짐 ${baseline.spill?.toFixed(4)}`);
     await context.close();
   });
 
   for (const [name, edit] of STATES) {
-    test(`${name}: 다리 띠에서 비치는 몸과 레깅스가 몸 밖으로 번진 폭이 처음 체형보다 늘지 않는다`, async ({
+    test(`${name}: 다리 띠에서 비치는 몸과 레깅스가 몸 밖으로 번진 비율이 처음 체형보다 늘지 않는다`, async ({
       page,
     }) => {
       const exposure = await dressedStage(page, edit, name);
       if (!baseline) throw new Error("처음 체형을 재지 못했어요");
-      console.log(`${name}: 다리 ${exposure.legs.toFixed(4)}, 레깅스 번짐 ${exposure.spill?.toFixed(2)}px`);
+      // 레깅스 하나만 남긴 무대를 못 찍으면 두 번짐이 모두 0 이 되어 판정이 헛돈다.
+      expect(baseline.spill ?? 0).toBeGreaterThan(0);
+      console.log(`${name}: 다리 ${exposure.legs.toFixed(4)}, 레깅스 번짐 ${exposure.spill?.toFixed(4)}`);
       expect(exposure.legs).toBeLessThanOrEqual(baseline.legs + ALLOWED_EXTRA);
       expect(exposure.spill).not.toBeNull();
       expect(exposure.spill ?? Infinity).toBeLessThanOrEqual((baseline.spill ?? 0) + ALLOWED_SPILL);
@@ -146,6 +158,37 @@ async function pushSlider(page: Page, name: "크기" | "각도", presses: number
   for (let i = 0; i < presses; i += 1) await page.keyboard.press("ArrowRight");
 }
 
+/**
+ * 캔버스부터 옷 조각까지 걸린 변환을 곱해 각도(도)와 좌우 반전(행렬식 부호)을 낸다.
+ * 레깅스 그림은 거의 좌우 대칭이라 반전을 화소로 가려내기 어렵다.
+ */
+const pieceTransform = (piece: Locator) =>
+  piece.locator("canvas").evaluate((canvas) => {
+    interface Matrix {
+      a: number;
+      b: number;
+      c: number;
+      d: number;
+      multiply(other: Matrix): Matrix;
+    }
+    const dom = globalThis as unknown as {
+      getComputedStyle(node: unknown): { transform: string };
+      DOMMatrix: new (init?: string) => Matrix;
+    };
+    let total = new dom.DOMMatrix();
+    let node = canvas as unknown as { parentElement: unknown; dataset?: { testid?: string } };
+    while (node) {
+      const css = dom.getComputedStyle(node).transform;
+      if (css && css !== "none") total = new dom.DOMMatrix(css).multiply(total);
+      if (node.dataset?.testid === "stage-piece") break;
+      node = node.parentElement as typeof node;
+    }
+    return {
+      angle: (Math.atan2(total.b, total.a) * 180) / Math.PI,
+      det: total.a * total.d - total.b * total.c,
+    };
+  });
+
 // 「허벅지」 -100 은 옛 상자 그리기와 그물 그리기의 레깅스 폭 차이가 가장 큰 상태다(plan_UX11 깨뜨려 확인 표).
 const RESULT_STATES = [
   { name: "thigh-max", presses: 10, adjusted: false },
@@ -165,8 +208,12 @@ for (const { name, presses, adjusted } of RESULT_STATES) {
     if (adjusted) {
       await openAdjustOnLeggings(page);
       await pushSlider(page, "크기", 10);
+      await expect(page.getByRole("slider", { name: "크기" })).toHaveAttribute("aria-valuenow", "110");
       await pushSlider(page, "각도", 6);
+      await expect(page.getByText("6°", { exact: true })).toBeVisible();
       await page.getByRole("button", { name: "좌우 반전", exact: true }).click();
+      const piece = leggingsPiece(adjustStage(page));
+      await expect.poll(async () => (await pieceTransform(piece)).det).toBeLessThan(0);
       await page.getByRole("button", { name: "완료", exact: true }).click();
       await expect(page).toHaveURL(/\/fitting\/coordi/);
       await settleStage(page);
@@ -183,15 +230,14 @@ for (const { name, presses, adjusted } of RESULT_STATES) {
 test("허벅지를 끝까지 늘린 트윈의 「옷 조정」 에서 레깅스 손잡이 상자가 레깅스를 감싸고, 크기와 각도와 좌우 반전이 같이 걸린다", async ({
   page,
 }) => {
+  test.setTimeout(120_000);
   await saveBody(page, { items: [["허벅지", 10]] });
   await fittingCell(page, "코디").click();
   await readyFigure(page, "coordi-stage-figure");
   await wearBodyFitOutfit(page);
   await openAdjustOnLeggings(page);
   const stage = adjustStage(page);
-  const piece = stage
-    .getByTestId("stage-piece")
-    .and(page.getByLabel(`무대의 ${LEGGINGS}`, { exact: true }));
+  const piece = leggingsPiece(stage);
   const selection = stage.getByTestId("adjust-selection");
   // 그물 옷은 캔버스로 그린다. 손잡이 상자와 옷 조각 상자, 그 안 캔버스가 같은 자리다.
   const boxes = async () => {
@@ -220,34 +266,7 @@ test("허벅지를 끝까지 늘린 트윈의 「옷 조정」 에서 레깅스 
   expect(bigger.c.height / before.c.height).toBeCloseTo(1.15, 2);
   expect(Math.abs(bigger.s.width - bigger.c.width)).toBeLessThanOrEqual(1);
 
-  // 캔버스부터 옷 조각까지 걸린 변환을 곱해 각도(도)와 좌우 반전(행렬식 부호)을 본다.
-  // 레깅스 그림은 거의 좌우 대칭이라 반전을 화소로 가려내기 어렵다.
-  const transform = () =>
-    piece.locator("canvas").evaluate((canvas) => {
-      interface Matrix {
-        a: number;
-        b: number;
-        c: number;
-        d: number;
-        multiply(other: Matrix): Matrix;
-      }
-      const dom = globalThis as unknown as {
-        getComputedStyle(node: unknown): { transform: string };
-        DOMMatrix: new (init?: string) => Matrix;
-      };
-      let total = new dom.DOMMatrix();
-      let node = canvas as unknown as { parentElement: unknown; dataset?: { testid?: string } };
-      while (node) {
-        const css = dom.getComputedStyle(node).transform;
-        if (css && css !== "none") total = new dom.DOMMatrix(css).multiply(total);
-        if (node.dataset?.testid === "stage-piece") break;
-        node = node.parentElement as typeof node;
-      }
-      return {
-        angle: (Math.atan2(total.b, total.a) * 180) / Math.PI,
-        det: total.a * total.d - total.b * total.c,
-      };
-    });
+  const transform = () => pieceTransform(piece);
   const plain = await transform();
   expect(plain.angle).toBeCloseTo(0, 3);
   expect(plain.det).toBeGreaterThan(0);

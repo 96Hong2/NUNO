@@ -63,16 +63,25 @@ export function GarmentMeshPicture({
   flipped?: boolean;
 }) {
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
   const onReady = useCallback(() => setReady(true), []);
+  const onFail = useCallback(() => {
+    setFailed(true);
+    setReady(true);
+  }, []);
   return (
     <View style={[styles.fill, flipped && styles.flipped]} pointerEvents="none">
-      {width > 0 && height > 0 ? (
+      {failed ? (
+        // Skia 가 읽지 못한 그림은 휘지 않고 그물을 감싼 상자에 늘여 그린다.
+        <Image source={source} resizeMode="stretch" style={styles.fill} />
+      ) : width > 0 && height > 0 ? (
         <GarmentMeshHost
           source={source}
           mesh={mesh}
           width={width}
           height={height}
           onReady={onReady}
+          onFail={onFail}
         />
       ) : null}
       {ready ? null : <View testID="stage-piece-loading" style={styles.piece} />}

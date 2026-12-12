@@ -142,7 +142,7 @@ export interface Exposure {
   outer: number;
   /** 다리 띠(골반 높이부터 발끝)의 몸 화소 가운데 옷 밖으로 비치는 비율 */
   legs: number;
-  /** only 로 고른 옷 하나만 남긴 그림에서, 다리 띠 한 줄마다 몸 밖(무대 바탕)에 그려진 그 옷의 평균 폭(화면 px) */
+  /** only 로 고른 옷 하나만 남긴 그림에서, 다리 띠에 그려진 그 옷 화소 가운데 몸 밖(무대 바탕)에 그려진 비율 */
   spill: number | null;
 }
 
@@ -239,7 +239,7 @@ async function bareStage(page: Page, stage: Locator, keep?: string): Promise<Buf
  * 옷 밖으로 비치는 몸 화소의 비율. 옷을 입은 무대와 옷 그림만 숨긴 무대를 견준다.
  * 숨긴 그림에서 무대 바탕색이 아닌 화소는 트윈 몸이고, 입은 그림에서도 같은 색이면 옷이 덮지 못한 몸이다.
  * 띠는 무대 폭 전체이고 옷 상자와 상관없이 몸 높이로 정한다. 분모는 그 띠의 몸 화소라 바탕이 섞이지 않는다.
- * only 에 옷 이름을 주면 그 옷 하나만 남긴 무대를 한 번 더 찍어 몸 밖으로 번진 폭(spill)도 잰다.
+ * only 에 옷 이름을 주면 그 옷 하나만 남긴 무대를 한 번 더 찍어 몸 밖으로 번진 비율(spill)도 잰다.
  */
 export async function measureExposure(
   page: Page,
@@ -265,34 +265,29 @@ export async function measureExposure(
   return {
     outer: exposedShare(dressed, bare, shoulder, hip),
     legs: exposedShare(dressed, bare, hip, person.bottom),
-    spill: only
-      ? spilledWidth(
-          decodePng(await bareStage(page, stage, only)),
-          bare,
-          hip,
-          person.bottom,
-          await page.evaluate(() => (globalThis as unknown as { devicePixelRatio: number }).devicePixelRatio),
-        )
-      : null,
+    spill: only ? spilledShare(decodePng(await bareStage(page, stage, only)), bare, hip, person.bottom) : null,
   };
 }
 
-/** 띠 한 줄마다 몸 밖(무대 바탕)에 옷이 그려진 화소 수의 평균을 화면 px 로 낸다 */
-function spilledWidth(worn: Pixels, bare: Pixels, y0: number, y1: number, scale: number): number {
+/**
+ * 띠 안에 옷이 그려진 화소 가운데 몸 밖(무대 바탕)에 그려진 비율.
+ * 다리가 넓어지면 처음부터 몸 밖에 있던 옷 부분도 같은 비율로 넓어지므로, 폭이 아니라 비율로 견준다.
+ */
+function spilledShare(worn: Pixels, bare: Pixels, y0: number, y1: number): number {
   let spilled = 0;
-  let rows = 0;
+  let drawn = 0;
   for (let y = Math.max(0, y0); y < Math.min(bare.height, y1); y += 1) {
-    rows += 1;
     for (let x = 0; x < bare.width; x += 1) {
       const i = (y * bare.width + x) * 4;
-      if (isBody(bare, i)) continue;
-      const drawn = [0, 1, 2].some(
+      const changed = [0, 1, 2].some(
         (c) => Math.abs((bare.rgba[i + c] ?? 0) - (worn.rgba[i + c] ?? 0)) > 24,
       );
-      if (drawn) spilled += 1;
+      if (!changed) continue;
+      drawn += 1;
+      if (!isBody(bare, i)) spilled += 1;
     }
   }
-  return rows === 0 ? 0 : spilled / rows / scale;
+  return drawn === 0 ? 0 : spilled / drawn;
 }
 
 function exposedShare(dressed: Pixels, bare: Pixels, y0: number, y1: number): number {
