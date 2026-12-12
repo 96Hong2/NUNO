@@ -4,6 +4,7 @@ import {
   adjustStage,
   changedShare,
   fittingCell,
+  legLengthOf,
   measureExposure,
   OUTER,
   readyFigure,
@@ -39,7 +40,7 @@ async function dressedStage(page: Page, edit: BodyEdit, name: string): Promise<E
   await fittingCell(page, "코디").click();
   await readyFigure(page, "coordi-stage-figure");
   await wearBodyFitOutfit(page);
-  return measureExposure(page, `${EVIDENCE}/E1-${name}.png`);
+  return measureExposure(page, `${EVIDENCE}/E1-${name}.png`, legLengthOf(edit));
 }
 
 const STATES: readonly (readonly [string, BodyEdit])[] = [
@@ -48,8 +49,28 @@ const STATES: readonly (readonly [string, BodyEdit])[] = [
   ["curvy", { chip: "곡선 체형" }],
   ["athletic", { chip: "탄탄한 체형" }],
   ["relaxed", { chip: "여유 있는 체형" }],
-  ["shoulder-min", { shoulder: -5 }],
-  ["shoulder-max", { shoulder: 5 }],
+  ["shoulder-min", { shoulder: -10 }],
+  ["shoulder-max", { shoulder: 10 }],
+  ["waist-max", { items: [["허리", 10]] }],
+  ["hip-max", { items: [["골반", 10]] }],
+  ["thigh-max", { items: [["허벅지", 10]] }],
+  ["calf-max", { items: [["종아리", 10]] }],
+  ["arm-max", { items: [["팔 굵기", 10]] }],
+  ["leg-max", { items: [["다리 길이", 10]] }],
+  ["leg-min", { items: [["다리 길이", -10]] }],
+  [
+    "items-max",
+    {
+      chip: "곡선 체형",
+      items: [
+        ["허리", 10],
+        ["골반", 10],
+        ["허벅지", 10],
+        ["종아리", 10],
+        ["팔 굵기", 10],
+      ],
+    },
+  ],
   ["height-145", { height: "145" }],
   ["height-185", { height: "185" }],
   ["stretch-x-max", { stretch: "좌우 늘리기" }],
@@ -59,6 +80,8 @@ const STATES: readonly (readonly [string, BodyEdit])[] = [
 ];
 
 test.describe("체형을 바꾼 트윈에 입힌 옷", () => {
+  // 「세부 조절」 항목을 여럿 누르는 상태는 버튼을 쉰 번 넘게 눌러 기본 30초를 넘긴다.
+  test.describe.configure({ timeout: 90_000 });
   // 402x874 휴대폰처럼 3배 화소로 찍는다. 1배로 찍으면 옷 가장자리 번짐 화소가 비율을 흔든다.
   test.use({ deviceScaleFactor: SCALE });
   let baseline: Exposure | null = null;
@@ -188,7 +211,7 @@ test("어깨 폭을 줄인 트윈으로 「이대로 입히기」 하면 결과 
   page,
 }) => {
   test.setTimeout(180_000);
-  const exposure = await dressedStage(page, { shoulder: -5 }, "result-stage");
+  const exposure = await dressedStage(page, { shoulder: -10 }, "result-stage");
   console.log(`결과 무대: 아우터 ${exposure.outer.toFixed(4)}, 다리 ${exposure.legs.toFixed(4)}`);
   const stageBox = page.getByTestId("coordi-stage-box");
   const stagePng = await stageBox.screenshot();
@@ -284,7 +307,7 @@ test("어깨 폭을 줄인 트윈으로 「이대로 입히기」 하면 결과 
 test("어깨 폭을 줄인 트윈에서 「옷 조정」 크기는 체형에 맞춘 옷 자리에 곱해지고, 「내 코디」 로 다시 입혀도 같다", async ({
   page,
 }) => {
-  await saveBody(page, { shoulder: -5 });
+  await saveBody(page, { shoulder: -10 });
   await fittingCell(page, "코디").click();
   await readyFigure(page, "coordi-stage-figure");
   await wearBodyFitOutfit(page);

@@ -42,11 +42,22 @@ const FACE_KEYS: TwinParamsNumberKey[] = [
   "mouthCorner",
 ];
 
+/** 체형 편집 「세부 조절」 막대의 키. 모두 -100~100 이다. */
+const BODY_KEYS: TwinParamsNumberKey[] = [
+  "shoulderWidth",
+  "waistWidth",
+  "hipWidth",
+  "thighWidth",
+  "calfWidth",
+  "armWidth",
+  "legLength",
+];
+
 describe("막대 값 범위", () => {
-  it("얼굴 막대 열아홉은 -100~100, 어깨 폭은 -5~5, 좌우는 85~115%, 위아래는 90~108%, 키는 145~185cm 다", () => {
+  it("얼굴 막대 열아홉과 체형 막대 일곱은 -100~100, 좌우는 85~115%, 위아래는 90~108%, 키는 145~185cm 다", () => {
     expect(TWIN_PARAM_RANGES).toEqual({
       ...Object.fromEntries(FACE_KEYS.map((key) => [key, { min: -100, max: 100 }])),
-      shoulderWidth: { min: -5, max: 5 },
+      ...Object.fromEntries(BODY_KEYS.map((key) => [key, { min: -100, max: 100 }])),
       stretchX: { min: 85, max: 115 },
       stretchY: { min: 90, max: 108 },
       heightCm: { min: 145, max: 185 },
@@ -154,7 +165,19 @@ describe("꾸미기 부위와 조절 항목 목록", () => {
       ["입 크기", "입 너비", "입술 두께", "인중 길이", "입꼬리"],
       ["헤어"],
       ["메이크업"],
-      ["체형 고르기", "어깨 폭", "좌우", "위아래", "키"],
+      [
+        "체형 고르기",
+        "어깨 폭",
+        "허리",
+        "골반",
+        "허벅지",
+        "종아리",
+        "팔 굵기",
+        "다리 길이",
+        "좌우",
+        "위아래",
+        "키",
+      ],
     ]);
     expect(TWIN_EDIT_PARTS.slice(1, 5).flatMap((part) => part.items.map((item) => item.key))).toEqual(
       FACE_KEYS,

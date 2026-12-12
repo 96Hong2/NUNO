@@ -179,16 +179,16 @@ describe("warpMesh 성질", () => {
 
   it("범위 밖 막대 값은 끝값으로 잘린 값과 같은 그물을 낸다", () => {
     const over = params({
-      faceWidth: 40,
-      eyeSize: -40,
-      shoulderWidth: 9,
+      faceWidth: 400,
+      eyeSize: -400,
+      shoulderWidth: 250,
       stretchX: 300,
       stretchY: 10,
     });
     const clamped = params({
-      faceWidth: 5,
-      eyeSize: -5,
-      shoulderWidth: 5,
+      faceWidth: 100,
+      eyeSize: -100,
+      shoulderWidth: 100,
       stretchX: 115,
       stretchY: 90,
     });
@@ -198,7 +198,7 @@ describe("warpMesh 성질", () => {
   it("몸과 얼굴에서 먼 사진 귀퉁이는 막대와 칩으로 움직이지 않는다", () => {
     const mesh = warpMesh(
       LANDMARKS,
-      params({ faceWidth: 5, eyeSize: 5, shoulderWidth: 5, bodyPreset: "relaxed" }),
+      params({ faceWidth: 100, eyeSize: 100, shoulderWidth: 100, bodyPreset: "relaxed" }),
       GRID,
     );
     expect(mesh.positions[0]).toEqual({ x: 0, y: 0 });
@@ -207,7 +207,7 @@ describe("warpMesh 성질", () => {
 
   it("얼굴 점이나 몸 점이 비어도 NaN 없이 늘려 맞추기만 건다", () => {
     const empty: TwinLandmarks = { image: LANDMARKS.image, face: [], pose: [] };
-    const mesh = warpMesh(empty, params({ faceWidth: 5, shoulderWidth: 5, stretchX: 110 }), GRID);
+    const mesh = warpMesh(empty, params({ faceWidth: 100, shoulderWidth: 100, stretchX: 110 }), GRID);
     for (const p of mesh.positions) {
       expect(Number.isFinite(p.x) && Number.isFinite(p.y)).toBe(true);
     }
@@ -221,7 +221,7 @@ describe("warpPose 몸 점 변형", () => {
   });
 
   it("x, y 만 바꾸고 셋째 값부터는 그대로 둔다", () => {
-    const moved = warpPose(LANDMARKS, params({ shoulderWidth: 5, stretchX: 110 }));
+    const moved = warpPose(LANDMARKS, params({ shoulderWidth: 100, stretchX: 110 }));
     expect(moved).toHaveLength(33);
     expect(moved[11]!.slice(2)).toEqual([-0.1, 1]);
     expect(moved[11]![0]).not.toBe(POSE[11]![0]);
@@ -229,8 +229,8 @@ describe("warpPose 몸 점 변형", () => {
 
   it("어깨 폭 막대를 올리면 어깨 사이가 넓어지고, 내리면 좁아진다", () => {
     const before = dist(POSE, 11, 12);
-    expect(dist(warpPose(LANDMARKS, params({ shoulderWidth: 5 })), 11, 12)).toBeGreaterThan(before);
-    expect(dist(warpPose(LANDMARKS, params({ shoulderWidth: -5 })), 11, 12)).toBeLessThan(before);
+    expect(dist(warpPose(LANDMARKS, params({ shoulderWidth: 100 })), 11, 12)).toBeGreaterThan(before);
+    expect(dist(warpPose(LANDMARKS, params({ shoulderWidth: -100 })), 11, 12)).toBeLessThan(before);
   });
 
   it("좌우 110% 는 어깨 사이를 1.1배로 늘리고 위아래 자리는 그대로 둔다", () => {
@@ -282,13 +282,13 @@ describe("warpBox", () => {
   });
 
   it("어깨 폭을 줄여도 아우터와 레깅스 상자가 원래 폭보다 좁아지지 않는다", () => {
-    const p = withParams({ shoulderWidth: -5 });
+    const p = withParams({ shoulderWidth: -100 });
     expect(warpBox(LANDMARKS, p, OUTER).width).toBeGreaterThanOrEqual(OUTER.width - 1e-9);
     expect(warpBox(LANDMARKS, p, LEGS).width).toBeGreaterThanOrEqual(LEGS.width - 1e-9);
   });
 
   it("어깨 폭을 늘리면 아우터 상자가 넓어진다", () => {
-    expect(warpBox(LANDMARKS, withParams({ shoulderWidth: 5 }), OUTER).width).toBeGreaterThan(
+    expect(warpBox(LANDMARKS, withParams({ shoulderWidth: 100 }), OUTER).width).toBeGreaterThan(
       OUTER.width * 1.02,
     );
   });
@@ -308,7 +308,7 @@ describe("warpBox", () => {
   });
 
   it("어깨 폭을 늘리거나 어깨가 넓은 체형이면, 상자에 늘려 맞춘 옷의 어깨 자리가 트윈 어깨보다 안쪽에 남지 않는다", () => {
-    for (const patch of [{ shoulderWidth: 5 }, { bodyPreset: "athletic" as const }]) {
+    for (const patch of [{ shoulderWidth: 100 }, { bodyPreset: "athletic" as const }]) {
       const p = withParams(patch);
       const moved = warpBox(LANDMARKS, p, OUTER);
       const warped = warpPose(LANDMARKS, p);

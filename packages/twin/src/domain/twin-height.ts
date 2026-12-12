@@ -1,3 +1,4 @@
+import { legLengthGrowth } from "./twin-body-warp";
 import { DEFAULT_TWIN_PARAMS, TWIN_PARAM_RANGES, clampParam } from "./twin-params";
 
 // 와이어프레임 v31 체형 편집의 배율 기울기. 키가 기본 키에서 1% 달라지면 트윈은 0.9% 커지거나 작아진다.
@@ -14,11 +15,16 @@ export function heightScale(heightCm: number): number {
  * 무대 상자에 맞춘 트윈 그림에 곱하는 배율. 기본 키(162cm)가 1 이라 처음 값 트윈은 키 칸이 생기기 전과 같은 크기다.
  * 상자는 위아래를 가장 크게(108%) 늘려도 머리가 잘리지 않을 만큼만 위쪽 여백을 둔다.
  * 그래서 키 배율과 위아래 늘림을 곱한 값이 그 끝값(1.08)을 넘으면 끝값에서 자른다. 줄어드는 쪽은 자르지 않는다.
+ * 「다리 길이」 를 늘리면 몸이 그만큼 더 올라가므로, 위아래 늘림과 곱한 값이 끝값을 넘는 만큼 트윈을 줄인다.
  */
-export function stageHeightScale(heightCm: number, stretchY: number = DEFAULT_TWIN_PARAMS.stretchY): number {
+export function stageHeightScale(
+  heightCm: number,
+  stretchY: number = DEFAULT_TWIN_PARAMS.stretchY,
+  legLength = 0,
+): number {
   const stretch = Math.max(1, clampParam("stretchY", stretchY) / 100);
   const ceiling = TWIN_PARAM_RANGES.stretchY.max / 100 / stretch;
-  return Math.min(heightScale(heightCm), Math.max(1, ceiling));
+  return Math.min(heightScale(heightCm), Math.max(1, ceiling) / legLengthGrowth(legLength));
 }
 
 /**

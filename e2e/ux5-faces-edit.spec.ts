@@ -263,7 +263,7 @@ test("V3, V4: 꾸미던 모습이 저장 전에도 체형 화면으로 이어지
   await page.getByRole("button", { name: "좌우 늘리기" }).click();
   await page.getByRole("button", { name: "위아래 늘리기" }).click();
   const changed =
-    "얼굴 폭 100, 눈 크기 0, 헤어 일자 앞머리, 곡선 체형, 어깨 폭 1, 좌우 102%, 위아래 102%, 키 163cm";
+    "얼굴 폭 100, 눈 크기 0, 헤어 일자 앞머리, 곡선 체형, 어깨 폭 10, 좌우 102%, 위아래 102%, 키 163cm";
   await expect(body).toHaveAttribute("aria-label", changed);
 
   // 체형 화면 「처음과 비교」: 누르는 동안 마지막으로 저장한 모습이다. 아직 아무것도 저장하지 않아 처음 값이다.
@@ -281,7 +281,7 @@ test("V3, V4: 꾸미던 모습이 저장 전에도 체형 화면으로 이어지
   await page.screenshot({ path: `${EVIDENCE}/v3-web-back-to-edit.png` });
 
   // 꾸미기 화면 「처음과 비교」 는 방금 저장한 체형에, 저장하지 않은 얼굴은 저장 전 값인 모습이다.
-  const savedOnly = "얼굴 폭 0, 눈 크기 0, 곡선 체형, 어깨 폭 1, 좌우 102%, 위아래 102%, 키 163cm";
+  const savedOnly = "얼굴 폭 0, 눈 크기 0, 곡선 체형, 어깨 폭 10, 좌우 102%, 위아래 102%, 키 163cm";
   await holdCompare(page);
   await expect(edit).toHaveAttribute("aria-label", savedOnly);
   await page.screenshot({ path: `${EVIDENCE}/v4-web-edit-compare.png` });
@@ -323,13 +323,13 @@ test("V3, V4: 꾸미던 모습이 저장 전에도 체형 화면으로 이어지
   await editTab(page, "얼굴형").click();
   await dragSlider(page, page.getByRole("slider", { name: "얼굴 폭" }), 1);
   const savedFace =
-    "얼굴 폭 100, 눈 크기 0, 곡선 체형, 어깨 폭 1, 좌우 102%, 위아래 102%, 키 163cm";
+    "얼굴 폭 100, 눈 크기 0, 곡선 체형, 어깨 폭 10, 좌우 102%, 위아래 102%, 키 163cm";
   await expect(reopened).toHaveAttribute("aria-label", savedFace);
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("트윈을 저장했어요");
   await dragSlider(page, page.getByRole("slider", { name: "얼굴 폭" }), 0);
   const afterSave =
-    "얼굴 폭 -100, 눈 크기 0, 곡선 체형, 어깨 폭 1, 좌우 102%, 위아래 102%, 키 163cm";
+    "얼굴 폭 -100, 눈 크기 0, 곡선 체형, 어깨 폭 10, 좌우 102%, 위아래 102%, 키 163cm";
   await expect(reopened).toHaveAttribute("aria-label", afterSave);
   await holdCompare(page);
   await expect(reopened).toHaveAttribute("aria-label", savedFace);

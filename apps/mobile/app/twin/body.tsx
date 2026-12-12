@@ -36,6 +36,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadCurrentTwin, loadTwinParams, saveTwinLook } from "../../src/composition/twin";
 import { useAppToast } from "../../src/ui/app-toast";
+import { ItemChipRow } from "../../src/ui/item-chip-row";
 import { CompareIcon, UndoIcon } from "../../src/ui/line-icon";
 import { OverlayHeader } from "../../src/ui/overlay-screen";
 import { twinAssetsFor } from "../../src/ui/twin-assets";
@@ -55,6 +56,12 @@ type StretchKey = "stretchX" | "stretchY";
 /** 이 화면이 고치는 「체형」 부위 항목 */
 const BODY_ITEMS = twinEditPart("body").items;
 
+/** 「세부 조절」 막대 항목. 「어깨 폭」 부터 「다리 길이」 까지다. */
+const DETAIL_ITEMS = BODY_ITEMS.flatMap((item) => (item.control === "slider" ? [item] : []));
+
+/** 「세부 조절」 의 −, + 버튼이 한 번에 옮기는 막대 값 */
+const DETAIL_STEP = 10;
+
 const HEIGHT_RANGE = TWIN_PARAM_RANGES.heightCm;
 const HEIGHT_GUIDE = `키는 ${HEIGHT_RANGE.min}~${HEIGHT_RANGE.max}cm 사이 숫자로 넣어 주세요`;
 
@@ -73,7 +80,7 @@ interface Box {
 
 /**
  * 체형 편집. 「트윈」 칸 「체형」 버튼과 「트윈 꾸미기」 의 「체형」 탭이 연다.
- * 「체형 고르기」 칩, 「어깨 폭」 막대, 「직접 늘려 맞추기」 로 트윈 몸을 고친다. 미는 동안 서버를 부르지 않는다.
+ * 「체형 고르기」 칩, 「세부 조절」 항목 막대, 「직접 늘려 맞추기」 로 트윈 몸을 고친다. 미는 동안 서버를 부르지 않는다.
  * 「저장」 은 체형 칸만 그 트윈의 새 판으로 적고 앞 화면으로 돌아간다.
  */
 export default function TwinBodyScreen() {
@@ -84,6 +91,9 @@ export default function TwinBodyScreen() {
   const { twin: twinParam } = useLocalSearchParams<{ twin?: string }>();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [draft, setDraft] = useState<TwinParams>(DEFAULT_TWIN_PARAMS);
+  const [detailKey, setDetailKey] = useState(DETAIL_ITEMS[0]!.key);
+  const detail = DETAIL_ITEMS.find((item) => item.key === detailKey) ?? DETAIL_ITEMS[0]!;
+  const detailValue = twinParamValue(draft, detail.key);
   const [history, setHistory] = useState<TwinParams[]>([]);
   const [comparing, setComparing] = useState(false);
   const [handles, setHandles] = useState(false);
@@ -335,29 +345,37 @@ export default function TwinBodyScreen() {
 
         <Text style={styles.section}>세부 조절</Text>
         <View style={styles.card}>
+          <ItemChipRow
+            items={DETAIL_ITEMS}
+            selected={detail.key}
+            chipColor="#fff"
+            onSelect={(_, index) => setDetailKey(DETAIL_ITEMS[index]!.key)}
+            style={styles.itemChips}
+          />
           <View style={styles.sliderRow}>
-            <Text style={styles.rowName}>어깨 폭</Text>
             <StepButton
-              label="어깨 폭 줄이기"
+              label={`${detail.label} 줄이기`}
               sign="−"
-              disabled={draft.shoulderWidth <= TWIN_PARAM_RANGES.shoulderWidth.min}
-              onPress={() => step("shoulderWidth", -1)}
+              disabled={detailValue <= detail.range.min}
+              onPress={() => step(detail.key, -DETAIL_STEP)}
             />
             <View style={styles.sliderBox}>
               <ValueSlider
-                label="어깨 폭"
-                value={draft.shoulderWidth}
-                min={TWIN_PARAM_RANGES.shoulderWidth.min}
-                max={TWIN_PARAM_RANGES.shoulderWidth.max}
+                label={detail.label}
+                value={detailValue}
+                min={detail.range.min}
+                max={detail.range.max}
+                lowLabel={detail.lowLabel}
+                highLabel={detail.highLabel}
                 onSlideStart={remember}
-                onChange={(shoulderWidth) => change({ shoulderWidth })}
+                onChange={(value) => change({ [detail.key]: value })}
               />
             </View>
             <StepButton
-              label="어깨 폭 늘리기"
+              label={`${detail.label} 늘리기`}
               sign="+"
-              disabled={draft.shoulderWidth >= TWIN_PARAM_RANGES.shoulderWidth.max}
-              onPress={() => step("shoulderWidth", 1)}
+              disabled={detailValue >= detail.range.max}
+              onPress={() => step(detail.key, DETAIL_STEP)}
             />
           </View>
         </View>
@@ -707,6 +725,7 @@ const styles = StyleSheet.create({
   chipLabelOn: { fontWeight: "700", color: INK },
   card: { borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: CARD },
   cardNote: { marginBottom: 10, fontSize: 13, lineHeight: 19, color: SUB },
+  itemChips: { paddingTop: 2, paddingBottom: 8 },
   sliderRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   sliderBox: { flex: 1, minWidth: 0 },
   rowName: { minWidth: 48, fontSize: 15, fontWeight: "700", color: INK },

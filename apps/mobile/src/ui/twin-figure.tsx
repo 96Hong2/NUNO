@@ -67,8 +67,9 @@ export function TwinFigure({
       twinFrame(size.width, size.height, landmarks.image, {
         heightCm: params.heightCm,
         stretchY: params.stretchY,
+        legLength: params.legLength,
       }),
-    [size.width, size.height, landmarks, params.heightCm, params.stretchY],
+    [size.width, size.height, landmarks, params.heightCm, params.stretchY, params.legLength],
   );
   const ready = readyKey === twinKey;
   // 캔버스를 그리기 전 기본 사진도 캔버스와 같은 자리에 같은 배율로 놓는다.

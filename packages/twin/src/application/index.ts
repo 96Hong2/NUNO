@@ -12,6 +12,7 @@ export {
   currentTwinParams,
   readTwinParams,
   rescaleTwinFaceParams,
+  rescaleTwinShoulderParams,
   saveTwinParams,
 } from "./twin-params-store";
 

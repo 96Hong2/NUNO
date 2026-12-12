@@ -40,6 +40,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadCurrentTwin, loadTwinParams, saveTwinLook } from "../../src/composition/twin";
 import { useAppToast, useToastFloor } from "../../src/ui/app-toast";
+import { ItemChipRow } from "../../src/ui/item-chip-row";
 import { CompareIcon, UndoIcon, ZoomInIcon, ZoomOutIcon } from "../../src/ui/line-icon";
 import { OverlayHeader } from "../../src/ui/overlay-screen";
 import { OverlaySheet } from "../../src/ui/overlay-sheet";
@@ -250,9 +251,10 @@ export default function TwinEditScreen() {
         ? twinFrame(stageSize.width, stageSize.height, landmarks.image, {
             heightCm: shown.heightCm,
             stretchY: shown.stretchY,
+            legLength: shown.legLength,
           })
         : null,
-    [landmarks, stageSize.width, stageSize.height, shown.heightCm, shown.stretchY],
+    [landmarks, stageSize.width, stageSize.height, shown.heightCm, shown.stretchY, shown.legLength],
   );
   const bounds = useMemo(
     () => (frame && landmarks ? twinStageBounds(frame, landmarks) : null),
@@ -536,26 +538,12 @@ export default function TwinEditScreen() {
           ) : active && active.control === "slider" ? (
             <View style={styles.itemBox}>
               {partItems.length > 1 ? (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  <View role="tablist" aria-label="조절 항목" style={styles.itemChips}>
-                    {partItems.map((entry, index) => {
-                      const on = entry.key === active.key;
-                      return (
-                        <Pressable
-                          key={entry.key}
-                          role="tab"
-                          aria-selected={on}
-                          onPress={() => setItemIndex((current) => ({ ...current, [tab]: index }))}
-                          style={[styles.itemChip, on && styles.itemChipOn]}
-                        >
-                          <Text style={[styles.itemChipLabel, on && styles.itemChipLabelOn]}>
-                            {entry.label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </ScrollView>
+                <ItemChipRow
+                  items={partItems}
+                  selected={active.key}
+                  chipColor={CARD}
+                  onSelect={(_, index) => setItemIndex((current) => ({ ...current, [tab]: index }))}
+                />
               ) : null}
               <ValueSlider
                 label={active.label}
@@ -755,17 +743,6 @@ const styles = StyleSheet.create({
   tools: { minHeight: 132, justifyContent: "center", paddingHorizontal: 16, paddingVertical: 10 },
   like: { gap: 10 },
   itemBox: { gap: 6 },
-  itemChips: { flexDirection: "row", gap: 6 },
-  itemChip: {
-    height: 30,
-    paddingHorizontal: 12,
-    borderRadius: 15,
-    justifyContent: "center",
-    backgroundColor: CARD,
-  },
-  itemChipOn: { backgroundColor: INK },
-  itemChipLabel: { fontSize: 13, fontWeight: "600", color: SUB },
-  itemChipLabelOn: { color: "#fff" },
   likeHead: { flexDirection: "row", alignItems: "center" },
   likeTitle: { flex: 1, fontSize: 13, fontWeight: "600", color: SUB },
   resetButton: {

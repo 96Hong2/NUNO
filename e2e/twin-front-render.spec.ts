@@ -23,7 +23,7 @@ const DECORATED = {
   faceWidth: 60,
   eyeSize: 40,
   bodyPreset: "curvy",
-  shoulderWidth: 2,
+  shoulderWidth: 40,
   stretchX: 104,
   stretchY: 104,
 };
@@ -358,12 +358,12 @@ test("UX3 S: 모아 일자 앞머리에 글로시 로즈를 그려도 바뀐 화
   writeFileSync(`${dir}/Y34-moa-hime-bang-plain-front.jpg`, Buffer.from(plain.photo, "base64"));
 
   // 칸 점에서 두 눈썹 아랫줄(MediaPipe 46, 53, 52, 65, 55, 285, 295, 282, 283, 276)의 정면 사진 높이를 잰다.
-  // 정면 사진은 폭 900 에 점 image 크기 배율로 그리고, 위에 「위아래」 끝값 8% 만큼 여백을 둔다.
+  // 정면 사진은 폭 900 에 점 image 크기 배율로 그리고, 위에 「위아래」 끝값 108% 와 「다리 길이」 끝값 배율을 곱한 만큼 여백을 둔다.
   const marks = JSON.parse(
     readFileSync("apps/mobile/assets/twins/moa/hair/hime-bang/landmarks.json", "utf8"),
   ) as { image: { width: number; height: number }; face: number[][] };
   const height = (marks.image.height * 900) / marks.image.width;
-  const top = height * 0.08;
+  const top = height * (1.08 * (1 + 0.06 * 0.47) - 1);
   const browY = Math.min(
     ...[46, 53, 52, 65, 55, 285, 295, 282, 283, 276].map(
       (i) => top + (marks.face[i]?.[1] ?? 0) * height,
