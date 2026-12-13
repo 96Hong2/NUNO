@@ -75,4 +75,13 @@ describe("같은 코디 키", () => {
     const after = outfitKeyOf(buildManifest("lulu", [garment("s:w57", 0), garment("s:w59", 1)]));
     expect(after).not.toBe(before);
   });
+
+  // 기대값: plan_UX12 K10(착용 방식만 다른 두 입력 목록은 같은 코디 키가 아니다).
+  it("「옷 조정」 으로 착용 방식만 바꾸면 다른 키다", () => {
+    const bag = { ...garment("s:w63", 5), slot: "bag" as const };
+    const none = outfitKeyOf(buildManifest("harin", [bag]));
+    const cross = outfitKeyOf(buildManifest("harin", [{ ...bag, wear: "cross" }]));
+    const oneHand = outfitKeyOf(buildManifest("harin", [{ ...bag, wear: "one_hand" }]));
+    expect(new Set([none, cross, oneHand]).size).toBe(3);
+  });
 });

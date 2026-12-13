@@ -341,7 +341,21 @@ export type ManifestSlot =
   | "bag"
   | "hands"
   | "neck"
-  | "head";
+  | "head"
+  | "eyes";
+
+/**
+ * 입력 목록 옷의 착용 방식(`@nuno/outfit` 의 착용 방식과 같은 값). 가방은 메거나 드는 방식, 눈 자리는 쓰는 자리다.
+ * 고른 옷에만 싣는다. 서버는 착용 방식이 없는 눈 자리 옷을 「눈에 쓰기」 로 읽는다.
+ */
+export type ManifestWear =
+  | "cross"
+  | "shoulder"
+  | "backpack"
+  | "one_hand"
+  | "two_hands"
+  | "on_eyes"
+  | "on_head";
 
 /** 접수 입력 목록의 옷 한 벌 */
 export interface ManifestGarment {
@@ -353,6 +367,8 @@ export interface ManifestGarment {
   slot?: ManifestSlot;
   /** 무대 겹침 순위. 안쪽이 0 이다. 자리가 있는 옷에만 있다 */
   layer?: number;
+  /** 「옷 조정」 으로 고른 착용 방식. 고르지 않았으면 없다 */
+  wear?: ManifestWear;
   closet: ManifestCloset;
   /** 올린 그림의 SHA-256(서버가 받은 바이트). 올리기 전의 무대 옷은 빈 값이다 */
   imageHash: string;
@@ -388,12 +404,15 @@ export function buildManifest(
 }
 
 /**
- * 같은 코디인지 가리는 키. 트윈과 옷 키를 정렬해 잇는다. 겹침 순위가 있는 옷은 순위와 자리를 붙인다.
- * 「옷 조정」 으로 겹침만 바꾼 코디는 다른 키라서, 응답을 못 받은 앞 요청의 옛 겹침을 다시 보내지 않는다.
+ * 같은 코디인지 가리는 키. 트윈과 옷 키를 정렬해 잇는다. 겹침 순위가 있는 옷은 순위와 자리를, 착용 방식이 있는 옷은 방식을 붙인다.
+ * 「옷 조정」 으로 겹침이나 착용 방식만 바꾼 코디는 다른 키라서, 응답을 못 받은 앞 요청의 옛 값을 다시 보내지 않는다.
  */
 export function outfitKeyOf(manifest: GenerationManifest): string {
   const ids = manifest.items
-    .map((item) => (item.layer === undefined ? item.id : `${item.id}@${item.layer}${item.slot ?? ""}`))
+    .map((item) => {
+      const placed = item.layer === undefined ? item.id : `${item.id}@${item.layer}${item.slot ?? ""}`;
+      return item.wear === undefined ? placed : `${placed}~${item.wear}`;
+    })
     .sort();
   return `${manifest.twin.preset}|${ids.join(",")}`;
 }

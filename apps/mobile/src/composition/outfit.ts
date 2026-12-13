@@ -9,6 +9,7 @@ import {
   listRecentOutfits,
   listSavedOutfits,
   readCurrentOutfit,
+  readWearStyle,
   recordRecent,
   redo,
   remember,
@@ -384,21 +385,27 @@ export function wearSamples(
  * 룩북 크게 보기 「트윈에 입혀 보기」 와 입은 옷 시트: 룩 옷 키(`s:<견본 키>`, `g:<옷 ID>`)의 옷을 지금 코디 위에 입힌다.
  * 옷장 옷은 「내 옷」 칸에 남아 있을 때만 입힌다. 같은 종류는 바뀌고 되돌리기 기록에 쌓인다. 입힌 벌 수를 돌려준다.
  * twinKey 를 주면 그 트윈의 지금 코디에 입힌다(「입힐 트윈 선택」). 대표 트윈은 바꾸지 않는다.
+ * wears 는 룩 옷 키마다 만들 때 고른 착용 방식이다. 새로 입히는 옷에만 그 옷 자리에 맞는 값을 옮긴다.
  */
 export async function wearLookItems(
   keys: readonly string[],
   twinKey?: PresetTwinKey,
+  wears: ReadonlyMap<string, string | undefined> = new Map(),
 ): Promise<number> {
   const { db } = await getDeviceDb();
   const pieces: OutfitPiece[] = [];
+  const withWear = (key: string, piece: OutfitPiece): OutfitPiece => {
+    const wear = readWearStyle(piece.slot, wears.get(key));
+    return wear ? { ...piece, wear } : piece;
+  };
   for (const key of keys) {
     const id = key.slice(2);
     if (key.startsWith("s:") && isSampleGarmentKey(id)) {
-      pieces.push(samplePiece(id));
+      pieces.push(withWear(key, samplePiece(id)));
     } else if (key.startsWith("g:")) {
       const garment = await readGarment(db, id);
       if (garment?.closet !== "mine") continue;
-      pieces.push(garmentPiece(garment));
+      pieces.push(withWear(key, garmentPiece(garment)));
     }
   }
   if (pieces.length === 0) return 0;

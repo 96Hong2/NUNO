@@ -537,11 +537,13 @@ export async function keepJob(jobId: string): Promise<string | null> {
       method: "POST",
       token,
       body: {
+        // 착용 방식은 룩북에서 「트윈에 입혀 보기」 로 다시 입힐 때 옮긴다. 남에게 보이는 사본에는 빠진다.
         wornItems: items.map((item) => ({
           id: item.id,
           name: item.name,
           category: item.category,
           closet: item.closet,
+          ...(item.wear ? { wear: item.wear } : {}),
         })),
       },
     },

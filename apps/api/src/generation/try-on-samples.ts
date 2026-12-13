@@ -13,6 +13,7 @@ export const SLOT_LAYER = {
   hands: 6,
   neck: 7,
   head: 8,
+  eyes: 9,
 } as const;
 
 export type TryOnSlot = keyof typeof SLOT_LAYER;

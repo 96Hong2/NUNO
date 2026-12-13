@@ -150,7 +150,7 @@ export async function drawStagePreview(
       if (!item) continue;
       const image = hold(await loadImage(skiaDataSource(item.image)));
       const aspect = item.aspect ?? image.width() / image.height();
-      const plain = garmentFrame(piece.category, piece.slot, landmarks, item, aspect);
+      const plain = garmentFrame(piece.category, piece.slot, landmarks, item, aspect, piece.wear);
       // 무대와 같은 알파 격자로 두 다리를 맞춘다.
       const alpha = legFitCandidate(piece.category, piece.slot)
         ? await readGarmentAlpha(item.image)

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { OutfitPiece } from "../domain";
 import {
   addOutfitItemAdjust,
+  addOutfitItemWear,
   createOutfitTables,
   deleteSavedOutfit,
   listRecentOutfits,
@@ -23,6 +24,7 @@ beforeEach(async () => {
     [
       { version: 1, ...createOutfitTables },
       { version: 2, ...addOutfitItemAdjust },
+      { version: 3, ...addOutfitItemWear },
     ],
     {
       versionTable: "schema_migrations",
@@ -165,12 +167,13 @@ describe("옷 조정 값", () => {
           [id, id],
         );
       }
-      // 앱을 새 판으로 올리면 판 15 만 이어서 돈다.
+      // 앱을 새 판으로 올리면 판 15 와 판 23 이 이어서 돈다.
       await runMigrations(
         old,
         [
           { version: 1, ...createOutfitTables },
           { version: 2, ...addOutfitItemAdjust },
+          { version: 3, ...addOutfitItemWear },
         ],
         { versionTable: "schema_migrations" },
       );
@@ -191,5 +194,47 @@ describe("옷 조정 값", () => {
       "INSERT INTO outfit_items (outfit_id, position, garment_id, sample_key, category, slot) VALUES ('c0', 0, 'g1', NULL, 'outer', 'outer')",
     );
     expect(await readCurrentOutfit(db, "yuna")).toEqual([coat]);
+  });
+});
+
+// 기대값: plan_UX12 K7, K10(판 23 이 outfit_items 에 착용 방식 칸을 더하고, 자리에 맞지 않는 값과 처음 값은 읽을 때 비운다).
+describe("착용 방식", () => {
+  const bag: OutfitPiece = { ref: { kind: "sample", key: "w63" }, category: "bag", slot: "bag" };
+  const glasses: OutfitPiece = {
+    ref: { kind: "garment", id: "g9" },
+    category: "acc",
+    slot: "eyes",
+  };
+
+  it("지금 코디, 내 코디, 최근 줄 모두 가방과 아이웨어 착용 방식을 그대로 다시 읽는다", async () => {
+    const outfit = [
+      { ...bag, wear: "cross" as const },
+      { ...glasses, wear: "on_head" as const },
+    ];
+    await writeCurrentOutfit(db, "harin", outfit, "c1", NOW);
+    expect(await readCurrentOutfit(db, "harin")).toEqual(outfit);
+    await saveOutfitToSlot(
+      db,
+      { id: "s1", slot: 1, title: "첫 코디", twinKey: "harin", outfit },
+      NOW,
+    );
+    expect((await listSavedOutfits(db))[0]?.outfit).toEqual(outfit);
+    await replaceRecentOutfits(db, [{ id: "r1", twinKey: "harin", outfit }], NOW);
+    expect((await listRecentOutfits(db))[0]?.outfit).toEqual(outfit);
+  });
+
+  it("그 자리에 맞지 않는 값, 모르는 값, 아이웨어 처음 값 「눈에 쓰기」 는 읽을 때 비운다", async () => {
+    await db.run(
+      "INSERT INTO outfits (id, kind, twin_key, position, created_at, updated_at) VALUES ('c0', 'current', 'harin', 0, ?, ?)",
+      [NOW, NOW],
+    );
+    await db.run(
+      `INSERT INTO outfit_items (outfit_id, position, garment_id, sample_key, category, slot, wear) VALUES
+        ('c0', 0, NULL, 'w63', 'bag', 'bag', 'on_head'),
+        ('c0', 1, 'g9', NULL, 'acc', 'eyes', 'on_eyes'),
+        ('c0', 2, 'g1', NULL, 'outer', 'outer', 'cross'),
+        ('c0', 3, NULL, 'w49', 'acc', 'legwear', 'sideways')`,
+    );
+    expect(await readCurrentOutfit(db, "harin")).toEqual([bag, glasses, coat, tights]);
   });
 });

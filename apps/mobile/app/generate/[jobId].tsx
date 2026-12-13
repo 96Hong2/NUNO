@@ -12,6 +12,7 @@ import {
   type ResultFeedbackChoice,
 } from "@nuno/generation";
 import {
+  readWearStyle,
   sameOutfit,
   samplePiece,
   slotOf,
@@ -65,6 +66,17 @@ const TOAST_OVER_PHOTO = 336;
  * 입력 목록에 없어 지금 옷장에서 읽은 옷 목록에서 가져온다. 옷장에서 지운 옷은 옷 목록에 없어 무대에 그리지 않는다.
  */
 function pieceOf(
+  item: ManifestGarment,
+  catalog: ReadonlyMap<string, CatalogItem>,
+): OutfitPiece | null {
+  const piece = plainPieceOf(item, catalog);
+  if (!piece) return null;
+  // 입력 목록에 실은 착용 방식으로 무대의 아이웨어 자리를 잡는다.
+  const wear = readWearStyle(piece.slot, item.wear);
+  return wear ? { ...piece, wear } : piece;
+}
+
+function plainPieceOf(
   item: ManifestGarment,
   catalog: ReadonlyMap<string, CatalogItem>,
 ): OutfitPiece | null {

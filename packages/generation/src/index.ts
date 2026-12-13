@@ -73,6 +73,7 @@ export type {
   ManifestCloset,
   ManifestGarment,
   ManifestSlot,
+  ManifestWear,
   NotificationKind,
   NotificationTarget,
   PaymentKind,

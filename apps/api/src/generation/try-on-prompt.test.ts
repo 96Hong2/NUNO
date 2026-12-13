@@ -193,3 +193,83 @@ describe("겹침 지시문", () => {
     expect(tryOnPlan({ items: "x", promptVersion: 2 })).toBeNull();
   });
 });
+
+// 기대값: plan_UX12 K9 와 설계 결정 10 의 착용 방식 문장 표.
+describe("착용 방식 지시문", () => {
+  const KEEP =
+    "Changing how an item is worn must not change the item itself: keep its shape, size, color, straps, hardware and every detail exactly as in its photo.";
+  const BAG_LINES = {
+    cross:
+      "Wear the bag (image 2) crossbody: the strap runs diagonally across the torso from one shoulder to the opposite hip.",
+    shoulder: "Hang the bag (image 2) from one shoulder by its strap.",
+    backpack:
+      "Wear the bag (image 2) on the back like a backpack, with its straps over both shoulders.",
+    one_hand:
+      "Hold the bag (image 2) in one hand by its handle or strap, with the arm relaxed; only that arm may change its pose.",
+    two_hands:
+      "Hold the bag (image 2) in front of the body with both hands; only the arms may change their pose.",
+  };
+  const ON_EYES =
+    "Wear the eyewear (image 3) on the eyes, resting on the nose and ears, without changing the eyes or the face shape.";
+  const ON_HEAD =
+    "Push the eyewear (image 3) up onto the top of the head, resting above the forehead on the hair, or on the headwear if there is one; the eyes stay uncovered and unchanged.";
+  const bag = (wear?: unknown) => ({
+    ...sample("w60", "bag", 0, 1),
+    ...(wear === undefined ? {} : { wear }),
+  });
+  const glasses = (wear?: unknown) => ({
+    id: "g:5e0c",
+    name: "내 선글라스",
+    category: "acc",
+    slot: "eyes",
+    layer: 1,
+    closet: "mine",
+    imageHash: "h",
+    uploadId: uploadOf(8),
+    ...(wear === undefined ? {} : { wear }),
+  });
+  const linesOf = (items: unknown[]) => tryOnPlan(manifest(items))?.prompt.split("\n") ?? [];
+
+  it("가방 착용 방식 다섯은 그 가방 그림 번호로 정한 문장 한 줄과 디테일 유지 줄을 더한다", () => {
+    for (const [wear, line] of Object.entries(BAG_LINES)) {
+      const lines = linesOf([bag(wear)]);
+      expect(lines).toContain(line);
+      expect(lines).toContain(KEEP);
+      const others = Object.values(BAG_LINES).filter((other) => other !== line);
+      for (const other of others) expect(lines).not.toContain(other);
+    }
+  });
+
+  it("눈 자리는 eyewear 로 적고 「머리 위에 올려 쓰기」 문장을 더한다. 눈 자리는 머리 자리보다 바깥 순위다", () => {
+    const lines = linesOf([sample("w46", "head", 0, 1), glasses("on_head")]);
+    expect(lines).toContain("Image 3: eyewear.");
+    expect(lines).toContain(ON_HEAD);
+    expect(lines).not.toContain(ON_EYES);
+    expect(lines).toContain(KEEP);
+    expect(lines.join("\n")).not.toContain("chose this layering");
+  });
+
+  it("착용 방식이 없거나 on_eyes 인 눈 자리 옷은 「눈에 쓰기」 문장을 더한다", () => {
+    const withoutWear = linesOf([sample("w46", "head", 0, 1), glasses()]);
+    expect(withoutWear).toContain(ON_EYES);
+    expect(withoutWear).toContain(KEEP);
+    expect(linesOf([sample("w46", "head", 0, 1), glasses("on_eyes")])).toEqual(withoutWear);
+  });
+
+  it("자리에 맞지 않거나 모르는 착용 방식은 그 칸만 무시하고 나머지 지시문은 글자까지 같다", () => {
+    const top = { ...sample("w57", "top", 2, 3) };
+    const plain = linesOf([bag(), glasses(), top]);
+    expect(plain).not.toHaveLength(0);
+    expect(linesOf([bag("on_head"), glasses(), top])).toEqual(plain);
+    expect(linesOf([bag("sideways"), glasses(), top])).toEqual(plain);
+    expect(linesOf([bag(3), glasses(), top])).toEqual(plain);
+    expect(linesOf([bag(), glasses("cross"), top])).toEqual(plain);
+    expect(linesOf([bag(), glasses(), { ...top, wear: "cross" }])).toEqual(plain);
+  });
+
+  it("착용 방식이 없는 가방 코디는 착용 방식 문장과 디테일 유지 줄이 없다", () => {
+    const lines = linesOf(LULU);
+    expect(lines).not.toContain(KEEP);
+    for (const line of lines) expect(line).not.toMatch(/^(Hang|Hold) the bag|crossbody|backpack/);
+  });
+});

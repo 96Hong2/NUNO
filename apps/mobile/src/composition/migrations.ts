@@ -14,7 +14,7 @@ import {
   createGarmentDraftTable,
   createGarmentTables,
 } from "@nuno/wardrobe";
-import { addOutfitItemAdjust, createOutfitTables } from "@nuno/outfit";
+import { addOutfitItemAdjust, addOutfitItemWear, createOutfitTables } from "@nuno/outfit";
 import { createDeviceEventTable } from "@nuno/usage";
 import { createShareNoticeTable } from "@nuno/share";
 import { createMarketCartTable } from "@nuno/market";
@@ -52,6 +52,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 20, ...addGarmentFeedSource },
   { version: 21, ...rescaleTwinFaceParams },
   { version: 22, ...rescaleTwinShoulderParams },
+  { version: 23, ...addOutfitItemWear },
 ];
 
 export const VERSION_TABLE = "schema_migrations";

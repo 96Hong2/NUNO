@@ -1,0 +1,85 @@
+{
+  "twin": {
+    "preset": "harin",
+    "version": 1
+  },
+  "items": [
+    {
+      "id": "s:w47",
+      "name": "차콜 더플 숏코트",
+      "category": "outer",
+      "slot": "outer",
+      "layer": 3,
+      "closet": null,
+      "imageHash": "aa6812fb289310dddec51f01e57117d7089251fd8ed2a5b5528d6ba97b7055fe",
+      "uploadId": "d91c562a-c413-418a-8a8d-b593c470a385"
+    },
+    {
+      "id": "s:w48",
+      "name": "블랙 플리츠 미니스커트",
+      "category": "bottom",
+      "slot": "bottom",
+      "layer": 2,
+      "closet": null,
+      "imageHash": "029812cfe992027682e0b790aedaf443e3d5d77d50bb3a777a463764e174312a",
+      "uploadId": "1e80c80b-c85d-40aa-bef9-f070c1102e98"
+    },
+    {
+      "id": "s:w49",
+      "name": "라이트그레이 타이츠",
+      "category": "acc",
+      "slot": "legwear",
+      "layer": 0,
+      "closet": null,
+      "imageHash": "2a390dddfb2748714b8b0ee7ce359fc359d192767ea773df71b2d8fbcf6c4914",
+      "uploadId": "ab5a647f-3b55-495c-9a90-9af274f87724"
+    },
+    {
+      "id": "s:w50",
+      "name": "블랙 스웨이드 벨트 롱부츠",
+      "category": "shoes",
+      "slot": "shoes",
+      "layer": 1,
+      "closet": null,
+      "imageHash": "7ea218716bdd3b1b2b73ccd1e7f724721eecb5be9edfe8c30ad4ad16bafbd31c",
+      "uploadId": "bb9628f5-6948-4d73-9b0e-547603faa619"
+    },
+    {
+      "id": "s:w46",
+      "name": "블랙 울 베레모",
+      "category": "acc",
+      "slot": "head",
+      "layer": 5,
+      "closet": null,
+      "imageHash": "c92f0dcb191eb1e8503b22a0e6f6f108335cd88975d2ed642baa1dcef9ac3bb6",
+      "uploadId": "fb7439b2-2ba1-4950-8d8d-42e3d530860a"
+    },
+    {
+      "id": "s:w63",
+      "name": "블랙 스웨이드 벨트 바게트백",
+      "category": "bag",
+      "slot": "bag",
+      "layer": 4,
+      "wear": "cross",
+      "closet": null,
+      "imageHash": "f62ea5b325d1b83a777a07e488a171ba31abd3e46ec6d6121cfcabdf1f32a396",
+      "uploadId": "2b688314-c8d6-44a4-8960-109eff57fb4f"
+    },
+    {
+      "id": "g:167927df-79fa-4bcf-a270-0d6755c680fb",
+      "name": "블랙 선글라스",
+      "category": "acc",
+      "slot": "eyes",
+      "layer": 6,
+      "wear": "on_head",
+      "closet": "mine",
+      "imageHash": "c9611f71d6f288f5276dfe820deaa4b60822c92e8de434461705c49088e205da",
+      "uploadId": "8ef7c1fe-7924-4b16-a9c7-9f0a5e18e8eb"
+    }
+  ],
+  "promptVersion": 2,
+  "stagePreview": {
+    "uploadId": "357a5680-2cc1-47cc-b57d-03cccbda0c9c",
+    "imageHash": "390524c8457d2a0fe8f026eca87cacb2ac5926e5db129c5a52ea8ac9cf36c74c"
+  }
+}

@@ -134,7 +134,7 @@ export function layerEnds(
   return { front: index === order.length - 1, back: index === 0 };
 }
 
-/** 「초기화」: 고른 옷을 처음 자리, 크기, 각도와 기본 겹침 자리로 되돌린다 */
+/** 「초기화」: 고른 옷을 처음 자리, 크기, 각도, 착용 방식과 기본 겹침 자리로 되돌린다 */
 export function resetPiece(
   outfit: Outfit,
   ref: GarmentRef,
@@ -145,6 +145,7 @@ export function resetPiece(
     const rest: OutfitPiece = { ...piece };
     delete rest.adjust;
     delete rest.layer;
+    delete rest.wear;
     return rest;
   });
   return normalizeLayers(next, drawn);
@@ -155,13 +156,16 @@ export function hasArrangement(outfit: Outfit): boolean {
   return outfit.some((piece) => piece.adjust !== undefined || piece.layer !== undefined);
 }
 
-/** 같은 옷에 같은 조정 값과 겹침 순서인지(옷 순서는 보지 않는다) */
+/** 같은 옷에 같은 조정 값, 겹침 순서, 착용 방식인지(옷 순서는 보지 않는다) */
 export function sameArrangement(a: Outfit, b: Outfit): boolean {
   if (!sameOutfit(a, b)) return false;
   return a.every((piece) => {
     const other = b.find((item) => sameRef(item.ref, piece.ref));
     return (
-      other !== undefined && other.layer === piece.layer && sameAdjust(other.adjust, piece.adjust)
+      other !== undefined &&
+      other.layer === piece.layer &&
+      other.wear === piece.wear &&
+      sameAdjust(other.adjust, piece.adjust)
     );
   });
 }
