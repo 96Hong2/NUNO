@@ -1,12 +1,14 @@
 import { layered, NO_ADJUST, refKey, type Outfit, type OutfitPiece } from "@nuno/outfit";
 import {
   isDefaultTwinParams,
+  pointsOnMesh,
   warpBox,
   type PresetTwinKey,
   type TwinLandmarks,
   type TwinParams,
+  type TwinPoint,
 } from "@nuno/twin";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Image,
   Pressable,
@@ -17,7 +19,8 @@ import {
 } from "react-native";
 import { lookPhotoOf, type CatalogItem } from "./coordi-catalog";
 import { useGarmentAlpha } from "./garment-alpha";
-import { GarmentPicture } from "./garment-picture";
+import { garmentMesh } from "./garment-mesh";
+import { GarmentMeshPicture, GarmentPicture } from "./garment-picture";
 import { drawnOnStage, onStageConfigChange, showLandmarks, STAGE_PINK } from "./stage-config";
 import {
   garmentFrame,
@@ -28,7 +31,7 @@ import {
 } from "./stage-layout";
 import { twinAssetsFor } from "./twin-assets";
 import { TwinFigure } from "./twin-figure";
-import { twinFrame } from "./twin-figure-frame";
+import { twinFrame, twinMeshOf } from "./twin-figure-frame";
 
 export { STAGE_PINK } from "./stage-config";
 
@@ -175,6 +178,12 @@ export function CoordiStage({
       twinParams ? warpBox(assets.landmarks as TwinLandmarks, twinParams, box) : box,
     [assets.landmarks, twinParams],
   );
+  // 꾸민 트윈의 다리를 맞춘 옷은 트윈 그림과 같은 그물로 휘어 그린다. 그물은 그런 옷을 그릴 때 만든다.
+  const warpPoints = useMemo(() => {
+    if (!custom || !twinParams) return undefined;
+    return (points: readonly TwinPoint[]) =>
+      pointsOnMesh(twinMeshOf(assets.landmarks as TwinLandmarks, twinParams), points);
+  }, [custom, assets.landmarks, twinParams]);
   const aspect = photo.image.width / photo.image.height;
   // 처음 값이면 착장 사진을 상자에 꽉 맞춘다(키 칸이 생기기 전과 같은 모습).
   // 꾸민 트윈은 TwinFigure 와 같은 키 배율 자리에 그린다.
@@ -242,6 +251,7 @@ export function CoordiStage({
                 item={item}
                 landmarks={photo}
                 warp={custom ? warp : undefined}
+                warpPoints={warpPoints}
                 toPx={toPx}
                 photo={{ width: photoWidth, height: photoHeight }}
                 onTap={onTapPiece}
@@ -278,6 +288,7 @@ function StagePiece({
   item,
   landmarks,
   warp,
+  warpPoints,
   toPx,
   photo,
   onTap,
@@ -292,6 +303,8 @@ function StagePiece({
   landmarks: Landmarks;
   /** 꾸민 트윈의 체형 변형. 있으면 옷 그림을 변형한 상자에 늘려 맞춘다 */
   warp?: (box: Box) => Box;
+  /** 꾸민 트윈 그물로 사진 위 점을 옮긴다. 있으면 다리를 맞춘 옷을 그 그물로 휘어 그린다 */
+  warpPoints?: (points: readonly TwinPoint[]) => TwinPoint[];
   toPx: (box: Box) => { left: number; top: number; width: number; height: number };
   photo: { width: number; height: number };
   onTap?: (piece: OutfitPiece) => void;
@@ -306,7 +319,14 @@ function StagePiece({
   const alpha = useGarmentAlpha(item.image, legFitCandidate(piece.category, piece.slot));
   const plain = garmentFrame(piece.category, piece.slot, landmarks, item, aspect ?? null);
   const legs = garmentLegs(piece.category, piece.slot, landmarks, item, aspect ?? null, alpha);
-  const base = warp ? warp(plain) : plain;
+  // 그물 꼭짓점은 상자와 다리 맞춤 값으로만 정해진다. 렌더마다 새 객체라 값으로 견준다.
+  const meshKey = legs && warpPoints ? JSON.stringify([plain, legs]) : "";
+  const mesh = useMemo(
+    () => (legs && warpPoints ? garmentMesh(plain, legs, warpPoints) : null),
+    [meshKey, warpPoints],
+  );
+  // 그물로 그리는 옷은 그물을 감싼 상자가 「옷 조정」 크기와 옮기기의 기준 상자다.
+  const base = mesh ? mesh.bounds : warp ? warp(plain) : plain;
   // 체형 변형이 자리를 바꿨을 때만 늘려 맞춘다. 그대로면 처음 값과 같은 그리기로 화소까지 같게 둔다.
   const stretched =
     base.x !== plain.x ||
@@ -363,12 +383,26 @@ function StagePiece({
           (aspect === undefined || alpha === undefined) && styles.loading,
         ]}
       >
-        <GarmentPicture
-          source={item.image}
-          legs={legs}
-          stretched={stretched}
-          flipped={adjust.flipped}
-        />
+        {/* 그림 비율과 알파를 읽는 동안도 그물 옷을 그리는 동안과 같은 표시를 둔다. e2e 가 이 표시로 기다린다 */}
+        {aspect === undefined || alpha === undefined ? (
+          <View testID="stage-piece-loading" style={styles.abs} />
+        ) : null}
+        {mesh ? (
+          <GarmentMeshPicture
+            source={item.image}
+            mesh={mesh}
+            width={frame.width}
+            height={frame.height}
+            flipped={adjust.flipped}
+          />
+        ) : (
+          <GarmentPicture
+            source={item.image}
+            legs={legs}
+            stretched={stretched}
+            flipped={adjust.flipped}
+          />
+        )}
       </Pressable>
       {selected && aspect !== undefined ? (
         <View

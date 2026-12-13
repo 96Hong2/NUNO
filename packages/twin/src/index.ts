@@ -70,6 +70,7 @@ export {
   twinHairOf,
   twinParamValue,
   twinPhotoSource,
+  pointsOnMesh,
   warpBox,
   warpFace,
   warpMesh,

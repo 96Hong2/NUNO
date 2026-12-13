@@ -1,33 +1,39 @@
 import { layered, NO_ADJUST, refKey, type Outfit } from "@nuno/outfit";
 import {
   isDefaultTwinParams,
+  pointsOnMesh,
   warpBox,
   type PresetTwinKey,
   type TwinLandmarks,
   type TwinParams,
+  type TwinPoint,
 } from "@nuno/twin";
 import { legBands } from "@nuno/wardrobe";
-import { ImageFormat, loadData, Skia, type SkImage } from "@shopify/react-native-skia";
-import type { ImageSourcePropType } from "react-native";
+import {
+  BlendMode,
+  FilterMode,
+  ImageFormat,
+  loadData,
+  MipmapMode,
+  Skia,
+  TileMode,
+  vec,
+  VertexMode,
+  type SkImage,
+} from "@shopify/react-native-skia";
 import { lookPhotoOf, type CatalogItem } from "./coordi-catalog";
+import { skiaDataSource } from "./skia-data-source";
+import { garmentMesh } from "./garment-mesh";
 import { drawnOnStage, STAGE_PINK } from "./stage-config";
 import { readGarmentAlpha } from "./garment-alpha";
 import { garmentFrame, garmentLegs, legFitCandidate, type Landmarks } from "./stage-layout";
 import { twinAssetsFor } from "./twin-assets";
+import { twinMeshOf } from "./twin-figure-frame";
 import { drawTwinFront } from "./twin-front-drawing";
 import { TWIN_FRONT_JPEG_QUALITY, TWIN_FRONT_WIDTH, twinFrontLayout } from "./twin-front-layout";
 
 interface Disposable {
   dispose(): void;
-}
-
-/** RN 그림 소스(require 번호, { uri })를 Skia 가 읽는 값으로 바꾼다 */
-function dataSource(source: ImageSourcePropType): number | string {
-  if (typeof source === "number") return source;
-  const list: readonly { uri?: string }[] = Array.isArray(source) ? source : [source];
-  const uri = list[0]?.uri;
-  if (uri) return uri;
-  throw new Error("옷 그림 주소가 없어요");
 }
 
 async function loadImage(source: number | string): Promise<SkImage> {
@@ -73,7 +79,7 @@ export async function drawStagePreview(
     const custom = !isDefaultTwinParams(params);
     const lookPhoto = custom ? undefined : lookPhotoOf(twinKey, outfit);
     if (lookPhoto) {
-      const photo = hold(await loadImage(dataSource(lookPhoto)));
+      const photo = hold(await loadImage(skiaDataSource(lookPhoto)));
       const height = Math.round((photo.height() / photo.width()) * TWIN_FRONT_WIDTH);
       const surface = Skia.Surface.Make(TWIN_FRONT_WIDTH, height);
       if (surface === null) throw new Error("무대 그림을 그리지 못했어요");
@@ -101,6 +107,9 @@ export async function drawStagePreview(
       ? (box: { x: number; y: number; width: number; height: number }) =>
           warpBox(twinLandmarks, params, box)
       : undefined;
+    // 다리를 맞춘 옷은 무대처럼 트윈 그물로 휘어 그린다.
+    const warpPoints = (points: readonly TwinPoint[]) =>
+      pointsOnMesh(twinMeshOf(twinLandmarks, params), points);
     const layout = twinFrontLayout(landmarks.image);
     const { rect } = layout;
     const surface = Skia.Surface.Make(layout.width, layout.height);
@@ -123,7 +132,7 @@ export async function drawStagePreview(
       );
     } else {
       // 처음 값이면 무대처럼 기본 사진을 사진 자리에 비율 그대로 넣는다.
-      const photo = hold(await loadImage(dataSource(assets.base)));
+      const photo = hold(await loadImage(skiaDataSource(assets.base)));
       canvas.drawImageRect(
         photo,
         Skia.XYWHRect(0, 0, photo.width(), photo.height()),
@@ -139,7 +148,7 @@ export async function drawStagePreview(
     for (const piece of pieces) {
       const item = catalog.get(refKey(piece.ref));
       if (!item) continue;
-      const image = hold(await loadImage(dataSource(item.image)));
+      const image = hold(await loadImage(skiaDataSource(item.image)));
       const aspect = item.aspect ?? image.width() / image.height();
       const plain = garmentFrame(piece.category, piece.slot, landmarks, item, aspect);
       // 무대와 같은 알파 격자로 두 다리를 맞춘다.
@@ -147,7 +156,8 @@ export async function drawStagePreview(
         ? await readGarmentAlpha(item.image)
         : null;
       const legs = garmentLegs(piece.category, piece.slot, landmarks, item, aspect, alpha);
-      const base = warp ? warp(plain) : plain;
+      const mesh = custom && legs ? garmentMesh(plain, legs, warpPoints) : null;
+      const base = mesh ? mesh.bounds : warp ? warp(plain) : plain;
       // 체형 변형이 자리를 바꿨을 때만 옷 그림을 상자에 늘려 맞춘다.
       const stretched =
         base.x !== plain.x ||
@@ -167,7 +177,37 @@ export async function drawStagePreview(
       const drawn = stretched
         ? Skia.XYWHRect(target.x, target.y, target.width, target.height)
         : contain(target, { width: image.width(), height: image.height() });
-      if (legs) {
+      if (mesh) {
+        // 그물 꼭짓점을 감싼 상자 가운데 기준으로 「옷 조정」 크기를 건다. 각도와 좌우 반전은 위에서 걸었다.
+        const centerX = base.x + base.width / 2;
+        const centerY = base.y + base.height / 2;
+        const vertices = hold(
+          Skia.MakeVertices(
+            VertexMode.Triangles,
+            mesh.positions.map((point) =>
+              vec(
+                (point.x - centerX) * adjust.scale * rect.width,
+                (point.y - centerY) * adjust.scale * rect.height,
+              ),
+            ),
+            mesh.textures.map((point) => vec(point.x * image.width(), point.y * image.height())),
+            undefined,
+            mesh.indices,
+          ),
+        );
+        const meshPaint = hold(Skia.Paint());
+        meshPaint.setShader(
+          hold(
+            image.makeShaderOptions(
+              TileMode.Decal,
+              TileMode.Decal,
+              FilterMode.Linear,
+              MipmapMode.Linear,
+            ),
+          ),
+        );
+        canvas.drawVertices(vertices, BlendMode.SrcOver, meshPaint);
+      } else if (legs) {
         // 무대와 같은 띠로 나눠 두 절반을 옮겨 그린다. 가랑이에서 무릎까지 띠는 기울여 옮기는 거리를 고르게 늘린다.
         const cut = image.width() * legs.split;
         for (const band of legBands(legs)) {

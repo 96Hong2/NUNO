@@ -10,6 +10,7 @@ import {
   readyFigure,
   saveBody,
   settleStage,
+  stageResultDiff,
   wearBodyFitOutfit,
   type BodyEdit,
   type Exposure,
@@ -25,7 +26,6 @@ test.use({ viewport: { width: 402, height: 874 } });
 const EVIDENCE = "docs/plans/evidence/T15";
 /** 고치기 전 main 에서 찍은 처음 체형 무대 그림 */
 const BEFORE = "e2e/fixtures/t15";
-const API_URL = `http://localhost:${process.env.NUNO_E2E_API_PORT ?? 8877}`;
 /** 다섯 벌 가운데 두 다리를 트윈 다리에 맞추는 옷은 레깅스와 레그워머이고, 레깅스 상자 위 끝이 더 높다 */
 const LEG_FIT = "차콜 기모 레깅스";
 /** 처음 체형보다 더 비쳐도 되는 몫 */
@@ -111,24 +111,6 @@ test.describe("체형을 바꾼 트윈에 입힌 옷", () => {
   }
 });
 
-/** 브라우저에서 그림을 읽는 데 쓰는 몫. e2e 타입에는 DOM 이 없어 쓰는 것만 적는다 */
-interface Bitmap {
-  width: number;
-  height: number;
-}
-interface Dom {
-  createImageBitmap(blob: Blob): Promise<Bitmap>;
-  OffscreenCanvas: new (
-    w: number,
-    h: number,
-  ) => {
-    getContext(kind: "2d"): {
-      drawImage(image: Bitmap, ...rect: number[]): void;
-      getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
-    } | null;
-  };
-}
-
 /** 그림의 위쪽 rows 줄만 남긴다 */
 function topRows(pixels: Pixels, rows: number): Pixels {
   const height = Math.max(0, Math.min(pixels.height, rows));
@@ -213,93 +195,7 @@ test("어깨 폭을 줄인 트윈으로 「이대로 입히기」 하면 결과 
   test.setTimeout(180_000);
   const exposure = await dressedStage(page, { shoulder: -10 }, "result-stage");
   console.log(`결과 무대: 아우터 ${exposure.outer.toFixed(4)}, 다리 ${exposure.legs.toFixed(4)}`);
-  const stageBox = page.getByTestId("coordi-stage-box");
-  const stagePng = await stageBox.screenshot();
-  const box = await stageBox.boundingBox();
-  if (!box) throw new Error("무대 상자가 없어요");
-  // 꾸민 트윈은 무대 상자 아래 끝에 사진 높이 92% 로 맞춘다(twin-figure-frame.ts).
-  const landmarks = JSON.parse(
-    readFileSync("apps/mobile/assets/twins/harin/landmarks.json", "utf8"),
-  ) as { image: { width: number; height: number } };
-  const aspect = landmarks.image.width / landmarks.image.height;
-  const fit = Math.min(
-    box.width / landmarks.image.width,
-    (box.height * 0.92) / landmarks.image.height,
-  );
-  const photoWidth = landmarks.image.width * fit;
-  const photoHeight = landmarks.image.height * fit;
-  const stageCrop = {
-    base64: stagePng.toString("base64"),
-    type: "image/png",
-    rect: [(box.width - photoWidth) / 2, box.height - photoHeight, photoWidth, photoHeight],
-  };
-
-  await page.getByRole("button", { name: "이대로 입히기" }).click();
-  await page
-    .getByRole("dialog", { name: "완성 룩을 만들려면 가입이 필요해요" })
-    .getByRole("button", { name: "시험 계정으로 계속하기" })
-    .click();
-  await page.getByRole("button", { name: "모두 동의하기" }).click();
-  await page.getByRole("button", { name: "동의하고 만들기" }).click();
-  await page
-    .getByRole("dialog", { name: "완성 룩 만들기" })
-    .getByRole("button", { name: "무료로 만들기" })
-    .click();
-  await expect(page.getByText("AI로 만든 이미지", { exact: true })).toBeVisible({
-    timeout: 30_000,
-  });
-  await page.screenshot({ path: `${EVIDENCE}/E3-result-screen.png` });
-
-  const jobId = page.url().split("/").pop() ?? "";
-  const token = await page.evaluate(() => localStorage.getItem("nuno.session-token") ?? "");
-  const view = await page.request.get(`${API_URL}/v1/generation-jobs/${jobId}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  const { result } = (await view.json()) as { result: { url: string } };
-  const photo = Buffer.from(await (await page.request.get(result.url)).body());
-  const size = await page.evaluate(async (base64) => {
-    const dom = globalThis as unknown as Dom;
-    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
-    const image = await dom.createImageBitmap(new Blob([bytes], { type: "image/jpeg" }));
-    return { width: image.width, height: image.height };
-  }, photo.toString("base64"));
-  // 결과는 정면 사진 캔버스(폭 900, 위 여백 뒤 사진 자리)다.
-  const rectHeight = size.width / aspect;
-  const resultCrop = {
-    base64: photo.toString("base64"),
-    type: "image/jpeg",
-    rect: [0, size.height - rectHeight, size.width, rectHeight],
-  };
-  const diff = await page.evaluate(
-    async ({ a, b }) => {
-      const dom = globalThis as unknown as Dom;
-      const W = 60;
-      const H = 80;
-      const pixels = async (crop: typeof a) => {
-        const bytes = Uint8Array.from(atob(crop.base64), (char) => char.charCodeAt(0));
-        const image = await dom.createImageBitmap(new Blob([bytes], { type: crop.type }));
-        const context = new dom.OffscreenCanvas(W, H).getContext("2d");
-        if (!context) throw new Error("2d 캔버스가 없어요");
-        const [x, y, w, h] = crop.rect as [number, number, number, number];
-        context.drawImage(image, x, y, w, h, 0, 0, W, H);
-        return context.getImageData(0, 0, W, H).data;
-      };
-      const [pa, pb] = [await pixels(a), await pixels(b)];
-      let sum = 0;
-      let count = 0;
-      for (let y = 0; y < H; y += 1) {
-        for (let x = Math.round(W * 0.2); x < Math.round(W * 0.8); x += 1) {
-          const index = (y * W + x) * 4;
-          for (let channel = 0; channel < 3; channel += 1) {
-            sum += Math.abs((pa[index + channel] ?? 0) - (pb[index + channel] ?? 0));
-            count += 1;
-          }
-        }
-      }
-      return sum / count / 255;
-    },
-    { a: resultCrop, b: stageCrop },
-  );
+  const { whole: diff } = await stageResultDiff(page, `${EVIDENCE}/E3-result-screen.png`);
   console.log(`결과 그림과 무대 차이 ${diff.toFixed(4)}`);
   expect(diff).toBeLessThan(0.04);
 });

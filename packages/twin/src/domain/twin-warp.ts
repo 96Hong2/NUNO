@@ -179,6 +179,46 @@ export function warpMesh(landmarks: TwinLandmarks, params: TwinParams, grid: Mes
   return { cols, rows, textures, positions, indices };
 }
 
+/** 오름차순 선 목록에서 value 가 든 칸 번호. 범위 밖이면 끝 칸이다. */
+function cellOf(lines: readonly number[], value: number): number {
+  let low = 0;
+  let high = lines.length - 2;
+  while (low < high) {
+    const mid = (low + high + 1) >> 1;
+    if (lines[mid]! <= value) low = mid;
+    else high = mid - 1;
+  }
+  return Math.max(0, low);
+}
+
+/**
+ * 사진 위 점을 그물과 같은 삼각형으로 옮긴다. 그물은 칸마다 왼쪽 위에서 오른쪽 아래 대각선으로 나눈 삼각형 둘이라,
+ * 점이 든 삼각형의 세 꼭짓점이 옮겨진 자리를 무게중심 좌표로 섞는다. 그물 밖 점은 끝 칸을 늘려 옮긴다.
+ * 트윈 그림 위에 겹쳐 그리는 옷이 트윈 그림과 같은 자리로 옮겨지게 하려는 것이다.
+ * 체형 변형 함수로 바로 옮기면 트윈 그림의 칸 안 직선 보간과 몇 화소 어긋난다.
+ */
+export function pointsOnMesh(mesh: TwinMesh, points: readonly TwinPoint[]): TwinPoint[] {
+  const stride = mesh.cols + 1;
+  const xs = mesh.textures.slice(0, stride).map((point) => point.x);
+  const ys = Array.from({ length: mesh.rows + 1 }, (_, row) => mesh.textures[row * stride]!.y);
+  return points.map(({ x, y }) => {
+    const col = cellOf(xs, x);
+    const row = cellOf(ys, y);
+    const u = (x - xs[col]!) / (xs[col + 1]! - xs[col]!);
+    const v = (y - ys[row]!) / (ys[row + 1]! - ys[row]!);
+    const topLeft = mesh.positions[row * stride + col]!;
+    const topRight = mesh.positions[row * stride + col + 1]!;
+    const bottomLeft = mesh.positions[(row + 1) * stride + col]!;
+    const bottomRight = mesh.positions[(row + 1) * stride + col + 1]!;
+    // 위 삼각형(왼쪽 위, 오른쪽 위, 오른쪽 아래)과 아래 삼각형(왼쪽 위, 오른쪽 아래, 왼쪽 아래)의 무게
+    const [a, b, c, wa, wb, wc] =
+      u >= v
+        ? [topLeft, topRight, bottomRight, 1 - u, u - v, v]
+        : [topLeft, bottomLeft, bottomRight, 1 - v, v - u, u];
+    return { x: a.x * wa + b.x * wb + c.x * wc, y: a.y * wa + b.y * wb + c.y * wc };
+  });
+}
+
 /**
  * 몸 점에 그물과 같은 변형을 건다. 「코디」 무대가 옷 자리를 꾸민 트윈에 맞춰 잡을 때 쓴다.
  * 점마다 x, y 만 바꾸고 셋째 값부터는 그대로 둔다.

@@ -19,20 +19,15 @@ import {
   type SkPoint,
 } from "@shopify/react-native-skia";
 import {
-  warpMesh,
   type PresetTwinKey,
   type TwinLandmarks,
   type TwinMesh,
   type TwinParams,
 } from "@nuno/twin";
 import { useEffect, useMemo, useState, type ReactElement, type RefObject } from "react";
-import type { TwinFrame } from "./twin-figure-frame";
+import { twinMeshOf, type TwinFrame } from "./twin-figure-frame";
 import type { StageView } from "./twin-stage-zoom";
 import { TWIN_ASSETS, twinAssetsFor, twinMakeupLayer, type TwinMakeupLayer } from "./twin-assets";
-
-// 격자 칸 수. 몸은 어깨 곡선이 각지지 않을 만큼만 나누고, 얼굴 둘레는 눈, 코, 입 변형이 꺾여 보이지 않게
-// 96칸을 더 긋는다. 한 칸이 원본 1.5~2px 이고 꼭짓점은 1만 6천 개 안팎이다.
-const GRID = { cols: 24, rows: 32, face: 96 } as const;
 
 /** 그물의 0~1 좌표를 펼칠 사진 자리(그림 좌표) */
 export interface TwinDrawRect {
@@ -57,7 +52,7 @@ export function twinMeshPoints(
   params: TwinParams,
   rect: TwinDrawRect,
 ): TwinMeshPoints {
-  const mesh = warpMesh(landmarks, params, GRID);
+  const mesh = twinMeshOf(landmarks, params);
   return {
     vertices: mesh.positions.map((point) =>
       vec(rect.left + point.x * rect.width, rect.top + point.y * rect.height),
