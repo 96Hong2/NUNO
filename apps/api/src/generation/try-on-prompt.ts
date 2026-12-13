@@ -4,6 +4,7 @@ import { SAMPLE_TRY_ON, SLOT_LAYER, type TryOnSlot } from "./try-on-samples.ts";
 /**
  * 「이대로 입히기」 겹침 지시문. 앱은 무대에 그리는 옷마다 자리(slot)와 겹침 순위(layer, 안쪽이 0)를 싣는다.
  * 서버는 순위 차례로 옷 그림을 트윈 사진 뒤에 붙이고, 같은 차례로 지시문의 그림 번호를 매긴다.
+ * 가방과 아이웨어는 「옷 조정」 으로 고른 착용 방식(wear)을 함께 실을 수 있다.
  * 지시문 글은 서버가 정한 문장만 쓴다. 옷 이름은 기본 제공 옷만 서버 견본 목록에서 가져온다.
  * 내 옷 이름은 사용자가 자유롭게 적은 글이라 넣지 않는다.
  */
@@ -18,11 +19,66 @@ const SLOT_WORD: Record<TryOnSlot, string> = {
   hands: "gloves",
   neck: "scarf",
   head: "headwear",
+  eyes: "eyewear",
 };
 const SLOTS = new Set<string>(Object.keys(SLOT_WORD));
 
+/**
+ * 착용 방식마다 받는 자리와 지시문 문장. item 은 `the bag (image 3)` 같은 옷 가리킴 말이다.
+ * 손에 드는 방식은 뒤에 오는 「자세를 그대로 두라」 는 줄과 부딪치지 않게 팔만 움직여도 된다고 적는다.
+ * 앱 `@nuno/outfit` 의 착용 방식 표와 같은 값, 같은 자리인지 try-on-samples.test.ts 가 본다.
+ * 지시문을 바꿔 끼울 때는 이 표만 고친다.
+ */
+export const WEAR_STYLE_LINES = {
+  cross: {
+    slot: "bag",
+    line: (item: string) =>
+      `Wear ${item} crossbody: the strap runs diagonally across the torso from one shoulder to the opposite hip.`,
+  },
+  shoulder: {
+    slot: "bag",
+    line: (item: string) => `Hang ${item} from one shoulder by its strap.`,
+  },
+  backpack: {
+    slot: "bag",
+    line: (item: string) =>
+      `Wear ${item} on the back like a backpack, with its straps over both shoulders.`,
+  },
+  one_hand: {
+    slot: "bag",
+    line: (item: string) =>
+      `Hold ${item} in one hand by its handle or strap, with the arm relaxed; only that arm may change its pose.`,
+  },
+  two_hands: {
+    slot: "bag",
+    line: (item: string) =>
+      `Hold ${item} in front of the body with both hands; only the arms may change their pose.`,
+  },
+  on_eyes: {
+    slot: "eyes",
+    line: (item: string) =>
+      `Wear ${item} on the eyes, resting on the nose and ears, without changing the eyes or the face shape.`,
+  },
+  on_head: {
+    slot: "eyes",
+    line: (item: string) =>
+      `Push ${item} up onto the top of the head, resting above the forehead on the hair, or on the headwear if there is one; the eyes stay uncovered and unchanged.`,
+  },
+} as const satisfies Record<string, { slot: TryOnSlot; line: (item: string) => string }>;
+
+export type TryOnWear = keyof typeof WEAR_STYLE_LINES;
+
+/** 착용 방식이 없는 눈 자리 옷은 눈에 쓴다(앱은 처음 값 「눈에 쓰기」 를 싣지 않는다) */
+const DEFAULT_WEAR: Partial<Record<TryOnSlot, TryOnWear>> = { eyes: "on_eyes" };
+
+/** 착용 방식 문장이 하나라도 있으면 붙인다. 메는 방식을 바꾸다 옷과 소품 모양을 바꾸지 않게 한다 */
+const KEEP_DETAILS =
+  "Changing how an item is worn must not change the item itself: keep its shape, size, color, straps, hardware and every detail exactly as in its photo.";
+
 interface PromptItem {
   slot: TryOnSlot;
+  /** 착용 방식. 그 자리에 맞는 값만 있다 */
+  wear?: TryOnWear;
   /** 기본 제공 옷 이름. 내 옷은 없다 */
   name?: string;
   /** 무대 위 세로 범위(몸 높이 백분율). 기본 제공 옷만 있다 */
@@ -122,18 +178,31 @@ interface ManifestEntry {
   slot: TryOnSlot;
   layer: number;
   uploadId: string;
+  wear?: TryOnWear;
   name?: string;
   span?: { top: number; bottom: number };
 }
 
-/** 입력 목록 옷 하나. 꼴이 틀렸거나, 모르는 견본이거나, 견본 자리가 서버 값과 다르면 null */
+/** 그 자리에 맞는 착용 방식이면 그 값, 아니면(모르는 값, 다른 자리 값, 빈 값) undefined */
+function wearFor(slot: TryOnSlot, raw: unknown): TryOnWear | undefined {
+  if (typeof raw !== "string" || !Object.hasOwn(WEAR_STYLE_LINES, raw)) return undefined;
+  const wear = raw as TryOnWear;
+  return WEAR_STYLE_LINES[wear].slot === slot ? wear : undefined;
+}
+
+/**
+ * 입력 목록 옷 하나. 꼴이 틀렸거나, 모르는 견본이거나, 견본 자리가 서버 값과 다르면 null.
+ * 착용 방식은 선택 칸이라 그 자리에 맞지 않으면 그 칸만 버린다.
+ */
 function readEntry(raw: unknown): ManifestEntry | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { id, slot, layer, uploadId } = raw as Record<string, unknown>;
+  const { id, slot, layer, uploadId, wear } = raw as Record<string, unknown>;
   if (typeof id !== "string" || typeof slot !== "string" || !SLOTS.has(slot)) return null;
   if (typeof layer !== "number" || !Number.isInteger(layer) || layer < 0) return null;
   if (typeof uploadId !== "string" || !UPLOAD_ID.test(uploadId)) return null;
   const entry: ManifestEntry = { slot: slot as TryOnSlot, layer, uploadId: uploadId.toLowerCase() };
+  const chosen = wearFor(entry.slot, wear) ?? DEFAULT_WEAR[entry.slot];
+  if (chosen) entry.wear = chosen;
   if (!id.startsWith("s:")) return entry;
   const sample = Object.hasOwn(SAMPLE_TRY_ON, id.slice(2)) ? SAMPLE_TRY_ON[id.slice(2)] : undefined;
   if (!sample || sample[1] !== slot) return null;
@@ -170,10 +239,11 @@ export function tryOnPlan(manifest: unknown): TryOnPlan | null {
   if (new Set(entries.map((entry) => entry.layer)).size !== entries.length) return null;
   if (new Set(entries.map((entry) => entry.uploadId)).size !== entries.length) return null;
   entries.sort((a, b) => a.layer - b.layer);
-  const items = entries.map(({ slot, name, span }, index): PromptItem => {
+  const items = entries.map(({ slot, name, span, wear }, index): PromptItem => {
     const item: PromptItem = { slot, image: index + 2 };
     if (name !== undefined) item.name = name;
     if (span) item.span = span;
+    if (wear) item.wear = wear;
     return item;
   });
   return { uploadIds: entries.map((entry) => entry.uploadId), prompt: promptFor(items) };
@@ -220,6 +290,12 @@ function promptFor(items: readonly PromptItem[]): string {
       `Wear ${tag(top)} untucked, outside ${tag(bottom)}: do not tuck it in, and keep its hem outside the bottom.`,
     );
   }
+  const wearLines = items.flatMap((item) =>
+    item.wear
+      ? [WEAR_STYLE_LINES[item.wear].line(`the ${SLOT_WORD[item.slot]} (image ${item.image})`)]
+      : [],
+  );
+  if (wearLines.length > 0) lines.push(...wearLines, KEEP_DETAILS);
   lines.push(
     "Keep the person exactly as in image 1: the same face, eye color, facial features, makeup, hair color, hairstyle, hair length and the way the hair falls over the shoulders, body shape, proportions, skin tone and pose.",
   );

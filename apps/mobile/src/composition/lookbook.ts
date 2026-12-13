@@ -229,8 +229,8 @@ export interface ServerLook {
   resultId: string;
   /** 서명 주소. 기한이 지나면 다시 읽는다 */
   imageUrl: string;
-  /** 만들 때 보낸 입은 옷: id 는 견본 옷 `s:<키>`, 옷장 옷 `g:<옷 ID>` 다 */
-  wornItems: { id?: unknown; name?: unknown }[];
+  /** 만들 때 보낸 입은 옷: id 는 견본 옷 `s:<키>`, 옷장 옷 `g:<옷 ID>` 다. wear 는 「옷 조정」 착용 방식이다 */
+  wornItems: { id?: unknown; name?: unknown; wear?: unknown }[];
   isFavorite: boolean;
   savedAt: string;
   /** null 이면 「모든 룩」 줄이다 */
@@ -788,6 +788,8 @@ export interface WornRow {
   inCloset: boolean;
   /** 이 휴대폰에 없어 고를 수 없다(지운 옷장 옷, 다른 휴대폰에서 넣은 옷) */
   gone: boolean;
+  /** 만들 때 고른 착용 방식(읽은 그대로). 다시 입힐 때 그 옷 자리에 맞는 값만 옮긴다 */
+  wear?: string;
 }
 
 const textOf = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -801,8 +803,12 @@ export async function loadWornRows(look: BookLook): Promise<WornRow[]> {
   const inCloset = new Set(await listClosetSampleKeys(db));
   const items =
     look.kind === "device"
-      ? look.look.items.map((item) => ({ id: `s:${item.sampleKey}`, name: item.name }))
-      : look.look.wornItems.map((item) => ({ id: textOf(item.id), name: textOf(item.name) }));
+      ? look.look.items.map((item) => ({ id: `s:${item.sampleKey}`, name: item.name, wear: "" }))
+      : look.look.wornItems.map((item) => ({
+          id: textOf(item.id),
+          name: textOf(item.name),
+          wear: textOf(item.wear),
+        }));
   const rows: WornRow[] = [];
   for (const item of items) {
     if (item.id.startsWith("s:")) {
@@ -817,6 +823,7 @@ export async function loadWornRows(look: BookLook): Promise<WornRow[]> {
         thumbUri: null,
         inCloset: inCloset.has(sampleKey),
         gone: false,
+        ...(item.wear ? { wear: item.wear } : {}),
       });
     } else if (item.id.startsWith("g:")) {
       const garment = await readGarment(db, item.id.slice(2));
@@ -829,6 +836,7 @@ export async function loadWornRows(look: BookLook): Promise<WornRow[]> {
         thumbUri: garment && mine ? await garmentMedia.resolve(garment.thumbPath) : null,
         inCloset: mine,
         gone: !mine,
+        ...(item.wear ? { wear: item.wear } : {}),
       });
     }
   }

@@ -2,6 +2,7 @@ import {
   adjustPiece,
   ADJUST_ROTATION,
   ADJUST_SCALE,
+  chooseWearStyle,
   layerEnds,
   layered,
   moveLayer,
@@ -9,6 +10,8 @@ import {
   refKey,
   resetPiece,
   sameArrangement,
+  shownWearStyle,
+  wearStylesFor,
   type LayerMove,
   type Outfit,
   type OutfitPiece,
@@ -73,6 +76,7 @@ function contains(frame: StagePieceFrame, x: number, y: number): boolean {
 
 /**
  * 「옷 조정」: 코디 무대의 「조정하기」 가 연다. 입은 옷을 하나 골라 자리, 크기, 각도, 좌우, 겹침 순서를 바꾼다.
+ * 가방과 아이웨어는 「착용 방식」 도 고른다.
  * 「완료」 를 누를 때만 지금 코디에 쓰고, 「취소」 는 아무것도 쓰지 않고 닫는다.
  */
 export default function OutfitAdjustScreen() {
@@ -120,6 +124,8 @@ export default function OutfitAdjustScreen() {
     pieces[0];
   const currentKey = current ? refKey(current.ref) : null;
   const adjust = adjustOf(current);
+  const wearChips = current ? wearStylesFor(current.slot) : [];
+  const wearShown = current ? shownWearStyle(current) : null;
 
   // 무대에 그린 옷마다의 자리. 무대를 누르면 맨 위 옷부터 누른 자리가 드는 옷을 고른다.
   const pieceFrames = useRef(new Map<string, StagePieceFrame>());
@@ -398,15 +404,48 @@ export default function OutfitAdjustScreen() {
             onPress={() => move("back")}
           />
         </View>
-        <Pressable
-          role="button"
-          disabled={!current}
-          onPress={() => current && setDraft((outfit) => resetPiece(outfit, current.ref, drawn))}
-          style={styles.reset}
-        >
-          <ResetIcon />
-          <Text style={styles.resetLabel}>초기화</Text>
-        </Pressable>
+        {/* 맨 아래 줄은 높이가 늘 같다. 칩이 생기고 사라져도 무대 크기가 바뀌지 않는다. */}
+        <View style={styles.bottomRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.wearScroll}
+            contentContainerStyle={styles.wearList}
+          >
+            {current && wearChips.length > 0 ? (
+              <View role="group" aria-label="착용 방식" style={styles.wearRow}>
+                {wearChips.map((style) => {
+                  const on = wearShown === style.key;
+                  return (
+                    <Pressable
+                      key={style.key}
+                      role="button"
+                      aria-pressed={on}
+                      hitSlop={{ top: 4, bottom: 4 }}
+                      onPress={() =>
+                        setDraft((outfit) => chooseWearStyle(outfit, current.ref, style.key))
+                      }
+                      style={StyleSheet.flatten([styles.wearChip, on && styles.wearChipOn])}
+                    >
+                      <Text style={[styles.wearLabel, on && styles.wearLabelOn]}>
+                        {style.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+          </ScrollView>
+          <Pressable
+            role="button"
+            disabled={!current}
+            onPress={() => current && setDraft((outfit) => resetPiece(outfit, current.ref, drawn))}
+            style={styles.reset}
+          >
+            <ResetIcon />
+            <Text style={styles.resetLabel}>초기화</Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -668,8 +707,21 @@ const styles = StyleSheet.create({
   },
   arrowUp: { top: 7, transform: [{ rotate: "45deg" }] },
   arrowDown: { top: 6, transform: [{ rotate: "225deg" }] },
+  bottomRow: { height: 44, flexDirection: "row", alignItems: "center" },
+  wearScroll: { flex: 1 },
+  wearList: { paddingLeft: 16, paddingRight: 4, alignItems: "center" },
+  wearRow: { flexDirection: "row", gap: 6 },
+  wearChip: {
+    height: 32,
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    backgroundColor: NEUTRAL,
+  },
+  wearChipOn: { backgroundColor: INK },
+  wearLabel: { fontSize: 13, fontWeight: "500", color: INK },
+  wearLabelOn: { color: "#fff", fontWeight: "600" },
   reset: {
-    alignSelf: "flex-end",
     height: 44,
     flexDirection: "row",
     alignItems: "center",

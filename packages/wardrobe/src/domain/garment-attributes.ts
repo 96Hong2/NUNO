@@ -53,9 +53,10 @@ export function isSeason(value: unknown): value is Season {
   return SEASONS.some((season) => season.key === value);
 }
 
-/** 액세서리 착용 위치 칩. 순서는 「착용 위치」 칩 순서다. */
+/** 액세서리 착용 위치 칩. 순서는 「착용 위치」 칩 순서다. 「눈」 은 안경과 선글라스 자리다. */
 export const ACCESSORY_SPOTS = [
   { key: "head", label: "머리" },
+  { key: "eyes", label: "눈" },
   { key: "neck", label: "목" },
   { key: "hands", label: "손" },
   { key: "legwear", label: "다리" },

@@ -358,9 +358,19 @@ test("옷 조정한 코디로 접수해도 「이대로 입히기」 요청 옷 
   await signUpAndAgree(page);
   await makeSheet(page).getByRole("button", { name: "무료로 만들기" }).click();
   await expect.poll(() => log.jobs.length).toBe(1);
-  // 옷 줄은 옷 ID, 이름, 분류, 옷장 칸, 그림 해시(와 올리기 ID), 무대 자리와 겹침 순위만 싣는다.
-  // 겹침 순위는 서버가 겹침 지시문을 만드는 데 쓴다. 옮기기, 크기, 각도, 좌우 반전 값은 싣지 않는다.
-  const allowed = ["category", "closet", "id", "imageHash", "layer", "name", "slot", "uploadId"];
+  // 옷 줄은 옷 ID, 이름, 분류, 옷장 칸, 그림 해시(와 올리기 ID), 무대 자리와 겹침 순위, 착용 방식만 싣는다.
+  // 겹침 순위와 착용 방식은 서버가 지시문을 만드는 데 쓴다. 옮기기, 크기, 각도, 좌우 반전 값은 싣지 않는다.
+  const allowed = [
+    "category",
+    "closet",
+    "id",
+    "imageHash",
+    "layer",
+    "name",
+    "slot",
+    "uploadId",
+    "wear",
+  ];
   for (const item of log.jobs[0] ?? []) {
     expect(Object.keys(item).every((key) => allowed.includes(key))).toBe(true);
   }

@@ -34,6 +34,7 @@ export type {
   ManifestCloset,
   ManifestGarment,
   ManifestSlot,
+  ManifestWear,
   PaymentKind,
   SheetRow,
   SubmitNext,

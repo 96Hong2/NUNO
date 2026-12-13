@@ -21,6 +21,7 @@ export {
   isWorn,
   layered,
   MAX_ACCESSORIES,
+  OUTFIT_SLOTS,
   outfitDiff,
   refKey,
   sameOutfit,
@@ -39,6 +40,15 @@ export {
   type OutfitSlot,
   type PieceAdjust,
 } from "./outfit";
+export {
+  chooseWearStyle,
+  readWearStyle,
+  shownWearStyle,
+  WEAR_STYLES,
+  wearStylesFor,
+  type WearStyle,
+  type WearStyleChip,
+} from "./wear-style";
 export { MAX_RECENT, RECENT_OUTFITS_EMPTY, recordRecent, type RecentOutfit } from "./recent";
 export { searchOutfits } from "./outfit-search";
 export { firstFreeSlot, SAVED_SLOTS, savedOutfitTitle } from "./saved";

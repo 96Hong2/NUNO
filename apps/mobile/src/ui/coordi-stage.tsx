@@ -317,7 +317,14 @@ function StagePiece({
   const aspect = useImageAspect(uri, item.aspect);
   // 하의와 다리 액세서리는 그림 알파로 두 다리를 트윈 다리에 맞춘다. 읽기 전에는 숨겨 자리가 튀지 않게 한다.
   const alpha = useGarmentAlpha(item.image, legFitCandidate(piece.category, piece.slot));
-  const plain = garmentFrame(piece.category, piece.slot, landmarks, item, aspect ?? null);
+  const plain = garmentFrame(
+    piece.category,
+    piece.slot,
+    landmarks,
+    item,
+    aspect ?? null,
+    piece.wear,
+  );
   const legs = garmentLegs(piece.category, piece.slot, landmarks, item, aspect ?? null, alpha);
   // 그물 꼭짓점은 상자와 다리 맞춤 값으로만 정해진다. 렌더마다 새 객체라 값으로 견준다.
   const meshKey = legs && warpPoints ? JSON.stringify([plain, legs]) : "";

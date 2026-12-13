@@ -106,7 +106,7 @@ test("D3: 서버 스위치가 켜져 있으면 3 / 4 종류 「액세서리」 �
   await page.goto("/");
   await openInfo(page, `${FIXTURES}/hood-muffler.jpg`, "후드 머플러", "액세서리");
   await expect(spotField(page)).toBeVisible();
-  await expect(spotField(page).getByRole("button")).toHaveText(["머리", "목", "손", "다리"]);
+  await expect(spotField(page).getByRole("button")).toHaveText(["머리", "눈", "목", "손", "다리"]);
   await page.screenshot({ path: `${EVIDENCE}/D3-scope-second-spot-field.png` });
 });
 

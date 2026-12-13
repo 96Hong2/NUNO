@@ -464,11 +464,13 @@ export default function LookbookBookScreen() {
     keys: readonly string[],
     message: (count: number) => string,
     on?: PresetTwinKey,
+    rows: readonly WornRow[] = wornRows,
   ) => {
     if (busy) return;
     setBusy(true);
     try {
-      const count = await wearLookItems(keys, on);
+      // 만들 때 고른 착용 방식도 함께 옮긴다.
+      const count = await wearLookItems(keys, on, new Map(rows.map((row) => [row.key, row.wear])));
       if (count === 0) {
         notify("이 휴대폰에서 입힐 수 있는 옷이 없어요");
         return;
@@ -492,6 +494,7 @@ export default function LookbookBookScreen() {
       rows.map((row) => row.key),
       () => `${presetTwin(twinKey).name}에게 입혔어요`,
       twinKey === rep ? undefined : twinKey,
+      rows,
     );
   };
 

@@ -3,6 +3,7 @@ export {
   ADJUST_ROTATION,
   ADJUST_SCALE,
   adjustPiece,
+  chooseWearStyle,
   hasArrangement,
   layerEnds,
   moveLayer,
@@ -16,7 +17,9 @@ export {
   isWorn,
   layered,
   ONBOARDING_SAMPLES,
+  OUTFIT_SLOTS,
   outfitTitle,
+  readWearStyle,
   RECOMMENDED_LOOKS,
   RECENT_OUTFITS_EMPTY,
   recordRecent,
@@ -28,6 +31,7 @@ export {
   sameOutfit,
   sameRef,
   samplePiece,
+  shownWearStyle,
   savedOutfitTitle,
   searchOutfits,
   slotLayer,
@@ -41,6 +45,8 @@ export {
   twinTodayLook,
   toggleGarment,
   undo,
+  WEAR_STYLES,
+  wearStylesFor,
 } from "./domain";
 export type {
   AccessorySlot,
@@ -62,9 +68,12 @@ export type {
   PoolCandidate,
   SuggestResult,
   SuggestScope,
+  WearStyle,
+  WearStyleChip,
 } from "./domain";
 export {
   addOutfitItemAdjust,
+  addOutfitItemWear,
   createOutfitTables,
   deleteSavedOutfit,
   listRecentOutfits,

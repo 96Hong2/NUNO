@@ -1,3 +1,5 @@
+import type { WearStyle } from "./wear-style";
+
 /** 코디에 든 옷 한 벌이 가리키는 것: 옷장 옷(ID)이나 설치 파일 견본 옷(키). */
 export type GarmentRef = { kind: "garment"; id: string } | { kind: "sample"; key: string };
 
@@ -6,10 +8,10 @@ export type OutfitCategory = "outer" | "top" | "bottom" | "shoes" | "bag" | "acc
 
 /**
  * 무대에서 옷이 놓이는 자리. 액세서리는 어디에 두르느냐로 나눈다.
- * 다리(타이츠, 레깅스, 레그워머), 목(머플러), 손(장갑), 머리(모자, 머리띠).
+ * 다리(타이츠, 레깅스, 레그워머), 목(머플러), 손(장갑), 머리(모자, 머리띠), 눈(안경, 선글라스).
  */
 export type OutfitSlot =
-  "legwear" | "shoes" | "bottom" | "top" | "outer" | "bag" | "hands" | "neck" | "head";
+  "legwear" | "shoes" | "bottom" | "top" | "outer" | "bag" | "hands" | "neck" | "head" | "eyes";
 
 /**
  * 「옷 조정」 으로 옮긴 옷 한 벌의 모습. 없으면 처음 모습(무대가 정한 자리, 크기, 각도)이다.
@@ -32,12 +34,17 @@ export interface OutfitPiece {
   adjust?: PieceAdjust;
   /** 「옷 조정」 으로 정한 겹침 순서(0 이 맨 아래). 없으면 기본 겹침 순서로 끼운다 */
   layer?: number;
+  /** 「옷 조정」 으로 고른 착용 방식. 없으면 처음 값이다(가방은 고르지 않음, 아이웨어는 눈에 쓰기) */
+  wear?: WearStyle;
 }
 
 /** 지금 입은 옷. 넣은 순서대로다(액세서리 셋 제한이 이 순서를 쓴다). */
 export type Outfit = readonly OutfitPiece[];
 
-/** 겹침 순서. 작을수록 아래에 그린다. 아래부터 다리, 신발, 하의, 상의, 아우터, 가방, 손, 목, 머리. */
+/**
+ * 겹침 순서. 작을수록 아래에 그린다. 아래부터 다리, 신발, 하의, 상의, 아우터, 가방, 손, 목, 머리, 눈.
+ * 눈(아이웨어)은 모자 위에 올려 쓸 수 있어 가장 바깥이다.
+ */
 const LAYER: Record<OutfitSlot, number> = {
   legwear: 0,
   shoes: 1,
@@ -48,7 +55,11 @@ const LAYER: Record<OutfitSlot, number> = {
   hands: 6,
   neck: 7,
   head: 8,
+  eyes: 9,
 };
+
+/** 코디 자리 전체. 서버에 옮겨 둔 자리 표가 같은지 시험이 견준다 */
+export const OUTFIT_SLOTS = Object.keys(LAYER) as OutfitSlot[];
 
 /** 자리의 기본 겹침 순위. 작을수록 안쪽이다. 서버 지시문이 사용자가 바꾼 겹침을 가릴 때 쓴다. */
 export function slotLayer(slot: OutfitSlot): number {
@@ -64,7 +75,7 @@ export function slotOf(category: OutfitCategory, accessorySlot?: OutfitSlot): Ou
 }
 
 /** 액세서리 착용 위치. 옷장(wardrobe)의 값과 같다. 고르지 않았으면 null 이다. */
-export type AccessorySlot = Extract<OutfitSlot, "head" | "neck" | "hands" | "legwear">;
+export type AccessorySlot = Extract<OutfitSlot, "head" | "eyes" | "neck" | "hands" | "legwear">;
 
 /** 무대에 입힐 옷장 옷 한 벌의 재료 */
 export interface ClosetGarment {

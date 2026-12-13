@@ -1,5 +1,5 @@
 import type { Migration, SqlExecutor } from "@nuno/device-db";
-import { isNoAdjust, sameOutfit } from "../domain";
+import { isNoAdjust, readWearStyle, sameOutfit } from "../domain";
 import type { Outfit, OutfitCategory, OutfitPiece, OutfitSlot, RecentOutfit } from "../domain";
 
 /**
@@ -58,6 +58,17 @@ export const addOutfitItemAdjust: Omit<Migration, "version"> = {
   },
 };
 
+/**
+ * 「옷 조정」 의 착용 방식을 옷 줄마다 남기는 칸을 더하는 옮기기 단계.
+ * 빈 값이면 처음 값이다(가방은 고르지 않음, 아이웨어는 눈에 쓰기). 읽을 때 그 옷 자리에 맞지 않는 값은 버린다.
+ */
+export const addOutfitItemWear: Omit<Migration, "version"> = {
+  name: "add-outfit-item-wear",
+  async up(tx) {
+    await tx.exec("ALTER TABLE outfit_items ADD COLUMN wear TEXT");
+  },
+};
+
 interface ItemRow {
   outfit_id: string;
   garment_id: string | null;
@@ -70,6 +81,7 @@ interface ItemRow {
   rotation: number | null;
   flipped: number | null;
   layer_order: number | null;
+  wear: string | null;
 }
 
 interface OutfitRow {
@@ -106,10 +118,12 @@ function toPiece(row: ItemRow): OutfitPiece {
           rotation: row.rotation ?? 0,
           flipped: row.flipped === 1,
         };
+  const wear = readWearStyle(piece.slot, row.wear);
   return {
     ...piece,
     ...(adjust && !isNoAdjust(adjust) ? { adjust } : {}),
     ...(row.layer_order === null ? {} : { layer: row.layer_order }),
+    ...(wear ? { wear } : {}),
   };
 }
 
@@ -120,7 +134,7 @@ async function itemsOf(
   const map = new Map<string, OutfitPiece[]>();
   if (ids.length === 0) return map;
   const rows = await db.all<ItemRow>(
-    `SELECT outfit_id, garment_id, sample_key, category, slot, offset_x, offset_y, scale, rotation, flipped, layer_order FROM outfit_items WHERE outfit_id IN (${ids.map(() => "?").join(", ")}) ORDER BY outfit_id, position`,
+    `SELECT outfit_id, garment_id, sample_key, category, slot, offset_x, offset_y, scale, rotation, flipped, layer_order, wear FROM outfit_items WHERE outfit_id IN (${ids.map(() => "?").join(", ")}) ORDER BY outfit_id, position`,
     ids,
   );
   for (const row of rows) map.set(row.outfit_id, [...(map.get(row.outfit_id) ?? []), toPiece(row)]);
@@ -133,7 +147,7 @@ async function writeItems(db: SqlExecutor, outfitId: string, outfit: Outfit): Pr
     // 처음 모습이면 조정 칸을 모두 비운다.
     const adjust = isNoAdjust(piece.adjust) ? null : (piece.adjust ?? null);
     await db.run(
-      "INSERT INTO outfit_items (outfit_id, position, garment_id, sample_key, category, slot, offset_x, offset_y, scale, rotation, flipped, layer_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO outfit_items (outfit_id, position, garment_id, sample_key, category, slot, offset_x, offset_y, scale, rotation, flipped, layer_order, wear) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       [
         outfitId,
         index,
@@ -147,6 +161,7 @@ async function writeItems(db: SqlExecutor, outfitId: string, outfit: Outfit): Pr
         adjust ? adjust.rotation : null,
         adjust ? (adjust.flipped ? 1 : 0) : null,
         piece.layer ?? null,
+        piece.wear ?? null,
       ],
     );
   }
