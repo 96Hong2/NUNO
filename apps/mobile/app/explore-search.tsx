@@ -17,6 +17,7 @@ import { FOLLOW_FAILED, isMatchedTag, toggleFollow } from "@nuno/social";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -132,6 +133,7 @@ export default function ExploreSearchScreen() {
   const run = async (raw: string) => {
     const query = raw.trim();
     if (normalizeExploreQuery(query) === "") return;
+    Keyboard.dismiss();
     setText(query);
     const mine = ++ticket.current;
     loadingMore.current = false;
@@ -240,7 +242,11 @@ export default function ExploreSearchScreen() {
       </View>
 
       {typing ? (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+          contentContainerStyle={styles.body}
+        >
           {suggestUsers.map((row) => (
             <Pressable
               key={row.userId}
@@ -322,7 +328,11 @@ export default function ExploreSearchScreen() {
           </ScrollView>
         </>
       ) : (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+          contentContainerStyle={styles.body}
+        >
           {recent.length > 0 ? (
             <View style={styles.section}>
               <Text role="heading" aria-level={2} style={styles.sectionTitle}>

@@ -231,4 +231,4 @@ GLOSSARY 에 먼저 더할 이름: 「공개 범위」(룩북) `lookbooks.visibi
 | D13a | 통과 | `docs/plans/evidence/T17/D13a-1-move-note.png`, `D13a-2-undo-notice.png` |
 | D14 | 통과 | `profile-visibility.test.ts`, `lookbook-visibility.test.ts`. `pnpm verify:fast` 69파일 406건 통과 |
 | D15 | 통과(12/23 시뮬레이터) | 대표 룩 셋 무대를 손가락으로 넘기면 점 표시와 룩 이름이 함께 바뀌고 되돌아온다. 「겨울 출근」 공개 범위 시트에서 「일부 공개」 를 고르면 룩 칸만 스크롤되고 아래 버튼은 그대로 보인다. `evidence/T17/D15-ios-stage-swipe.png`, `D15-ios-partial-sheet.png` |
-| D16 | 일부 | 관련 e2e 28파일 100건 로컬 통과, `test:db` 통과(로컬 빈 판 0028). PR CI 는 판 0028 이 main 에 들어온 뒤 판정 |
+| D16 | 통과 | 관련 e2e 28파일 100건 로컬 통과, `test:db` 통과(로컬 빈 판 0028). PR 144 CI `verify` 통과 뒤 머지 |
