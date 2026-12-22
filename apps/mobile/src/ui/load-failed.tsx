@@ -1,9 +1,26 @@
-import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useState, type ReactNode } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "./text";
 import { COLOR, SPACE, TEXT } from "./theme";
 
-// 서버에서 읽지 못했을 때의 안내. 화면이 빈 목록을 「없음」 으로 보이지 않게 한다.
+// 서버에서 읽는 동안과 읽지 못했을 때의 안내. 화면이 빈 목록을 「없음」 으로 보이지 않게 한다.
+
+/** 이만큼(ms) 넘게 기다릴 때만 진행 표시를 보인다. 금방 읽히는 화면이 깜박이지 않게 한다 */
+const SHOW_AFTER_MS = 300;
+
+/** 첫 읽기를 기다리는 동안의 진행 표시 */
+export function LoadingMark(props: { label: string }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(true), SHOW_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <View style={styles.box}>
+      {shown ? <ActivityIndicator aria-label={props.label} color={COLOR.ink} /> : null}
+    </View>
+  );
+}
 
 /** 보일 것이 하나도 없을 때의 칸. children 은 버튼 아래에 붙는 화면별 링크다 */
 export function LoadFailed(props: { message: string; onRetry: () => void; children?: ReactNode }) {

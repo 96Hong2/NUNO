@@ -7,6 +7,7 @@ import {
   HOME_LOOK_SET,
   HOME_LOOK_SET_MESSAGE,
   LOOKBOOK_LOAD_FAILED,
+  LOOKBOOK_LOADING,
   lookbookRenamedMessage,
   lookPublicMessage,
   moveFollowsMessage,
@@ -55,7 +56,7 @@ import { useClosetSlotGuard } from "../../src/ui/closet-slot-sheets";
 import { BookLookImage } from "../../src/ui/book-look-image";
 import { CHERRY } from "../../src/ui/garment-card";
 import { HomeLookBadge } from "../../src/ui/home-look-picture";
-import { LoadFailed } from "../../src/ui/load-failed";
+import { LoadFailed, LoadingMark } from "../../src/ui/load-failed";
 import { withRo } from "../../src/ui/korean-particle";
 import { LookbookEditSheet, NewLookbookSheet, PutLookSheet } from "../../src/ui/lookbook-sheets";
 import { useVisibilitySheet, VisibilityPill } from "../../src/ui/lookbook-visibility-sheet";
@@ -189,7 +190,13 @@ export default function LookbookBookScreen() {
   );
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/fitting/lookbook"));
-  if (view === null) return <View style={styles.screen} />;
+  if (view === null) {
+    return (
+      <View style={[styles.screen, styles.center]}>
+        <LoadingMark label={LOOKBOOK_LOADING} />
+      </View>
+    );
+  }
   if (view === "unread") {
     const retry = () => {
       setView(null);

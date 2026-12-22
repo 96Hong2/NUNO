@@ -3,6 +3,7 @@ export { closetSavedMessage, savedAgoLabel, searchLooks, wornSheetState } from "
 export {
   bookPages,
   LOOKBOOK_LOAD_FAILED,
+  LOOKBOOK_LOADING,
   LOOKBOOK_TITLE_MAX,
   lookbookRenamedMessage,
   lookTitleFromNames,

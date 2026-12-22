@@ -1,11 +1,11 @@
-import { LOOKBOOK_LOAD_FAILED } from "@nuno/lookbook";
+import { LOOKBOOK_LOAD_FAILED, LOOKBOOK_LOADING } from "@nuno/lookbook";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { isBookOf, loadBook, type BookView } from "../../src/composition/lookbook";
 import { BookLookImage } from "../../src/ui/book-look-image";
 import { HomeLookBadge } from "../../src/ui/home-look-picture";
-import { LoadFailed } from "../../src/ui/load-failed";
+import { LoadFailed, LoadingMark } from "../../src/ui/load-failed";
 import { OverlayHeader } from "../../src/ui/overlay-screen";
 import { Text } from "../../src/ui/text";
 
@@ -45,7 +45,14 @@ export default function LookbookGridScreen() {
 
   const top = <OverlayHeader title={title} onBack={back} />;
 
-  if (view === null) return <View style={styles.screen}>{top}</View>;
+  if (view === null) {
+    return (
+      <View style={styles.screen}>
+        {top}
+        <LoadingMark label={LOOKBOOK_LOADING} />
+      </View>
+    );
+  }
   if (view === "unread") {
     const retry = () => {
       setView(null);

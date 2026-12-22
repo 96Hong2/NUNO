@@ -8,6 +8,7 @@ import { passSignup } from "./signup";
 test.use({ viewport: { width: 390, height: 844 } });
 
 const EVIDENCE = "docs/plans/evidence/UX22";
+const WAIT_EVIDENCE = "docs/plans/evidence/UX23";
 const COAT = { key: "w21", name: "그레이 더블 울 하프코트", category: "outer" };
 const MUSTANG = { key: "w06", name: "블랙 시어링 무스탕 자켓", category: "outer" };
 
@@ -110,6 +111,60 @@ test("P5: 「게시물 올리기」 는 룩 목록을 읽지 못하면 완성 �
   await reconnect(page);
   await again(page).click();
   await expect(page.getByRole("checkbox", { name: "완성 룩 1 고르기" })).toBeVisible();
+});
+
+// 아래 둘은 docs/plans/plan_UX23.md 의 DoD Q1~Q4 다. 서버가 요청을 받고 답하지 않는 상태를 만든다.
+test("Q1~Q3: 서버가 답하지 않으면 진행 표시 뒤에 불러오지 못했다고 알리고, 다시 불러올 수 있다", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const token = await signInWithGold(page, 10);
+  const [coat = ""] = await saveLooks(page, token, [COAT]);
+  const bookId = await lookbookWith(page, token, "겨울 여행", [coat]);
+  const loading = page.getByRole("progressbar", { name: "룩북을 불러오는 중" });
+  const hang = async () => {
+    await page.route(LOOKS, () => undefined);
+    await page.route(BOOKS, () => undefined);
+  };
+
+  await hang();
+  await page.reload();
+  await openShelf(page);
+  await expect(loading).toBeVisible();
+  await page.screenshot({ path: `${WAIT_EVIDENCE}/Q1-loading.png` });
+  await expect(failed(page)).toBeVisible({ timeout: 15_000 });
+  await reconnect(page);
+  await again(page).click();
+  await expect(allLooks(page)).toBeVisible();
+
+  for (const path of ["lookbook", "lookbook-grid"]) {
+    await hang();
+    await page.goto(`/${path}/${bookId}`);
+    await expect(loading).toBeVisible();
+    await expect(failed(page)).toBeVisible({ timeout: 15_000 });
+    await reconnect(page);
+    await again(page).click();
+    await expect(page.getByRole("heading", { name: /^겨울 여행/ })).toBeVisible();
+  }
+});
+
+test("Q4: 10초 넘게 걸리는 쓰기 요청은 끊지 않는다", async ({ page }) => {
+  test.setTimeout(120_000);
+  const token = await signInWithGold(page, 10);
+  await saveLooks(page, token, [COAT]);
+  await page.reload();
+  await openShelf(page);
+  await page.route(BOOKS, async (route) => {
+    if (route.request().method() === "POST") await new Promise((done) => setTimeout(done, 12_000));
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "새 룩북", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "새 룩북 만들기" });
+  await sheet.getByRole("textbox").fill("느린 룩북");
+  await sheet.getByRole("button", { name: "만들기", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("「느린 룩북」 룩북을 만들었어요", {
+    timeout: 20_000,
+  });
 });
 
 test.describe("빈 저장소", () => {
