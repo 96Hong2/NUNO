@@ -319,11 +319,13 @@ test("룩북 크게 보기에서 사진 서명 주소가 열리지 않으면 룩
   await makeSheet(page).getByRole("button", { name: "무료로 만들기" }).click();
   await saveResult(page);
 
-  // 첫 사진 요청만 기한 지난 주소처럼 403 으로 막는다. 서명 기한은 초 단위라 1초 넘게 끌어 새 주소가 달라지게 한다.
+  // 처음 받은 주소는 기한이 지난 것처럼 몇 번을 요청해도 403 으로 막는다. 웹은 사진 한 장을 여러 번 요청하기도 한다.
+  // 서명 기한은 초 단위라 1초 넘게 끌어 새 주소가 달라지게 한다.
   const requests: { url: URL; blocked: boolean }[] = [];
   await page.route(/\/v1\/files\//, async (route) => {
-    const blocked = requests.length === 0;
-    requests.push({ url: new URL(route.request().url()), blocked });
+    const url = new URL(route.request().url());
+    const blocked = requests.length === 0 || url.href === requests[0]?.url.href;
+    requests.push({ url, blocked });
     if (!blocked) {
       await route.continue();
       return;
@@ -341,8 +343,10 @@ test("룩북 크게 보기에서 사진 서명 주소가 열리지 않으면 룩
   await expect(page.getByRole("heading", { name: "모든 룩" })).toBeVisible();
   await expect(lookTitle(page, FIRST)).toBeVisible();
 
-  await expect.poll(() => requests.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
-  const [first, again] = requests;
+  const renewed = () => requests.find((request) => !request.blocked);
+  await expect.poll(renewed, { timeout: 10_000 }).toBeDefined();
+  const first = requests[0];
+  const again = renewed();
   expect(again?.url.pathname).toBe(first?.url.pathname);
   expect(again?.url.search).not.toBe(first?.url.search);
   await expect.poll(() => loaded).toContain(first?.url.pathname);
