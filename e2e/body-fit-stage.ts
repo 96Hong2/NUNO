@@ -104,7 +104,8 @@ export async function wearBodyFitOutfit(page: Page): Promise<void> {
   await expect(page.getByTestId("stage-piece")).toHaveCount(0);
   const list = page.getByRole("list", { name: "옷 목록" });
   for (const [category, name] of BODY_FIT_OUTFIT) {
-    await page.getByRole("button", { name: category, exact: true }).click();
+    // 그 종류를 이미 입혔으면 이름이 「액세서리, 입은 옷 있음」 이다.
+    await page.getByRole("button", { name: new RegExp(`^${category}(, 입은 옷 있음)?$`) }).click();
     await list.getByRole("button", { name, exact: true }).click();
   }
   await expect(page.getByTestId("stage-piece")).toHaveCount(BODY_FIT_OUTFIT.length);

@@ -7,6 +7,8 @@ const TOKEN_KEY = "nuno.session-token";
 /** 마지막으로 결제 창을 연 시각(ISO). 앱을 켤 때 구매 대조를 부를지 정한다. 로그아웃해도 남긴다 */
 const PURCHASE_ATTEMPT_KEY = "nuno.purchase-attempt-at";
 const DELETION_KEY = "nuno.deletion-request";
+/** 이 세션에서 열려 있던 2차 출시 화면. 토큰을 지울 때 함께 지운다 */
+const OPEN_SCREENS_KEY = "nuno.open-screens";
 /** 기기 시험 빌드의 시험 로그인 subject. 없으면 처음부터 쓰던 고정 값 「ios-dev」 다 */
 const DEV_SUBJECT_KEY = "nuno.dev-subject";
 const LEGACY_DEV_SUBJECT = "ios-dev";
@@ -16,7 +18,12 @@ const SOCIAL_SUBJECT_KEY = "nuno.social-dev-subject";
 export interface SessionStore {
   read(): Promise<string | null>;
   write(token: string): Promise<void>;
+  /** 토큰과 열려 있던 화면 기록을 함께 지운다 */
   clear(): Promise<void>;
+  /** 열려 있던 화면 기록(글 하나). 첫 화면을 그리기 전에 읽어야 해 기다리지 않고 돌려준다. 없으면 null */
+  readOpenScreens(): string | null;
+  /** null 이면 기록을 지운다 */
+  writeOpenScreens(text: string | null): Promise<void>;
   /** 시험 로그인 subject. 웹 개발 빌드와 기기 시험 빌드에서만 있고 나머지는 null 이다 */
   devSubject(): string | null;
   readPurchaseAttemptAt(): Promise<string | null>;
@@ -37,7 +44,13 @@ export interface SessionStore {
 export const sessionStore: SessionStore = {
   read: () => getItemAsync(TOKEN_KEY),
   write: (token) => setItemAsync(TOKEN_KEY, token),
-  clear: () => deleteItemAsync(TOKEN_KEY),
+  clear: async () => {
+    await deleteItemAsync(TOKEN_KEY);
+    await deleteItemAsync(OPEN_SCREENS_KEY);
+  },
+  readOpenScreens: () => getItem(OPEN_SCREENS_KEY),
+  writeOpenScreens: (text) =>
+    text === null ? deleteItemAsync(OPEN_SCREENS_KEY) : setItemAsync(OPEN_SCREENS_KEY, text),
   // 기기 시험 빌드는 저장해 둔 subject 를 쓰고, 처음에는 예전부터 쓰던 고정 값으로 이전 시험 계정을 잇는다.
   devSubject: () => {
     if (process.env.EXPO_PUBLIC_DEV_SIGN_IN !== "1") return null;

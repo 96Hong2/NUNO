@@ -236,10 +236,54 @@ export async function canUseProfileFollow(): Promise<boolean> {
 }
 
 /**
- * 이 앱 실행에서 마지막으로 판정한 홈 피드 열림. 홈 첫 화면이 이 값으로 시트 탭을 그려 1차 출시 탭이 깜빡이지 않게 한다.
+ * 지난 실행까지 이 세션에서 열려 있던 화면. 앱을 켤 때 이 값으로 먼저 그려, 하단 탭이 셋에서 다섯으로 바뀌지 않게 한다.
+ * 열린 것만 적는다. 적힌 것이 없으면 아직 모르는 상태에서 시작한다. 그림만 정하고 서버 값을 읽으면 그 값으로 바꾼다.
+ */
+interface OpenScreens {
+  feed?: true;
+  wishlist?: true;
+  styles?: true;
+}
+
+let savedScreens = readSavedScreens();
+
+function readSavedScreens(): string | null {
+  // 휴대폰을 켠 뒤 잠금을 풀기 전에는 보안 저장소를 읽지 못한다. 그때는 적힌 것이 없는 것으로 본다.
+  try {
+    return sessionStore.readOpenScreens();
+  } catch {
+    return null;
+  }
+}
+
+function openScreensAtLaunch(): OpenScreens {
+  try {
+    return (JSON.parse(savedScreens ?? "{}") ?? {}) as OpenScreens;
+  } catch {
+    return {};
+  }
+}
+
+const atLaunch = openScreensAtLaunch();
+
+/** 지금 판정에서 열린 화면을 기기에 적는다. 바뀌었을 때만 적고, 모두 닫혔으면 지운다 */
+function saveOpenScreens(): void {
+  const open: OpenScreens = {
+    ...(lastFeedOn ? { feed: true } : null),
+    ...(lastWishlist?.on ? { wishlist: true } : null),
+    ...(lastWishlist?.styles ? { styles: true } : null),
+  };
+  const text = Object.keys(open).length > 0 ? JSON.stringify(open) : null;
+  if (text === savedScreens) return;
+  savedScreens = text;
+  void sessionStore.writeOpenScreens(text).catch(() => undefined);
+}
+
+/**
+ * 마지막으로 판정한 홈 피드 열림. 앱을 켤 때는 지난 실행의 값에서 시작한다. 홈 첫 화면이 이 값으로 시트 탭을 그려 1차 출시 탭이 깜빡이지 않게 한다.
  * 아직 판정하지 않았으면 null 이다.
  */
-let lastFeedOn: boolean | null = null;
+let lastFeedOn: boolean | null = atLaunch.feed ?? null;
 
 /**
  * 홈 「추천」, 「팔로잉」 피드와 게시물을 보일지. 로그인했고, 2차 출시 범위이고, 피드 스위치가 켜져 있어야 한다.
@@ -248,6 +292,7 @@ let lastFeedOn: boolean | null = null;
 export async function canUseFeed(): Promise<boolean> {
   if (!hasApiServer() || !(await sessionToken())) {
     lastFeedOn = false;
+    saveOpenScreens();
     return false;
   }
   const switches = await loadSwitches();
@@ -255,11 +300,12 @@ export async function canUseFeed(): Promise<boolean> {
   // 아직 판정한 적이 없으면 닫힌 것으로 답하되 판정하지 않은 채(null) 두어, 화면이 다시 읽게 한다.
   if (switches.switchesUnread) return lastFeedOn ?? false;
   lastFeedOn = switches.releaseScope === "second" && switches.feedPostsOn;
+  saveOpenScreens();
   return lastFeedOn;
 }
 
 /**
- * 이 앱 실행에서 마지막으로 판정한 홈 피드 열림. 아직 판정하지 않았으면 null 이다.
+ * 마지막으로 판정한 홈 피드 열림. 지난 실행에서 열려 있었으면 참이고, 아직 판정하지 않았으면 null 이다.
  * 피드를 판정하기 전이라도 출시 범위를 1차로 읽었으면 피드가 열릴 수 없으므로 거짓이다.
  */
 export function lastReadFeedOn(): boolean | null {
@@ -273,8 +319,10 @@ export interface WishlistAccess {
   styles: boolean;
 }
 
-/** 이 앱 실행에서 마지막으로 판정한 찜 열림. 하단 탭이 이 값으로 먼저 그려 「찜」 칸이 깜빡이지 않게 한다 */
-let lastWishlist: WishlistAccess | null = null;
+/** 마지막으로 판정한 찜 열림. 앱을 켤 때는 지난 실행의 값에서 시작한다. 하단 탭이 이 값으로 먼저 그려 「찜」 칸이 깜빡이지 않게 한다 */
+let lastWishlist: WishlistAccess | null = atLaunch.wishlist
+  ? { on: true, styles: atLaunch.styles === true }
+  : null;
 
 /**
  * 찜 탭, 입은 옷 시트 「찜 N」, 하트를 보일지. 로그인했고, 2차 출시 범위이고, wishlist 스위치가 켜져 있어야 한다.
@@ -283,6 +331,7 @@ let lastWishlist: WishlistAccess | null = null;
 export async function loadWishlistAccess(): Promise<WishlistAccess> {
   if (!hasApiServer() || !(await sessionToken())) {
     lastWishlist = { on: false, styles: false };
+    saveOpenScreens();
     return lastWishlist;
   }
   const switches = await loadSwitches();
@@ -290,6 +339,7 @@ export async function loadWishlistAccess(): Promise<WishlistAccess> {
   if (switches.switchesUnread && lastWishlist !== null) return lastWishlist;
   const on = switches.releaseScope === "second" && switches.wishlistOn;
   lastWishlist = { on, styles: on && switches.twinMarketOn };
+  saveOpenScreens();
   return lastWishlist;
 }
 
@@ -297,7 +347,7 @@ export async function canUseWishlist(): Promise<boolean> {
   return (await loadWishlistAccess()).on;
 }
 
-/** 이 앱 실행에서 마지막으로 판정한 찜 열림. 아직 판정하지 않았으면 null, 출시 범위를 1차로 읽었으면 닫힘이다 */
+/** 마지막으로 판정한 찜 열림. 지난 실행에서 열려 있었으면 그 값이다. 아직 판정하지 않았으면 null, 출시 범위를 1차로 읽었으면 닫힘이다 */
 export function lastReadWishlistAccess(): WishlistAccess | null {
   if (lastWishlist !== null) return lastWishlist;
   return releaseScopeKnown() && lastReadReleaseScope() === "first" ? { on: false, styles: false } : null;
