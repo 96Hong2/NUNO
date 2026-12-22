@@ -22,6 +22,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
   type ImageSourcePropType,
   type ScrollViewInstance,
@@ -160,6 +161,9 @@ export default function HomeScreen() {
   const [unread, setUnread] = useState<boolean | null>(null);
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  // 머리 줄 코디 이름 폭. 왼쪽 얼굴(여백 16, 원 36, 간격 10)과 오른쪽 아이콘(각 44, 여백 6) 사이에서 8 을 띄운다.
+  const headOutfitWidth = Math.min(240, windowWidth - 62 - (marketOn ? 94 : 50) - 8);
   const [sheetWidth, setSheetWidth] = useState(0);
   const { start } = useStartGarment("mine");
   // 처음 둘러보기 1 / 2 가 밝히는 무대 「코디」 단추
@@ -450,7 +454,7 @@ export default function HomeScreen() {
                       <Text role="heading" aria-level={1} style={styles.headName}>
                         {presetTwin(twin).name}
                       </Text>
-                      <Text numberOfLines={1} style={styles.headOutfit}>
+                      <Text numberOfLines={1} style={[styles.headOutfit, { maxWidth: headOutfitWidth }]}>
                         {chosen && home ? homeLookTitle(home) : outfitName}
                       </Text>
                     </View>
@@ -867,7 +871,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#F2F1EF",
   },
   headName: { fontSize: 16, fontWeight: "700", color: INK },
-  headOutfit: { maxWidth: 240, fontSize: 13, color: SUB },
+  headOutfit: { fontSize: 13, color: SUB },
   // 무대 448, 사진 높이 420 을 위 12 띄워 가운데에 세운다. 시트가 무대 아래 12 를 덮는다.
   stage: { width: "100%", height: 448, backgroundColor: "#fff" },
   stageImage: { position: "absolute", top: 12, left: 0, width: "100%", height: 420 },

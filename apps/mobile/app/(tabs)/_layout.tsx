@@ -1,7 +1,7 @@
 import type { PresetTwinKey, TwinHair } from "@nuno/twin";
 import { Tabs, usePathname, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
-import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   loadCurrentTwin,
@@ -111,7 +111,10 @@ export default function TabsLayout() {
         screenOptions={{
           tabBarActiveTintColor: INK,
           tabBarInactiveTintColor: SUB,
-          tabBarStyle: styles.bar,
+          tabBarStyle: StyleSheet.flatten([
+            styles.bar,
+            Platform.OS === "ios" && insets.bottom === 0 && styles.barHomeButton,
+          ]),
           tabBarLabel: ({ focused, children }) => (
             <Text style={[styles.label, focused && styles.labelOn]}>{children}</Text>
           ),
@@ -219,6 +222,8 @@ export default function TabsLayout() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   bar: { backgroundColor: "#fff", borderTopColor: LINE, overflow: "visible" },
+  // 홈 버튼이 있는 아이폰은 아래 안전 영역이 0 이라 탭 이름이 화면 끝에 붙는다. 막대 기본 높이 49 아래에 6 을 더 둔다.
+  barHomeButton: { height: 55, paddingBottom: 6 },
   label: { marginTop: 2, fontSize: 11, lineHeight: 14, fontWeight: "500", color: SUB },
   labelOn: { fontWeight: "600", color: INK },
   // 흰 2px 한 겹과 바깥 line 1px 테두리. 원 윗변이 탭 막대 위로 RISE 만큼 나온다.

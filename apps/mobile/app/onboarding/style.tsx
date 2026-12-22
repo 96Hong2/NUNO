@@ -68,8 +68,10 @@ export default function StyleScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.body}>
+      <View style={styles.top}>
         <OnboardingHead step={4} previous="/onboarding/twin" onSkip={() => void finish()} />
+      </View>
+      <ScrollView contentContainerStyle={styles.body}>
         <Text role="heading" aria-level={1} style={[frameText.title, styles.title]}>
           좋아하는 스타일을 골라 주세요
         </Text>
@@ -96,8 +98,9 @@ export default function StyleScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: FRAME.canvas },
+  top: { paddingHorizontal: FRAME.gutter },
   body: { paddingHorizontal: FRAME.gutter, paddingBottom: 24, gap: 12 },
-  title: { marginTop: 4 },
+  title: { marginTop: 16 },
   count: { fontSize: 13, lineHeight: 18, fontWeight: "500", color: FRAME.sub },
   later: { alignSelf: "center", minHeight: 44, justifyContent: "center" },
   laterLabel: { fontSize: 14, color: FRAME.sub, textDecorationLine: "underline" },
