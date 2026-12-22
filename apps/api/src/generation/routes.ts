@@ -6,6 +6,7 @@ import { badRequest, readJsonObject } from "../http/request-body.ts";
 import { keepResult } from "../lookbook/keep-result.ts";
 import type { ResultStore } from "./ports.ts";
 import { catalogEntry } from "./provider-catalog.ts";
+import { manifestWornItems } from "./manifest-worn-items.ts";
 import { requestHash } from "./request-hash.ts";
 import { manifestTwin, twinReferenceRow } from "./twin-reference.ts";
 import { hasSignableTime } from "./signed-url.ts";
@@ -54,15 +55,18 @@ interface JobRow {
   hidden_at: Date | null;
   provider: string | null;
   model: string | null;
+  input_manifest: unknown;
+  saved_look_id: string | null;
 }
 
 const JOB_VIEW = `
   SELECT j.id, j.status, j.payment_kind, j.failure_code, r.id AS result_id, r.r2_key,
          r.storage_state, r.delete_due_at, h.status AS hold_status, h.amount AS hold_amount,
-         r.hidden_at, pc.provider, pc.model
+         r.hidden_at, pc.provider, pc.model, j.input_manifest, l.id AS saved_look_id
   FROM generation_jobs j
   LEFT JOIN provider_configs pc ON pc.id = j.provider_config_id
   LEFT JOIN generation_results r ON r.job_id = j.id
+  LEFT JOIN looks l ON l.user_id = j.user_id AND l.lookbook_id IS NULL AND l.result_id = r.id
   LEFT JOIN gold_holds h ON h.ref_kind = 'generation_job' AND h.ref_id = j.id
   WHERE j.user_id = $1`;
 
@@ -94,6 +98,7 @@ export function generationRoutes({ db, now, store }: GenerationDeps): Hono<AuthE
     const showResult = row.status === "succeeded" && row.r2_key !== null && viewable;
     // gen30 주소는 보관 기한을 넘겨 살지 않는다. 정리가 파일을 지우기 전에도 기한 뒤에는 403 이다.
     const notAfter = row.storage_state === "gen30" ? (row.delete_due_at ?? undefined) : undefined;
+    const twin = manifestTwin(row.input_manifest);
     return {
       jobId: row.id,
       status: row.status,
@@ -107,6 +112,10 @@ export function generationRoutes({ db, now, store }: GenerationDeps): Hono<AuthE
       // 「신고하기」 가 대상으로 보내는 결과 ID. 결과가 없거나 주소를 주지 않는 결과면 null 이다.
       resultId: showResult ? row.result_id : null,
       result: showResult && row.r2_key ? await store.signedUrl(row.r2_key, at, notAfter) : null,
+      // 「모든 룩」 에 저장한 룩 ID. 앱은 이것으로 저장한 결과를 다시 열어도 저장한 상태로 보인다.
+      savedLookId: showResult ? row.saved_look_id : null,
+      twinPreset: typeof twin === "object" && twin !== null ? twin.preset : null,
+      wornItems: manifestWornItems(row.input_manifest),
       refund:
         row.hold_status === "released"
           ? { kind: row.payment_kind, amount: row.hold_amount ?? 0 }

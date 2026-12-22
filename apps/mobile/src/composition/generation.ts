@@ -59,6 +59,9 @@ import { recordTryOnRequested } from "./usage";
 // 접수를 새로 보낼 때마다 무대의 옷 그림(내 옷, 기본 제공 옷)을 올리고 입력 목록에 올리기 ID 와 서버가 받은 해시를 적는다.
 // 꾸민 트윈은 옷보다 먼저 정면 사진의 서버 판 번호를 정해 입력 목록 twin.version 에 적는다.
 
+/** 결과 화면에 보이고 룩북에 남길 입은 옷 */
+export type WornGarment = Pick<ManifestGarment, "id" | "name" | "category" | "closet" | "wear">;
+
 export interface JobView {
   jobId: string;
   status: string;
@@ -71,6 +74,11 @@ export interface JobView {
   /** 접수 때 고른 공급사 이름과 화면 이름. 시험 빌드의 완성 룩 화면이 작게 보인다 */
   provider?: string | null;
   providerLabel?: string | null;
+  /** 「모든 룩」 에 저장한 룩 ID. 저장하지 않았으면 null 이다. 이 칸이 없는 옛 서버에서는 아래 셋이 비어 있다 */
+  savedLookId?: string | null;
+  /** 접수 때 고른 트윈과 입은 옷. 저장했거나 로그아웃해 기기 줄이 없을 때 이것으로 보인다 */
+  twinPreset?: string | null;
+  wornItems?: WornGarment[];
 }
 
 interface SubmitResponse {
@@ -451,7 +459,7 @@ export async function loadJob(jobId: string): Promise<JobLoad> {
   return { kind: "ok", job: result.data };
 }
 
-/** 결과 화면이 보일 입은 옷. 이 기기에서 보낸 요청이 아니면 빈 목록이다 */
+/** 기기 요청 줄의 입은 옷과 트윈. 저장했거나 로그아웃했거나 다른 기기에서 보냈으면 빈 목록이다 */
 export async function loadJobItems(
   jobId: string,
 ): Promise<{ twinKey: string | null; items: ManifestGarment[] }> {
@@ -527,10 +535,12 @@ export async function sendResultFeedback(
  * 「룩북에 저장」: 입은 옷 이름, 분류, 칸을 함께 저장한다. 연타해도 룩은 하나다.
  * 저장한 룩 ID 를 돌려준다. 「룩북에서 보기」 가 「모든 룩」 크게 보기를 이 룩에서 연다. 못 했으면 null.
  */
-export async function keepJob(jobId: string): Promise<string | null> {
+export async function keepJob(
+  jobId: string,
+  items: readonly WornGarment[],
+): Promise<string | null> {
   const token = await sessionToken();
   if (!token) return null;
-  const { items } = await loadJobItems(jobId);
   const result = await apiRequest<{ lookId: string }>(
     `/v1/generation-jobs/${encodeURIComponent(jobId)}/keep`,
     {
