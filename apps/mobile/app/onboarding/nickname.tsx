@@ -106,6 +106,9 @@ export default function NicknameScreen() {
       keyboardVerticalOffset={-insets.bottom}
       style={styles.screen}
     >
+      <View style={styles.top}>
+        <OnboardingHead step={1} onBack={back} />
+      </View>
       {/* 자판이 떠 있어도 「중복 확인」 첫 누름이 자판 내리기에 쓰이지 않게 handled 로 받는다. */}
       <ScrollView
         style={styles.scroll}
@@ -113,7 +116,6 @@ export default function NicknameScreen() {
         keyboardShouldPersistTaps="handled"
         bounces={false}
       >
-        <OnboardingHead step={1} onBack={back} />
         <Text role="heading" aria-level={1} style={[frameText.title, styles.title]}>
           {"앱에서 쓸 닉네임을\n정해 주세요"}
         </Text>
@@ -162,6 +164,7 @@ export default function NicknameScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: FRAME.canvas },
   scroll: { flex: 1 },
+  top: { paddingHorizontal: FRAME.gutter },
   body: { paddingHorizontal: FRAME.gutter, paddingBottom: 16 },
   title: { marginTop: 16 },
   subtitle: { marginTop: 8 },

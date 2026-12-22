@@ -75,9 +75,7 @@ export default function TwinPickScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={[styles.body, { paddingBottom: FOOTER_HEIGHT + insets.bottom + 16 }]}
-      >
+      <View style={styles.top}>
         <OnboardingHead
           step={3}
           onSkip={() =>
@@ -87,6 +85,10 @@ export default function TwinPickScreen() {
             })
           }
         />
+      </View>
+      <ScrollView
+        contentContainerStyle={[styles.body, { paddingBottom: FOOTER_HEIGHT + insets.bottom + 16 }]}
+      >
         <Text role="heading" aria-level={1} style={[frameText.title, styles.title]}>
           옷을 입어 볼 트윈을 골라 주세요
         </Text>
@@ -167,6 +169,7 @@ export default function TwinPickScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: FRAME.canvas },
+  top: { paddingHorizontal: FRAME.gutter },
   body: { paddingHorizontal: FRAME.gutter },
   title: { marginTop: 16 },
   lead: { marginTop: 8 },

@@ -77,8 +77,10 @@ export default function OnboardingOutfitScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.body}>
+      <View style={styles.top}>
         <OnboardingHead step={5} previous="/onboarding/style" onSkip={() => void skip()} />
+      </View>
+      <ScrollView contentContainerStyle={styles.body}>
         <Text role="heading" aria-level={1} style={[frameText.title, styles.title]}>
           입고 싶은 옷을 골라 보세요
         </Text>
@@ -128,8 +130,9 @@ export default function OnboardingOutfitScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: FRAME.canvas },
+  top: { paddingHorizontal: FRAME.gutter },
   body: { paddingHorizontal: FRAME.gutter, paddingBottom: 24, gap: 12 },
-  title: { marginTop: 4 },
+  title: { marginTop: 16 },
   stage: { height: 300, overflow: "hidden", borderRadius: 14 },
   fill: { width: "100%", height: "100%" },
   row: { gap: 8 },

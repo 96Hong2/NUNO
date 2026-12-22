@@ -19,6 +19,7 @@ interface OnboardingHeadProps {
 /**
  * 온보딩 머리 줄. 상단 안전 영역 바로 아래 44 에 왼쪽 「‹」, 진행 막대와 「n / 6」, 오른쪽 「건너뛰기」 를 둔다.
  * 「‹」 는 쌓인 앞 화면으로 돌아가 그 화면에서 고른 값을 그대로 보인다.
+ * 내용을 내려도 자리에 남도록 화면의 ScrollView 밖에 둔다.
  * 화면 좌우 여백 16 안에 두고, 「‹」 누르는 영역 44 의 왼쪽을 화면 끝 4 에 맞춘다.
  */
 export function OnboardingHead({ step, previous, onBack, onSkip }: OnboardingHeadProps) {
