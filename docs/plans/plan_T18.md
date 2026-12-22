@@ -200,7 +200,7 @@
 - [ ] D19 [웹화면] 남의 대표 룩 화면 「⋯」 → 「이 콘텐츠 신고하기」 로 사유를 골라 보내면 「신고를 보냈어요. 사람이 확인해요」 가 뜬다. 같은 룩을 다시 보내면 「이미 신고한 게시물이에요」 다.
 - [ ] D20 [웹화면] B 가 「프로필 편집」 에서 소개를 바꾸고 링크 하나를 더해 저장하면, A 가 B 프로필을 새로 열 때 바뀐 소개와 링크가 보인다.
 - [ ] D21 [명령] `packages/social` 단위 시험: 수 글자(999, 1,000, 9,999, 10,000 → 「1만」, 42,000 → 「4.2만」, 99,950 → 「9.9만」, 소수 첫째 자리 아래는 버림), 쪽 넘기기(끝에서 처음, 처음에서 끝), 팔로우 단추와 수 바꾸기, 입혀 보기 문구(직접 등록 0벌, 1벌, 전부), 입은 옷 나누기. `pnpm verify:fast` 통과.
-- [ ] D22 [iOS] 아이폰 시뮬레이터에서 링크를 누르면 Safari 가 열리고, 남의 대표 룩 사진을 손가락으로 밀면 다음 대표 룩으로 넘어간다.
+- [x] D22 [iOS] 아이폰 시뮬레이터에서 링크를 누르면 Safari 가 열리고, 남의 대표 룩 사진을 손가락으로 밀면 다음 대표 룩으로 넘어간다.
 - [ ] D23 [명령] 새 `e2e/profile-follow.spec.ts` 와 이웃 e2e(`share-links`, `share-list`, `share-web`, `release-attacks`, `release-flow`, `blocks`, `reports`, `lookbook-visibility`, `lookbook-worn`, `profile-edit`, `home-reco`, `coordi*`, `tabs`, `account-switch`, `account-deletion`, `release-scope` 를 쓰는 시험) 로컬 통과, `pnpm test:db` 전체 통과, PR CI `verify` 통과.
 
 ## 바꿀 파일과 새 파일
@@ -339,6 +339,6 @@ PR 리뷰를 받고 바꾼 것
 | D19 | 통과 | `D19-reported.png`, 두 번째는 「이미 신고한 게시물이에요」. `social.db.test.ts` 「남의 결과 신고와 열림」: 차단 뒤, 나만 보기 뒤, 비공개 룩 신고는 404 이고 숨기지 않음 |
 | D20 | 통과 | `D20-edited-profile.png`, 저장 때 `PUT /v1/me/public-profile` 200 |
 | D21 | 통과 | `packages/social` 단위 시험 7건, `pnpm verify:fast` 통과 |
-| D22 | 확인 못 함 | 이 작업에서는 아이폰 시뮬레이터를 돌리지 못했다. 머지 전에 사람이 시뮬레이터에서 프로필 링크를 눌러 Safari 가 열리는지, 대표 룩 사진을 밀어 넘기는지 확인해야 한다 |
+| D22 | 통과(12/23 시뮬레이터) | 남의 프로필 링크 `example.com/ria` 를 누르면 Safari 가 그 주소를 연다. 대표 룩 사진을 밀면 1 / 3, 2 / 3, 3 / 3 으로 넘어가고 룩 이름과 입은 옷 수가 바뀐다. `evidence/T18/D22-ios-safari.png`, `D22-ios-featured-swipe.png` |
 | D23 | 통과 | `profile-follow` 8건, 이웃 e2e 포함 88건 로컬 통과. PR #148 CI `verify` 통과(14분 53초). 리뷰 반영 뒤 `pnpm test:db` 두 DB 각 359건 통과 |
 | D24 | 통과 | `D24-1-switched-my.png`(마이를 열어도 PUT 0건, C 소개 빈 값), `D24-2-upload-failed.png` |
