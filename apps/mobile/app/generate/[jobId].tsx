@@ -25,7 +25,7 @@ import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
-  dropUnviewableJob,
+  dropSettledJob,
   keepJob,
   leaveJob,
   loadJob,
@@ -162,12 +162,13 @@ export default function GenerateJobScreen() {
     if (finished) void markJobSeen(jobId);
   }, [finished, jobId]);
 
-  // 서버가 작업을 찾지 못했거나 결과 주소가 사라졌으면 기기 요청 줄을 지운다.
+  // 서버가 작업을 찾지 못했거나, 결과 주소가 사라졌거나, 이미 저장한 결과면 기기 요청 줄을 지운다.
   // 남겨 두면 무대 단추가 늘 「완성된 룩 보기」 로 이 화면만 열어 새 완성 룩을 만들 수 없다.
-  const unviewable = missing || (job?.status === "succeeded" && job.result === null);
+  const settled =
+    missing || Boolean(job?.savedLookId) || (job?.status === "succeeded" && job.result === null);
   useEffect(() => {
-    if (unviewable) void dropUnviewableJob(jobId);
-  }, [unviewable, jobId]);
+    if (settled) void dropSettledJob(jobId);
+  }, [settled, jobId]);
 
   const unsaved = !missing && job?.status === "succeeded" && job.result !== null && !saved;
   usePreventRemove(unsaved, ({ repeat }) => {
@@ -190,9 +191,11 @@ export default function GenerateJobScreen() {
     else router.navigate("/fitting/coordi");
   };
   // 「같은 코디로 다시 만들기」: 그 트윈과 코디를 무대에 다시 입히고 「완성 룩 만들기」 시트를 연다.
-  // 입은 옷을 읽지 못했거나 무대가 그 코디와 다르면 시트를 열지 않고 무대만 연다(다른 코디로 골드를 쓰지 않게).
+  // 입은 옷을 읽지 못했거나, 이 기기 옷장에 없는 옷이 있거나, 무대가 그 코디와 다르면 시트를 열지 않고
+  // 무대만 연다(다른 코디로 골드를 쓰지 않게). 옷장에 없는 옷은 접수할 때 입력 목록에서 빠진다.
   const retry = async () => {
-    if (pieces.length === 0 || !twinKey || !isPresetTwinKey(twinKey)) {
+    const inCloset = items.every((item) => !item.id.startsWith("g:") || catalog.has(item.id));
+    if (pieces.length === 0 || !inCloset || !twinKey || !isPresetTwinKey(twinKey)) {
       toStage();
       return;
     }

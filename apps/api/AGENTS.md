@@ -143,6 +143,7 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   `nuno_visible_featured_looks` 가 고른다. 계정 범위가 `public` 이 아니거나(빈 값 포함) 차단, 정지, 스위치 꺼짐이면 빈 결과다.
 - 대표 룩 상한은 `FEATURED_LOOKS_MAX`(`lookbook/visibility-routes.ts`)다. 숨긴 결과의 대표 룩 줄은 남기고 읽을 때 거른다.
 - 룩 줄의 `twinKey` 는 판 33 `nuno_result_twin_preset` 이 작업 입력 목록에서 읽는다. `nuno_api` 는 입력 목록 칸을 읽지 못한다.
+- 작업 조회의 `twinPreset`, `wornItems` 는 판 41 `nuno_job_worn` 이 그림 ID 와 해시를 뺀 값으로 준다.
 
 ## 트윈 마켓
 

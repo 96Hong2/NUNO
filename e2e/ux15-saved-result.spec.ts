@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { sql } from "./e2e-db";
+import { keepResult, signInWithGold } from "./server-looks";
 
-// 알림 목록에서 다시 연 완성 룩의 저장 상태와 입은 옷. 기대값은 docs/plans/plan_UX15.md 의 R1, R2 다.
+// 알림 목록에서 다시 연 완성 룩의 저장 상태와 입은 옷. 기대값은 docs/plans/plan_UX15.md 의 R1, R2, R6, R7 이다.
 // 견본 코디를 그대로 만든다. 다시 열었을 때의 입은 옷은 만든 직후 화면에서 읽은 목록과 견준다.
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -108,4 +110,74 @@ test("R2: 저장하지 않고 로그아웃했다가 다시 로그인해 알림�
     page.getByRole("button", { name: `입은 옷 ${names.length}벌 보기` }).first(),
   ).toBeVisible();
   await page.screenshot({ path: `${EVIDENCE}/R2-lookbook-worn.png` });
+});
+
+test("R6: 다른 기기에서 저장한 완성 룩을 이 기기에서 열면 저장한 상태로 보이고, 무대 버튼이 「이대로 입히기」 로 돌아온다", async ({
+  page,
+}) => {
+  await makeLook(page);
+  // 다른 기기에서 저장한 것처럼 앱을 거치지 않고 같은 계정으로 저장한다. 이 기기의 요청 기록은 남아 있다.
+  const jobId = new URL(page.url()).pathname.split("/").pop() ?? "";
+  const token = await page.evaluate(() => localStorage.getItem("nuno.session-token") ?? "");
+  await keepResult(page, token, jobId, {
+    key: "w47",
+    name: "차콜 더플 숏코트",
+    category: "outer",
+  });
+  await page.goto("/");
+  await page.getByRole("tab", { name: "피팅룸" }).click();
+  await page.getByRole("button", { name: "완성된 룩 보기" }).click();
+  await expect(saved(page)).toBeVisible();
+
+  await page.getByRole("button", { name: "뒤로" }).click();
+  await expect(page.getByRole("button", { name: "이대로 입히기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "완성된 룩 보기" })).toHaveCount(0);
+});
+
+/** 이 기기에 요청 기록이 없는, 시스템 오류로 실패한 골드 작업 하나를 넣는다. 작업 ID 를 돌려준다 */
+function failedJob(userId: string, items: object[]): string {
+  const manifest = JSON.stringify({ twin: { preset: "harin", version: 1 }, items });
+  return sql(`WITH added AS (
+      INSERT INTO generation_jobs
+        (user_id, idempotency_key, request_hash, input_manifest, payment_kind, status,
+         failure_code, created_at, finished_at)
+      VALUES ('${userId}', 'e2e-${crypto.randomUUID()}', 'hash', '${manifest}', 'trial', 'failed',
+              'provider_error', now(), now())
+      RETURNING id)
+    SELECT id FROM added`);
+}
+
+test("R7: 이 기기 옷장에 없는 옷이 든 실패 작업은 「같은 코디로 다시 만들기」 를 눌러도 만들기 시트를 열지 않는다", async ({
+  page,
+}) => {
+  await signInWithGold(page, 8);
+  const subject = await page.evaluate(() => localStorage.getItem("nuno.dev-subject") ?? "");
+  const userId = sql(
+    `SELECT user_id FROM auth_identities WHERE provider = 'dev' AND subject = '${subject}'`,
+  );
+  const coat = {
+    id: "s:w18",
+    name: "아이보리 케이프 벨티드 코트",
+    category: "outer",
+    closet: null,
+  };
+  const elsewhere = {
+    id: "g:other-phone",
+    name: "다른 휴대폰 셔츠",
+    category: "top",
+    closet: "mine",
+  };
+  const makeSheet = page.getByRole("dialog", { name: "완성 룩 만들기" });
+  const retry = page.getByRole("button", { name: "같은 코디로 다시 만들기" });
+
+  // 기본 제공 옷만 든 작업은 이 기기에서도 그대로 다시 만들 수 있다.
+  await page.goto(`/generate/${failedJob(userId, [coat])}`);
+  await retry.click();
+  await expect(makeSheet).toBeVisible();
+
+  await page.goto(`/generate/${failedJob(userId, [coat, elsewhere])}`);
+  await retry.click();
+  await expect(page).toHaveURL(/\/fitting\/coordi$/);
+  await expect(page.getByRole("button", { name: "이대로 입히기" })).toBeVisible();
+  await expect(makeSheet).toHaveCount(0);
 });
