@@ -17,6 +17,7 @@ import { FollowButton } from "../../../src/ui/follow-button";
 import { ConfirmSheet } from "../../../src/ui/generate-sheets";
 import { InitialAvatar } from "../../../src/ui/initial-avatar";
 import { LinkIcon } from "../../../src/ui/line-icon";
+import { LoadFailed } from "../../../src/ui/load-failed";
 import { OverlayHeader } from "../../../src/ui/overlay-screen";
 import { OverlaySheet } from "../../../src/ui/overlay-sheet";
 import { ProfileLookbooks } from "../../../src/ui/profile-lookbooks";
@@ -49,6 +50,7 @@ export default function UserProfileScreen() {
   const [posts, setPosts] = useState<{ count: number; posts: UserPostThumb[] } | null>(null);
   const [tab, setTab] = useState<"all" | "lookbook">("all");
 
+  const [attempt, setAttempt] = useState(0);
   useFocusEffect(
     useCallback(() => {
       let live = true;
@@ -58,7 +60,8 @@ export default function UserProfileScreen() {
           router.replace("/my");
           return;
         }
-        setLoad(next);
+        // 돌아올 때의 다시 읽기가 실패하면 보던 프로필을 그대로 둔다.
+        setLoad((now) => (next.kind === "failed" && now.kind === "ready" ? now : next));
         if (next.kind === "ready") {
           setFollow({ following: next.profile.following, followerCount: next.profile.followerCount });
           void loadUserPosts(userId).then((loaded) => {
@@ -69,8 +72,12 @@ export default function UserProfileScreen() {
       return () => {
         live = false;
       };
-    }, [userId, router]),
+    }, [userId, router, attempt]),
   );
+  const retry = () => {
+    setLoad({ kind: "loading" });
+    setAttempt((now) => now + 1);
+  };
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/home"));
   const goHome = () => {
@@ -140,7 +147,7 @@ export default function UserProfileScreen() {
       ) : null}
       {load.kind === "failed" ? (
         <View style={styles.center}>
-          <Text style={styles.deadTitle}>프로필을 불러오지 못했어요</Text>
+          <LoadFailed message="프로필을 불러오지 못했어요" onRetry={retry} />
         </View>
       ) : null}
       {load.kind === "closed" || load.kind === "signed_out" ? (

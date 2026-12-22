@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { loadAccount, onAccountChange, type GoldSummary } from "../src/composition/account";
 import { useGoldCharge } from "../src/ui/gold-charge";
+import { LoadFailed } from "../src/ui/load-failed";
 import { OverlayHeader } from "../src/ui/overlay-screen";
 import { Text } from "../src/ui/text";
 
@@ -72,7 +73,13 @@ export default function GoldScreen() {
             <Text style={styles.foot}>{`1골드는 100원이에요. ${WITHDRAWAL_NOTICE}`}</Text>
           </>
         ) : loaded ? (
-          <Text style={styles.empty}>골드를 불러오지 못했어요</Text>
+          <LoadFailed
+            message="골드를 불러오지 못했어요"
+            onRetry={() => {
+              setLoaded(false);
+              reload();
+            }}
+          />
         ) : null}
       </ScrollView>
       {charge.sheets}

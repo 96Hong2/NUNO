@@ -5,6 +5,7 @@ import {
   forgetSession,
   lastReadWishlistAccess,
   loadWishlistAccess,
+  mayReadWishlist,
   onAccountChange,
   sessionToken,
   type WishlistAccess,
@@ -33,7 +34,7 @@ function wishlistChanged(): void {
 
 async function wishToken(): Promise<string | null> {
   const token = await sessionToken();
-  if (!token || !(await canUseWishlist())) return null;
+  if (!token || !(await mayReadWishlist())) return null;
   return token;
 }
 

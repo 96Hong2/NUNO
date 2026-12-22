@@ -1,4 +1,11 @@
-import { challengeSlot, emptyFeedText, FOLLOWING_EMPTY_ACTION, HERO_SIZE, type FeedTab } from "@nuno/feed";
+import {
+  challengeSlot,
+  emptyFeedText,
+  EXPLORE_LOAD_FAILED,
+  FOLLOWING_EMPTY_ACTION,
+  HERO_SIZE,
+  type FeedTab,
+} from "@nuno/feed";
 import { marketNewItems, type MarketItem } from "@nuno/market";
 import type { PresetTwinKey, TwinParams } from "@nuno/twin";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -12,6 +19,7 @@ import { FeedCard } from "./feed-card";
 import { FeedHero } from "./feed-hero";
 import { FeedStoryRow } from "./feed-story-row";
 import { HomeMarketRow } from "./home-market-row";
+import { LIST_LOADING, LoadFailed, LoadingMark } from "./load-failed";
 import { OverlaySheet } from "./overlay-sheet";
 import { COLOR } from "./theme";
 import { Text } from "./text";
@@ -97,6 +105,12 @@ export function HomeFeedSheet({
   );
   useFocusEffect(loadMarketRow);
 
+  const retry = () => {
+    setTabs((current) => ({ ...current, [tab]: EMPTY }));
+    loadFirst(tab);
+    void loadStories().then(setStories);
+  };
+
   useEffect(() => {
     if (reloadSignal > 0) {
       loadFirst(tab);
@@ -168,8 +182,9 @@ export function HomeFeedSheet({
         onMine={onMine}
         onOpen={(story) => open(story.postId)}
       />
+      {state.loaded ? null : <LoadingMark label={LIST_LOADING} />}
       {state.loaded && state.failed && state.posts.length === 0 ? (
-        <Text style={styles.empty}>목록을 불러오지 못했어요</Text>
+        <LoadFailed message={EXPLORE_LOAD_FAILED} onRetry={retry} />
       ) : null}
       {state.loaded && state.posts.length === 0 && promoBlock ? (
         <View style={styles.wide}>{promoBlock}</View>

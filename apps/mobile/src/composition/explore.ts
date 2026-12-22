@@ -9,7 +9,7 @@ import { lookTitleFromNames } from "@nuno/lookbook";
 import { STYLE_TAGS } from "@nuno/profile";
 import { apiRequest } from "../adapters/api-client";
 import { systemClock } from "../adapters/system-clock";
-import { canUseFeed, forgetSession, sessionToken } from "./account";
+import { forgetSession, mayReadFeed, sessionToken } from "./account";
 import { getDeviceDb } from "./device-db";
 import type { PostCard } from "./feed";
 import { UNNAMED_USER } from "./safety";
@@ -59,7 +59,7 @@ const cardOf = (body: CardBody): PostCard => ({
 /** 탐색을 부를 수 있으면 세션 토큰, 아니면 null */
 async function exploreToken(): Promise<string | null> {
   const token = await sessionToken();
-  if (!token || !(await canUseFeed())) return null;
+  if (!token || !(await mayReadFeed())) return null;
   return token;
 }
 

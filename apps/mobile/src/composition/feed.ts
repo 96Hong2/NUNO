@@ -5,7 +5,14 @@ import {
 } from "@nuno/feed";
 import { tryOnMessage, type PublicWornItem } from "@nuno/social";
 import { apiRequest } from "../adapters/api-client";
-import { canUseFeed, forgetSession, lastReadFeedOn, loadAccountVisibility, sessionToken } from "./account";
+import {
+  canUseFeed,
+  forgetSession,
+  lastReadFeedOn,
+  loadAccountVisibility,
+  mayReadFeed,
+  sessionToken,
+} from "./account";
 import { leaveChallenge } from "./challenge";
 import { loadShelf } from "./lookbook";
 import { UNNAMED_USER } from "./safety";
@@ -57,7 +64,7 @@ const cardOf = (body: CardBody): PostCard => ({
 /** 피드를 부를 수 있으면 세션 토큰, 아니면 null */
 async function feedToken(): Promise<string | null> {
   const token = await sessionToken();
-  if (!token || !(await canUseFeed())) return null;
+  if (!token || !(await mayReadFeed())) return null;
   return token;
 }
 

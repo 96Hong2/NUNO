@@ -35,6 +35,7 @@ import { ConfirmSheet } from "../../src/ui/generate-sheets";
 import { InitialAvatar } from "../../src/ui/initial-avatar";
 import { LikeButton } from "../../src/ui/like-button";
 import { CommentIcon, HeartIcon } from "../../src/ui/line-icon";
+import { LoadFailed } from "../../src/ui/load-failed";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { OverlaySheet } from "../../src/ui/overlay-sheet";
 import { usePublicWornSheet } from "../../src/ui/public-worn-sheet";
@@ -101,6 +102,7 @@ export default function PostDetailScreen() {
     [],
   );
 
+  const [attempt, setAttempt] = useState(0);
   useFocusEffect(
     useCallback(() => {
       let live = true;
@@ -110,13 +112,20 @@ export default function PostDetailScreen() {
           setPost(next.post);
           setFollowingState(next.post.author.following);
           setState({ kind: "ready" });
-        } else setState(next);
+        } else {
+          // 돌아올 때의 다시 읽기가 실패하면 보던 게시물을 그대로 둔다.
+          setState((now) => (next.kind === "failed" && now.kind === "ready" ? now : next));
+        }
       });
       return () => {
         live = false;
       };
-    }, [postId]),
+    }, [postId, attempt]),
   );
+  const retry = () => {
+    setState({ kind: "loading" });
+    setAttempt((now) => now + 1);
+  };
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/home"));
   const goHome = () => {
@@ -248,7 +257,7 @@ export default function PostDetailScreen() {
       ) : null}
       {state.kind === "failed" ? (
         <View style={styles.center}>
-          <Text style={styles.deadTitle}>게시물을 불러오지 못했어요</Text>
+          <LoadFailed message="게시물을 불러오지 못했어요" onRetry={retry} />
         </View>
       ) : null}
       {state.kind === "closed" ? (

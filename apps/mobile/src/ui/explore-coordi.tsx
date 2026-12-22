@@ -5,6 +5,7 @@ import { EXPLORE_STYLE_TAGS, findPosts, rereadPosts } from "../composition/explo
 import type { PostCard } from "../composition/feed";
 import { FeedCard } from "./feed-card";
 import { BigViewIcon, GridViewIcon } from "./line-icon";
+import { LIST_LOADING, LoadFailed, LoadingMark } from "./load-failed";
 import { pressedState } from "./pressed-state";
 import { COLOR } from "./theme";
 import { Text } from "./text";
@@ -41,6 +42,9 @@ export function ExploreCoordi({
   const ticket = useRef(0);
   const pages = useRef(1);
   const chipsKey = useRef("");
+  /** 지금 보이는 목록을 받을 때 켜져 있던 칩. 아직 받은 목록이 없으면 null */
+  const shownKey = useRef<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const mine = ++ticket.current;
@@ -52,11 +56,14 @@ export function ExploreCoordi({
       if (mine !== ticket.current) return;
       loading.current = false;
       setFailed(page === null);
+      // 같은 칩으로 다시 읽기가 실패하면 보던 목록을 그대로 둔다. 칩을 바꾼 뒤의 실패는 다른 목록이라 비운다.
+      if (!page && shownKey.current === key) return;
+      shownKey.current = page ? key : null;
       setPosts(page?.posts ?? []);
       setTotal(page?.total ?? 0);
       cursor.current = page?.nextCursor ?? null;
     });
-  }, [refresh, chips]);
+  }, [refresh, chips, attempt]);
 
   useEffect(() => {
     if (more === 0 || loading.current || !cursor.current) return;
@@ -75,6 +82,12 @@ export function ExploreCoordi({
     });
     // 다음 쪽은 more 신호에만 붙인다.
   }, [more]);
+
+  const retry = () => {
+    shownKey.current = null;
+    setPosts(null);
+    setAttempt((now) => now + 1);
+  };
 
   const toggle = (tag: string) =>
     setChips((now) => (now.includes(tag) ? now.filter((item) => item !== tag) : [...now, tag]));
@@ -127,8 +140,12 @@ export function ExploreCoordi({
           })}
         </View>
       </View>
-      {posts === null ? null : posts.length === 0 ? (
-        <Text style={styles.empty}>{failed ? EXPLORE_LOAD_FAILED : EMPTY_COORDI}</Text>
+      {posts === null ? (
+        <LoadingMark label={LIST_LOADING} />
+      ) : posts.length === 0 && failed ? (
+        <LoadFailed message={EXPLORE_LOAD_FAILED} onRetry={retry} />
+      ) : posts.length === 0 ? (
+        <Text style={styles.empty}>{EMPTY_COORDI}</Text>
       ) : view === "grid" ? (
         <View style={styles.grid}>
           {posts.map((post) => (
