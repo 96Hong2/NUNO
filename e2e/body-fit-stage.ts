@@ -405,6 +405,7 @@ export interface PhotoRegion {
  * 두 그림의 사진 자리를 60x80 으로 줄여 가운데 60% 폭의 평균 채널 차이(0~1)를 낸다. 결과 화면은 screen 에 찍는다.
  * region 을 주면 사진 자리 안 그 띠만 사진 폭 300px 비율로 한 번 더 견줘 region 에 낸다. 몇 px 어긋남도 값에 드러난다.
  * 사진 자리는 무대 상자 높이 92% 와 처음 키 배율로 잡는다. 키와 「다리 길이」, 위아래 늘리기를 바꾼 트윈에는 쓰지 않는다.
+ * 꾸미지 않은 트윈은 무대에 놓인 「트윈 기본 사진」 의 자리를 그대로 쓴다.
  */
 export async function stageResultDiff(
   page: Page,
@@ -426,10 +427,17 @@ export async function stageResultDiff(
   );
   const photoWidth = landmarks.image.width * fit;
   const photoHeight = landmarks.image.height * fit;
+  const plain = stageBox.getByRole("img", { name: "트윈 기본 사진" }).locator("img");
+  const photoBox = (await plain.count()) > 0 ? await plain.boundingBox() : null;
+  // 화소 배율이 1 이 아니면 스크린숏이 그만큼 크다.
+  const pixel = decodePng(stagePng).width / box.width;
+  const stageRect = photoBox
+    ? [photoBox.x - box.x, photoBox.y - box.y, photoBox.width, photoBox.height]
+    : [(box.width - photoWidth) / 2, box.height - photoHeight, photoWidth, photoHeight];
   const stageCrop = {
     base64: stagePng.toString("base64"),
     type: "image/png",
-    rect: [(box.width - photoWidth) / 2, box.height - photoHeight, photoWidth, photoHeight],
+    rect: stageRect.map((value) => value * pixel),
   };
 
   await page.getByRole("button", { name: "이대로 입히기" }).click();

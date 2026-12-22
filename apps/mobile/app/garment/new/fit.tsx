@@ -28,7 +28,8 @@ import {
 import { loadCurrentTwin } from "../../../src/composition/twin";
 import { useImageAspect } from "../../../src/ui/coordi-stage";
 import { useGarmentAlpha } from "../../../src/ui/garment-alpha";
-import { GarmentPicture } from "../../../src/ui/garment-picture";
+import { garmentMesh } from "../../../src/ui/garment-mesh";
+import { GarmentMeshPicture, GarmentPicture } from "../../../src/ui/garment-picture";
 import {
   garmentFrame,
   garmentLegs,
@@ -250,16 +251,19 @@ export default function FitScreen() {
         garmentAspect ?? null,
       )
     : null;
-  const garmentLegFit = landmarks
-    ? garmentLegs(
-        form.category,
-        slot,
-        landmarks,
-        { placement: form.placement },
-        garmentAspect ?? null,
-        garmentAlpha,
-      )
-    : null;
+  const garmentLegFit =
+    landmarks && twin
+      ? garmentLegs(
+          form.category,
+          slot,
+          landmarks,
+          { placement: form.placement },
+          garmentAspect ?? null,
+          garmentAlpha,
+          twinAssetsFor(twin, twinHairs[twin]).legs,
+        )
+      : null;
+  const mesh = garmentBox && garmentLegFit ? garmentMesh(garmentBox, garmentLegFit) : null;
   live.current = {
     placement: form.placement,
     boxHeight: landmarks ? slotBox(form.category, slot, landmarks.pose).height * photoHeight : 0,
@@ -308,12 +312,36 @@ export default function FitScreen() {
               },
             ]}
           >
-            <GarmentPicture
-              label="맞춰 보는 옷"
-              source={{ uri: rendered.cutoutUri }}
-              legs={garmentLegFit}
-              stretched={false}
-            />
+            {mesh ? (
+              // 두 다리를 트윈 다리에 맞춘 옷은 옷 상자보다 조금 넓을 수 있다. 고르는 테두리는 옷 상자에 둔다.
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.abs,
+                  {
+                    left: (mesh.bounds.x - garmentBox.x) * photoWidth,
+                    top: (mesh.bounds.y - garmentBox.y) * photoHeight,
+                    width: mesh.bounds.width * photoWidth,
+                    height: mesh.bounds.height * photoHeight,
+                  },
+                ]}
+              >
+                <GarmentMeshPicture
+                  label="맞춰 보는 옷"
+                  placeholder
+                  source={{ uri: rendered.cutoutUri }}
+                  mesh={mesh}
+                  width={mesh.bounds.width * photoWidth}
+                  height={mesh.bounds.height * photoHeight}
+                />
+              </View>
+            ) : (
+              <GarmentPicture
+                label="맞춰 보는 옷"
+                source={{ uri: rendered.cutoutUri }}
+                stretched={false}
+              />
+            )}
             <View pointerEvents="none" style={styles.selection} />
             {(["topLeft", "topRight", "bottomLeft", "bottomRight"] as const).map((corner) => (
               <View key={corner} pointerEvents="none" style={[styles.handle, styles[corner]]} />

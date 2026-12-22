@@ -8,6 +8,7 @@ import {
   type TwinParams,
   type TwinPoint,
 } from "@nuno/twin";
+import type { LegOutline } from "@nuno/wardrobe";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Image,
@@ -20,7 +21,7 @@ import {
 import { lookPhotoOf, type CatalogItem } from "./coordi-catalog";
 import { useGarmentAlpha } from "./garment-alpha";
 import { garmentMesh } from "./garment-mesh";
-import { GarmentMeshPicture, GarmentPicture } from "./garment-picture";
+import { BakedGarmentPicture, GarmentMeshPicture, GarmentPicture } from "./garment-picture";
 import { drawnOnStage, onStageConfigChange, showLandmarks, STAGE_PINK } from "./stage-config";
 import {
   garmentFrame,
@@ -174,8 +175,7 @@ export function CoordiStage({
   const landmarks: Landmarks = custom && warped ? { ...photo, pose: warped } : photo;
   // 옷 자리는 꾸미지 않은 사진 몸 점으로 잡은 뒤 그물과 같은 체형 변형을 건다.
   const warp = useCallback(
-    (box: Box) =>
-      twinParams ? warpBox(assets.landmarks as TwinLandmarks, twinParams, box) : box,
+    (box: Box) => (twinParams ? warpBox(assets.landmarks as TwinLandmarks, twinParams, box) : box),
     [assets.landmarks, twinParams],
   );
   // 꾸민 트윈의 다리를 맞춘 옷은 트윈 그림과 같은 그물로 휘어 그린다. 그물은 그런 옷을 그릴 때 만든다.
@@ -250,6 +250,7 @@ export function CoordiStage({
                 piece={piece}
                 item={item}
                 landmarks={photo}
+                outline={assets.legs}
                 warp={custom ? warp : undefined}
                 warpPoints={warpPoints}
                 toPx={toPx}
@@ -287,6 +288,7 @@ function StagePiece({
   piece,
   item,
   landmarks,
+  outline,
   warp,
   warpPoints,
   toPx,
@@ -301,6 +303,8 @@ function StagePiece({
   item: CatalogItem;
   /** 꾸미지 않은 사진 몸 점 */
   landmarks: Landmarks;
+  /** 꾸미지 않은 사진에서 두 다리가 차지하는 자리 */
+  outline: LegOutline;
   /** 꾸민 트윈의 체형 변형. 있으면 옷 그림을 변형한 상자에 늘려 맞춘다 */
   warp?: (box: Box) => Box;
   /** 꾸민 트윈 그물로 사진 위 점을 옮긴다. 있으면 다리를 맞춘 옷을 그 그물로 휘어 그린다 */
@@ -325,11 +329,17 @@ function StagePiece({
     aspect ?? null,
     piece.wear,
   );
-  const legs = garmentLegs(piece.category, piece.slot, landmarks, item, aspect ?? null, alpha);
+  // 다리 맞춤은 줄마다 폭을 재는 계산이라 「옷 조정」 으로 끄는 동안 다시 하지 않는다.
+  const { category, slot } = piece;
+  const legs = useMemo(
+    () => garmentLegs(category, slot, landmarks, item, aspect ?? null, alpha, outline),
+    [category, slot, landmarks, item, aspect, alpha, outline],
+  );
   // 그물 꼭짓점은 상자와 다리 맞춤 값으로만 정해진다. 렌더마다 새 객체라 값으로 견준다.
-  const meshKey = legs && warpPoints ? JSON.stringify([plain, legs]) : "";
+  const boxKey = JSON.stringify(plain);
+  const meshKey = useMemo(() => (legs ? boxKey + JSON.stringify(legs) : ""), [boxKey, legs]);
   const mesh = useMemo(
-    () => (legs && warpPoints ? garmentMesh(plain, legs, warpPoints) : null),
+    () => (legs ? garmentMesh(plain, legs, warpPoints) : null),
     [meshKey, warpPoints],
   );
   // 그물로 그리는 옷은 그물을 감싼 상자가 「옷 조정」 크기와 옮기기의 기준 상자다.
@@ -394,7 +404,15 @@ function StagePiece({
         {aspect === undefined || alpha === undefined ? (
           <View testID="stage-piece-loading" style={styles.abs} />
         ) : null}
-        {mesh ? (
+        {mesh && !warpPoints ? (
+          <BakedGarmentPicture
+            source={item.image}
+            mesh={mesh}
+            meshKey={meshKey}
+            box={plain}
+            flipped={adjust.flipped}
+          />
+        ) : mesh ? (
           <GarmentMeshPicture
             source={item.image}
             mesh={mesh}
@@ -403,12 +421,7 @@ function StagePiece({
             flipped={adjust.flipped}
           />
         ) : (
-          <GarmentPicture
-            source={item.image}
-            legs={legs}
-            stretched={stretched}
-            flipped={adjust.flipped}
-          />
+          <GarmentPicture source={item.image} stretched={stretched} flipped={adjust.flipped} />
         )}
       </Pressable>
       {selected && aspect !== undefined ? (

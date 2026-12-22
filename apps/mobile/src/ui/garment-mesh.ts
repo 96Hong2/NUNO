@@ -1,5 +1,5 @@
 import type { TwinPoint } from "@nuno/twin";
-import { legBands, type LegBand, type LegFit } from "@nuno/wardrobe";
+import { legBands, legShiftAt, legWidenAt, type LegBand, type LegFit } from "@nuno/wardrobe";
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -33,24 +33,16 @@ function rowLines(bands: readonly LegBand[]): number[] {
   return lines;
 }
 
-/** 그 높이에서 절반을 옮기는 거리(상자 폭 비율). 띠 위 끝 from 에서 아래 끝 to 로 고르게 바뀐다 */
-function shiftAt(bands: readonly LegBand[], side: "left" | "right", v: number): number {
-  const band = bands.find((b) => v <= b.bottom) ?? bands[bands.length - 1];
-  if (!band) return 0;
-  const shift = band[side];
-  const t = band.bottom > band.top ? (v - band.top) / (band.bottom - band.top) : 0;
-  return shift.from + (shift.to - shift.from) * Math.min(1, Math.max(0, t));
-}
-
 /**
- * 다리를 맞춘 옷 그림을 두 절반 그물로 나눈다. 꼭짓점의 사진 자리는 띠 그리기(GarmentPicture)와 같은
- * 「상자 왼쪽 + (그림 가로 비율 + 그 높이 옮김 거리) × 상자 폭」 이고, 그 점을 warp 로 트윈 그물과 같이 옮긴다.
+ * 다리를 맞춘 옷 그림을 두 절반 그물로 나눈다. 꼭짓점의 사진 자리는
+ * 「상자 왼쪽 + (그림 가로 비율 + 그 높이 옮김 거리 + 다리 폭을 늘리며 밀린 거리) × 상자 폭」 이다.
+ * 꾸민 트윈은 warp 로 그 점을 트윈 그물과 같이 옮긴다. 꾸미지 않은 트윈은 warp 를 넘기지 않는다.
  * 두 절반은 가르는 자리에서 꼭짓점을 따로 두어 옮기는 거리가 달라도 서로 끌려가지 않는다.
  */
 export function garmentMesh(
   box: Box,
   legs: LegFit,
-  warp: (points: readonly TwinPoint[]) => TwinPoint[],
+  warp?: (points: readonly TwinPoint[]) => TwinPoint[],
 ): GarmentMesh {
   const bands = legBands(legs);
   const rows = rowLines(bands);
@@ -65,11 +57,12 @@ export function garmentMesh(
     if (u1 <= u0) continue;
     const first = textures.length;
     for (const v of rows) {
-      const shift = shiftAt(bands, side, v);
+      const shift = legShiftAt(bands, side, v);
       for (let c = 0; c <= HALF_COLS; c += 1) {
         const u = u0 + ((u1 - u0) * c) / HALF_COLS;
         textures.push({ x: u, y: v });
-        placed.push({ x: box.x + (u + shift) * box.width, y: box.y + v * box.height });
+        const widen = legs.widen ? legWidenAt(legs.widen, side, u, v) : 0;
+        placed.push({ x: box.x + (u + shift + widen) * box.width, y: box.y + v * box.height });
       }
     }
     const stride = HALF_COLS + 1;
@@ -81,7 +74,7 @@ export function garmentMesh(
       }
     }
   }
-  const positions = warp(placed);
+  const positions = warp ? warp(placed) : placed;
   const xs = positions.map((point) => point.x);
   const ys = positions.map((point) => point.y);
   const left = Math.min(...xs);

@@ -9,6 +9,7 @@ import {
   type TwinLandmarks,
   type TwinMakeup,
 } from "@nuno/twin";
+import type { LegOutline } from "@nuno/wardrobe";
 import type { ImageSourcePropType } from "react-native";
 
 // 설치 파일에 넣는 프리셋 트윈 그림과 점. Metro 는 고정 문자열 require 만 번들에 넣는다.
@@ -22,6 +23,8 @@ export interface TwinAssets {
   outfit: ImageSourcePropType;
   mask: ImageSourcePropType;
   landmarks: unknown;
+  /** 사진에서 두 다리가 차지하는 자리. 레깅스 같은 옷을 이 폭까지 늘려 그린다 */
+  legs: LegOutline;
   /** 얼굴 확대 화면에서 사진 위에 겹쳐 그리는 얼굴 둘레 초해상도 그림. 자른 자리가 목록에 없으면 null 이다 */
   face: TwinFaceDetail | null;
 }
@@ -41,6 +44,24 @@ const FACE_DETAIL = require("../../assets/twins/face-detail.json") as {
   items: Record<string, TwinFaceDetail["rect"] | undefined>;
 };
 
+// 다리 윤곽. assets-source/tools/leg-outline 도구가 가림판에서 뽑는다. 좌표는 unit 을 곱한 정수로 적혀 있다.
+const LEG_OUTLINE = require("../../assets/twins/leg-outline.json") as {
+  step: number;
+  unit: number;
+  items: Record<string, { top: number; rows: [number, number, number, number][] } | undefined>;
+};
+
+/** 칸 폴더 이름(예: harin/hair/layered)으로 다리 윤곽을 찾는다. 빠진 칸은 빈 윤곽이라 옷 폭을 그대로 둔다 */
+function legOutline(key: string): LegOutline {
+  const { step, unit, items } = LEG_OUTLINE;
+  const found = items[key];
+  return {
+    top: found?.top ?? 0,
+    step,
+    rows: (found?.rows ?? []).map(([a, b, c, d]) => [a / unit, b / unit, c / unit, d / unit]),
+  };
+}
+
 /** 칸 폴더 이름(예: harin/hair/layered)으로 자른 자리를 찾아 그림과 묶는다 */
 function faceDetail(key: string, source: unknown): TwinFaceDetail | null {
   const rect = FACE_DETAIL.items[key];
@@ -53,6 +74,7 @@ export const TWIN_ASSETS: Record<PresetTwinKey, TwinAssets> = {
     outfit: image(require("../../assets/twins/yuna/outfit.png")),
     mask: image(require("../../assets/twins/yuna/mask.png")),
     landmarks: require("../../assets/twins/yuna/landmarks.json"),
+    legs: legOutline("yuna"),
     face: faceDetail("yuna", require("../../assets/twins/yuna/face.jpg")),
   },
   harin: {
@@ -60,6 +82,7 @@ export const TWIN_ASSETS: Record<PresetTwinKey, TwinAssets> = {
     outfit: image(require("../../assets/twins/harin/outfit.png")),
     mask: image(require("../../assets/twins/harin/mask.png")),
     landmarks: require("../../assets/twins/harin/landmarks.json"),
+    legs: legOutline("harin"),
     face: faceDetail("harin", require("../../assets/twins/harin/face.jpg")),
   },
   serin: {
@@ -67,6 +90,7 @@ export const TWIN_ASSETS: Record<PresetTwinKey, TwinAssets> = {
     outfit: image(require("../../assets/twins/serin/outfit.png")),
     mask: image(require("../../assets/twins/serin/mask.png")),
     landmarks: require("../../assets/twins/serin/landmarks.json"),
+    legs: legOutline("serin"),
     face: faceDetail("serin", require("../../assets/twins/serin/face.jpg")),
   },
   moa: {
@@ -74,6 +98,7 @@ export const TWIN_ASSETS: Record<PresetTwinKey, TwinAssets> = {
     outfit: image(require("../../assets/twins/moa/outfit.png")),
     mask: image(require("../../assets/twins/moa/mask.png")),
     landmarks: require("../../assets/twins/moa/landmarks.json"),
+    legs: legOutline("moa"),
     face: faceDetail("moa", require("../../assets/twins/moa/face.jpg")),
   },
   lulu: {
@@ -81,6 +106,7 @@ export const TWIN_ASSETS: Record<PresetTwinKey, TwinAssets> = {
     outfit: image(require("../../assets/twins/lulu/outfit.png")),
     mask: image(require("../../assets/twins/lulu/mask.png")),
     landmarks: require("../../assets/twins/lulu/landmarks.json"),
+    legs: legOutline("lulu"),
     face: faceDetail("lulu", require("../../assets/twins/lulu/face.jpg")),
   },
   noel: {
@@ -88,6 +114,7 @@ export const TWIN_ASSETS: Record<PresetTwinKey, TwinAssets> = {
     outfit: image(require("../../assets/twins/noel/outfit.png")),
     mask: image(require("../../assets/twins/noel/mask.png")),
     landmarks: require("../../assets/twins/noel/landmarks.json"),
+    legs: legOutline("noel"),
     face: faceDetail("noel", require("../../assets/twins/noel/face.jpg")),
   },
 };
@@ -105,6 +132,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/yuna/hair/side-braid/outfit.png")),
       mask: image(require("../../assets/twins/yuna/hair/side-braid/mask.png")),
       landmarks: require("../../assets/twins/yuna/hair/side-braid/landmarks.json"),
+      legs: legOutline("yuna/hair/side-braid"),
       face: faceDetail(
         "yuna/hair/side-braid",
         require("../../assets/twins/yuna/hair/side-braid/face.jpg"),
@@ -115,6 +143,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/yuna/hair/wave-bang/outfit.png")),
       mask: image(require("../../assets/twins/yuna/hair/wave-bang/mask.png")),
       landmarks: require("../../assets/twins/yuna/hair/wave-bang/landmarks.json"),
+      legs: legOutline("yuna/hair/wave-bang"),
       face: faceDetail(
         "yuna/hair/wave-bang",
         require("../../assets/twins/yuna/hair/wave-bang/face.jpg"),
@@ -125,6 +154,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/yuna/hair/wine-halfup/outfit.png")),
       mask: image(require("../../assets/twins/yuna/hair/wine-halfup/mask.png")),
       landmarks: require("../../assets/twins/yuna/hair/wine-halfup/landmarks.json"),
+      legs: legOutline("yuna/hair/wine-halfup"),
       face: faceDetail(
         "yuna/hair/wine-halfup",
         require("../../assets/twins/yuna/hair/wine-halfup/face.jpg"),
@@ -135,6 +165,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/yuna/hair/hime-bang/outfit.png")),
       mask: image(require("../../assets/twins/yuna/hair/hime-bang/mask.png")),
       landmarks: require("../../assets/twins/yuna/hair/hime-bang/landmarks.json"),
+      legs: legOutline("yuna/hair/hime-bang"),
       face: faceDetail(
         "yuna/hair/hime-bang",
         require("../../assets/twins/yuna/hair/hime-bang/face.jpg"),
@@ -145,6 +176,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/yuna/hair/layered/outfit.png")),
       mask: image(require("../../assets/twins/yuna/hair/layered/mask.png")),
       landmarks: require("../../assets/twins/yuna/hair/layered/landmarks.json"),
+      legs: legOutline("yuna/hair/layered"),
       face: faceDetail(
         "yuna/hair/layered",
         require("../../assets/twins/yuna/hair/layered/face.jpg"),
@@ -155,6 +187,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/yuna/hair/ribbon-bun/outfit.png")),
       mask: image(require("../../assets/twins/yuna/hair/ribbon-bun/mask.png")),
       landmarks: require("../../assets/twins/yuna/hair/ribbon-bun/landmarks.json"),
+      legs: legOutline("yuna/hair/ribbon-bun"),
       face: faceDetail(
         "yuna/hair/ribbon-bun",
         require("../../assets/twins/yuna/hair/ribbon-bun/face.jpg"),
@@ -165,6 +198,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/yuna/hair/messy-bun/outfit.png")),
       mask: image(require("../../assets/twins/yuna/hair/messy-bun/mask.png")),
       landmarks: require("../../assets/twins/yuna/hair/messy-bun/landmarks.json"),
+      legs: legOutline("yuna/hair/messy-bun"),
       face: faceDetail(
         "yuna/hair/messy-bun",
         require("../../assets/twins/yuna/hair/messy-bun/face.jpg"),
@@ -177,6 +211,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/harin/hair/side-braid/outfit.png")),
       mask: image(require("../../assets/twins/harin/hair/side-braid/mask.png")),
       landmarks: require("../../assets/twins/harin/hair/side-braid/landmarks.json"),
+      legs: legOutline("harin/hair/side-braid"),
       face: faceDetail(
         "harin/hair/side-braid",
         require("../../assets/twins/harin/hair/side-braid/face.jpg"),
@@ -187,6 +222,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/harin/hair/wave-bang/outfit.png")),
       mask: image(require("../../assets/twins/harin/hair/wave-bang/mask.png")),
       landmarks: require("../../assets/twins/harin/hair/wave-bang/landmarks.json"),
+      legs: legOutline("harin/hair/wave-bang"),
       face: faceDetail(
         "harin/hair/wave-bang",
         require("../../assets/twins/harin/hair/wave-bang/face.jpg"),
@@ -197,6 +233,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/harin/hair/wine-halfup/outfit.png")),
       mask: image(require("../../assets/twins/harin/hair/wine-halfup/mask.png")),
       landmarks: require("../../assets/twins/harin/hair/wine-halfup/landmarks.json"),
+      legs: legOutline("harin/hair/wine-halfup"),
       face: faceDetail(
         "harin/hair/wine-halfup",
         require("../../assets/twins/harin/hair/wine-halfup/face.jpg"),
@@ -207,6 +244,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/harin/hair/long-seethrough/outfit.png")),
       mask: image(require("../../assets/twins/harin/hair/long-seethrough/mask.png")),
       landmarks: require("../../assets/twins/harin/hair/long-seethrough/landmarks.json"),
+      legs: legOutline("harin/hair/long-seethrough"),
       face: faceDetail(
         "harin/hair/long-seethrough",
         require("../../assets/twins/harin/hair/long-seethrough/face.jpg"),
@@ -217,6 +255,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/harin/hair/hime-bang/outfit.png")),
       mask: image(require("../../assets/twins/harin/hair/hime-bang/mask.png")),
       landmarks: require("../../assets/twins/harin/hair/hime-bang/landmarks.json"),
+      legs: legOutline("harin/hair/hime-bang"),
       face: faceDetail(
         "harin/hair/hime-bang",
         require("../../assets/twins/harin/hair/hime-bang/face.jpg"),
@@ -227,6 +266,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/harin/hair/layered/outfit.png")),
       mask: image(require("../../assets/twins/harin/hair/layered/mask.png")),
       landmarks: require("../../assets/twins/harin/hair/layered/landmarks.json"),
+      legs: legOutline("harin/hair/layered"),
       face: faceDetail(
         "harin/hair/layered",
         require("../../assets/twins/harin/hair/layered/face.jpg"),
@@ -237,6 +277,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/harin/hair/messy-bun/outfit.png")),
       mask: image(require("../../assets/twins/harin/hair/messy-bun/mask.png")),
       landmarks: require("../../assets/twins/harin/hair/messy-bun/landmarks.json"),
+      legs: legOutline("harin/hair/messy-bun"),
       face: faceDetail(
         "harin/hair/messy-bun",
         require("../../assets/twins/harin/hair/messy-bun/face.jpg"),
@@ -249,6 +290,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/serin/hair/side-braid/outfit.png")),
       mask: image(require("../../assets/twins/serin/hair/side-braid/mask.png")),
       landmarks: require("../../assets/twins/serin/hair/side-braid/landmarks.json"),
+      legs: legOutline("serin/hair/side-braid"),
       face: faceDetail(
         "serin/hair/side-braid",
         require("../../assets/twins/serin/hair/side-braid/face.jpg"),
@@ -259,6 +301,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/serin/hair/wave-bang/outfit.png")),
       mask: image(require("../../assets/twins/serin/hair/wave-bang/mask.png")),
       landmarks: require("../../assets/twins/serin/hair/wave-bang/landmarks.json"),
+      legs: legOutline("serin/hair/wave-bang"),
       face: faceDetail(
         "serin/hair/wave-bang",
         require("../../assets/twins/serin/hair/wave-bang/face.jpg"),
@@ -269,6 +312,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/serin/hair/wine-halfup/outfit.png")),
       mask: image(require("../../assets/twins/serin/hair/wine-halfup/mask.png")),
       landmarks: require("../../assets/twins/serin/hair/wine-halfup/landmarks.json"),
+      legs: legOutline("serin/hair/wine-halfup"),
       face: faceDetail(
         "serin/hair/wine-halfup",
         require("../../assets/twins/serin/hair/wine-halfup/face.jpg"),
@@ -279,6 +323,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/serin/hair/long-seethrough/outfit.png")),
       mask: image(require("../../assets/twins/serin/hair/long-seethrough/mask.png")),
       landmarks: require("../../assets/twins/serin/hair/long-seethrough/landmarks.json"),
+      legs: legOutline("serin/hair/long-seethrough"),
       face: faceDetail(
         "serin/hair/long-seethrough",
         require("../../assets/twins/serin/hair/long-seethrough/face.jpg"),
@@ -289,6 +334,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/serin/hair/layered/outfit.png")),
       mask: image(require("../../assets/twins/serin/hair/layered/mask.png")),
       landmarks: require("../../assets/twins/serin/hair/layered/landmarks.json"),
+      legs: legOutline("serin/hair/layered"),
       face: faceDetail(
         "serin/hair/layered",
         require("../../assets/twins/serin/hair/layered/face.jpg"),
@@ -299,6 +345,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/serin/hair/ribbon-bun/outfit.png")),
       mask: image(require("../../assets/twins/serin/hair/ribbon-bun/mask.png")),
       landmarks: require("../../assets/twins/serin/hair/ribbon-bun/landmarks.json"),
+      legs: legOutline("serin/hair/ribbon-bun"),
       face: faceDetail(
         "serin/hair/ribbon-bun",
         require("../../assets/twins/serin/hair/ribbon-bun/face.jpg"),
@@ -309,6 +356,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/serin/hair/messy-bun/outfit.png")),
       mask: image(require("../../assets/twins/serin/hair/messy-bun/mask.png")),
       landmarks: require("../../assets/twins/serin/hair/messy-bun/landmarks.json"),
+      legs: legOutline("serin/hair/messy-bun"),
       face: faceDetail(
         "serin/hair/messy-bun",
         require("../../assets/twins/serin/hair/messy-bun/face.jpg"),
@@ -321,6 +369,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/moa/hair/side-braid/outfit.png")),
       mask: image(require("../../assets/twins/moa/hair/side-braid/mask.png")),
       landmarks: require("../../assets/twins/moa/hair/side-braid/landmarks.json"),
+      legs: legOutline("moa/hair/side-braid"),
       face: faceDetail(
         "moa/hair/side-braid",
         require("../../assets/twins/moa/hair/side-braid/face.jpg"),
@@ -331,6 +380,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/moa/hair/wave-bang/outfit.png")),
       mask: image(require("../../assets/twins/moa/hair/wave-bang/mask.png")),
       landmarks: require("../../assets/twins/moa/hair/wave-bang/landmarks.json"),
+      legs: legOutline("moa/hair/wave-bang"),
       face: faceDetail(
         "moa/hair/wave-bang",
         require("../../assets/twins/moa/hair/wave-bang/face.jpg"),
@@ -341,6 +391,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/moa/hair/wine-halfup/outfit.png")),
       mask: image(require("../../assets/twins/moa/hair/wine-halfup/mask.png")),
       landmarks: require("../../assets/twins/moa/hair/wine-halfup/landmarks.json"),
+      legs: legOutline("moa/hair/wine-halfup"),
       face: faceDetail(
         "moa/hair/wine-halfup",
         require("../../assets/twins/moa/hair/wine-halfup/face.jpg"),
@@ -351,6 +402,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/moa/hair/hime-bang/outfit.png")),
       mask: image(require("../../assets/twins/moa/hair/hime-bang/mask.png")),
       landmarks: require("../../assets/twins/moa/hair/hime-bang/landmarks.json"),
+      legs: legOutline("moa/hair/hime-bang"),
       face: faceDetail(
         "moa/hair/hime-bang",
         require("../../assets/twins/moa/hair/hime-bang/face.jpg"),
@@ -361,6 +413,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/moa/hair/layered/outfit.png")),
       mask: image(require("../../assets/twins/moa/hair/layered/mask.png")),
       landmarks: require("../../assets/twins/moa/hair/layered/landmarks.json"),
+      legs: legOutline("moa/hair/layered"),
       face: faceDetail("moa/hair/layered", require("../../assets/twins/moa/hair/layered/face.jpg")),
     },
     "ribbon-bun": {
@@ -368,6 +421,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/moa/hair/ribbon-bun/outfit.png")),
       mask: image(require("../../assets/twins/moa/hair/ribbon-bun/mask.png")),
       landmarks: require("../../assets/twins/moa/hair/ribbon-bun/landmarks.json"),
+      legs: legOutline("moa/hair/ribbon-bun"),
       face: faceDetail(
         "moa/hair/ribbon-bun",
         require("../../assets/twins/moa/hair/ribbon-bun/face.jpg"),
@@ -378,6 +432,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/moa/hair/messy-bun/outfit.png")),
       mask: image(require("../../assets/twins/moa/hair/messy-bun/mask.png")),
       landmarks: require("../../assets/twins/moa/hair/messy-bun/landmarks.json"),
+      legs: legOutline("moa/hair/messy-bun"),
       face: faceDetail(
         "moa/hair/messy-bun",
         require("../../assets/twins/moa/hair/messy-bun/face.jpg"),
@@ -390,6 +445,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/lulu/hair/wave-bang/outfit.png")),
       mask: image(require("../../assets/twins/lulu/hair/wave-bang/mask.png")),
       landmarks: require("../../assets/twins/lulu/hair/wave-bang/landmarks.json"),
+      legs: legOutline("lulu/hair/wave-bang"),
       face: faceDetail(
         "lulu/hair/wave-bang",
         require("../../assets/twins/lulu/hair/wave-bang/face.jpg"),
@@ -400,6 +456,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/lulu/hair/wine-halfup/outfit.png")),
       mask: image(require("../../assets/twins/lulu/hair/wine-halfup/mask.png")),
       landmarks: require("../../assets/twins/lulu/hair/wine-halfup/landmarks.json"),
+      legs: legOutline("lulu/hair/wine-halfup"),
       face: faceDetail(
         "lulu/hair/wine-halfup",
         require("../../assets/twins/lulu/hair/wine-halfup/face.jpg"),
@@ -410,6 +467,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/lulu/hair/long-seethrough/outfit.png")),
       mask: image(require("../../assets/twins/lulu/hair/long-seethrough/mask.png")),
       landmarks: require("../../assets/twins/lulu/hair/long-seethrough/landmarks.json"),
+      legs: legOutline("lulu/hair/long-seethrough"),
       face: faceDetail(
         "lulu/hair/long-seethrough",
         require("../../assets/twins/lulu/hair/long-seethrough/face.jpg"),
@@ -420,6 +478,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/lulu/hair/hime-bang/outfit.png")),
       mask: image(require("../../assets/twins/lulu/hair/hime-bang/mask.png")),
       landmarks: require("../../assets/twins/lulu/hair/hime-bang/landmarks.json"),
+      legs: legOutline("lulu/hair/hime-bang"),
       face: faceDetail(
         "lulu/hair/hime-bang",
         require("../../assets/twins/lulu/hair/hime-bang/face.jpg"),
@@ -430,6 +489,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/lulu/hair/layered/outfit.png")),
       mask: image(require("../../assets/twins/lulu/hair/layered/mask.png")),
       landmarks: require("../../assets/twins/lulu/hair/layered/landmarks.json"),
+      legs: legOutline("lulu/hair/layered"),
       face: faceDetail(
         "lulu/hair/layered",
         require("../../assets/twins/lulu/hair/layered/face.jpg"),
@@ -440,6 +500,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/lulu/hair/ribbon-bun/outfit.png")),
       mask: image(require("../../assets/twins/lulu/hair/ribbon-bun/mask.png")),
       landmarks: require("../../assets/twins/lulu/hair/ribbon-bun/landmarks.json"),
+      legs: legOutline("lulu/hair/ribbon-bun"),
       face: faceDetail(
         "lulu/hair/ribbon-bun",
         require("../../assets/twins/lulu/hair/ribbon-bun/face.jpg"),
@@ -450,6 +511,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/lulu/hair/messy-bun/outfit.png")),
       mask: image(require("../../assets/twins/lulu/hair/messy-bun/mask.png")),
       landmarks: require("../../assets/twins/lulu/hair/messy-bun/landmarks.json"),
+      legs: legOutline("lulu/hair/messy-bun"),
       face: faceDetail(
         "lulu/hair/messy-bun",
         require("../../assets/twins/lulu/hair/messy-bun/face.jpg"),
@@ -462,6 +524,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/noel/hair/side-braid/outfit.png")),
       mask: image(require("../../assets/twins/noel/hair/side-braid/mask.png")),
       landmarks: require("../../assets/twins/noel/hair/side-braid/landmarks.json"),
+      legs: legOutline("noel/hair/side-braid"),
       face: faceDetail(
         "noel/hair/side-braid",
         require("../../assets/twins/noel/hair/side-braid/face.jpg"),
@@ -472,6 +535,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/noel/hair/wave-bang/outfit.png")),
       mask: image(require("../../assets/twins/noel/hair/wave-bang/mask.png")),
       landmarks: require("../../assets/twins/noel/hair/wave-bang/landmarks.json"),
+      legs: legOutline("noel/hair/wave-bang"),
       face: faceDetail(
         "noel/hair/wave-bang",
         require("../../assets/twins/noel/hair/wave-bang/face.jpg"),
@@ -482,6 +546,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/noel/hair/long-seethrough/outfit.png")),
       mask: image(require("../../assets/twins/noel/hair/long-seethrough/mask.png")),
       landmarks: require("../../assets/twins/noel/hair/long-seethrough/landmarks.json"),
+      legs: legOutline("noel/hair/long-seethrough"),
       face: faceDetail(
         "noel/hair/long-seethrough",
         require("../../assets/twins/noel/hair/long-seethrough/face.jpg"),
@@ -492,6 +557,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/noel/hair/hime-bang/outfit.png")),
       mask: image(require("../../assets/twins/noel/hair/hime-bang/mask.png")),
       landmarks: require("../../assets/twins/noel/hair/hime-bang/landmarks.json"),
+      legs: legOutline("noel/hair/hime-bang"),
       face: faceDetail(
         "noel/hair/hime-bang",
         require("../../assets/twins/noel/hair/hime-bang/face.jpg"),
@@ -502,6 +568,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/noel/hair/layered/outfit.png")),
       mask: image(require("../../assets/twins/noel/hair/layered/mask.png")),
       landmarks: require("../../assets/twins/noel/hair/layered/landmarks.json"),
+      legs: legOutline("noel/hair/layered"),
       face: faceDetail(
         "noel/hair/layered",
         require("../../assets/twins/noel/hair/layered/face.jpg"),
@@ -512,6 +579,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/noel/hair/ribbon-bun/outfit.png")),
       mask: image(require("../../assets/twins/noel/hair/ribbon-bun/mask.png")),
       landmarks: require("../../assets/twins/noel/hair/ribbon-bun/landmarks.json"),
+      legs: legOutline("noel/hair/ribbon-bun"),
       face: faceDetail(
         "noel/hair/ribbon-bun",
         require("../../assets/twins/noel/hair/ribbon-bun/face.jpg"),
@@ -522,6 +590,7 @@ export const TWIN_HAIR_ASSETS: {
       outfit: image(require("../../assets/twins/noel/hair/messy-bun/outfit.png")),
       mask: image(require("../../assets/twins/noel/hair/messy-bun/mask.png")),
       landmarks: require("../../assets/twins/noel/hair/messy-bun/landmarks.json"),
+      legs: legOutline("noel/hair/messy-bun"),
       face: faceDetail(
         "noel/hair/messy-bun",
         require("../../assets/twins/noel/hair/messy-bun/face.jpg"),
