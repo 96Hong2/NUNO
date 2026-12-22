@@ -76,10 +76,10 @@ export default function NotificationsScreen() {
 
   const readAll = async () => {
     if (load.kind !== "ready") return;
-    const ids = load.notifications.map((notification) => notification.id);
-    readLocally(ids);
-    if (!(await markRead(load.notifications)))
-      toast.show("읽음 처리하지 못했어요. 잠시 후 다시 시도해 주세요");
+    // 기기에 적은 뒤 점을 지운다. 먼저 지우면 적지 못했을 때도 읽은 것으로 보인다.
+    if (await markRead(load.notifications))
+      readLocally(load.notifications.map((notification) => notification.id));
+    else toast.show("읽음 처리하지 못했어요. 잠시 후 다시 시도해 주세요");
   };
 
   const open = (notification: LookNotification) => {
@@ -183,9 +183,9 @@ function SecondNotifications(props: {
 
   const readAll = async () => {
     if (load.kind !== "ready") return;
-    props.readLocally(entries.map((entry) => entry.id));
-    if (!(await markRead(entries.map(readRecord))))
-      toast.show("읽음 처리하지 못했어요. 잠시 후 다시 시도해 주세요");
+    // 1차 목록과 같이 기기에 적은 뒤 점을 지운다.
+    if (await markRead(entries.map(readRecord))) props.readLocally(entries.map((entry) => entry.id));
+    else toast.show("읽음 처리하지 못했어요. 잠시 후 다시 시도해 주세요");
   };
 
   const open = (entry: NotificationEntry) => {
