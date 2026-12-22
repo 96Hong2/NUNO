@@ -2,7 +2,7 @@ import { SAMPLE_GARMENTS, samplePiece, type SampleGarmentKey } from "@nuno/outfi
 import type { PresetTwinKey } from "@nuno/twin";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { newLookId, nowIso, todayLabels } from "../../src/composition/lookbook";
 import { finishOnboardingOutfit } from "../../src/composition/outfit";
 import { loadCurrentTwin } from "../../src/composition/twin";
@@ -18,6 +18,7 @@ import {
   OnboardingFooter,
 } from "../../src/ui/onboarding-frame";
 import { OnboardingHead } from "../../src/ui/onboarding-head";
+import { Text } from "../../src/ui/text";
 
 /** 「트윈에 입히고 있어요」 를 보이는 시간(와이어프레임 0.9초) */
 const MAKING_MS = 900;

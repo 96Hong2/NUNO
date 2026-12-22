@@ -1,5 +1,6 @@
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { TagIcon } from "./line-icon";
+import { Text } from "./text";
 
 export const CHERRY = "#B8233F";
 

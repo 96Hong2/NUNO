@@ -28,7 +28,7 @@ import {
 import { UNWISH_FAILED, UNWISHED, WISH_FAILED, WISHED_MARKET } from "@nuno/wishlist";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   addToCart,
   isDefaultItem,
@@ -51,6 +51,7 @@ import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { TwinFigure } from "../../src/ui/twin-figure";
 import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
 import { TwinSwitchSheet } from "../../src/ui/twin-switch-sheet";
+import { Text } from "../../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

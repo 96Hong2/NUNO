@@ -22,7 +22,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   type ImageSourcePropType,
   type ScrollViewInstance,
@@ -80,6 +79,7 @@ import { TwinSwitchSheet } from "../../src/ui/twin-switch-sheet";
 import { useFeedOn } from "../../src/ui/use-feed-on";
 import { useStartGarment } from "../../src/ui/use-start-garment";
 import { TwinFace } from "../../src/ui/twin-face";
+import { Text } from "../../src/ui/text";
 
 const INK = "#151314";
 const ACCENT = "#B8233F";

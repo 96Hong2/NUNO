@@ -1,9 +1,10 @@
 import { shareButtonState, shareOutcomeMessage } from "@nuno/share";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { canCreateShareLinks, shareSavedLook } from "../composition/share";
 import { useAppToast } from "./app-toast";
+import { Text } from "./text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

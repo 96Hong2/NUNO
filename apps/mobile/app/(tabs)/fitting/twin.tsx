@@ -8,7 +8,7 @@ import {
 } from "@nuno/twin";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState, type ComponentType } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, type ColorValue } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View, type ColorValue } from "react-native";
 import { MARKET_CARD_BODY, MARKET_CARD_BUTTON, MARKET_TITLE } from "@nuno/market";
 import { canOpenTwinMarket } from "../../../src/composition/market";
 import { loadCurrentTwin, loadTwinParams, switchTwin } from "../../../src/composition/twin";
@@ -17,6 +17,7 @@ import { withObject } from "../../../src/ui/korean-particle";
 import { BodyIcon, EyeIcon, FaceShapeIcon } from "../../../src/ui/line-icon";
 import { TwinFace } from "../../../src/ui/twin-face";
 import { TwinFigure } from "../../../src/ui/twin-figure";
+import { Text } from "../../../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

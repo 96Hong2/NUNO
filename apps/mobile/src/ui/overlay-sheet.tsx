@@ -1,17 +1,18 @@
-import type { ReactNode } from "react";
+import { useRef, useState, type ComponentRef, type ReactNode } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   View,
   type DimensionValue,
 } from "react-native";
 import { useToastOverSheet } from "./app-toast";
 import { CloseIcon } from "./line-icon";
+import { Text } from "./text";
 
 const INK = "#151314";
+const IOS = Platform.OS === "ios";
 
 interface OverlaySheetProps {
   visible: boolean;
@@ -43,39 +44,52 @@ export function OverlaySheet({
   children,
 }: OverlaySheetProps) {
   useToastOverSheet(visible);
+  const layerRef = useRef<ComponentRef<typeof View>>(null);
+  const [layerTop, setLayerTop] = useState(0);
   if (!visible) return null;
   return (
-    // iOS 에서 시트 안 입력 칸을 누르면 시트를 키보드 위로 올린다. 웹과 안드로이드는 그대로 둔다.
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    <View
+      ref={layerRef}
       style={styles.layer}
+      onLayout={
+        IOS ? () => layerRef.current?.measureInWindow((_x, y) => setLayerTop(y)) : undefined
+      }
     >
-      <Pressable role="button" aria-label="닫기" style={styles.backdrop} onPress={onClose} />
-      <View
-        role="dialog"
-        aria-label={title}
-        style={maxHeight === undefined ? styles.sheet : [styles.sheet, { maxHeight }]}
+      {/* iOS 에서 시트 안 입력 칸을 누르면 시트를 키보드 위로 올린다. 웹과 안드로이드는 그대로 둔다.
+          이 부품은 자기가 창 맨 위에서 시작한다고 보므로, 피팅룸처럼 위에 줄이 있는 화면은 그 높이를 준다. */}
+      <KeyboardAvoidingView
+        behavior={IOS ? "padding" : undefined}
+        keyboardVerticalOffset={layerTop}
+        style={styles.avoider}
       >
-        <View style={styles.grip} />
-        <View style={styles.head}>
-          <Text role="heading" aria-level={3} style={styles.title} numberOfLines={titleLines}>
-            {title}
-          </Text>
-          {headerAction}
-          {hideClose ? null : (
-            <Pressable role="button" aria-label="닫기" onPress={onClose} style={styles.close}>
-              <CloseIcon color={INK} />
-            </Pressable>
-          )}
+        <Pressable role="button" aria-label="닫기" style={styles.backdrop} onPress={onClose} />
+        <View
+          role="dialog"
+          aria-label={title}
+          style={maxHeight === undefined ? styles.sheet : [styles.sheet, { maxHeight }]}
+        >
+          <View style={styles.grip} />
+          <View style={styles.head}>
+            <Text role="heading" aria-level={3} style={styles.title} numberOfLines={titleLines}>
+              {title}
+            </Text>
+            {headerAction}
+            {hideClose ? null : (
+              <Pressable role="button" aria-label="닫기" onPress={onClose} style={styles.close}>
+                <CloseIcon color={INK} />
+              </Pressable>
+            )}
+          </View>
+          {children}
         </View>
-        {children}
-      </View>
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  layer: { ...StyleSheet.absoluteFill, zIndex: 20, justifyContent: "flex-end" },
+  layer: { ...StyleSheet.absoluteFill, zIndex: 20 },
+  avoider: { flex: 1, justifyContent: "flex-end" },
   // 뒤 화면은 ink 40% 로 덮는다.
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(21,19,20,0.4)" },
   sheet: {

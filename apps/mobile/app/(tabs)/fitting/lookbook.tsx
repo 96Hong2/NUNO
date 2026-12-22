@@ -9,7 +9,7 @@ import {
 } from "@nuno/lookbook";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import {
   bookLookHomeKey,
   clearHomeLookChoice,
@@ -37,6 +37,7 @@ import { SearchIcon } from "../../../src/ui/line-icon";
 import { NewLookbookSheet } from "../../../src/ui/lookbook-sheets";
 import { ONBOARDING_LOOK_PHOTOS } from "../../../src/ui/sample-assets";
 import { COLOR, SIZE, SPACE, TEXT } from "../../../src/ui/theme";
+import { Text } from "../../../src/ui/text";
 
 /** 시트가 열려 있으면 알림을 화면 위쪽에 띄운다. 화면 아래에서 잰 거리는 화면 높이에서 이만큼 뺀 값이다 */
 const TOAST_FROM_TOP = 140;

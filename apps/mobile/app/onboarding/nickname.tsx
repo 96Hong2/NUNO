@@ -6,7 +6,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from "react-native";
@@ -27,6 +26,7 @@ import {
 } from "../../src/ui/onboarding-frame";
 import { OnboardingHead } from "../../src/ui/onboarding-head";
 import { useProfile } from "../../src/ui/profile-gate";
+import { Text } from "../../src/ui/text";
 
 type CheckState = { kind: "idle" } | { kind: "checking" } | NicknameCheck;
 

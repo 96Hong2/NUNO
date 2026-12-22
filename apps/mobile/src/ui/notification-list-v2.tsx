@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { CHERRY } from "./garment-card";
 import { COLOR } from "./theme";
+import { Text } from "./text";
 
 const AVATAR = 42;
 

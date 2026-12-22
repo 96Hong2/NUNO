@@ -14,7 +14,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 import { USER_POSTS_EMPTY } from "@nuno/feed";
@@ -32,6 +31,7 @@ import { ProfileLookbooks } from "../../../src/ui/profile-lookbooks";
 import { usePublicWornSheet } from "../../../src/ui/public-worn-sheet";
 import { COLOR, SPACE } from "../../../src/ui/theme";
 import { useFeedOn } from "../../../src/ui/use-feed-on";
+import { Text } from "../../../src/ui/text";
 
 type Load = { kind: "loading" } | UserProfileLoad;
 

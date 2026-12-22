@@ -1,6 +1,7 @@
 import type { SuggestScope } from "@nuno/outfit";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { OverlaySheet } from "./overlay-sheet";
+import { Text } from "./text";
 
 const SCOPES: { scope: SuggestScope; label: string; sub: string }[] = [
   { scope: "mine", label: "내 옷으로만 추천", sub: "옷장 「내 옷」 칸에서만 골라요" },

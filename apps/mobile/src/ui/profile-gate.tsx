@@ -1,6 +1,7 @@
 import type { ProfileState } from "@nuno/profile";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./text";
 
 // 기기에 저장한 프로필을 앱 전체에 나눠 주고, 저장한 뒤 다시 읽게 한다.
 // 어느 화면을 먼저 보일지는 @nuno/profile 의 nextOnboardingStep 이 정한다.

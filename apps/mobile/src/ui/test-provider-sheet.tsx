@@ -11,11 +11,12 @@ import {
   type TestProviderOption,
 } from "@nuno/generation";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { chooseTestProvider, loadTestProviders } from "../composition/test-provider";
 import { useAppToast } from "./app-toast";
 import { OverlaySheet } from "./overlay-sheet";
 import { COLOR, SIZE, SPACE, TEXT } from "./theme";
+import { Text } from "./text";
 
 const SUB = "#5F5C56";
 

@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import type { BookLook } from "../composition/lookbook";
 import { BookLookImage } from "./book-look-image";
 import { PlusMark } from "./fitting-plus-menu";
 import { COLOR, RADIUS, SPACE, TEXT } from "./theme";
+import { Text } from "./text";
 
 /** 표지 사진: 「모든 룩」 은 룩 그림, 서버 룩북은 서명 주소 사진 */
 export type CoverPicture = { look: BookLook } | { url: string };

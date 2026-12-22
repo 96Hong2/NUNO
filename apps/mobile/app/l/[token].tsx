@@ -8,15 +8,7 @@ import {
 import { GARMENT_CATEGORIES } from "@nuno/wardrobe";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   blockShareLinkOwner,
   sendShareLinkReport,
@@ -29,6 +21,7 @@ import { ConfirmSheet } from "../../src/ui/generate-sheets";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { InitialAvatar } from "../../src/ui/initial-avatar";
 import { ReportSheet } from "../../src/ui/report-sheet";
+import { Text } from "../../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

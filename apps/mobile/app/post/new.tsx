@@ -24,7 +24,6 @@ import {
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
   TextInput,
   useWindowDimensions,
   View,
@@ -36,6 +35,7 @@ import { toastAboveFooter, useAppToast } from "../../src/ui/app-toast";
 import { CHERRY } from "../../src/ui/garment-card";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { COLOR, SPACE } from "../../src/ui/theme";
+import { Text } from "../../src/ui/text";
 
 const GAP = 4;
 
@@ -211,7 +211,12 @@ export default function PostComposeScreen() {
           )}
         </ScrollView>
       ) : (
-        <ScrollView testID="compose-write" contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          testID="compose-write"
+          contentContainerStyle={styles.body}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
           <Text role="heading" aria-level={2} style={styles.stepTitle}>
             글 쓰기
           </Text>
@@ -249,6 +254,7 @@ export default function PostComposeScreen() {
               onValueChange={setSponsored}
               aria-label="협찬이에요"
               trackColor={{ true: COLOR.ink, false: COLOR.neutral }}
+              style={styles.switch}
             />
           </View>
           <View role="radiogroup" aria-label="공개 범위" style={styles.chips}>
@@ -357,6 +363,8 @@ const styles = StyleSheet.create({
   bodyField: { minHeight: 96, textAlignVertical: "top" },
   switchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44 },
   switchLabel: { fontSize: 15, color: COLOR.ink },
+  // 아이폰 스위치는 줄 위쪽에 붙는 것이 기본값이다.
+  switch: { alignSelf: "center" },
   chips: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
   chip: { paddingHorizontal: 16, height: 38, borderRadius: 19, justifyContent: "center", backgroundColor: COLOR.neutral },
   chipOn: { backgroundColor: COLOR.ink },

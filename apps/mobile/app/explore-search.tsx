@@ -20,7 +20,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   useWindowDimensions,
   View,
@@ -46,6 +45,7 @@ import { BackIcon, ClockIcon, SearchIcon } from "../src/ui/line-icon";
 import { COLOR } from "../src/ui/theme";
 import { useFeedOn } from "../src/ui/use-feed-on";
 import { UserFindRow } from "../src/ui/user-find-row";
+import { Text } from "../src/ui/text";
 
 const DEBOUNCE_MS = 300;
 const SUGGEST_USERS = 3;

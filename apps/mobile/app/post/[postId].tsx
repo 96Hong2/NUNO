@@ -20,7 +20,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -51,6 +50,7 @@ import { ReportSheet } from "../../src/ui/report-sheet";
 import { COLOR, SPACE } from "../../src/ui/theme";
 import { useDoubleTap, useLike } from "../../src/ui/use-post-like";
 import { useSave } from "../../src/ui/use-post-save";
+import { Text } from "../../src/ui/text";
 
 const BODY_CLAMP_LINES = 2;
 /** 사진을 두 번 눌렀을 때 가운데 하트를 보이는 시간 */

@@ -1,9 +1,10 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { loadBlocks, UNNAMED_USER, unblockUser, type BlockedUser } from "../src/composition/safety";
 import { useAppToast } from "../src/ui/app-toast";
 import { OverlayHeader } from "../src/ui/overlay-screen";
+import { Text } from "../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

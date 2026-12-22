@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { SimilarItem } from "../composition/wardrobe";
 import { OverlaySheet } from "./overlay-sheet";
 import { SAMPLE_GARMENT_IMAGES } from "./sample-assets";
+import { Text } from "./text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

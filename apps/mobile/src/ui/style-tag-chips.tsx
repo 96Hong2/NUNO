@@ -1,5 +1,6 @@
 import { STYLE_TAGS } from "@nuno/profile";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./text";
 
 /** 스타일 해시태그 18개를 고르는 칩 묶음. 온보딩 2단계와 마이 「내 해시태그」 시트가 함께 쓴다. */
 export function StyleTagChips({

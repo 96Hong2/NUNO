@@ -10,9 +10,10 @@ import {
   type ReactNode,
 } from "react";
 import { useIsFocused } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ToastLayer } from "./app-toast-layer";
+import { Text } from "./text";
 
 // 화면을 옮겨 가도 남는 알림 띠. 「옷장에서 보기」, 「되돌리기」 같은 단추를 붙인다.
 // 옷 넣기처럼 다른 화면에서 끝난 일을 돌아온 화면에 알릴 때 쓴다.

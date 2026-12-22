@@ -9,7 +9,7 @@ import {
   useRouter,
 } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import {
   clearDraft,
   currentDraft,
@@ -25,6 +25,7 @@ import { useAppToast } from "../../../src/ui/app-toast";
 import { EditSurface, type EditMode } from "../../../src/ui/edit-surface";
 import { FlowScreen, PrimaryButton } from "../../../src/ui/flow-screen";
 import { OverlaySheet } from "../../../src/ui/overlay-sheet";
+import { Text } from "../../../src/ui/text";
 
 type Tool = "erase" | "restore" | "crop" | "rotate";
 

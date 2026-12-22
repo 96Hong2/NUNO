@@ -17,7 +17,7 @@ import {
 import type { PresetTwinKey, TwinHair, TwinMakeup } from "@nuno/twin";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   isDefaultItem,
   loadMarket,
@@ -30,6 +30,7 @@ import { useAppToast } from "../../src/ui/app-toast";
 import { useMarketPurchase } from "../../src/ui/market-sheets";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
+import { Text } from "../../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

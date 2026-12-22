@@ -15,7 +15,7 @@ import {
 } from "@nuno/wardrobe";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { loadGarmentLookCounts } from "../../../src/composition/lookbook";
 import {
   discardStoredDraft,
@@ -36,6 +36,7 @@ import { ClosetFilterButton, ClosetFilterSheet } from "../../../src/ui/closet-fi
 import { GarmentCard } from "../../../src/ui/garment-card";
 import { useReleaseScope } from "../../../src/ui/use-release-scope";
 import { useStartGarment } from "../../../src/ui/use-start-garment";
+import { Text } from "../../../src/ui/text";
 
 const INK = "#151314";
 const INK_2 = "#5F5C56";

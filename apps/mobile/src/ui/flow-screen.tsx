@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { OverlayFooter, OverlayHeader } from "./overlay-screen";
+import { Text } from "./text";
 
 interface FlowScreenProps {
   /** 오른쪽 위 「2 / 4」. 없으면 비운다. */
@@ -35,6 +36,7 @@ export function FlowScreen(props: FlowScreenProps) {
         style={styles.scroll}
         contentContainerStyle={styles.body}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         scrollEnabled={props.scrollEnabled !== false}
       >
         <Text role="heading" aria-level={1} style={[styles.title, dark && styles.light]}>

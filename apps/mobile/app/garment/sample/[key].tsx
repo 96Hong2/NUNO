@@ -4,7 +4,7 @@ import { UNWISH_FAILED, UNWISHED, WISH_FAILED, WISHED } from "@nuno/wishlist";
 import { categoryLabel, type ClosetKey, type GarmentCategory } from "@nuno/wardrobe";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { findSampleInCloset, keepSamplesInCloset } from "../../../src/composition/lookbook";
 import { wearSamples } from "../../../src/composition/outfit";
 import { moveToCloset, onClosetChange } from "../../../src/composition/wardrobe";
@@ -15,6 +15,7 @@ import { withObject } from "../../../src/ui/korean-particle";
 import { HeartIcon } from "../../../src/ui/line-icon";
 import { OverlayFooter, OverlayHeader } from "../../../src/ui/overlay-screen";
 import { SAMPLE_GARMENT_IMAGES } from "../../../src/ui/sample-assets";
+import { Text } from "../../../src/ui/text";
 
 /** 아래 단추 묶음을 재기 전에 쓰는 알림 높이 */
 const FOOTER_FALLBACK = 90;
