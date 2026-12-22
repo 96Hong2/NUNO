@@ -7,7 +7,7 @@ import {
 } from "@nuno/social";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { loadFollowList, setFollowing, type FollowRow } from "../../../src/composition/social";
 import { useAppToast } from "../../../src/ui/app-toast";
 import { FollowButton } from "../../../src/ui/follow-button";
@@ -15,6 +15,7 @@ import { InitialAvatar } from "../../../src/ui/initial-avatar";
 import { SearchIcon } from "../../../src/ui/line-icon";
 import { OverlayHeader } from "../../../src/ui/overlay-screen";
 import { COLOR, SPACE } from "../../../src/ui/theme";
+import { Text } from "../../../src/ui/text";
 
 const SEARCH_DELAY_MS = 300;
 

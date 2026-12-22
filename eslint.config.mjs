@@ -118,6 +118,26 @@ export default defineConfig(
     },
   },
 
+  // 화면 글자는 앱 글자 부품으로만 그린다. react-native 의 Text 를 바로 쓰면 아이폰에서 낱말 가운데가 끊긴다.
+  {
+    files: ["apps/mobile/{app,src}/**/*.{ts,tsx}"],
+    ignores: ["apps/mobile/src/ui/text.tsx"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "react-native",
+              importNames: ["Text"],
+              message: "apps/mobile/src/ui/text.tsx 의 Text 를 쓴다. 어절 단위 줄바꿈이 들어 있다.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   // 시험은 모두 돌고, 모두 무언가를 단언한다. 조건부 건너뛰기와 매처 없는 expect 도 막는다.
   {
     files: ["**/*.test.{ts,tsx,mjs}"],

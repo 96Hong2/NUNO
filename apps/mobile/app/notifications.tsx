@@ -12,7 +12,7 @@ import {
 } from "@nuno/social";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   filterNotificationEntries,
   loadNotificationScreen,
@@ -24,6 +24,7 @@ import {
 import { useAppToast } from "../src/ui/app-toast";
 import { NotificationChipRow, NotificationRowV2 } from "../src/ui/notification-list-v2";
 import { OverlayHeader } from "../src/ui/overlay-screen";
+import { Text } from "../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

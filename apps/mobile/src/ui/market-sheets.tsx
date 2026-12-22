@@ -10,13 +10,14 @@ import {
 } from "@nuno/market";
 import { isSignedIn, signInNotice } from "@nuno/safety";
 import { useRef, useState, type ReactNode } from "react";
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
 import { canDevSignIn, loadAccount, signInWithTestAccount } from "../composition/account";
 import { buyMarketItems, newMarketRequestId } from "../composition/market";
 import { useAppToast } from "./app-toast";
 import { GENERATE_CHERRY, JoinSheet } from "./generate-sheets";
 import { useGoldCharge } from "./gold-charge";
 import { OverlaySheet } from "./overlay-sheet";
+import { Text } from "./text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

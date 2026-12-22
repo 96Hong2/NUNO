@@ -7,7 +7,7 @@ import {
 } from "@nuno/safety";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   loadDeletionPreview,
   loadPhotoRetention,
@@ -18,6 +18,7 @@ import { loadMyShareLinks, openLinkCount } from "../src/composition/share";
 import { useAppToast } from "../src/ui/app-toast";
 import { ConfirmSheet } from "../src/ui/generate-sheets";
 import { OverlayFooter, OverlayHeader } from "../src/ui/overlay-screen";
+import { Text } from "../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

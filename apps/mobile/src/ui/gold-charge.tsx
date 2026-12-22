@@ -19,12 +19,13 @@ import {
 } from "@nuno/generation";
 import { isSignedIn, signInNotice } from "@nuno/safety";
 import { useCallback, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from "react-native";
 import { canDevSignIn, loadAccount, signInWithTestAccount } from "../composition/account";
 import { chargeGold, restorePurchases, type ChargeOutcome } from "../composition/purchase";
 import { useAppToast } from "./app-toast";
 import { JoinSheet } from "./generate-sheets";
 import { OverlaySheet } from "./overlay-sheet";
+import { Text } from "./text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

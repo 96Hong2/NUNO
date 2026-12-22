@@ -1,6 +1,6 @@
 import { Redirect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   checkDevProbeConstraints,
   readDevStorage,
@@ -10,6 +10,7 @@ import {
 } from "../../src/composition/dev-storage";
 import { GARMENT_CATEGORIES } from "@nuno/wardrobe";
 import { setDevStage, showLandmarks, stageHidden } from "../../src/ui/stage-config";
+import { Text } from "../../src/ui/text";
 
 export default function DevStorageScreen() {
   if (!__DEV__) return <Redirect href="/my" />;

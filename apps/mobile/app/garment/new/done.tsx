@@ -1,7 +1,7 @@
 import { CLOSET_LABELS, closetSlotsLabel } from "@nuno/wardrobe";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { wearGarment } from "../../../src/composition/outfit";
 import {
   loadClosetCounts,
@@ -10,6 +10,7 @@ import {
 } from "../../../src/composition/wardrobe";
 import { useClosetSlotLimit } from "../../../src/ui/closet-slot-sheets";
 import { OverlayFooter, OverlayHeader } from "../../../src/ui/overlay-screen";
+import { Text } from "../../../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

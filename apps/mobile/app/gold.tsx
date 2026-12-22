@@ -6,10 +6,11 @@ import {
 } from "@nuno/generation";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { loadAccount, onAccountChange, type GoldSummary } from "../src/composition/account";
 import { useGoldCharge } from "../src/ui/gold-charge";
 import { OverlayHeader } from "../src/ui/overlay-screen";
+import { Text } from "../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

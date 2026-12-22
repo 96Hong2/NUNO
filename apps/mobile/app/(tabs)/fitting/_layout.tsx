@@ -1,8 +1,9 @@
 import { Link, Slot, Tabs, useGlobalSearchParams, usePathname, useRouter } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SearchIcon } from "../../../src/ui/line-icon";
 import { SIZE, TEXT } from "../../../src/ui/theme";
+import { Text } from "../../../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

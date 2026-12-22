@@ -1,6 +1,6 @@
 import { EMPTY_RECOMMENDED, EXPLORE_LOAD_FAILED, placeInColumns } from "@nuno/feed";
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   loadRecommended,
   recommendedKey,
@@ -12,6 +12,7 @@ import type { PostCard } from "../composition/feed";
 import { EXPLORE_CARD_TEXT, ExploreLookCard } from "./explore-look-card";
 import { FeedCard } from "./feed-card";
 import { COLOR } from "./theme";
+import { Text } from "./text";
 
 const GAP = 12;
 const SIDE = 16;

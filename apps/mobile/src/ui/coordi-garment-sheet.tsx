@@ -17,12 +17,12 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   type LayoutChangeEvent,
 } from "react-native";
 import { lookPhotoOf, type CatalogItem } from "./coordi-catalog";
 import { STAGE_PINK } from "./stage-config";
+import { Text } from "./text";
 
 export type StripTab = "recent" | "reco";
 /** 코디 무대 시트 높이 단계: 기본(분류 칩과 옷 한 줄), 옷 고르기(본문 절반), 목록 전체 */

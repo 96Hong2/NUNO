@@ -1,6 +1,7 @@
 import { formatFollowCount } from "@nuno/social";
-import { Pressable, StyleSheet, Text, type ColorValue } from "react-native";
+import { Pressable, StyleSheet, type ColorValue } from "react-native";
 import { HeartIcon } from "./line-icon";
+import { Text } from "./text";
 
 const CHERRY = "#B8233F";
 

@@ -1,8 +1,9 @@
 import { PRESET_TWINS, twinHeightText, type PresetTwinKey } from "@nuno/twin";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { useToastOverSheet } from "./app-toast";
 import { COLOR } from "./theme";
 import { TwinFace } from "./twin-face";
+import { Text } from "./text";
 
 interface TwinSwitchSheetProps {
   visible: boolean;

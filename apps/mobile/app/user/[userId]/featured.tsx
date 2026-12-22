@@ -18,7 +18,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -40,6 +39,7 @@ import { usePublicWornSheet } from "../../../src/ui/public-worn-sheet";
 import { ReportSheet } from "../../../src/ui/report-sheet";
 import { COLOR, SPACE } from "../../../src/ui/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Text } from "../../../src/ui/text";
 
 // 남의 대표 룩만 넘겨 보는 화면(2차 출시). 머리 줄 「<이름>의 대표 룩」, 작성자 줄(「대표 룩 n / N」, 「팔로우」),
 // 사진(「n / N」, 점 표시, 「이전 대표 룩」, 「다음 대표 룩」, 「입은 옷 N」), 사진 아래 「AI로 만든 이미지」, 룩 제목, 작은 사진 줄,

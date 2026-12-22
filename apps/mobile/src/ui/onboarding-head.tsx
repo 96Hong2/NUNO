@@ -1,9 +1,10 @@
 import { useRouter, type Href } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BackIcon } from "./line-icon";
 import { FRAME } from "./onboarding-frame";
 import { StepDots } from "./step-dots";
+import { Text } from "./text";
 
 interface OnboardingHeadProps {
   step: number;

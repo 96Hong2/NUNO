@@ -1,9 +1,10 @@
 import { PRESET_TWINS, presetTwin, type PresetTwinKey } from "@nuno/twin";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { useToastOverSheet } from "./app-toast";
 import { withRo } from "./korean-particle";
 import { CloseIcon } from "./line-icon";
 import { TwinFace } from "./twin-face";
+import { Text } from "./text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

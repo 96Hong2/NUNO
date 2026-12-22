@@ -1,5 +1,6 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { COLOR } from "./theme";
+import { Text } from "./text";
 
 /**
  * 이름 첫 글자 원. 남의 프로필, 팔로워 목록, 받는 화면 만든 사람 줄이 쓴다.

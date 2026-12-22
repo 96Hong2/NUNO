@@ -1,12 +1,13 @@
 import { HOME_LOOK_DEFAULT_TITLE, HOME_LOOK_LABEL, HOME_LOOK_PICKER_GUIDE } from "@nuno/lookbook";
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { BookLook, HomeLookView } from "../composition/lookbook";
 import { BookLookImage } from "./book-look-image";
 import { CHERRY } from "./garment-card";
 import { OverlaySheet } from "./overlay-sheet";
 import { COLOR } from "./theme";
 import { TwinOutfitPhoto } from "./twin-outfit-photo";
+import { Text } from "./text";
 
 /**
  * 「홈 화면 룩」 시트. 첫 칸 「기본 코디」 뒤에 「모든 룩」 3열 격자(홈 화면 룩이 1번째)다.

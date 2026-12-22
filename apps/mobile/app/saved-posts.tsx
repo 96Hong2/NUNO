@@ -19,7 +19,6 @@ import {
   Image,
   Pressable,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -32,6 +31,7 @@ import { BackIcon } from "../src/ui/line-icon";
 import { RecentOutfitPicture } from "../src/ui/recent-outfit-picture";
 import { COLOR, SIZE, SPACE } from "../src/ui/theme";
 import { useFeedOn } from "../src/ui/use-feed-on";
+import { Text } from "../src/ui/text";
 
 type PostKind = "liked" | "saved";
 

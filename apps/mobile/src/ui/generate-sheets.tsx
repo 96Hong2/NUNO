@@ -1,7 +1,8 @@
 import { makeLookSheetView, type PaymentKind } from "@nuno/generation";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { legalInfo, openLink } from "../composition/legal";
 import { OverlaySheet } from "./overlay-sheet";
+import { Text } from "./text";
 
 /** 「이대로 입히기」, 「무료로 만들기」, 「4골드 사용」 의 체리색 */
 export const GENERATE_CHERRY = "#B8233F";

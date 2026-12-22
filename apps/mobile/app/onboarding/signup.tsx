@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { legalInfo, openLink } from "../../src/composition/legal";
 import { startSocialSignup, type SocialProvider } from "../../src/composition/profile";
@@ -8,6 +8,7 @@ import { FRAME } from "../../src/ui/onboarding-frame";
 import { COLOR } from "../../src/ui/theme";
 import { useProfile } from "../../src/ui/profile-gate";
 import { SignupHero } from "../../src/ui/signup-hero";
+import { Text } from "../../src/ui/text";
 
 const KAKAO_YELLOW = "#FEE500";
 const KAKAO_LABEL = "rgba(0, 0, 0, 0.85)";

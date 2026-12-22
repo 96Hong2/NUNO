@@ -19,7 +19,6 @@ import {
   PanResponder,
   Pressable,
   StyleSheet,
-  Text,
   TextInput,
   View,
   type GestureResponderEvent,
@@ -51,6 +50,7 @@ import { useClosetSlotGuard } from "../../../src/ui/closet-slot-sheets";
 import { FlowScreen, PrimaryButton } from "../../../src/ui/flow-screen";
 import { twinAssetsFor } from "../../../src/ui/twin-assets";
 import { useTwinHairs } from "../../../src/ui/use-twin-hairs";
+import { Text } from "../../../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

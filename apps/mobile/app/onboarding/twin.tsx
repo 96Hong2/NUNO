@@ -1,7 +1,7 @@
 import { PRESET_TWINS, presetTwin, type PresetKind, type PresetTwinKey } from "@nuno/twin";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { pickTwin, skipTwinPick } from "../../src/composition/twin";
 import { withRo } from "../../src/ui/korean-particle";
@@ -18,6 +18,7 @@ import { OnboardingHead } from "../../src/ui/onboarding-head";
 import { TWIN_ASSETS } from "../../src/ui/twin-assets";
 import { TwinCard } from "../../src/ui/twin-card";
 import { TwinPreviewModal } from "../../src/ui/twin-preview-modal";
+import { Text } from "../../src/ui/text";
 
 const INK = FRAME.ink;
 const SUB = FRAME.sub;

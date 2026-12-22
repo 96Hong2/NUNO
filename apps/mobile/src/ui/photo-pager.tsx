@@ -4,12 +4,12 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from "react-native";
+import { Text } from "./text";
 
 /**
  * 옆으로 밀거나 좌우 화살표로 넘기는 사진 칸. 끝에서 다음은 처음, 처음에서 앞은 끝으로 돈다.

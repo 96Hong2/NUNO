@@ -22,7 +22,6 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
   type GestureResponderEvent,
@@ -68,6 +67,7 @@ import { SuggestScopeSheet } from "../../../src/ui/suggest-scope-sheet";
 import { useGenerateFlow } from "../../../src/ui/use-generate-flow";
 import { useStartGarment } from "../../../src/ui/use-start-garment";
 import { TwinFace } from "../../../src/ui/twin-face";
+import { Text } from "../../../src/ui/text";
 
 const ZOOM = { min: 1, max: 3 } as const;
 

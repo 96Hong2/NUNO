@@ -1,7 +1,7 @@
 import { STYLE_TAGS_MAX, toggleStyleTag } from "@nuno/profile";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { finishStyleStep, saveStyleChoice } from "../../src/composition/profile";
 import { useProfile } from "../../src/ui/profile-gate";
@@ -15,6 +15,7 @@ import {
   onboardingFooterHeight,
 } from "../../src/ui/onboarding-frame";
 import { StyleTagChips } from "../../src/ui/style-tag-chips";
+import { Text } from "../../src/ui/text";
 
 // 온보딩 4단계. 「다음」 은 고른 태그를 저장하고 5단계로, 「나중에 고를게요」 는 저장 없이 5단계로 간다.
 // 「건너뛰기」 는 온보딩을 끝내며, 프로필을 다시 읽으면 루트의 Stack.Protected 가 홈으로 보낸다.

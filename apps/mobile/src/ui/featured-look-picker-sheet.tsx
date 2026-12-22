@@ -6,11 +6,12 @@ import {
   toggleFeaturedPick,
 } from "@nuno/lookbook";
 import { useEffect, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { ToastAction } from "./app-toast";
 import { CHERRY } from "./garment-card";
 import { OverlaySheet } from "./overlay-sheet";
 import { COLOR, SPACE } from "./theme";
+import { Text } from "./text";
 
 /** 「대표 룩 고르기」 칸 하나. 같은 결과는 한 장만 보인다 */
 export interface FeaturedCandidate {

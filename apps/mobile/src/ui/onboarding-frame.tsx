@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { COLOR, RADIUS, SIZE, SPACE, TEXT } from "./theme";
+import { Text } from "./text";
 
 /** 온보딩 화면이 함께 쓰는 값. 정본은 theme.ts 이고, 온보딩에서 줄여 쓰는 이름만 여기서 묶는다. */
 export const FRAME = {

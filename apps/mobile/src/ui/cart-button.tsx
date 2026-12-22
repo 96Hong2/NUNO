@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { cartCount, onMarketChange } from "../composition/market";
 import { CartIcon } from "./line-icon";
+import { Text } from "./text";
 
 const INK = "#151314";
 const CHERRY = "#B8233F";

@@ -1,9 +1,10 @@
 import { SAMPLE_GARMENTS, type SampleGarmentKey } from "@nuno/outfit";
 import { categoryLabel } from "@nuno/wardrobe";
 import { useRef, useState, type ComponentRef } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { LookImage, lookCaption, type LookPicture } from "./look-image";
 import { OverlaySheet } from "./overlay-sheet";
+import { Text } from "./text";
 
 interface LookSaveSheetProps {
   visible: boolean;
