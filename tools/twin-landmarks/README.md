@@ -50,17 +50,20 @@ done
 
 헤어 칸 사진은 헤어마다 따로 만든 그림이라 얼굴이 기본 사진과 다르다. `rebake-hair-face.py` 가 기본 사진 얼굴을 닮음 변환으로
 헤어 칸 얼굴 자리에 맞춰 붙인다. 앞머리와 옆머리는 헤어 칸 것을 위에 두고, 이마와 미간도 헤어 칸 것을 쓴다.
-홈 무대 사진(`outfit.png`)도 트윈 기본 무대 사진의 얼굴로 같은 방법으로 맞춘다. 헤어 칸 `landmarks.json` 의 얼굴 점은
+홈 무대 사진(`assets-source/twins/<칸>/home-outfit.png`)도 트윈 기본 무대 사진의 얼굴로 같은 방법으로 맞춘다. 헤어 칸 `landmarks.json` 의 얼굴 점은
 옮긴 기본 얼굴 점으로 바꾼다.
 
-1. 원본 헤어 칸 폴더(`<트윈>/hair/<헤어>/` 의 네 파일)를 저장소 밖에 복사해 둔다. 스크립트는 그 원본을 읽어 결과를
+1. 원본 헤어 칸 폴더(`<트윈>/hair/<헤어>/` 의 `base.jpg`, `landmarks.json`, `mask.png` 와 `home-outfit.png`)를 저장소 밖에 복사해 둔다. 스크립트는 그 원본을 읽어 결과를
    저장소에 쓰므로 같은 원본으로 다시 돌려도 결과가 같다. 원본을 잃으면 git 기록에서 꺼낸다.
+   옛 기록에서 홈 무대 사진의 이름은 `outfit.png` 다. `home-outfit.png` 로 바꿔 둔다.
 2. 다시 굽고, 위 「마스크 다시 만들기」 로 헤어 칸 `mask.png` 를 다시 만든다.
-3. `check-hair-face.py` 로 사진 크기, 얼굴 점, 눈, 코, 입 무늬, 마스크, 메이크업 사각을 확인한다.
+3. 홈 무대 사진은 앱에 넣는 큰 그림으로 다시 만든다: `node assets-source/tools/home-outfit/make-home-outfit.mjs`.
+4. `check-hair-face.py` 로 사진 크기, 얼굴 점, 눈, 코, 입 무늬, 마스크, 메이크업 사각을 확인한다.
 
 ```bash
 PY="uv run --python 3.12 --with numpy==2.5.5 --with pillow==13.0.0 --with opencv-python-headless==5.1.0.95 python"
 $PY tools/twin-landmarks/rebake-hair-face.py --source <원본 twins 폴더> --out apps/mobile/assets/twins \
+  --outfits assets-source/twins \
   --check docs/plans/evidence/UX6/C
 $PY tools/twin-landmarks/check-hair-face.py apps/mobile/assets/twins
 ```
