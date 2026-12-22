@@ -54,16 +54,21 @@ interface JobRow {
   hidden_at: Date | null;
   provider: string | null;
   model: string | null;
+  twin_preset: string | null;
+  worn_items: unknown[] | null;
+  saved_look_id: string | null;
 }
 
 const JOB_VIEW = `
   SELECT j.id, j.status, j.payment_kind, j.failure_code, r.id AS result_id, r.r2_key,
          r.storage_state, r.delete_due_at, h.status AS hold_status, h.amount AS hold_amount,
-         r.hidden_at, pc.provider, pc.model
+         r.hidden_at, pc.provider, pc.model, w.twin_preset, w.worn_items, l.id AS saved_look_id
   FROM generation_jobs j
   LEFT JOIN provider_configs pc ON pc.id = j.provider_config_id
   LEFT JOIN generation_results r ON r.job_id = j.id
+  LEFT JOIN looks l ON l.user_id = j.user_id AND l.lookbook_id IS NULL AND l.result_id = r.id
   LEFT JOIN gold_holds h ON h.ref_kind = 'generation_job' AND h.ref_id = j.id
+  LEFT JOIN LATERAL nuno_job_worn(j.user_id, j.id) w ON true
   WHERE j.user_id = $1`;
 
 const notFound = (c: Context) => c.json({ error: "not_found" }, 404);
@@ -107,6 +112,10 @@ export function generationRoutes({ db, now, store }: GenerationDeps): Hono<AuthE
       // 「신고하기」 가 대상으로 보내는 결과 ID. 결과가 없거나 주소를 주지 않는 결과면 null 이다.
       resultId: showResult ? row.result_id : null,
       result: showResult && row.r2_key ? await store.signedUrl(row.r2_key, at, notAfter) : null,
+      // 「모든 룩」 에 저장한 룩 ID. 앱은 이것으로 저장한 결과를 다시 열어도 저장한 상태로 보인다.
+      savedLookId: showResult ? row.saved_look_id : null,
+      twinPreset: row.twin_preset,
+      wornItems: row.worn_items ?? [],
       refund:
         row.hold_status === "released"
           ? { kind: row.payment_kind, amount: row.hold_amount ?? 0 }
