@@ -92,6 +92,28 @@ export async function loadFeed(tab: FeedTab, cursor: string | null): Promise<Fee
   return { posts: result.data.posts.map(cardOf), nextCursor: result.data.nextCursor };
 }
 
+/**
+ * 게시물 목록을 첫 쪽부터 pages 쪽까지 다시 받는다. 상세에서 숨기거나 차단하고 돌아온 화면이 그 카드를 빼면서도
+ * 내려 둔 길이를 지키게 한다. 첫 쪽을 못 받으면 null, 뒤 쪽에서 실패하면 거기까지 받은 것과 그 쪽 커서를 준다.
+ */
+export async function rereadPages<P extends FeedPage>(
+  read: (cursor: string | null) => Promise<P | null>,
+  pages: number,
+): Promise<P | null> {
+  const first = await read(null);
+  if (!first) return null;
+  const posts = [...first.posts];
+  let cursor = first.nextCursor;
+  for (let page = 1; page < pages && cursor; page += 1) {
+    const next = await read(cursor);
+    if (!next) break;
+    const known = new Set(posts.map((post) => post.postId));
+    posts.push(...next.posts.filter((post) => !known.has(post.postId)));
+    cursor = next.nextCursor;
+  }
+  return { ...first, posts, nextCursor: cursor };
+}
+
 /** 얼굴 줄 한 칸: 팔로우한 사람의 가장 최근 게시물 */
 export interface FeedStory {
   postId: string;

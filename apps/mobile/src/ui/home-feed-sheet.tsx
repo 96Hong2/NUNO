@@ -12,7 +12,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import type { WeeklyChallenge } from "../composition/challenge";
-import { loadFeed, loadStories, type FeedStory, type PostCard } from "../composition/feed";
+import { loadFeed, loadStories, rereadPages, type FeedStory, type PostCard } from "../composition/feed";
 import { isDefaultItem, loadMarket } from "../composition/market";
 import { ChallengeCard } from "./challenge-card";
 import { FeedCard } from "./feed-card";
@@ -72,6 +72,10 @@ export function HomeFeedSheet({
   const [tabs, setTabs] = useState<Record<FeedTab, TabState>>({ recommended: EMPTY, following: EMPTY });
   const [stories, setStories] = useState<FeedStory[]>([]);
   const loadingMore = useRef(false);
+  const shown = useRef(tabs);
+  shown.current = tabs;
+  /** 칸마다 받은 쪽 수. 게시물을 보고 돌아올 때 그만큼 다시 받아 보던 자리를 지킨다 */
+  const pages = useRef<Record<FeedTab, number>>({ recommended: 1, following: 1 });
   // 마켓 상품 목록. 받지 못했거나 마켓이 닫혔으면 null 이고 줄을 그리지 않는다.
   const [marketItems, setMarketItems] = useState<MarketItem[] | null>(null);
 
@@ -86,22 +90,31 @@ export function HomeFeedSheet({
     );
   }, [marketOn]);
 
-  const loadFirst = useCallback((which: FeedTab) => {
-    void loadFeed(which, null).then((page) =>
-      setTabs((current) => ({
-        ...current,
-        [which]: page
-          ? { posts: page.posts, nextCursor: page.nextCursor, loaded: true, failed: false }
-          : { ...current[which], loaded: true, failed: true },
-      })),
-    );
+  const reread = useCallback(async (which: FeedTab): Promise<void> => {
+    const wanted = pages.current[which];
+    const page = await rereadPages((cursor) => loadFeed(which, cursor), wanted);
+    // 다시 받는 사이 아래로 내려 다음 쪽이 붙었거나 맨 위로 되돌렸다. 바뀐 길이로 다시 받는다.
+    if (page && pages.current[which] !== wanted) return reread(which);
+    setTabs((current) => ({
+      ...current,
+      [which]: page
+        ? { posts: page.posts, nextCursor: page.nextCursor, loaded: true, failed: false }
+        : { ...current[which], loaded: true, failed: true },
+    }));
   }, []);
+  const loadFirst = useCallback(
+    (which: FeedTab) => {
+      pages.current[which] = 1;
+      void reread(which);
+    },
+    [reread],
+  );
 
   useFocusEffect(
     useCallback(() => {
-      loadFirst(tab);
+      void reread(tab);
       void loadStories().then(setStories);
-    }, [tab, loadFirst]),
+    }, [tab, reread]),
   );
   useFocusEffect(loadMarketRow);
 
@@ -126,11 +139,11 @@ export function HomeFeedSheet({
     const cursor = state.nextCursor;
     void loadFeed(tab, cursor)
       .then((page) => {
-        if (!page) return;
+        // 그사이 목록을 다시 읽었으면 붙이지 않는다.
+        if (!page || shown.current[tab].nextCursor !== cursor) return;
+        pages.current[tab] += 1;
         setTabs((current) => {
           const now = current[tab];
-          // 그사이 첫 쪽을 다시 읽었으면 붙이지 않는다.
-          if (now.nextCursor !== cursor) return current;
           const known = new Set(now.posts.map((post) => post.postId));
           return {
             ...current,

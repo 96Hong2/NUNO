@@ -11,7 +11,7 @@ import { apiRequest } from "../adapters/api-client";
 import { systemClock } from "../adapters/system-clock";
 import { forgetSession, mayReadFeed, sessionToken } from "./account";
 import { getDeviceDb } from "./device-db";
-import type { PostCard } from "./feed";
+import { rereadPages, type PostCard } from "./feed";
 import { UNNAMED_USER } from "./safety";
 
 // 하단 탭 「탐색」 과 탐색 검색. 2차 출시 범위이고 로그인했고 피드 스위치가 켜졌을 때만 서버를 부른다.
@@ -154,18 +154,7 @@ export async function rereadPosts(
   input: { query?: string; tags?: readonly string[] },
   pages: number,
 ): Promise<PostSearchPage | null> {
-  const first = await findPosts(input);
-  if (!first) return null;
-  const posts = [...first.posts];
-  let cursor = first.nextCursor;
-  for (let page = 1; page < pages && cursor; page += 1) {
-    const next = await findPosts({ ...input, cursor });
-    if (!next) break;
-    const known = new Set(posts.map((post) => post.postId));
-    posts.push(...next.posts.filter((post) => !known.has(post.postId)));
-    cursor = next.nextCursor;
-  }
-  return { total: first.total, posts, nextCursor: cursor };
+  return rereadPages((cursor) => findPosts({ ...input, cursor }), pages);
 }
 
 export interface UserSearch {
