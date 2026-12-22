@@ -106,7 +106,7 @@
 | D4 | 통과 | `account/nickname.db.test.ts`(동시 저장 5회, 400, 자기 닉네임), 출시 DB 꼴 권한 확인 (PR 135) |
 | D5 | 통과 | e2e `social-signup.spec.ts`, `evidence/T14/d5-*.png` (PR 136) |
 | D6 | 통과 | 같은 e2e, `d6-prefilled.png`, `d6-profile-edit-taken.png` (PR 136) |
-| D7 | 통과 | 같은 e2e, `d7-unreachable.png` (PR 136) |
+| D7 | 통과 | 같은 e2e, `d7-unreachable.png` (PR 136). 아이폰 시뮬레이터에서도 같다. `ios-d7-unreachable.jpg` |
 | D8 | 통과 | `release-config.test.ts` 키 누락과 가짜 검증기 (PR 135) |
 | D9 | 키 대기 | 카카오 디벨로퍼스 앱과 Google OAuth 클라이언트를 기획자가 만든 뒤 T14-4 에서 판정 |
 | D10 | 통과 | PR 135, 136 CI verify 통과, 앱 PR 은 전체 e2e 201건 로컬 통과 뒤 squash 머지 |

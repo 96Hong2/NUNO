@@ -57,5 +57,5 @@
 | W7 | 통과 | 여섯 트윈 비교 그림 `evidence/UX6/C/face-*.jpg` 를 열어 판정, 시뮬레이터에서 헤어를 바꿔도 하린 얼굴이 같다 (PR 131) |
 | W8 | 통과 | `check-hair-face.py` 42칸 통과, 원본 사진에 돌리면 모두 실패 (PR 131) |
 | W9 | 통과 | PR 129~133 CI verify 통과 뒤 squash 머지. CI 를 막던 DB 시험 흔들림은 연결 풀 오류 처리기로 고쳤다 (PR 133) |
-| W10 | 남음 | 시뮬레이터 확인은 했다. 아이폰 설치는 아이폰이 맥에 닿지 않아(오류 4016) 대기, 코디 무대 두 손가락 확대는 아이폰에서 본다 |
+| W10 | 남음 | 시뮬레이터 확인은 끝났다. 2026-12-23 에 두 손가락 입력까지 넣어 코디 무대 확대와 옮김, 확대 중 옷 벗기, 트윈 꾸미기 확대, 저장한 모습의 「처음과 비교」 를 봤다(`W10-sim-coordi-zoom.jpg`, `W10-sim-twin-edit-zoom.jpg`, `W10-sim-compare-saved.jpg`). 기획자 아이폰 설치만 남았다 |
 | W11 | 통과 | 웹 e2e `ux5-faces-edit.spec.ts` 저장 뒤 비교 단계, `evidence/UX6/D/w11-web-edit-compare-saved.png` (PR 132) |
