@@ -211,7 +211,12 @@ export default function PostComposeScreen() {
           )}
         </ScrollView>
       ) : (
-        <ScrollView testID="compose-write" contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          testID="compose-write"
+          contentContainerStyle={styles.body}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
           <Text role="heading" aria-level={2} style={styles.stepTitle}>
             글 쓰기
           </Text>

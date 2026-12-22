@@ -309,6 +309,7 @@ export default function TwinBodyScreen() {
       <ScrollView
         style={styles.body}
         contentContainerStyle={[styles.bodyContent, { paddingBottom: 24 + insets.bottom }]}
+        automaticallyAdjustKeyboardInsets
       >
         <Text style={[styles.section, styles.sectionFirst]}>체형 고르기</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>

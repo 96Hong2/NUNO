@@ -36,6 +36,7 @@ export function FlowScreen(props: FlowScreenProps) {
         style={styles.scroll}
         contentContainerStyle={styles.body}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         scrollEnabled={props.scrollEnabled !== false}
       >
         <Text role="heading" aria-level={1} style={[styles.title, dark && styles.light]}>
