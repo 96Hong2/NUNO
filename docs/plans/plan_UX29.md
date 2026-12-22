@@ -17,6 +17,7 @@
 - 다시 받는 사이에 아래로 더 내려 다음 쪽이 붙으면, 늘어난 길이로 다시 받는다. 붙은 카드가 사라지지 않는다.
 - 여러 쪽 가운데 하나라도 받지 못하면 보던 목록을 그대로 둔다. 받은 데까지만 보이면 목록이 짧아져 다시 자리를 잃는다. 「탐색」 과 검색에도 같게 한다.
 - 게시물을 올리고 돌아올 때는 지금처럼 맨 위부터 첫 쪽만 받는다.
+- 웹은 다른 화면에 가려진 홈의 크기를 0 으로 알린다. 그 값으로 카드 폭이 0 이 되어 목록이 짧아졌다. 홈은 0 을 받지 않는다. 아이폰에는 없는 일이다.
 - 버린 안: 첫 쪽만 받아 앞부분만 바꾸기. 뒤쪽 카드를 상세에서 삭제하거나 숨긴 것이 남는다.
 
 ## DoD
@@ -32,5 +33,5 @@
 ## 바꿀 파일
 
 - `apps/mobile/src/composition/feed.ts`: 받은 쪽 수만큼 다시 받는 함수. `explore.ts` 도 이것을 쓴다.
-- `apps/mobile/src/ui/home-feed-sheet.tsx`, `apps/mobile/app/saved-posts.tsx`.
+- `apps/mobile/src/ui/home-feed-sheet.tsx`, `apps/mobile/app/saved-posts.tsx`, `apps/mobile/app/(tabs)/home.tsx`.
 - `e2e/feed-return.spec.ts`(새 시험).
