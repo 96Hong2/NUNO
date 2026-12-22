@@ -114,6 +114,9 @@ interface JobView {
   failureCode: string | null;
   result: { url: string; expiresAt: string } | null;
   refund: { kind: string; amount: number } | null;
+  savedLookId: string | null;
+  twinPreset: string | null;
+  wornItems: unknown[];
 }
 
 const call = async (
@@ -585,6 +588,62 @@ describe("결과 저장과 남의 것", () => {
     const url = (await job(token, jobId)).result?.url ?? "";
     expect(url).toContain(`/v1/files/u/${userId}/looks/`);
     expect((await app.request(url)).status).toBe(200);
+  });
+
+  it("작업 조회는 저장 전후의 룩 ID 와 접수 때 입은 옷을 주고, 올린 그림 ID 와 해시는 주지 않는다", async () => {
+    const { token } = await readyUser();
+    const response = await call("/v1/generation-jobs", token, {
+      method: "POST",
+      body: {
+        requestId: `req-${randomUUID()}`,
+        manifest: {
+          twin: { preset: "harin", version: 1 },
+          items: [
+            {
+              id: "s:w47",
+              name: "차콜 더플 숏코트",
+              category: "outer",
+              slot: "outer",
+              layer: 1,
+              closet: null,
+              imageHash: "ab".repeat(32),
+            },
+            {
+              id: "g:1",
+              name: "내 안경",
+              category: "acc",
+              slot: "eyewear",
+              layer: 0,
+              closet: "mine",
+              wear: "on_head",
+              imageHash: "",
+            },
+          ],
+        },
+        consentVersion: CONSENT_TEXT_VERSION,
+      },
+    });
+    expect(response.status).toBe(202);
+    const { jobId } = (await response.json()) as { jobId: string };
+    expect(await runJob(jobId)).toBe("succeeded");
+
+    const worn = [
+      { id: "s:w47", name: "차콜 더플 숏코트", category: "outer", closet: null },
+      { id: "g:1", name: "내 안경", category: "acc", closet: "mine", wear: "on_head" },
+    ];
+    const before = await job(token, jobId);
+    expect(before.savedLookId).toBeNull();
+    expect(before.twinPreset).toBe("harin");
+    expect(before.wornItems).toEqual(worn);
+
+    const kept = await call(`/v1/generation-jobs/${jobId}/keep`, token, {
+      method: "POST",
+      body: { wornItems: worn },
+    });
+    const { lookId } = (await kept.json()) as { lookId: string };
+    const after = await job(token, jobId);
+    expect(after.savedLookId).toBe(lookId);
+    expect(after.wornItems).toEqual(worn);
   });
 
   it("A 세션으로 B 의 작업을 조회, 저장하면 404 이고, A 의 룩을 B 의 룩북으로 옮기면 키 오류다", async () => {
