@@ -62,7 +62,9 @@ export interface AccountState {
   /** 서버 주소가 있는데 기능 스위치를 읽지 못했다(서버에 닿지 못함 등). 무대는 「서버 연결 확인」 단추를 보인다 */
   switchesUnread: boolean;
   signedIn: boolean;
+  /** 로그인했는데 null 이면 읽지 못한 것이다. 동의하지 않은 것으로 보지 않는다 */
   consent: ConsentState | null;
+  /** 로그인했는데 null 이면 읽지 못한 것이다 */
   gold: GoldSummary | null;
 }
 
@@ -132,7 +134,7 @@ interface Switches {
   wishlistOn: boolean;
   /** 출시 범위 스위치 release_scope_2. 켜져 있으면 2차 출시 화면을 보인다. 못 읽으면 마지막으로 읽은 값이다 */
   releaseScope: ReleaseScope;
-  /** 스위치 목록을 받지 못했다. 이때 출시 범위 밖의 값은 모두 거짓이다 */
+  /** 스위치 목록을 받지 못했다. 이때 출시 범위와 화면을 보일지만 정하는 값(ShownScreens) 밖의 값은 모두 거짓이다 */
   switchesUnread: boolean;
 }
 
@@ -149,13 +151,25 @@ export type ReleaseScope = "first" | "second";
  */
 let lastReleaseScope: ReleaseScope | null = null;
 
+type ShownScreens = Pick<Switches, "twinMarketOn" | "lookbookVisibilityOn" | "profileFollowOn">;
+
+/**
+ * 이 앱 실행에서 마지막으로 읽은, 화면을 보일지만 정하는 스위치. 출시 범위처럼 읽기가 실패하면 이 값을 쓴다.
+ * 잠깐 끊긴 망 때문에 「마켓」 버튼이나 「공개 범위」 줄이 사라지지 않게 한다. 꺼진 기능의 요청은 서버가 거절한다.
+ */
+let lastShownScreens: ShownScreens = {
+  twinMarketOn: false,
+  lookbookVisibilityOn: false,
+  profileFollowOn: false,
+};
+
 /**
  * 계정 값 읽기(기능 스위치, 계정, 골드)를 기다리는 한도. 서버에 닿지 못하는 망에서도
  * 이 안에 「서버 연결 확인」 단추가 나오고, 단추를 눌렀을 때 진행 표시도 이만큼만 돈다.
  */
 const ACCOUNT_READ_TIMEOUT_MS = 8_000;
 
-/** 켜진 기능 스위치. 읽지 못하면 모두 꺼진 것으로 보고 switchesUnread 로 알린다 */
+/** 켜진 기능 스위치. 읽지 못하면 만들기, 충전, 공유는 꺼진 것으로 보고 switchesUnread 로 알린다 */
 async function loadSwitches(): Promise<Switches> {
   const result = await apiRequest<{ switches: { key: string; enabled: boolean }[] }>(
     "/v1/feature-switches",
@@ -163,15 +177,20 @@ async function loadSwitches(): Promise<Switches> {
   );
   const on = (key: string) =>
     result.ok && result.data.switches.some((row) => row.key === key && row.enabled);
-  if (result.ok) lastReleaseScope = on("release_scope_2") ? "second" : "first";
+  if (result.ok) {
+    lastReleaseScope = on("release_scope_2") ? "second" : "first";
+    lastShownScreens = {
+      twinMarketOn: on("twin_market"),
+      lookbookVisibilityOn: on("lookbook_visibility"),
+      profileFollowOn: on("profile_follow"),
+    };
+  }
   return {
     generateOn: on("generate_look"),
     chargeOn: on("charge_gold") && hasPurchaseGateway(),
     shareOn: on("create_share_link"),
     twinUploadOn: on("twin_reference_upload"),
-    twinMarketOn: on("twin_market"),
-    lookbookVisibilityOn: on("lookbook_visibility"),
-    profileFollowOn: on("profile_follow"),
+    ...lastShownScreens,
     feedPostsOn: on("feed_posts") && on("profile_follow") && on("lookbook_visibility"),
     wishlistOn: on("wishlist"),
     releaseScope: lastReleaseScope ?? "first",
@@ -218,12 +237,12 @@ export async function canUploadTwinReference(): Promise<boolean> {
   return hasApiServer() && (await loadSwitches()).twinUploadOn;
 }
 
-/** 「트윈 마켓」 을 열 수 있는지. 서버가 없거나 스위치를 읽지 못하면 거짓이다 */
+/** 「트윈 마켓」 을 보일지. 서버가 없으면 거짓이고, 스위치를 읽지 못하면 이 실행에서 마지막으로 읽은 값이다 */
 export async function canOpenTwinMarket(): Promise<boolean> {
   return hasApiServer() && (await loadSwitches()).twinMarketOn;
 }
 
-/** 룩북 공개 범위와 대표 룩을 보일지. 서버가 없거나 스위치를 읽지 못하면 거짓이다 */
+/** 룩북 공개 범위와 대표 룩을 보일지. 서버가 없으면 거짓이고, 스위치를 읽지 못하면 이 실행에서 마지막으로 읽은 값이다 */
 export async function canUseLookbookVisibility(): Promise<boolean> {
   return hasApiServer() && (await loadSwitches()).lookbookVisibilityOn;
 }

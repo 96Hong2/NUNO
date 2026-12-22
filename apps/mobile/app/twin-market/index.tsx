@@ -427,7 +427,8 @@ export default function TwinMarketScreen() {
           </View>
         ) : null}
       </ScrollView>
-      {load.kind === "closed" ? null : (
+      {/* 담은 것을 아직 모르면 「비어 있어요」 라고 하지 않는다 */}
+      {market === null ? null : (
         <OverlayFooter row style={styles.footer}>
           <Text style={styles.footerLine}>{cartLine(sum.count, sum.total)}</Text>
           {sum.count > 0 ? (

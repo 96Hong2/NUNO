@@ -32,6 +32,7 @@ import { loadCurrentTwin } from "../src/composition/twin";
 import { useAppToast } from "../src/ui/app-toast";
 import { ConfirmSheet } from "../src/ui/generate-sheets";
 import { useRestorePurchases } from "../src/ui/gold-charge";
+import { SERVER_UNREACHED } from "../src/ui/load-failed";
 import { OverlaySheet } from "../src/ui/overlay-sheet";
 import { OverlayHeader } from "../src/ui/overlay-screen";
 import { Spinner } from "../src/ui/spinner";
@@ -114,7 +115,18 @@ export default function SettingsScreen() {
     setSheet("retention");
   };
 
-  const agreed = account?.signedIn ? !consentNeeded(account.consent) : false;
+  // 동의를 읽지 못했으면 값 자리를 비운다. 동의한 사람에게 「동의하지 않음」 으로 보이지 않게 한다.
+  const consentLabel =
+    account?.consent == null ? "" : consentNeeded(account.consent) ? "동의하지 않음" : "동의함";
+  const openConsent = async () => {
+    const current = account?.signedIn && account.consent === null ? await loadAccount() : account;
+    if (current !== account) setAccount(current);
+    if (!current?.signedIn) return;
+    if (current.consent === null) toast.show(SERVER_UNREACHED);
+    else if (consentNeeded(current.consent)) {
+      router.push({ pathname: "/generate/consent", params: { from: "settings" } });
+    } else setSheet("withdraw");
+  };
   const showVisibility = account?.lookbookVisibilityOn === true;
   const { scope } = useReleaseScope();
   const showBeta = PRIVATE_BETA && scope === "first";
@@ -259,15 +271,11 @@ export default function SettingsScreen() {
             ) : null}
             <Pressable
               role="button"
-              onPress={() =>
-                agreed
-                  ? setSheet("withdraw")
-                  : router.push({ pathname: "/generate/consent", params: { from: "settings" } })
-              }
+              onPress={() => void openConsent()}
               style={StyleSheet.flatten([styles.row, showVisibility && styles.divider])}
             >
               <Text style={[styles.rowTitle, styles.rowText]}>완성 룩 만들기 동의</Text>
-              <Text style={styles.rowValue}>{agreed ? "동의함" : "동의하지 않음"}</Text>
+              <Text style={styles.rowValue}>{consentLabel}</Text>
               <Text style={styles.chevron}>›</Text>
             </Pressable>
             <Pressable role="button" onPress={openRetention} style={[styles.row, styles.divider]}>

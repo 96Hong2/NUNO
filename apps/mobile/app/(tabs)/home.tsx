@@ -222,10 +222,19 @@ export default function HomeScreen() {
     }, [loadOutfitName]),
   );
 
-  const loadFeedExtras = useCallback(() => {
-    loadCurrentChallenge().then(setChallenge, () => setChallenge(null));
-    canOpenTwinMarket().then(setMarketSwitch, () => setMarketSwitch(false));
+  // 챌린지를 읽지 못하면 보이던 것을 그대로 둔다. 무대 버튼이 사라져 아래 버튼이 옮겨 가지 않게 한다.
+  const loadChallenge = useCallback(() => {
+    loadCurrentChallenge().then(
+      (next) => {
+        if (next !== undefined) setChallenge(next);
+      },
+      () => undefined,
+    );
   }, []);
+  const loadFeedExtras = useCallback(() => {
+    loadChallenge();
+    canOpenTwinMarket().then(setMarketSwitch, () => setMarketSwitch(false));
+  }, [loadChallenge]);
   useFocusEffect(loadFeedExtras);
   useEffect(() => onAccountChange(loadFeedExtras), [loadFeedExtras]);
   // 피드가 늦게 열리면(스위치 다시 읽기) 챌린지와 마켓도 다시 읽는다.
@@ -238,7 +247,7 @@ export default function HomeScreen() {
     if (!feedTop) return;
     setFeedTab("recommended");
     setFeedReload((n) => n + 1);
-    loadCurrentChallenge().then(setChallenge, () => setChallenge(null));
+    loadChallenge();
     if (sheetY !== null) scroll.current?.scrollTo({ y: sheetY, animated: false });
     router.setParams({ feedTop: undefined });
     // sheetY 는 이 효과가 처음 돌 때의 값이면 된다.

@@ -7,6 +7,7 @@ import { useAppToast } from "../../src/ui/app-toast";
 import { FRAME } from "../../src/ui/onboarding-frame";
 import { COLOR } from "../../src/ui/theme";
 import { useProfile } from "../../src/ui/profile-gate";
+import { SERVER_UNREACHED } from "../../src/ui/load-failed";
 import { SignupHero } from "../../src/ui/signup-hero";
 import { Text } from "../../src/ui/text";
 
@@ -15,7 +16,7 @@ const KAKAO_LABEL = "rgba(0, 0, 0, 0.85)";
 const BUTTON_HEIGHT = 52;
 
 const SIGNUP_FAILED = {
-  unreachable: "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요",
+  unreachable: SERVER_UNREACHED,
   accountDeleted: "삭제된 계정이에요",
   failed: "가입하지 못했어요. 다시 시도해 주세요",
 } as const;

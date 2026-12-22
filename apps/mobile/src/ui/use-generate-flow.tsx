@@ -31,6 +31,7 @@ import { useAppToast } from "./app-toast";
 import type { CatalogItem } from "./coordi-catalog";
 import { GENERATE_CHERRY, JoinSheet, MakeLookSheet } from "./generate-sheets";
 import { useGoldCharge } from "./gold-charge";
+import { SERVER_UNREACHED } from "./load-failed";
 import { Spinner } from "./spinner";
 import { drawnOnStage } from "./stage-config";
 import { FIXED_BOX_FONT_SCALE } from "./font-scale";
@@ -45,8 +46,6 @@ const freeLooksOf = (state: AccountState): number =>
 const GOLD_UNREAD_MESSAGE = "골드를 불러오지 못했어요. 잠시 후 다시 시도해 주세요";
 
 const PERSON_PHOTO_MESSAGE = "사람이 함께 찍힌 옷 사진은 완성 룩으로 만들 수 없어요";
-
-const SERVER_UNREACHED_MESSAGE = "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요";
 
 type FlowSheet = "join" | "make" | null;
 
@@ -149,6 +148,12 @@ export function useGenerateFlow(
   });
 
   const proceed = (state: AccountState) => {
+    // 스위치나 동의를 읽지 못했다. 꺼졌거나 동의하지 않은 것이 아니므로 연결 실패로 알린다.
+    if (state.switchesUnread || (state.signedIn && state.consent === null)) {
+      setSheet(null);
+      notify(SERVER_UNREACHED);
+      return;
+    }
     // 띄워 둔 사이 「이대로 입히기」 스위치가 꺼졌다. 다시 읽은 계정 값으로 단추가 사라진다.
     if (!state.generateOn) {
       setSheet(null);
@@ -182,6 +187,10 @@ export function useGenerateFlow(
     router.setParams({ make: undefined });
     if (!hasItems) return;
     void reload().then((state) => {
+      if (state.signedIn && state.consent === null) {
+        toast.show(SERVER_UNREACHED);
+        return;
+      }
       if (!state.signedIn || consentNeeded(state.consent)) return;
       if (state.gold === null) toast.show(GOLD_UNREAD_MESSAGE);
       else setSheet("make");
@@ -283,7 +292,7 @@ export function useGenerateFlow(
   const retry = () =>
     void run(async () => {
       const state = await reload();
-      if (state.switchesUnread) notify(SERVER_UNREACHED_MESSAGE);
+      if (state.switchesUnread) notify(SERVER_UNREACHED);
     });
 
   const freeLooks = account ? freeLooksOf(account) : 0;
