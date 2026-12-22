@@ -3,9 +3,10 @@ import {
   challengeHeadline,
   challengeJoinedText,
 } from "@nuno/feed";
-import { Image, Pressable, StyleSheet, Text, View, type ColorValue } from "react-native";
+import { Image, Pressable, StyleSheet, View, type ColorValue } from "react-native";
 import type { WeeklyChallenge } from "../composition/challenge";
 import { COLOR } from "./theme";
+import { Text } from "./text";
 
 /** 와이어프레임 카드 바탕(--card) */
 const CARD = "#F6F5F3";

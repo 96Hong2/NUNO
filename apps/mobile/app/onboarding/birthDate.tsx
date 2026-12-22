@@ -1,6 +1,6 @@
 import { BIRTH_DATE_DEFAULT, BIRTH_DATE_MIN, isValidBirthDate } from "@nuno/profile";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { submitBirthDate, todayKst } from "../../src/composition/profile";
 import { useAppToast } from "../../src/ui/app-toast";
@@ -14,6 +14,7 @@ import {
 } from "../../src/ui/onboarding-frame";
 import { OnboardingHead } from "../../src/ui/onboarding-head";
 import { useProfile } from "../../src/ui/profile-gate";
+import { Text } from "../../src/ui/text";
 
 // 닉네임 다음 화면. 날짜가 골라진 채 열려 「다음」 이 바로 눌린다.
 // 저장하면 프로필을 다시 읽고, 루트의 Stack.Protected 가 다음 화면으로 보낸다.

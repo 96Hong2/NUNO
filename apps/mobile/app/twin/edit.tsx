@@ -32,7 +32,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   type GestureResponderEvent,
   type LayoutChangeEvent,
@@ -62,6 +61,7 @@ import {
 import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
 import { ValueSlider } from "../../src/ui/value-slider";
 import { TwinFace } from "../../src/ui/twin-face";
+import { Text } from "../../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

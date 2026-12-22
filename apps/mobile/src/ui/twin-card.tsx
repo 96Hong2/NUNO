@@ -1,5 +1,6 @@
-import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
+import { Image, Pressable, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { SearchIcon } from "./line-icon";
+import { Text } from "./text";
 
 const CHERRY = "#B8233F";
 

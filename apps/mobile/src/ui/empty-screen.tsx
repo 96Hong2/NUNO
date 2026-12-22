@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "./text";
 
 /** 아직 기능이 없는 화면. 본문 맨 위에 화면 이름을 보인다. */
 export function EmptyScreen({ title, children }: { title: string; children?: ReactNode }) {

@@ -11,10 +11,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { loadAccountVisibility } from "../composition/account";
 import { loadVisibilityLooks, saveLookbookVisibility } from "../composition/lookbook";
 import type { ToastAction } from "./app-toast";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { CHERRY } from "./garment-card";
 import { OverlaySheet } from "./overlay-sheet";
 import { COLOR, SPACE } from "./theme";
+import { Text } from "./text";
 
 /** 공개 범위 시트 룩 칸 한 장 */
 export interface VisibilityLook {

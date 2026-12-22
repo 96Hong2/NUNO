@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { OverlayFooter, OverlayHeader } from "./overlay-screen";
+import { Text } from "./text";
 
 interface FlowScreenProps {
   /** 오른쪽 위 「2 / 4」. 없으면 비운다. */

@@ -3,7 +3,7 @@ import type { PresetTwinKey } from "@nuno/twin";
 import { categoryLabel } from "@nuno/wardrobe";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { finishOnboardingOutfit } from "../../src/composition/outfit";
 import { loadCurrentTwin } from "../../src/composition/twin";
@@ -21,6 +21,7 @@ import {
   onboardingFooterHeight,
 } from "../../src/ui/onboarding-frame";
 import { OnboardingHead } from "../../src/ui/onboarding-head";
+import { Text } from "../../src/ui/text";
 
 const ROWS = [
   { key: "outer", label: categoryLabel("outer"), items: ONBOARDING_SAMPLES.outer },

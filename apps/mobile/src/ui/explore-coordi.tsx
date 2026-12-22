@@ -1,11 +1,12 @@
 import { BIG_VIEW, coordiCountLabel, EMPTY_COORDI, EXPLORE_LOAD_FAILED, GRID_VIEW } from "@nuno/feed";
 import { useEffect, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { EXPLORE_STYLE_TAGS, findPosts, rereadPosts } from "../composition/explore";
 import type { PostCard } from "../composition/feed";
 import { FeedCard } from "./feed-card";
 import { BigViewIcon, GridViewIcon } from "./line-icon";
 import { COLOR } from "./theme";
+import { Text } from "./text";
 
 const GRID_GAP = 2;
 const SIDE = 16;

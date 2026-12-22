@@ -1,10 +1,11 @@
 import { MARKET_GO, MARKET_NEW_TITLE, type MarketItem } from "@nuno/market";
 import type { PresetTwinKey, TwinHair, TwinMakeup, TwinParams } from "@nuno/twin";
 import { useRouter } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { isDefaultItem, marketItemName } from "../composition/market";
 import { COLOR } from "./theme";
 import { TwinStyleThumb } from "./twin-style-thumb";
+import { Text } from "./text";
 
 const COLUMNS = 4;
 const GAP = 8;

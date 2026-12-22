@@ -1,8 +1,9 @@
 import { closetSlotsLabel, type GarmentMethod } from "@nuno/wardrobe";
 import { useRef } from "react";
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useToastOverSheet } from "./app-toast";
 import { useClosetSlotGuard, useClosetSlotLimit } from "./closet-slot-sheets";
+import { Text } from "./text";
 
 interface AddGarmentSheetProps {
   visible: boolean;

@@ -12,7 +12,7 @@ import { layered, refKey, type Outfit } from "@nuno/outfit";
 import { isSignedIn, signInNotice } from "@nuno/safety";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, AppState, Pressable, StyleSheet, View } from "react-native";
 import {
   canDevSignIn,
   loadAccount,
@@ -32,6 +32,7 @@ import type { CatalogItem } from "./coordi-catalog";
 import { GENERATE_CHERRY, JoinSheet, MakeLookSheet } from "./generate-sheets";
 import { useGoldCharge } from "./gold-charge";
 import { drawnOnStage } from "./stage-config";
+import { Text } from "./text";
 
 const INK = "#151314";
 

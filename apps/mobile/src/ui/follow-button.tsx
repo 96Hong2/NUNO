@@ -1,7 +1,8 @@
 import { followButtonLabel } from "@nuno/social";
-import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import { CHERRY } from "./garment-card";
 import { COLOR } from "./theme";
+import { Text } from "./text";
 
 /**
  * 「팔로우」, 「팔로잉」 단추. solid 는 남의 프로필 줄 너비 단추(체리 바탕 / 회색 바탕),

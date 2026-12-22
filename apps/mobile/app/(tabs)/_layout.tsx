@@ -1,7 +1,7 @@
 import type { PresetTwinKey, TwinHair } from "@nuno/twin";
 import { Tabs, usePathname, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   loadCurrentTwin,
@@ -15,6 +15,7 @@ import { CompassIcon, HeartIcon, HomeIcon, PersonIcon } from "../../src/ui/line-
 import { TwinFace } from "../../src/ui/twin-face";
 import { useFeedOn } from "../../src/ui/use-feed-on";
 import { useWishlistAccess } from "../../src/ui/use-wishlist-access";
+import { Text } from "../../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

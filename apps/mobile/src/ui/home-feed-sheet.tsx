@@ -3,7 +3,7 @@ import { marketNewItems, type MarketItem } from "@nuno/market";
 import type { PresetTwinKey, TwinParams } from "@nuno/twin";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import type { WeeklyChallenge } from "../composition/challenge";
 import { loadFeed, loadStories, type FeedStory, type PostCard } from "../composition/feed";
 import { isDefaultItem, loadMarket } from "../composition/market";
@@ -14,6 +14,7 @@ import { FeedStoryRow } from "./feed-story-row";
 import { HomeMarketRow } from "./home-market-row";
 import { OverlaySheet } from "./overlay-sheet";
 import { COLOR } from "./theme";
+import { Text } from "./text";
 
 const SIDE = 16;
 const GAP = 12;

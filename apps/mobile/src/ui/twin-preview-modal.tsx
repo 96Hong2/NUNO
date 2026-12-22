@@ -1,17 +1,10 @@
 import { useState } from "react";
-import {
-  Image,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type ImageSourcePropType,
-} from "react-native";
+import { Image, Modal, Pressable, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useToastOverSheet } from "./app-toast";
 import { withRo } from "./korean-particle";
 import { CloseIcon } from "./line-icon";
+import { Text } from "./text";
 
 const INK = "#151314";
 /** 프리셋 트윈 기본 사진의 가로 / 세로(900 x 1205) */

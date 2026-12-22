@@ -2,7 +2,7 @@ import { POST_SAVE_LABEL, savedCountLabel } from "@nuno/feed";
 import { PRESET_TWINS, type PresetTwinKey } from "@nuno/twin";
 import { Link, Tabs, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadAccount, onAccountChange, type AccountState } from "../../src/composition/account";
 import { canUseFeed, loadSavedPostCount } from "../../src/composition/feed";
@@ -15,6 +15,7 @@ import { useProfile } from "../../src/ui/profile-gate";
 import { COLOR, RADIUS, SIZE, SPACE, TEXT } from "../../src/ui/theme";
 import { useProfileEditor } from "../../src/ui/use-profile-editor";
 import { TwinFace } from "../../src/ui/twin-face";
+import { Text } from "../../src/ui/text";
 
 // 마이: 머리 줄 왼쪽 「마이」, 오른쪽 선 톱니 「설정」. 그 아래 얼굴 원, 이름, 스타일 해시태그 칩, 소개, 프로필 링크.
 // 생년월일은 보이지 않는다. 고치기는 「프로필 편집」 시트와 해시태그 칩을 누르면 뜨는 「내 해시태그」 시트로 한다.

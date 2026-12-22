@@ -1,8 +1,9 @@
 import type { SuggestScope } from "@nuno/outfit";
 import { categoryLabel } from "@nuno/wardrobe";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { CatalogItem } from "./coordi-catalog";
 import { CloseIcon, UndoIcon } from "./line-icon";
+import { Text } from "./text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

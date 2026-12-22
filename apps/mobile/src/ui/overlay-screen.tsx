@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import {
   Pressable,
   StyleSheet,
-  Text,
   View,
   type LayoutChangeEvent,
   type StyleProp,
@@ -11,6 +10,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BackIcon, CloseIcon } from "./line-icon";
 import { COLOR, SIZE, SPACE, TEXT } from "./theme";
+import { Text } from "./text";
 
 const DARK = "#151314";
 

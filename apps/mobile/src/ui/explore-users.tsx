@@ -9,13 +9,14 @@ import {
 } from "@nuno/feed";
 import { FOLLOW_FAILED, isMatchedTag, orderStyleChips, toggleFollow } from "@nuno/social";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { EXPLORE_STYLE_TAGS, findUsers, type UserFindRow as Row } from "../composition/explore";
 import { setFollowing } from "../composition/social";
 import { useAppToast } from "./app-toast";
 import { SearchIcon } from "./line-icon";
 import { COLOR } from "./theme";
 import { UserFindRow } from "./user-find-row";
+import { Text } from "./text";
 
 /** 켠 칩: 「내 해시태그와 비슷한 사람」 이나 해시태그 하나. 칩은 하나만 켜진다 */
 export type UserChip = { kind: "similar" } | { kind: "tag"; tag: string } | null;

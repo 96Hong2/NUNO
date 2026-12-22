@@ -1,8 +1,9 @@
 import { POST_SAVE_LABEL } from "@nuno/feed";
 import { formatFollowCount } from "@nuno/social";
-import { Pressable, StyleSheet, Text, type ColorValue } from "react-native";
+import { Pressable, StyleSheet, type ColorValue } from "react-native";
 import { BookmarkIcon } from "./line-icon";
 import { COLOR } from "./theme";
+import { Text } from "./text";
 
 /**
  * 게시물 저장 북마크. 저장하면 채운 북마크, 아니면 선 북마크이고 둘 다 글자색이다.

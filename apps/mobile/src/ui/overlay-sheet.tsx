@@ -4,12 +4,12 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   View,
   type DimensionValue,
 } from "react-native";
 import { useToastOverSheet } from "./app-toast";
 import { CloseIcon } from "./line-icon";
+import { Text } from "./text";
 
 const INK = "#151314";
 

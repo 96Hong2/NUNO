@@ -1,8 +1,9 @@
 import { TWIN_LOOK_BADGE } from "@nuno/feed";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import type { ExploreLook } from "../composition/explore";
 import { InitialAvatar } from "./initial-avatar";
 import { COLOR } from "./theme";
+import { Text } from "./text";
 
 /**
  * 「추천」 의 트윈 룩 카드: 사진(3:4), 왼쪽 위 「트윈 룩」 배지, 제목, 이름 첫 글자 원과 이름.

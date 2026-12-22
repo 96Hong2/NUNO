@@ -24,7 +24,7 @@ import { CHALLENGE_POST_ACTION } from "@nuno/feed";
 import { isPresetTwinKey, type PresetTwinKey, type TwinParams } from "@nuno/twin";
 import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   dropUnviewableJob,
   keepJob,
@@ -49,6 +49,7 @@ import { BackIcon, CloseIcon } from "../../src/ui/line-icon";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { ResultFeedbackSheet } from "../../src/ui/result-feedback-sheet";
 import { ShareLinkButton } from "../../src/ui/share-link-button";
+import { Text } from "../../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

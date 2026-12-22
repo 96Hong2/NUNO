@@ -26,7 +26,7 @@ import { AI_IMAGE_NOTE } from "@nuno/generation";
 import { SAMPLE_GARMENTS, type SampleGarmentKey } from "@nuno/outfit";
 import { DEFAULT_PRESET_TWIN, presetTwin, type PresetTwinKey } from "@nuno/twin";
 import { categoryLabel } from "@nuno/wardrobe";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   copyLook,
   countSamplesToKeep,
@@ -62,6 +62,7 @@ import { ONBOARDING_LOOK_PHOTOS, SAMPLE_GARMENT_IMAGES } from "../../src/ui/samp
 import { ShareLinkButton } from "../../src/ui/share-link-button";
 import { WearTwinSheet } from "../../src/ui/wear-twin-sheet";
 import { WornItemsSheet, type WornSheetRow } from "../../src/ui/worn-items-sheet";
+import { Text } from "../../src/ui/text";
 /** 끝 쪽에서 더 넘기면 쪽 알약 글자가 바뀌어 있는 시간 */
 const EDGE_MS = 1200;
 

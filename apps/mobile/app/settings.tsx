@@ -8,7 +8,7 @@ import { shareLinksRowSub } from "@nuno/share";
 import type { PresetTwinKey } from "@nuno/twin";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   loadAccount,
@@ -42,6 +42,7 @@ import { TwinFace } from "../src/ui/twin-face";
 import { useTestProviderChoice } from "../src/ui/test-provider-sheet";
 import { canChooseTestProvider } from "../src/composition/test-provider";
 import { useReleaseScope } from "../src/ui/use-release-scope";
+import { Text } from "../src/ui/text";
 
 const SUB = "#5F5C56";
 

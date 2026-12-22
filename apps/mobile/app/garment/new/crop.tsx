@@ -1,7 +1,7 @@
 import { faceStillVisible, type BrushStroke, type Rect } from "@nuno/wardrobe";
 import { Redirect, Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import {
   clearDraft,
   currentDraft,
@@ -13,6 +13,7 @@ import { useAppToast } from "../../../src/ui/app-toast";
 import { EditSurface } from "../../../src/ui/edit-surface";
 import { FlowScreen, PrimaryButton } from "../../../src/ui/flow-screen";
 import { CHERRY } from "../../../src/ui/garment-card";
+import { Text } from "../../../src/ui/text";
 
 const COVER_RADIUS = 0.04;
 

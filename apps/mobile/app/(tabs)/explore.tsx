@@ -5,7 +5,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
   type NativeScrollEvent,
@@ -22,6 +21,7 @@ import { useProfile } from "../../src/ui/profile-gate";
 import { COLOR } from "../../src/ui/theme";
 import { useFeedOn } from "../../src/ui/use-feed-on";
 import { useProfileEditor } from "../../src/ui/use-profile-editor";
+import { Text } from "../../src/ui/text";
 
 /** 바닥에서 이만큼 남으면 다음 쪽을 부른다 */
 const END_THRESHOLD = 600;
@@ -115,21 +115,24 @@ export default function ExploreScreen() {
         contentContainerStyle={styles.body}
       >
         <ExploreCreatorsRow creators={creators} onOpen={(userId) => openUser(userId)} />
-        <View role="tablist" aria-label="탐색 칸" style={styles.tabs}>
-          {EXPLORE_TABS.map(({ key, label }) => {
-            const on = key === tab;
-            return (
-              <Pressable
-                key={key}
-                role="tab"
-                aria-selected={on}
-                onPress={() => setTab(key)}
-                style={[styles.tab, on && styles.tabOn]}
-              >
-                <Text style={[styles.tabLabel, on && styles.tabLabelOn]}>{label}</Text>
-              </Pressable>
-            );
-          })}
+        {/* 위에 붙는 줄은 아이폰에서 스타일이 바깥 상자로 옮겨진다. 한 겹 감싸야 칸이 가로로 놓인다. */}
+        <View>
+          <View role="tablist" aria-label="탐색 칸" style={styles.tabs}>
+            {EXPLORE_TABS.map(({ key, label }) => {
+              const on = key === tab;
+              return (
+                <Pressable
+                  key={key}
+                  role="tab"
+                  aria-selected={on}
+                  onPress={() => setTab(key)}
+                  style={[styles.tab, on && styles.tabOn]}
+                >
+                  <Text style={[styles.tabLabel, on && styles.tabLabelOn]}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
         <View>
           {tab === "recommended" ? (

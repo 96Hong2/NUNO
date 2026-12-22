@@ -8,11 +8,12 @@ import {
   type PutSheetState,
 } from "@nuno/lookbook";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { PlusMark } from "./fitting-plus-menu";
 import { CHERRY } from "./garment-card";
 import { OverlaySheet } from "./overlay-sheet";
 import { COLOR, RADIUS, SIZE, SPACE, TEXT } from "./theme";
+import { Text } from "./text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

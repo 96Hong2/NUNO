@@ -26,7 +26,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   type GestureResponderEvent,
   type LayoutChangeEvent,
@@ -44,6 +43,7 @@ import {
 import { OverlayHeader } from "../src/ui/overlay-screen";
 import { drawnOnStage } from "../src/ui/stage-config";
 import { COLOR, SIZE, SPACE, TEXT } from "../src/ui/theme";
+import { Text } from "../src/ui/text";
 
 const INK = COLOR.ink;
 /** 쓸 수 없는 겹침 버튼 글자와 아이콘(시안 02 의 흐린 회색) */

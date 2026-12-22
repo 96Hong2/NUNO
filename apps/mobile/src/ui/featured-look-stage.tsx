@@ -11,7 +11,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
   type NativeScrollEvent,
@@ -20,6 +19,7 @@ import {
 import type { FeaturedLook } from "../composition/lookbook";
 import { CHERRY } from "./garment-card";
 import { COLOR, RADIUS, SPACE, TEXT } from "./theme";
+import { Text } from "./text";
 
 /** 대표 룩 제목. 입은 옷 이름으로 만든다 */
 export const featuredTitle = (look: FeaturedLook) =>

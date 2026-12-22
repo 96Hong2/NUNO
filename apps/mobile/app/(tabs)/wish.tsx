@@ -24,7 +24,7 @@ import {
 } from "@nuno/wishlist";
 import { Tabs, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   addToCart,
@@ -45,6 +45,7 @@ import { HeartIcon } from "../../src/ui/line-icon";
 import { SAMPLE_GARMENT_IMAGES } from "../../src/ui/sample-assets";
 import { COLOR, SIZE, SPACE, TEXT } from "../../src/ui/theme";
 import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
+import { Text } from "../../src/ui/text";
 
 const CHERRY = "#B8233F";
 const KIND_LABEL = { hair: "헤어", makeup: "메이크업" } as const;

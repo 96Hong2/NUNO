@@ -5,7 +5,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -13,6 +12,7 @@ import {
 } from "react-native";
 import type { PostCard } from "../composition/feed";
 import { COLOR } from "./theme";
+import { Text } from "./text";
 
 /**
  * 홈 피드 큰 판: 화면 너비 사진, 오른쪽 위 「2/5」, 왼쪽 아래 제목과 작성자 이름.

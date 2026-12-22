@@ -2,11 +2,11 @@ import { useMemo, useRef, useState } from "react";
 import {
   PanResponder,
   StyleSheet,
-  Text,
   View,
   type GestureResponderEvent,
   type LayoutChangeEvent,
 } from "react-native";
+import { Text } from "./text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
