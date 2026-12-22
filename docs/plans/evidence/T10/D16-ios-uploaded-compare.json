@@ -1,0 +1,6 @@
+{
+  "params": { "faceWidth": 89, "eyeSize": 83, "hair": "long-seethrough" },
+  "meanDiffPercent": { "sameParams": 1.702, "hairOnly": 1.712, "defaultParams": 2.858 },
+  "meanDiffPercentWithoutRowsOutsideStage": 0.3,
+  "maxPercent": 4
+}
