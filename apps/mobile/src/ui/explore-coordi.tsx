@@ -1,6 +1,6 @@
 import { BIG_VIEW, coordiCountLabel, EMPTY_COORDI, EXPLORE_LOAD_FAILED, GRID_VIEW } from "@nuno/feed";
 import { useEffect, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { EXPLORE_STYLE_TAGS, findPosts, rereadPosts } from "../composition/explore";
 import type { PostCard } from "../composition/feed";
 import { FeedCard } from "./feed-card";
@@ -8,6 +8,7 @@ import { BigViewIcon, GridViewIcon } from "./line-icon";
 import { LIST_LOADING, LoadFailed, LoadingMark } from "./load-failed";
 import { pressedState } from "./pressed-state";
 import { COLOR } from "./theme";
+import { ServerPhoto } from "./server-photo";
 import { Text } from "./text";
 
 const GRID_GAP = 2;
@@ -156,7 +157,7 @@ export function ExploreCoordi({
               onPress={() => onPost(post)}
               style={{ width: cell, height: (cell * 4) / 3 }}
             >
-              <Image source={{ uri: post.imageUrl }} resizeMode="cover" style={styles.fill} />
+              <ServerPhoto uri={post.imageUrl} resizeMode="cover" style={styles.fill} />
             </Pressable>
           ))}
         </View>

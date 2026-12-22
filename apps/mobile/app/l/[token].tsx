@@ -8,7 +8,7 @@ import {
 import { GARMENT_CATEGORIES } from "@nuno/wardrobe";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   blockShareLinkOwner,
   sendShareLinkReport,
@@ -22,6 +22,7 @@ import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { InitialAvatar } from "../../src/ui/initial-avatar";
 import { ReportSheet } from "../../src/ui/report-sheet";
 import { Spinner } from "../../src/ui/spinner";
+import { ServerPhoto } from "../../src/ui/server-photo";
 import { Text } from "../../src/ui/text";
 
 const INK = "#151314";
@@ -164,10 +165,10 @@ export default function SharedLookScreen() {
         <>
           <ScrollView contentContainerStyle={styles.body}>
             <View style={styles.photo}>
-              <Image
+              <ServerPhoto
                 role="img"
                 aria-label="완성 룩 사진"
-                source={{ uri: load.look.imageUrl }}
+                uri={load.look.imageUrl}
                 resizeMode="contain"
                 style={styles.fill}
               />

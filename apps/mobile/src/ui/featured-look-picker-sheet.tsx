@@ -6,11 +6,12 @@ import {
   toggleFeaturedPick,
 } from "@nuno/lookbook";
 import { useEffect, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { ToastAction } from "./app-toast";
 import { CHERRY } from "./garment-card";
 import { OverlaySheet } from "./overlay-sheet";
 import { COLOR, SPACE } from "./theme";
+import { ServerPhoto } from "./server-photo";
 import { Text } from "./text";
 
 /** 「대표 룩 고르기」 칸 하나. 같은 결과는 한 장만 보인다 */
@@ -108,7 +109,7 @@ export function FeaturedLookPickerSheet({
               onPress={() => press(candidate)}
               style={[styles.cell, order >= 0 && styles.cellOn]}
             >
-              <Image source={{ uri: candidate.imageUrl }} resizeMode="contain" style={styles.fill} />
+              <ServerPhoto uri={candidate.imageUrl} resizeMode="contain" style={styles.fill} />
               {open ? null : (
                 <View style={styles.privateBadge}>
                   <Text style={styles.privateLabel}>비공개</Text>

@@ -1,8 +1,9 @@
 import { TWIN_LOOK_BADGE } from "@nuno/feed";
-import { Image, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import type { ExploreLook } from "../composition/explore";
 import { InitialAvatar } from "./initial-avatar";
 import { COLOR } from "./theme";
+import { ServerPhoto } from "./server-photo";
 import { Text } from "./text";
 
 /**
@@ -23,7 +24,7 @@ export function ExploreLookCard({
   return (
     <View testID="explore-look-card" style={{ width }}>
       <Pressable role="button" aria-label={`${look.title} 트윈 룩 보기`} onPress={onOpen} style={styles.photo}>
-        <Image source={{ uri: look.imageUrl }} resizeMode="cover" style={styles.fill} />
+        <ServerPhoto uri={look.imageUrl} resizeMode="cover" style={styles.fill} />
         <View style={styles.badge} pointerEvents="none">
           <Text style={styles.badgeLabel}>{TWIN_LOOK_BADGE}</Text>
         </View>

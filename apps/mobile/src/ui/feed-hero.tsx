@@ -1,7 +1,6 @@
 import { HERO_INTERVAL_MS, HERO_PAUSE_MS, heroNext, heroPageLabel } from "@nuno/feed";
 import { useEffect, useRef, useState } from "react";
 import {
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,6 +11,7 @@ import {
 } from "react-native";
 import type { PostCard } from "../composition/feed";
 import { COLOR } from "./theme";
+import { ServerPhoto } from "./server-photo";
 import { Text } from "./text";
 
 /**
@@ -80,7 +80,7 @@ export function FeedHero({
             onPress={() => onOpen(post)}
             style={{ width, height }}
           >
-            <Image source={{ uri: post.imageUrl }} resizeMode="cover" style={styles.fill} />
+            <ServerPhoto uri={post.imageUrl} resizeMode="cover" style={styles.fill} />
           </Pressable>
         ))}
       </ScrollView>

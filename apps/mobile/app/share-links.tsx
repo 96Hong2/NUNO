@@ -6,7 +6,7 @@ import {
 } from "@nuno/share";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   copyShareLink,
   loadMyShareLinks,
@@ -18,6 +18,7 @@ import { useAppToast } from "../src/ui/app-toast";
 import { STAGE_PINK } from "../src/ui/coordi-stage";
 import { OverlayHeader } from "../src/ui/overlay-screen";
 import { Spinner } from "../src/ui/spinner";
+import { ServerPhoto } from "../src/ui/server-photo";
 import { Text } from "../src/ui/text";
 
 const INK = "#151314";
@@ -128,10 +129,10 @@ function LinkCard({
     <View role="listitem" style={StyleSheet.flatten([styles.card, !open && styles.closed])}>
       <View style={styles.thumb}>
         {link.imageUrl ? (
-          <Image
+          <ServerPhoto
             role="img"
             aria-label="완성 룩 사진"
-            source={{ uri: link.imageUrl }}
+            uri={link.imageUrl}
             resizeMode="contain"
             style={styles.fill}
           />

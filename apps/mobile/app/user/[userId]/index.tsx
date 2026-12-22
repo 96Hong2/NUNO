@@ -7,7 +7,7 @@ import {
 } from "@nuno/social";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { Image, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { USER_POSTS_EMPTY } from "@nuno/feed";
 import { loadUserPosts, type UserPostThumb } from "../../../src/composition/feed";
 import { blockUser } from "../../../src/composition/safety";
@@ -25,6 +25,7 @@ import { usePublicWornSheet } from "../../../src/ui/public-worn-sheet";
 import { Spinner } from "../../../src/ui/spinner";
 import { COLOR, SPACE } from "../../../src/ui/theme";
 import { useFeedOn } from "../../../src/ui/use-feed-on";
+import { ServerPhoto } from "../../../src/ui/server-photo";
 import { Text } from "../../../src/ui/text";
 
 type Load = { kind: "loading" } | UserProfileLoad;
@@ -262,7 +263,7 @@ export default function UserProfileScreen() {
                     }
                     style={styles.featuredThumb}
                   >
-                    <Image source={{ uri: look.imageUrl }} resizeMode="cover" style={styles.fill} />
+                    <ServerPhoto uri={look.imageUrl} resizeMode="cover" style={styles.fill} />
                   </Pressable>
                 ))}
               </View>
@@ -307,7 +308,7 @@ export default function UserProfileScreen() {
                     onPress={() => router.push({ pathname: "/post/[postId]", params: { postId: post.postId } })}
                     style={styles.postCell}
                   >
-                    <Image source={{ uri: post.imageUrl }} resizeMode="cover" style={styles.fill} />
+                    <ServerPhoto uri={post.imageUrl} resizeMode="cover" style={styles.fill} />
                   </Pressable>
                 ))}
               </View>

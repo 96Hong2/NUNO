@@ -13,7 +13,7 @@ import {
 import { outfitTitle, refKey, type OutfitPiece, type RecentOutfit } from "@nuno/outfit";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { FlatList, Image, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadMarkedPosts, type PostCard } from "../src/composition/feed";
 import { loadTriedOutfits, rewearTriedOutfit } from "../src/composition/outfit";
@@ -24,6 +24,7 @@ import { RecentOutfitPicture } from "../src/ui/recent-outfit-picture";
 import { Spinner } from "../src/ui/spinner";
 import { COLOR, SIZE, SPACE } from "../src/ui/theme";
 import { useFeedOn } from "../src/ui/use-feed-on";
+import { ServerPhoto } from "../src/ui/server-photo";
 import { Text } from "../src/ui/text";
 
 type PostKind = "liked" | "saved";
@@ -210,7 +211,7 @@ export default function SavedPostsScreen() {
             onPress={() => router.push({ pathname: "/post/[postId]", params: { postId: item.postId } })}
             style={[styles.cell, { width: cell }]}
           >
-            <Image source={{ uri: item.imageUrl }} resizeMode="cover" style={styles.fill} />
+            <ServerPhoto uri={item.imageUrl} resizeMode="cover" style={styles.fill} />
           </Pressable>
         )}
       />

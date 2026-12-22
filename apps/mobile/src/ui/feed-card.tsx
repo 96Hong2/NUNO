@@ -1,4 +1,4 @@
-import { Image, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { setPostLiked, setPostSaved, type PostCard } from "../composition/feed";
 import { BookmarkButton } from "./bookmark-button";
 import { InitialAvatar } from "./initial-avatar";
@@ -6,6 +6,7 @@ import { LikeButton } from "./like-button";
 import { COLOR } from "./theme";
 import { useDoubleTap, useLike } from "./use-post-like";
 import { useSave } from "./use-post-save";
+import { ServerPhoto } from "./server-photo";
 import { Text } from "./text";
 
 /**
@@ -49,7 +50,7 @@ export function FeedCard({
         onPress={pressPhoto}
         style={[styles.photo, { aspectRatio }]}
       >
-        <Image source={{ uri: post.imageUrl }} resizeMode="cover" style={styles.fill} />
+        <ServerPhoto uri={post.imageUrl} resizeMode="cover" style={styles.fill} />
       </Pressable>
       {titleFirst ? title : null}
       <View style={[styles.meta, titleFirst && styles.metaAfterTitle]}>
