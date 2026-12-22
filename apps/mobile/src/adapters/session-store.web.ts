@@ -4,6 +4,8 @@ import type { SessionStore } from "./session-store";
 
 const TOKEN_KEY = "nuno.session-token";
 const DELETION_KEY = "nuno.deletion-request";
+/** 이 세션에서 열려 있던 2차 출시 화면. 토큰을 지울 때 함께 지운다 */
+const OPEN_SCREENS_KEY = "nuno.open-screens";
 /** 시험 로그인 subject. 브라우저마다 한 번 만들고 로그아웃해도 남겨 같은 사용자로 다시 들어온다 */
 const DEV_SUBJECT_KEY = "nuno.dev-subject";
 /** 마지막으로 결제 창을 연 시각(ISO). 앱을 켤 때 구매 대조를 부를지 정한다. 로그아웃해도 남긴다 */
@@ -16,7 +18,18 @@ export type { SessionStore };
 export const sessionStore: SessionStore = {
   read: () => Promise.resolve(localStorage.getItem(TOKEN_KEY)),
   write: (token) => Promise.resolve(localStorage.setItem(TOKEN_KEY, token)),
-  clear: () => Promise.resolve(localStorage.removeItem(TOKEN_KEY)),
+  clear: () => {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(OPEN_SCREENS_KEY);
+    return Promise.resolve();
+  },
+  readOpenScreens: () => localStorage.getItem(OPEN_SCREENS_KEY),
+  writeOpenScreens: (text) =>
+    Promise.resolve(
+      text === null
+        ? localStorage.removeItem(OPEN_SCREENS_KEY)
+        : localStorage.setItem(OPEN_SCREENS_KEY, text),
+    ),
   devSubject() {
     let subject = localStorage.getItem(DEV_SUBJECT_KEY);
     if (!subject) {
