@@ -15,8 +15,9 @@ import {
   POST_VISIBILITIES,
   type PostVisibility,
 } from "@nuno/feed";
+import { LOOKBOOK_LOAD_FAILED } from "@nuno/lookbook";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -32,6 +33,7 @@ import { joinedChallenge, loadCurrentChallenge, type JoinedChallenge } from "../
 import { createPost, loadComposeSource, type ComposeSource } from "../../src/composition/feed";
 import { toastAboveFooter, useAppToast } from "../../src/ui/app-toast";
 import { CHERRY } from "../../src/ui/garment-card";
+import { LoadFailed } from "../../src/ui/load-failed";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { COLOR, SPACE } from "../../src/ui/theme";
 import { Text } from "../../src/ui/text";
@@ -65,14 +67,18 @@ export default function PostComposeScreen() {
   const requestId = useRef(newRequestId());
   const toastOffset = { bottom: toastAboveFooter(insets.bottom) };
 
+  const loadSource = useCallback(
+    () => void loadComposeSource().then(setSource, () => setSource(null)),
+    [],
+  );
   useEffect(() => {
-    void loadComposeSource().then(setSource, () => setSource(null));
+    loadSource();
     void Promise.all([joinedChallenge(), loadCurrentChallenge()]).then(
       ([joined, current]) =>
         setChallenge(joined && current && joined.challengeId === current.challengeId ? joined : null),
       () => setChallenge(null),
     );
-  }, []);
+  }, [loadSource]);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/home"));
   const back = () => (step === 2 ? setStep(1) : close());
@@ -171,7 +177,15 @@ export default function PostComposeScreen() {
             사진 고르기
           </Text>
           <Text style={styles.sub}>룩북에 저장한 완성 룩에서 골라요</Text>
-          {source.looks.length === 0 ? (
+          {source.looks.length === 0 && !source.looksRead ? (
+            <LoadFailed
+              message={LOOKBOOK_LOAD_FAILED}
+              onRetry={() => {
+                setSource(undefined);
+                loadSource();
+              }}
+            />
+          ) : source.looks.length === 0 ? (
             <View style={styles.emptyBox}>
               <Text style={styles.empty}>{NO_SERVER_LOOKS}</Text>
               <Pressable

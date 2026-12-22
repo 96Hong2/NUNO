@@ -3,9 +3,11 @@ import {
   filterBooksByTag,
   HOME_LOOK_CHANGED_MESSAGE,
   homeLookFirst,
+  LOOKBOOK_LOAD_FAILED,
   publishedAndFeaturedMessage,
   SAVE_FAILED_MESSAGE,
   shelfTagFilters,
+  SOME_LOOKS_LOAD_FAILED,
 } from "@nuno/lookbook";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
@@ -34,6 +36,7 @@ import { HomeLookCard } from "../../../src/ui/home-look-card";
 import { HomeLookPickerSheet } from "../../../src/ui/home-look-picker-sheet";
 import { useVisibilitySheet, VisibilityPill } from "../../../src/ui/lookbook-visibility-sheet";
 import { SearchIcon } from "../../../src/ui/line-icon";
+import { LoadFailed, PartialLoadFailed } from "../../../src/ui/load-failed";
 import { NewLookbookSheet } from "../../../src/ui/lookbook-sheets";
 import { ONBOARDING_LOOK_PHOTOS } from "../../../src/ui/sample-assets";
 import { COLOR, SIZE, SPACE, TEXT } from "../../../src/ui/theme";
@@ -238,7 +241,18 @@ export default function LookbookScreen() {
             <SearchIcon color={COLOR.ink} />
           </Pressable>
         </View>
-        {shelf === null ? null : empty ? (
+        {shelf && !shelf.serverRead && !empty ? (
+          <PartialLoadFailed message={SOME_LOOKS_LOAD_FAILED} onRetry={() => void reload()} />
+        ) : null}
+        {shelf === null ? null : empty && !shelf.serverRead ? (
+          <LoadFailed
+            message={LOOKBOOK_LOAD_FAILED}
+            onRetry={() => {
+              setShelf(null);
+              void reload();
+            }}
+          />
+        ) : empty ? (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>아직 저장한 룩이 없어요</Text>
             <Pressable
@@ -268,7 +282,7 @@ export default function LookbookScreen() {
                 }}
               />
             ) : null}
-            {shelf.visibilityOn ? (
+            {shelf.visibilityOn && shelf.serverRead ? (
               <FeaturedLookStage
                 looks={shelf.featured}
                 max={FEATURED_LOOKS_MAX}

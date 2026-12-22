@@ -245,6 +245,8 @@
 | 서버 완성 룩 | `ServerLook`, `looks` | 서버 `looks` 줄 하나. `lookbook_id` 가 빈 줄은 「모든 룩」 에만 보인다. 같은 결과가 여러 룩북에 줄로 든다 |
 | 기기 저장 룩 | `Look`, `BookLook` 의 `device` | 기기에 저장한 룩(온보딩 「첫 코디」). 별과 「룩북에 추가」 가 없다 |
 | 책장, 「룩북」 섹션 제목 | `loadShelf`, `BookCover` | 피팅룸 「룩북」 칸. 「룩북」 제목 오른쪽 돋보기는 「검색」 화면을 연다. 2열 카드는 표지, 이름, 「룩 n개」, 태그 최대 2개다 |
+| 「룩북을 불러오지 못했어요」, 「다시 불러오기」 | `LOOKBOOK_LOAD_FAILED`, `LoadFailed` | 가입한 사용자의 서버 룩을 읽지 못했을 때 피팅룸 「룩북」, 룩북 크게 보기와 전체 보기, 「게시물 올리기」 에 보이는 칸. 서버에 정말 없는 룩북은 「이 룩북을 찾지 못했어요」 다 |
+| 「일부 룩을 불러오지 못했어요」, 「다시 시도」 | `SOME_LOOKS_LOAD_FAILED`, `PartialLoadFailed` | 서버 룩을 읽지 못했지만 기기에 저장한 룩은 있을 때 피팅룸 「룩북」 제목 아래에 뜨는 안내 줄. 기기 룩은 그대로 보인다 |
 | 「룩북 편집」 | `LookbookEditSheet`, `updateLookbook` | 룩북 크게 보기 머리 줄 ⋯(접근 이름 「룩북 편집」)가 여는 시트. 「이름」 칸(n/12), 태그 칩(× 로 삭제), 「태그 추가」 칸, 「추천 태그」, 「저장」. 「모든 룩」 에는 없다 |
 | 룩북 태그 | `lookbooks.tags`, `normalizeLookbookTag`, `shelfTagFilters` | 서버 판 0025. # 없이 저장하고 화면에서 # 를 붙인다. 한 권 10개, 한 개 10자까지(`LOOKBOOK_TAGS_MAX`, `LOOKBOOK_TAG_MAX`). 책장 태그 필터 칩과 「검색」 의 「룩북」 묶음(`searchLookbooks`)이 쓴다 |
 | 룩북 공개 범위 | `lookbooks.visibility`, `LookbookVisibility` | 서버 판 0030. 「전체 공개」 `public`, 「일부 공개」 `partial`, 「비공개」 `private`. 새 룩북은 비공개다. 「룩북 공개 범위」 스위치 뒤에 있다 |

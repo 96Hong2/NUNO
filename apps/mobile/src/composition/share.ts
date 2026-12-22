@@ -82,7 +82,8 @@ export async function loadMyShareLinks(): Promise<MyShareLink[] | null> {
     return null;
   }
   // 목록 응답에는 룩 제목과 입은 옷이 없다. 룩북 「모든 룩」 에서 같은 룩 ID 의 룩을 찾는다.
-  const book = await loadBook("all").catch(() => null);
+  const read = await loadBook("all").catch(() => null);
+  const book = read === "unread" ? null : read;
   const looks = new Map<string, { title: string; worn: string[] }>();
   for (const look of book?.looks ?? []) {
     if (look.kind !== "server") continue;

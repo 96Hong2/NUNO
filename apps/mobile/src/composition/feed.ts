@@ -142,6 +142,8 @@ export interface ComposeLook {
 
 export interface ComposeSource {
   looks: ComposeLook[];
+  /** 서버 룩 목록을 읽었다. 거짓이면 looks 가 비어도 룩이 없는 것이 아니다 */
+  looksRead: boolean;
   /** 계정 공개 범위가 「전체 공개」 다 */
   accountPublic: boolean;
 }
@@ -162,7 +164,7 @@ export async function loadComposeSource(): Promise<ComposeSource | null> {
       resultPublic: book.look.resultPublic,
     });
   }
-  return { looks, accountPublic: visibility === "public" };
+  return { looks, looksRead: shelf.serverRead, accountPublic: visibility === "public" };
 }
 
 export interface PostDraft {

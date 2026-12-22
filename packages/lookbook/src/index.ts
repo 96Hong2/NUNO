@@ -2,12 +2,14 @@
 export { closetSavedMessage, savedAgoLabel, searchLooks, wornSheetState } from "./domain";
 export {
   bookPages,
+  LOOKBOOK_LOAD_FAILED,
   LOOKBOOK_TITLE_MAX,
   lookbookRenamedMessage,
   lookTitleFromNames,
   putBlockedMessage,
   putSheetRows,
   putSheetState,
+  SOME_LOOKS_LOAD_FAILED,
   stepPage,
 } from "./domain";
 export {

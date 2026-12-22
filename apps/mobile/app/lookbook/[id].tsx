@@ -6,6 +6,7 @@ import {
   HOME_LOOK_LABEL,
   HOME_LOOK_SET,
   HOME_LOOK_SET_MESSAGE,
+  LOOKBOOK_LOAD_FAILED,
   lookbookRenamedMessage,
   lookPublicMessage,
   moveFollowsMessage,
@@ -32,6 +33,7 @@ import {
   countSamplesToKeep,
   createLookbook,
   keepSamplesInCloset,
+  isBookOf,
   loadBook,
   loadWornRows,
   moveLook,
@@ -53,6 +55,7 @@ import { useClosetSlotGuard } from "../../src/ui/closet-slot-sheets";
 import { BookLookImage } from "../../src/ui/book-look-image";
 import { CHERRY } from "../../src/ui/garment-card";
 import { HomeLookBadge } from "../../src/ui/home-look-picture";
+import { LoadFailed } from "../../src/ui/load-failed";
 import { withRo } from "../../src/ui/korean-particle";
 import { LookbookEditSheet, NewLookbookSheet, PutLookSheet } from "../../src/ui/lookbook-sheets";
 import { useVisibilitySheet, VisibilityPill } from "../../src/ui/lookbook-visibility-sheet";
@@ -107,7 +110,7 @@ export default function LookbookBookScreen() {
   const slots = useClosetSlotGuard();
   // 「옷장에 담기」 를 빠르게 두 번 눌러도 칸 검사와 담기를 한 번만 한다.
   const keeping = useRef(false);
-  const [view, setView] = useState<BookView | null | "missing">(null);
+  const [view, setView] = useState<BookView | null | "missing" | "unread">(null);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [currentKey, setCurrentKey] = useState<string | null>(startKey ?? null);
   const [edge, setEdge] = useState<string | null>(null);
@@ -125,7 +128,8 @@ export default function LookbookBookScreen() {
 
   const reload = useCallback(async () => {
     const loaded = await loadBook(id);
-    setView(loaded ?? "missing");
+    // 보던 룩북이 있으면 다시 읽지 못해도 그대로 둔다
+    setView((now) => (loaded === "unread" && isBookOf(now, id) ? now : (loaded ?? "missing")));
     return loaded;
   }, [id]);
   const visibility = useVisibilitySheet({
@@ -149,7 +153,7 @@ export default function LookbookBookScreen() {
   );
 
   useEffect(() => {
-    if (openWornOnLoad !== "1" || wornOpened.current || view === null || view === "missing") return;
+    if (openWornOnLoad !== "1" || wornOpened.current || !isBookOf(view, id)) return;
     const look = view.looks.find((item) => item.key === startKey);
     if (!look) return;
     wornOpened.current = true;
@@ -164,7 +168,7 @@ export default function LookbookBookScreen() {
   // 「게시물 보기」: 지금 보는 서버 룩의 결과로 올린 내 게시물. 룩을 넘기거나 화면에 돌아올 때 다시 묻는다.
   // 늦게 온 앞 룩의 답이 지금 룩에 붙지 않게 결과 ID 와 함께 둔다.
   const viewResultId = (() => {
-    if (view === null || view === "missing") return null;
+    if (!isBookOf(view, id)) return null;
     const list = bookPages(view.looks, favoritesOnly);
     const at = list.findIndex((item) => item.key === currentKey);
     const look = list[at < 0 ? 0 : at];
@@ -186,6 +190,21 @@ export default function LookbookBookScreen() {
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/fitting/lookbook"));
   if (view === null) return <View style={styles.screen} />;
+  if (view === "unread") {
+    const retry = () => {
+      setView(null);
+      void reload();
+    };
+    return (
+      <View style={[styles.screen, styles.center]}>
+        <LoadFailed message={LOOKBOOK_LOAD_FAILED} onRetry={retry}>
+          <Pressable role="button" onPress={back}>
+            <Text style={styles.link}>룩북으로 돌아가기</Text>
+          </Pressable>
+        </LoadFailed>
+      </View>
+    );
+  }
   if (view === "missing") {
     return (
       <View style={[styles.screen, styles.center]}>

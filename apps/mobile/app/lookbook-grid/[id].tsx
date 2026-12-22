@@ -1,9 +1,11 @@
+import { LOOKBOOK_LOAD_FAILED } from "@nuno/lookbook";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { loadBook, type BookView } from "../../src/composition/lookbook";
+import { isBookOf, loadBook, type BookView } from "../../src/composition/lookbook";
 import { BookLookImage } from "../../src/ui/book-look-image";
 import { HomeLookBadge } from "../../src/ui/home-look-picture";
+import { LoadFailed } from "../../src/ui/load-failed";
 import { OverlayHeader } from "../../src/ui/overlay-screen";
 import { Text } from "../../src/ui/text";
 
@@ -22,13 +24,15 @@ function gridOf(width: number) {
 export default function LookbookGridScreen() {
   const { id = "all" } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const [view, setView] = useState<BookView | null | "missing">(null);
+  const [view, setView] = useState<BookView | null | "missing" | "unread">(null);
   const [width, setWidth] = useState(0);
   // 서명 주소 기한이 지나 사진이 열리지 않으면 한 번만 다시 읽는다.
   const refetched = useRef(false);
 
   const reload = useCallback(async () => {
-    setView((await loadBook(id)) ?? "missing");
+    const loaded = (await loadBook(id)) ?? "missing";
+    // 보던 룩북이 있으면 다시 읽지 못해도 그대로 둔다
+    setView((now) => (loaded === "unread" && isBookOf(now, id) ? now : loaded));
   }, [id]);
   useFocusEffect(
     useCallback(() => {
@@ -37,11 +41,23 @@ export default function LookbookGridScreen() {
   );
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/fitting/lookbook"));
-  const title = view && view !== "missing" ? `${view.title} 전체 보기` : "";
+  const title = isBookOf(view, id) ? `${view.title} 전체 보기` : "";
 
   const top = <OverlayHeader title={title} onBack={back} />;
 
   if (view === null) return <View style={styles.screen}>{top}</View>;
+  if (view === "unread") {
+    const retry = () => {
+      setView(null);
+      void reload();
+    };
+    return (
+      <View style={styles.screen}>
+        {top}
+        <LoadFailed message={LOOKBOOK_LOAD_FAILED} onRetry={retry} />
+      </View>
+    );
+  }
   if (view === "missing") {
     return (
       <View style={styles.screen}>

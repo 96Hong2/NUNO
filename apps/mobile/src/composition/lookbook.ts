@@ -34,7 +34,7 @@ import { garmentMedia } from "../adapters/garment-media";
 import { lookCutout } from "../adapters/look-cutout";
 import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
-import { canUseLookbookVisibility, sessionToken } from "./account";
+import { canUseLookbookVisibility, forgetSession, sessionToken } from "./account";
 import { getDeviceDb } from "./device-db";
 import { loadCurrentTwin, loadTwinParams } from "./twin";
 import { notifyClosetChanged } from "./wardrobe";
@@ -360,14 +360,21 @@ async function lookbookToken(): Promise<string | null> {
   return hasApiServer() ? sessionToken() : null;
 }
 
+/** 요청이 실패하면 null. 서버가 세션을 받지 않으면(401) 기기 세션을 지우고 signed_out 이다 */
 async function serverShelf(
   token: string,
-): Promise<{ looks: ServerLook[]; books: ShelfBook[] } | null> {
+): Promise<{ looks: ServerLook[]; books: ShelfBook[] } | "signed_out" | null> {
   const [looks, shelf] = await Promise.all([
     apiRequest<{ looks: ServerLook[] }>("/v1/looks?lookbook=all", { token }),
     apiRequest<{ allCount: number; books: ShelfBook[] }>("/v1/lookbooks", { token }),
   ]);
-  if (!looks.ok || !shelf.ok) return null;
+  if (!looks.ok || !shelf.ok) {
+    if ([looks, shelf].some((result) => !result.ok && result.status === 401)) {
+      await forgetSession();
+      return "signed_out";
+    }
+    return null;
+  }
   // 판 0025 전 서버는 tags 를 주지 않는다. 빈 목록으로 받는다
   const books = shelf.data.books.map((book) => ({
     ...book,
@@ -460,10 +467,12 @@ async function resolveHome(allLooks: BookLook[], serverRead: boolean): Promise<H
 /** 피팅룸 「룩북」 책장 */
 export async function loadShelf(): Promise<ShelfView> {
   const { db } = await getDeviceDb();
-  const [device, token] = await Promise.all([listLooks(db), lookbookToken()]);
-  const [server, visibilityOn] = token
-    ? await Promise.all([serverShelf(token), canUseLookbookVisibility()])
+  const [device, session] = await Promise.all([listLooks(db), lookbookToken()]);
+  const [read, visibilityOn] = session
+    ? await Promise.all([serverShelf(session), canUseLookbookVisibility()])
     : [null, false];
+  const token = read === "signed_out" ? null : session;
+  const server = read === "signed_out" ? null : read;
   const featured = token && visibilityOn ? await loadFeaturedLooks(token) : [];
   const allLooks = [...device.map(deviceLook), ...(server?.looks ?? []).map(serverLook)].sort(
     newestFirst,
@@ -533,9 +542,10 @@ export async function loadGarmentLookCounts(): Promise<Record<string, number>> {
     lookbookToken(),
     listClosetSampleGarments(db),
   ]);
-  const server = token ? await serverShelf(token) : null;
+  const read = token ? await serverShelf(token) : null;
   // 가입했는데 서버 룩을 읽지 못하면 기기 룩만 센 수 대신 실패를 알린다. 옷장이 「룩 수를 불러오지 못했어요」 를 보인다
-  if (token && !server) throw new Error("server_looks_unavailable");
+  if (token && !read) throw new Error("server_looks_unavailable");
+  const server = read === "signed_out" ? null : read;
   const allLooks = [...device.map(deviceLook), ...(server?.looks ?? []).map(serverLook)];
   const sampleOwners = new Map<string, string[]>();
   for (const { garmentId, sampleKey } of owned) {
@@ -553,9 +563,21 @@ export async function loadGarmentLookCounts(): Promise<Record<string, number>> {
   );
 }
 
-/** 룩북 크게 보기. id 는 `all` 이나 서버 룩북 ID 다. 없거나 남의 룩북이면 null */
-export async function loadBook(id: string): Promise<BookView | null> {
+/** 화면이 들고 있는 값이 그 ID 의 룩북인지. 읽기 전, 없음, 읽지 못함은 거짓이다 */
+export function isBookOf(
+  view: BookView | "missing" | "unread" | null,
+  id: string,
+): view is BookView {
+  return view !== null && typeof view === "object" && view.id === (id === "all" ? null : id);
+}
+
+/**
+ * 룩북 크게 보기. id 는 `all` 이나 서버 룩북 ID 다. 없거나 남의 룩북이면 null 이다.
+ * 서버를 읽지 못해 있는지 모르면 unread 다. 「모든 룩」 은 기기에 저장한 룩이 있으면 그것만 준다.
+ */
+export async function loadBook(id: string): Promise<BookView | "unread" | null> {
   const shelf = await loadShelf();
+  if (!shelf.serverRead && (id !== "all" || shelf.allLooks.length === 0)) return "unread";
   const books = shelf.books;
   const visibilityOn = shelf.visibilityOn;
   const featured = shelf.featured.map((look) => look.resultId);
@@ -588,7 +610,7 @@ export async function loadBook(id: string): Promise<BookView | null> {
     `/v1/looks?lookbook=${encodeURIComponent(id)}`,
     { token },
   );
-  if (!result.ok) return null;
+  if (!result.ok) return result.status === 404 ? null : "unread";
   return {
     id,
     title: book.title,
