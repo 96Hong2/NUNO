@@ -1,3 +1,4 @@
+import { Stack } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { OverlayFooter, OverlayHeader } from "./overlay-screen";
@@ -24,6 +25,8 @@ export function FlowScreen(props: FlowScreenProps) {
   const dark = props.dark === true;
   return (
     <View style={[styles.screen, dark && styles.screenDark]}>
+      {/* 어두운 촬영과 자르기 화면에서도 맨 위 시각과 배터리가 보이게 글자색을 바꾼다 */}
+      <Stack.Screen options={{ statusBarStyle: dark ? "light" : "dark" }} />
       <OverlayHeader
         dark={dark}
         onBack={props.onBack}
