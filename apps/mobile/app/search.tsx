@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Image, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   searchDevice,
@@ -60,6 +60,7 @@ export default function SearchScreen() {
   const run = async () => {
     const query = text.trim();
     if (query === "") return;
+    Keyboard.dismiss();
     const ticket = ++latest.current;
     const result = await searchDevice(query);
     if (ticket !== latest.current) return;
@@ -158,7 +159,7 @@ export default function SearchScreen() {
               );
             })}
           </View>
-          <ScrollView contentContainerStyle={styles.body}>
+          <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={styles.body}>
             {outfits.length + products.length + lookbooks.length === 0 ? (
               <Text style={styles.none}>「{searched.query}」 결과가 없어요.</Text>
             ) : tab === "lookbooks" ? (

@@ -112,6 +112,7 @@ export default function ExploreScreen() {
         onScroll={onScroll}
         scrollEventThrottle={100}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.body}
       >
         <ExploreCreatorsRow creators={creators} onOpen={(userId) => openUser(userId)} />

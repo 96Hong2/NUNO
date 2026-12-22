@@ -135,7 +135,12 @@ export default function FollowListScreen() {
       ) : rows.length === 0 ? (
         <Text style={styles.empty}>{emptyFollowText(kind, query.trim() !== "")}</Text>
       ) : (
-        <ScrollView role="list" aria-label={kind === "followers" ? "팔로워" : "팔로잉"}>
+        <ScrollView
+          role="list"
+          aria-label={kind === "followers" ? "팔로워" : "팔로잉"}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
           {rows.map((row) => (
             <View key={row.userId} role="listitem" style={styles.row}>
               <Pressable
