@@ -521,6 +521,9 @@ test("W4F D11: 새로 연 프로필 문서에서 피드 첫 판정의 기능 스
   await signInAsA(page);
   await page.goto("/home");
   await expect(page.getByRole("button", { name: "탐색 검색 열기" })).toBeVisible();
+  // 지난 실행에서 피드가 열려 있던 기록을 지워, 열렸는지 아직 모르는 채로 프로필을 연다.
+  // 홈이 뒤늦게 다시 적을 수 있어, 새 문서가 앱을 읽기 직전에 지운다.
+  await page.addInitScript(() => localStorage.removeItem("nuno.open-screens"));
   // 프로필 문서의 스위치 읽기 앞 2건을 끊는다. 지금 순서에서는 피드 첫 판정이 그 안에 든다.
   // 프로필을 읽는 쪽은 끊긴 뒤의 읽기로 열린다(앞 3건을 끊으면 「볼 수 없는 프로필이에요」 가 된다).
   let aborted = 0;
