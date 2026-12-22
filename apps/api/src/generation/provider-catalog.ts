@@ -1,4 +1,4 @@
-// 실제 생성 공급사 목록. 모델마다 한 줄이고, 공급사 설정 줄(provider_configs)의 (공급사, 모델)이 이 목록의 한 줄과 같다.
+// 실제 생성 공급사 목록. 모델과 지시문마다 한 줄이고, 공급사 설정 줄(provider_configs)의 (공급사, 모델)이 이 목록의 한 줄과 같다.
 // 같은 공급사 줄 가운데 첫 줄이 그 공급사의 기본 모델이다. 운영에서 켤 설정 줄도 이 줄로 넣는다.
 // 값의 근거는 docs/plans/plan_T6.md 「실제 공급사 연결」 절이다.
 // 옛 모델 줄은 지우지 않는다. 지우면 그 설정 줄로 받은 작업이 공급사 오류로 끝난다.
@@ -14,6 +14,10 @@ export interface ProviderCatalogEntry {
   /** 설정 「생성 공급사」 시트에 보이는 이름 */
   label: string;
   model: string;
+  /** 공급사에 보내는 모델 이름. `model` 과 다를 때만 둔다(같은 모델을 다른 지시문으로 부르는 줄) */
+  apiModel?: string;
+  /** 무대 그림을 마지막 그림으로 함께 보내고 `try-on-layout-prompt.ts` 지시문을 쓰는 줄 */
+  layoutPrompt?: boolean;
   modelVersion: string;
   /** 공급사가 자료를 처리하는 나라. 공급사 설정 줄의 `country` 다 */
   country: string;
@@ -48,6 +52,20 @@ export const PROVIDER_CATALOG: readonly ProviderCatalogEntry[] = [
     // 실제 생성 168장(2026-12-10) 평균 약 0.04, 최대 0.052 달러를 덮는 값
     priceUsd: 0.06,
     chargeUsd: 0.06,
+    keyEnv: "OPENAI_API_KEY",
+    releaseAllowed: true,
+  },
+  {
+    provider: "openai",
+    label: "OpenAI GPT-Image 2.5 무대 그림 함께",
+    model: "gpt-image-2.5-sunburst+layout",
+    apiModel: "gpt-image-2.5-sunburst",
+    layoutPrompt: true,
+    modelVersion: "2.5",
+    country: "미국",
+    // 실제 생성(2026-12-13) 평균 약 0.055, 최대 0.058 달러를 덮는 값
+    priceUsd: 0.07,
+    chargeUsd: 0.07,
     keyEnv: "OPENAI_API_KEY",
     releaseAllowed: true,
   },
