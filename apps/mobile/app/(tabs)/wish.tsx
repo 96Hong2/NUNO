@@ -24,7 +24,7 @@ import {
 } from "@nuno/wishlist";
 import { Tabs, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   addToCart,
@@ -43,6 +43,7 @@ import {
 import { useAppToast } from "../../src/ui/app-toast";
 import { HeartIcon } from "../../src/ui/line-icon";
 import { SAMPLE_GARMENT_IMAGES } from "../../src/ui/sample-assets";
+import { Spinner } from "../../src/ui/spinner";
 import { COLOR, SIZE, SPACE, TEXT } from "../../src/ui/theme";
 import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
 import { Text } from "../../src/ui/text";
@@ -167,8 +168,9 @@ export default function WishTabScreen() {
           </Text>
         </View>
         <View role="tablist" aria-label="찜 칸" style={styles.tabs}>
+          {/* 읽기 전에는 칸을 그리지 않는다. 「옷 0」 이 먼저 보였다가 두 칸으로 바뀌면 누르려던 칸이 어긋난다 */}
           {(["sample", "market"] as const)
-            .filter((kind) => kind === "sample" || styles_ !== null)
+            .filter((kind) => load.kind === "ready" && (kind === "sample" || styles_ !== null))
             .map((kind) => {
               const on = kind === shownTab;
               const count = kind === "sample" ? samples.length : (styles_ ?? []).length;
@@ -188,7 +190,7 @@ export default function WishTabScreen() {
       </View>
       {load.kind === "loading" ? (
         <View style={styles.center}>
-          <ActivityIndicator aria-label="찜 목록을 불러오는 중" color={COLOR.ink} />
+          <Spinner aria-label="찜 목록을 불러오는 중" color={COLOR.ink} />
         </View>
       ) : null}
       {load.kind === "failed" ? (
@@ -325,7 +327,13 @@ const styles = StyleSheet.create({
   header: { backgroundColor: COLOR.canvas },
   headerRow: { height: SIZE.header, flexDirection: "row", alignItems: "center", paddingHorizontal: SPACE.gutter },
   title: { ...TEXT.screen, color: COLOR.ink },
-  tabs: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: COLOR.line, paddingHorizontal: 4 },
+  tabs: {
+    flexDirection: "row",
+    minHeight: 46,
+    borderBottomWidth: 1,
+    borderBottomColor: COLOR.line,
+    paddingHorizontal: 4,
+  },
   tab: { flex: 1, alignItems: "center", paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: "transparent" },
   tabOn: { borderBottomColor: COLOR.ink },
   tabLabel: { fontSize: 15, fontWeight: "600", color: COLOR.sub },

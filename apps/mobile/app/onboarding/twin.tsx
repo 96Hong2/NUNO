@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { pickTwin, skipTwinPick } from "../../src/composition/twin";
 import { withRo } from "../../src/ui/korean-particle";
+import { pressedState } from "../../src/ui/pressed-state";
 import { useProfile } from "../../src/ui/profile-gate";
 import { useAppToast } from "../../src/ui/app-toast";
 import {
@@ -106,7 +107,7 @@ export default function TwinPickScreen() {
               <Pressable
                 key={item.kind}
                 role="button"
-                aria-pressed={kind === item.kind}
+                {...pressedState(kind === item.kind)}
                 onPress={() => setKind(item.kind)}
                 style={StyleSheet.flatten([
                   styles.toggleItem,

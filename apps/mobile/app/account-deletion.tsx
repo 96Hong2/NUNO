@@ -7,7 +7,7 @@ import {
 } from "@nuno/safety";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   loadDeletionPreview,
   loadPhotoRetention,
@@ -18,6 +18,7 @@ import { loadMyShareLinks, openLinkCount } from "../src/composition/share";
 import { useAppToast } from "../src/ui/app-toast";
 import { ConfirmSheet } from "../src/ui/generate-sheets";
 import { OverlayFooter, OverlayHeader } from "../src/ui/overlay-screen";
+import { Spinner } from "../src/ui/spinner";
 import { Text } from "../src/ui/text";
 
 const INK = "#151314";
@@ -83,7 +84,7 @@ export default function AccountDeletionScreen() {
           {"계정을 삭제하면\n되돌릴 수 없어요"}
         </Text>
         {rows === null ? (
-          <ActivityIndicator aria-label="삭제되는 자료를 불러오는 중" color={INK} />
+          <Spinner aria-label="삭제되는 자료를 불러오는 중" color={INK} />
         ) : (
           <View style={styles.card}>
             {rows.map((row, index) => {

@@ -6,7 +6,7 @@ import {
 } from "@nuno/share";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   copyShareLink,
   loadMyShareLinks,
@@ -17,6 +17,7 @@ import {
 import { useAppToast } from "../src/ui/app-toast";
 import { STAGE_PINK } from "../src/ui/coordi-stage";
 import { OverlayHeader } from "../src/ui/overlay-screen";
+import { Spinner } from "../src/ui/spinner";
 import { Text } from "../src/ui/text";
 
 const INK = "#151314";
@@ -77,7 +78,7 @@ export default function ShareLinksScreen() {
       <ScrollView contentContainerStyle={styles.body}>
         <Text style={styles.note}>{SHARE_LINKS_NOTE}</Text>
         {load.kind === "loading" ? (
-          <ActivityIndicator aria-label="공유 링크를 불러오는 중" color={INK} />
+          <Spinner aria-label="공유 링크를 불러오는 중" color={INK} />
         ) : null}
         {load.kind === "failed" ? (
           <View style={styles.missing}>

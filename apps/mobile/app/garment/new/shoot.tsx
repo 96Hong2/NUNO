@@ -1,7 +1,8 @@
 import { isClosetKey } from "@nuno/wardrobe";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { FlowScreen } from "../../../src/ui/flow-screen";
+import { Spinner } from "../../../src/ui/spinner";
 import { useStartGarment } from "../../../src/ui/use-start-garment";
 import { Text } from "../../../src/ui/text";
 
@@ -51,7 +52,7 @@ export default function ShootScreen() {
       <View style={styles.viewfinder}>
         {busy ? (
           <View style={styles.busy}>
-            <ActivityIndicator color="#fff" />
+            <Spinner color="#fff" />
             <Text style={styles.busyTitle}>배경을 지우고 있어요</Text>
             <Text style={styles.frameHint}>옷만 남기고 배경을 자동으로 지워요</Text>
           </View>

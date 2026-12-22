@@ -37,6 +37,7 @@ import { useAppToast } from "../../src/ui/app-toast";
 import { ItemChipRow } from "../../src/ui/item-chip-row";
 import { CompareIcon, UndoIcon } from "../../src/ui/line-icon";
 import { OverlayHeader } from "../../src/ui/overlay-screen";
+import { pressedState } from "../../src/ui/pressed-state";
 import { twinAssetsFor } from "../../src/ui/twin-assets";
 import { twinEditDraftFor } from "../../src/ui/twin-edit-draft";
 import { TwinFigure } from "../../src/ui/twin-figure";
@@ -295,7 +296,7 @@ export default function TwinBodyScreen() {
         {/* 누르고 있는 동안만 처음 모습을 그린다. 손을 떼면 꾸민 모습으로 돌아간다 */}
         <Pressable
           role="button"
-          aria-pressed={comparing}
+          {...pressedState(comparing)}
           onPressIn={() => setComparing(true)}
           onPressOut={() => setComparing(false)}
           style={[styles.compare, comparing && styles.compareOn]}

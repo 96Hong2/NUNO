@@ -7,13 +7,14 @@ import {
 } from "@nuno/social";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { loadFollowList, setFollowing, type FollowRow } from "../../../src/composition/social";
 import { useAppToast } from "../../../src/ui/app-toast";
 import { FollowButton } from "../../../src/ui/follow-button";
 import { InitialAvatar } from "../../../src/ui/initial-avatar";
 import { SearchIcon } from "../../../src/ui/line-icon";
 import { OverlayHeader } from "../../../src/ui/overlay-screen";
+import { Spinner } from "../../../src/ui/spinner";
 import { COLOR, SPACE } from "../../../src/ui/theme";
 import { Text } from "../../../src/ui/text";
 import { TextInput } from "../../../src/ui/text-input";
@@ -130,7 +131,7 @@ export default function FollowListScreen() {
         />
       </View>
       {rows === null ? (
-        <ActivityIndicator aria-label="목록을 불러오는 중" color={COLOR.ink} style={styles.loading} />
+        <Spinner aria-label="목록을 불러오는 중" color={COLOR.ink} style={styles.loading} />
       ) : failed ? (
         <Text style={styles.empty}>목록을 불러오지 못했어요</Text>
       ) : rows.length === 0 ? (

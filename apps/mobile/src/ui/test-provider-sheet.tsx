@@ -11,10 +11,11 @@ import {
   type TestProviderOption,
 } from "@nuno/generation";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { chooseTestProvider, loadTestProviders } from "../composition/test-provider";
 import { useAppToast } from "./app-toast";
 import { OverlaySheet } from "./overlay-sheet";
+import { Spinner } from "./spinner";
 import { COLOR, SIZE, SPACE, TEXT } from "./theme";
 import { Text } from "./text";
 
@@ -85,7 +86,7 @@ export function useTestProviderChoice() {
     <OverlaySheet visible={open} title={PROVIDER_ROW_TITLE} onClose={() => setOpen(false)}>
       <Text style={styles.note}>{PROVIDER_SHEET_NOTE}</Text>
       {load.kind === "loading" ? (
-        <ActivityIndicator aria-label="공급사 목록을 불러오는 중" color={COLOR.ink} />
+        <Spinner aria-label="공급사 목록을 불러오는 중" color={COLOR.ink} />
       ) : null}
       {load.kind === "failed" ? (
         <View style={styles.failed}>

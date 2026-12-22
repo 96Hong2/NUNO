@@ -7,15 +7,7 @@ import {
 } from "@nuno/social";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Linking,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
+import { Image, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { USER_POSTS_EMPTY } from "@nuno/feed";
 import { loadUserPosts, type UserPostThumb } from "../../../src/composition/feed";
 import { blockUser } from "../../../src/composition/safety";
@@ -29,6 +21,7 @@ import { OverlayHeader } from "../../../src/ui/overlay-screen";
 import { OverlaySheet } from "../../../src/ui/overlay-sheet";
 import { ProfileLookbooks } from "../../../src/ui/profile-lookbooks";
 import { usePublicWornSheet } from "../../../src/ui/public-worn-sheet";
+import { Spinner } from "../../../src/ui/spinner";
 import { COLOR, SPACE } from "../../../src/ui/theme";
 import { useFeedOn } from "../../../src/ui/use-feed-on";
 import { Text } from "../../../src/ui/text";
@@ -142,7 +135,7 @@ export default function UserProfileScreen() {
       />
       {load.kind === "loading" ? (
         <View style={styles.center}>
-          <ActivityIndicator aria-label="프로필을 불러오는 중" color={COLOR.ink} />
+          <Spinner aria-label="프로필을 불러오는 중" color={COLOR.ink} />
         </View>
       ) : null}
       {load.kind === "failed" ? (

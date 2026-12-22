@@ -1,6 +1,7 @@
 import { formatFollowCount } from "@nuno/social";
 import { Pressable, StyleSheet, type ColorValue } from "react-native";
 import { HeartIcon } from "./line-icon";
+import { pressedState } from "./pressed-state";
 import { Text } from "./text";
 
 const CHERRY = "#B8233F";
@@ -35,7 +36,7 @@ export function LikeButton({
       role="button"
       testID={testID}
       aria-label={`${label ? `${label} ` : ""}좋아요 ${text}`}
-      aria-pressed={liked}
+      {...pressedState(liked)}
       hitSlop={6}
       onPress={onPress}
       style={styles.button}

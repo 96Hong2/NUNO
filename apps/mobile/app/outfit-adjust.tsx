@@ -41,6 +41,7 @@ import {
   type StageSelection,
 } from "../src/ui/coordi-stage";
 import { OverlayHeader } from "../src/ui/overlay-screen";
+import { pressedState } from "../src/ui/pressed-state";
 import { drawnOnStage } from "../src/ui/stage-config";
 import { COLOR, SIZE, SPACE, TEXT } from "../src/ui/theme";
 import { FIXED_BOX_FONT_SCALE } from "../src/ui/font-scale";
@@ -421,7 +422,7 @@ export default function OutfitAdjustScreen() {
                     <Pressable
                       key={style.key}
                       role="button"
-                      aria-pressed={on}
+                      {...pressedState(on)}
                       hitSlop={{ top: 4, bottom: 4 }}
                       onPress={() =>
                         setDraft((outfit) => chooseWearStyle(outfit, current.ref, style.key))

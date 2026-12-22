@@ -39,6 +39,7 @@ import { useVisibilitySheet, VisibilityPill } from "../../../src/ui/lookbook-vis
 import { SearchIcon } from "../../../src/ui/line-icon";
 import { LoadFailed, LoadingMark, PartialLoadFailed } from "../../../src/ui/load-failed";
 import { NewLookbookSheet } from "../../../src/ui/lookbook-sheets";
+import { pressedState } from "../../../src/ui/pressed-state";
 import { ONBOARDING_LOOK_PHOTOS } from "../../../src/ui/sample-assets";
 import { COLOR, SIZE, SPACE, TEXT } from "../../../src/ui/theme";
 import { Text } from "../../../src/ui/text";
@@ -308,7 +309,7 @@ export default function LookbookScreen() {
                       <Pressable
                         key={item ?? "전체"}
                         role="button"
-                        aria-pressed={on}
+                        {...pressedState(on)}
                         onPress={() => setTag(item)}
                         style={[styles.filter, on && styles.filterOn]}
                       >

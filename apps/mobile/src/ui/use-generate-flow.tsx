@@ -12,14 +12,7 @@ import { layered, refKey, type Outfit } from "@nuno/outfit";
 import { isSignedIn, signInNotice } from "@nuno/safety";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  ActivityIndicator,
-  AppState,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { AppState, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import {
   canDevSignIn,
   loadAccount,
@@ -38,6 +31,7 @@ import { useAppToast } from "./app-toast";
 import type { CatalogItem } from "./coordi-catalog";
 import { GENERATE_CHERRY, JoinSheet, MakeLookSheet } from "./generate-sheets";
 import { useGoldCharge } from "./gold-charge";
+import { Spinner } from "./spinner";
 import { drawnOnStage } from "./stage-config";
 import { FIXED_BOX_FONT_SCALE } from "./font-scale";
 import { Text } from "./text";
@@ -386,7 +380,7 @@ function StageGenerateButton({
         onPress={() => onOpen(state.jobId)}
         style={[...frame, styles.running]}
       >
-        <ActivityIndicator size="small" color={INK} />
+        <Spinner size="small" color={INK} />
         <Text style={styles.statusLabel}>완성 룩 만드는 중</Text>
       </Pressable>
     );
@@ -446,7 +440,7 @@ function ServerRetryButton({ busy, onPress }: { busy: boolean; onPress: () => vo
         (pressed || busy) && styles.pressed,
       ]}
     >
-      {busy ? <ActivityIndicator size="small" color={INK} /> : null}
+      {busy ? <Spinner size="small" color={INK} /> : null}
       <View>
         <Text style={styles.statusLabel}>서버 연결 확인</Text>
         <Text style={styles.retryNote}>연결되면 입힐 수 있어요</Text>
@@ -459,7 +453,7 @@ function ServerRetryButton({ busy, onPress }: { busy: boolean; onPress: () => vo
 function BusyMark() {
   return (
     <View style={styles.busyMark}>
-      <ActivityIndicator size="small" color="#fff" />
+      <Spinner size="small" color="#fff" />
     </View>
   );
 }

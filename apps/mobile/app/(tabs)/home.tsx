@@ -69,6 +69,7 @@ import { FlagIcon } from "../../src/ui/challenge-card";
 import { CartButton } from "../../src/ui/cart-button";
 import { BagIcon, BellIcon, SearchIcon } from "../../src/ui/line-icon";
 import { LookCard } from "../../src/ui/look-card";
+import { pressedState } from "../../src/ui/pressed-state";
 import { LOOK_PHOTOS } from "../../src/ui/sample-assets";
 import { GarmentCard } from "../../src/ui/garment-card";
 import { homeLookTitle } from "../../src/ui/home-look-card";
@@ -610,7 +611,7 @@ export default function HomeScreen() {
                 <Pressable
                   key={item.key}
                   role="button"
-                  aria-pressed={feedTab === item.key}
+                  {...pressedState(feedTab === item.key)}
                   onPress={() => openFeedTab(item.key)}
                   style={StyleSheet.flatten([styles.cell, feedTab === item.key && styles.cellOn])}
                 >
@@ -627,7 +628,7 @@ export default function HomeScreen() {
               <Pressable
                 key={item.key}
                 role="button"
-                aria-pressed={cell === item.key}
+                {...pressedState(cell === item.key)}
                 onPress={() => openCell(item.key)}
                 style={StyleSheet.flatten([styles.cell, cell === item.key && styles.cellOn])}
               >

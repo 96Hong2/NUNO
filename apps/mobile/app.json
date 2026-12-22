@@ -6,7 +6,11 @@
     "version": "0.0.0",
     "icon": "./assets/brand/icon.png",
     "ios": {
-      "icon": "./assets/brand/icon.png"
+      "icon": "./assets/brand/icon.png",
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "ko",
+        "CFBundleLocalizations": ["ko"]
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -39,7 +43,7 @@
           "microphonePermission": false
         }
       ],
-      "expo-secure-store",
+      ["expo-secure-store", { "faceIDPermission": false }],
       [
         "expo-build-properties",
         {

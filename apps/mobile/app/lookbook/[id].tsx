@@ -61,6 +61,7 @@ import { withRo } from "../../src/ui/korean-particle";
 import { LookbookEditSheet, NewLookbookSheet, PutLookSheet } from "../../src/ui/lookbook-sheets";
 import { useVisibilitySheet, VisibilityPill } from "../../src/ui/lookbook-visibility-sheet";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
+import { pressedState } from "../../src/ui/pressed-state";
 import { COLOR, SIZE } from "../../src/ui/theme";
 import { ONBOARDING_LOOK_PHOTOS, SAMPLE_GARMENT_IMAGES } from "../../src/ui/sample-assets";
 import { ShareLinkButton } from "../../src/ui/share-link-button";
@@ -616,7 +617,7 @@ export default function LookbookBookScreen() {
       <View style={styles.chips}>
         <Pressable
           role="button"
-          aria-pressed={!favoritesOnly}
+          {...pressedState(!favoritesOnly)}
           onPress={() => switchFavorites(false)}
           style={[styles.chip, !favoritesOnly && styles.chipOn]}
         >
@@ -626,7 +627,7 @@ export default function LookbookBookScreen() {
         </Pressable>
         <Pressable
           role="button"
-          aria-pressed={favoritesOnly}
+          {...pressedState(favoritesOnly)}
           onPress={() => switchFavorites(true)}
           style={[styles.chip, favoritesOnly && styles.chipOn]}
         >
@@ -806,7 +807,7 @@ export default function LookbookBookScreen() {
                 server.look.lookbookId === book.id ? (
                   <Pressable
                     role="button"
-                    aria-pressed={server.look.isPublic}
+                    {...pressedState(server.look.isPublic)}
                     onPress={() => void toggleLookPublic()}
                     style={[styles.action, server.look.isPublic && styles.actionOn]}
                   >

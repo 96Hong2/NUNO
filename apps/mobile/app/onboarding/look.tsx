@@ -2,7 +2,7 @@ import { SAMPLE_GARMENTS, samplePiece, type SampleGarmentKey } from "@nuno/outfi
 import type { PresetTwinKey } from "@nuno/twin";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { newLookId, nowIso, todayLabels } from "../../src/composition/lookbook";
 import { finishOnboardingOutfit } from "../../src/composition/outfit";
 import { loadCurrentTwin } from "../../src/composition/twin";
@@ -18,6 +18,7 @@ import {
   OnboardingFooter,
 } from "../../src/ui/onboarding-frame";
 import { OnboardingHead } from "../../src/ui/onboarding-head";
+import { Spinner } from "../../src/ui/spinner";
 import { Text } from "../../src/ui/text";
 
 /** 「트윈에 입히고 있어요」 를 보이는 시간(와이어프레임 0.9초) */
@@ -97,7 +98,7 @@ export default function OnboardingLookScreen() {
       <View style={styles.body} onLayout={(event) => setArea(event.nativeEvent.layout)}>
         {making || !twin ? (
           <View style={styles.making}>
-            <ActivityIndicator size="large" color="#151314" />
+            <Spinner size="large" color="#151314" />
             <Text style={styles.makingLabel}>트윈에 입히고 있어요</Text>
           </View>
         ) : (

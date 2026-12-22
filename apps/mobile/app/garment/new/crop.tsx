@@ -13,6 +13,7 @@ import { useAppToast } from "../../../src/ui/app-toast";
 import { EditSurface } from "../../../src/ui/edit-surface";
 import { FlowScreen, PrimaryButton } from "../../../src/ui/flow-screen";
 import { CHERRY } from "../../../src/ui/garment-card";
+import { pressedState } from "../../../src/ui/pressed-state";
 import { Text } from "../../../src/ui/text";
 
 const COVER_RADIUS = 0.04;
@@ -94,7 +95,7 @@ export default function CropScreen() {
           <PrimaryButton label="이대로 자르기" onPress={proceed} />
           <Pressable
             role="button"
-            aria-pressed={covering}
+            {...pressedState(covering)}
             onPress={() => setCovering(!covering)}
             style={styles.cover}
           >

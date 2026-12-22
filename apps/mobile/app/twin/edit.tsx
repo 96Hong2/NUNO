@@ -43,6 +43,7 @@ import { ItemChipRow } from "../../src/ui/item-chip-row";
 import { CompareIcon, UndoIcon, ZoomInIcon, ZoomOutIcon } from "../../src/ui/line-icon";
 import { OverlayHeader } from "../../src/ui/overlay-screen";
 import { OverlaySheet } from "../../src/ui/overlay-sheet";
+import { pressedState } from "../../src/ui/pressed-state";
 import { hasTwinHair, twinAssetsFor } from "../../src/ui/twin-assets";
 import { holdTwinEditDraft, releaseTwinEditDraft } from "../../src/ui/twin-edit-draft";
 import { TwinFigure } from "../../src/ui/twin-figure";
@@ -477,7 +478,7 @@ export default function TwinEditScreen() {
         {/* 누르고 있는 동안만 모든 항목을 처음 값으로 그린다. 손을 떼면 꾸민 모습으로 돌아간다 */}
         <Pressable
           role="button"
-          aria-pressed={comparing}
+          {...pressedState(comparing)}
           onPressIn={() => setComparing(true)}
           onPressOut={() => setComparing(false)}
           style={[styles.compare, comparing && styles.compareOn]}

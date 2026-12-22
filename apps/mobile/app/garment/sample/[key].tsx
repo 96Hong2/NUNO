@@ -14,6 +14,7 @@ import { useClosetSlotGuard } from "../../../src/ui/closet-slot-sheets";
 import { withObject } from "../../../src/ui/korean-particle";
 import { HeartIcon } from "../../../src/ui/line-icon";
 import { OverlayFooter, OverlayHeader } from "../../../src/ui/overlay-screen";
+import { pressedState } from "../../../src/ui/pressed-state";
 import { SAMPLE_GARMENT_IMAGES } from "../../../src/ui/sample-assets";
 import { Text } from "../../../src/ui/text";
 
@@ -174,7 +175,7 @@ export default function SampleGarmentScreen() {
               <Pressable
                 role="button"
                 aria-label={wish.wished ? "찜 해제" : "찜하기"}
-                aria-pressed={wish.wished}
+                {...pressedState(wish.wished)}
                 onPress={() => void toggleWish()}
                 style={styles.wish}
               >

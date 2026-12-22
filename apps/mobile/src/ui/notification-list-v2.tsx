@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { CHERRY } from "./garment-card";
+import { pressedState } from "./pressed-state";
 import { COLOR } from "./theme";
 import { Text } from "./text";
 
@@ -29,7 +30,7 @@ export function NotificationChipRow<K extends string>(props: {
           <Pressable
             key={chip.kind}
             role="button"
-            aria-pressed={on}
+            {...pressedState(on)}
             onPress={() => props.onSelect(on ? null : chip.kind)}
             style={StyleSheet.flatten([styles.chip, on && styles.chipOn])}
           >

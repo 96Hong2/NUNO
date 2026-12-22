@@ -12,15 +12,7 @@ import {
 } from "@nuno/social";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { sendResultReport } from "../../../src/composition/safety";
 import {
   loadUserProfile,
@@ -37,6 +29,7 @@ import { OverlaySheet } from "../../../src/ui/overlay-sheet";
 import { PhotoPager } from "../../../src/ui/photo-pager";
 import { usePublicWornSheet } from "../../../src/ui/public-worn-sheet";
 import { ReportSheet } from "../../../src/ui/report-sheet";
+import { Spinner } from "../../../src/ui/spinner";
 import { COLOR, SPACE } from "../../../src/ui/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "../../../src/ui/text";
@@ -158,7 +151,7 @@ export default function FeaturedLookViewer() {
       />
       {state === "loading" ? (
         <View style={styles.center}>
-          <ActivityIndicator aria-label="대표 룩을 불러오는 중" color={COLOR.ink} />
+          <Spinner aria-label="대표 룩을 불러오는 중" color={COLOR.ink} />
         </View>
       ) : null}
       {state === "closed" || state === "failed" ? (

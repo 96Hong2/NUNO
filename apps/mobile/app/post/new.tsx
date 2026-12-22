@@ -18,16 +18,7 @@ import {
 import { LOOKBOOK_LOAD_FAILED } from "@nuno/lookbook";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { joinedChallenge, loadCurrentChallenge, type JoinedChallenge } from "../../src/composition/challenge";
 import { createPost, loadComposeSource, type ComposeSource } from "../../src/composition/feed";
@@ -35,6 +26,8 @@ import { toastAboveFooter, useAppToast } from "../../src/ui/app-toast";
 import { CHERRY } from "../../src/ui/garment-card";
 import { LoadFailed } from "../../src/ui/load-failed";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
+import { Spinner } from "../../src/ui/spinner";
+import { Switch } from "../../src/ui/switch";
 import { COLOR, SPACE } from "../../src/ui/theme";
 import { Text } from "../../src/ui/text";
 import { TextInput } from "../../src/ui/text-input";
@@ -139,7 +132,7 @@ export default function PostComposeScreen() {
       <View style={styles.screen}>
         <OverlayHeader title="게시물 올리기" onBack={close} />
         <View style={styles.center}>
-          <ActivityIndicator aria-label="룩을 불러오는 중" color={COLOR.ink} />
+          <Spinner aria-label="룩을 불러오는 중" color={COLOR.ink} />
         </View>
       </View>
     );

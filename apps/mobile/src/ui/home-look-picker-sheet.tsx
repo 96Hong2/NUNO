@@ -104,11 +104,9 @@ const styles = StyleSheet.create({
   cellOn: { borderColor: CHERRY },
   fill: { flex: 1 },
   defaultCell: { flex: 1, backgroundColor: "#fff" },
+  // 그림 위에 얹으면 어두운 신발과 겹쳐 읽히지 않는다. 그림 아래 자기 줄을 둔다
   defaultLabel: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 6,
+    paddingVertical: 4,
     textAlign: "center",
     fontSize: 12,
     fontWeight: "700",

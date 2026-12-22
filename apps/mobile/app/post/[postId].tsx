@@ -14,15 +14,7 @@ import { EMPTY_REPORT_DRAFT, reportOutcomeMessage, type ReportDraft } from "@nun
 import { FOLLOW_FAILED, TRY_ON_DIRECT_ONLY } from "@nuno/social";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   deletePost,
@@ -47,6 +39,7 @@ import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { OverlaySheet } from "../../src/ui/overlay-sheet";
 import { usePublicWornSheet } from "../../src/ui/public-worn-sheet";
 import { ReportSheet } from "../../src/ui/report-sheet";
+import { Spinner } from "../../src/ui/spinner";
 import { COLOR, SPACE } from "../../src/ui/theme";
 import { useDoubleTap, useLike } from "../../src/ui/use-post-like";
 import { useSave } from "../../src/ui/use-post-save";
@@ -250,7 +243,7 @@ export default function PostDetailScreen() {
       />
       {state.kind === "loading" ? (
         <View style={styles.center}>
-          <ActivityIndicator aria-label="게시물을 불러오는 중" color={COLOR.ink} />
+          <Spinner aria-label="게시물을 불러오는 중" color={COLOR.ink} />
         </View>
       ) : null}
       {state.kind === "failed" ? (

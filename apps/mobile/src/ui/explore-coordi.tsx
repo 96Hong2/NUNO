@@ -5,6 +5,7 @@ import { EXPLORE_STYLE_TAGS, findPosts, rereadPosts } from "../composition/explo
 import type { PostCard } from "../composition/feed";
 import { FeedCard } from "./feed-card";
 import { BigViewIcon, GridViewIcon } from "./line-icon";
+import { pressedState } from "./pressed-state";
 import { COLOR } from "./theme";
 import { Text } from "./text";
 
@@ -116,7 +117,7 @@ export function ExploreCoordi({
                 key={key}
                 role="button"
                 aria-label={label}
-                aria-pressed={on}
+                {...pressedState(on)}
                 onPress={() => setView(key)}
                 style={[styles.viewButton, on && styles.viewButtonOn]}
               >

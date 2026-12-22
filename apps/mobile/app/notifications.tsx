@@ -12,7 +12,7 @@ import {
 } from "@nuno/social";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   filterNotificationEntries,
   loadNotificationScreen,
@@ -24,6 +24,7 @@ import {
 import { useAppToast } from "../src/ui/app-toast";
 import { NotificationChipRow, NotificationRowV2 } from "../src/ui/notification-list-v2";
 import { OverlayHeader } from "../src/ui/overlay-screen";
+import { Spinner } from "../src/ui/spinner";
 import { Text } from "../src/ui/text";
 
 const INK = "#151314";
@@ -116,9 +117,7 @@ export default function NotificationsScreen() {
         }
       />
       <ScrollView contentContainerStyle={styles.body}>
-        {load.kind === "loading" ? (
-          <ActivityIndicator aria-label="알림을 불러오는 중" color={INK} />
-        ) : null}
+        {load.kind === "loading" ? <Spinner aria-label="알림을 불러오는 중" color={INK} /> : null}
         {load.kind === "failed" ? (
           <View style={styles.missing}>
             <Text style={styles.missingText}>알림을 불러오지 못했어요</Text>
