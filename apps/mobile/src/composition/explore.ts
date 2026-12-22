@@ -110,7 +110,7 @@ export async function loadRecommended(cursor: string | null, seen: ReadonlySet<s
 
 /**
  * 「추천」 을 첫 쪽부터 pages 쪽까지 다시 받는다. 상세에서 숨기거나 차단하고 돌아온 화면이 그 카드를 빼면서도
- * 내려 둔 길이를 지키게 한다. 첫 쪽을 못 받으면 null, 뒤 쪽에서 실패하면 거기까지 받은 것과 그 쪽 커서를 준다.
+ * 내려 둔 길이를 지키게 한다. 한 쪽이라도 못 받으면 null 이고, 화면은 보던 카드를 그대로 둔다.
  */
 export async function rereadRecommended(pages: number): Promise<RecommendedPage | null> {
   const first = await loadRecommended(null, new Set());
@@ -119,7 +119,7 @@ export async function rereadRecommended(pages: number): Promise<RecommendedPage 
   let cursor = first.nextCursor;
   for (let page = 1; page < pages && cursor; page += 1) {
     const next = await loadRecommended(cursor, new Set(items.map(recommendedKey)));
-    if (!next) break;
+    if (!next) return null;
     items.push(...next.items);
     cursor = next.nextCursor;
   }

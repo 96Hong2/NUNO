@@ -138,14 +138,18 @@ test("W4, W5: 「게시물 저장」 둘째 쪽의 게시물을 보고 돌아와
   await expect(opened).toBeVisible();
   expect(await opened.boundingBox()).toEqual(before);
 
-  await opened.click();
-  await expect(page.getByTestId("post-detail")).toBeVisible();
-  const refused = page.waitForEvent("requestfailed", (request) =>
-    request.url().includes("/v1/me/liked-posts"),
-  );
-  await page.route("**/v1/me/liked-posts**", (route) => route.abort("internetdisconnected"));
-  await page.getByRole("button", { name: "뒤로" }).click();
-  await refused;
-  await expect(opened).toBeVisible();
-  await expect(page.getByRole("button", { name: "다시 불러오기" })).toHaveCount(0);
+  // 첫 쪽은 받고 둘째 쪽만 끊긴 경우와, 모두 끊긴 경우를 차례로 본다.
+  for (const url of ["**/v1/me/liked-posts?cursor=**", "**/v1/me/liked-posts**"]) {
+    await opened.click();
+    await expect(page.getByTestId("post-detail")).toBeVisible();
+    const refused = page.waitForEvent("requestfailed", (request) =>
+      request.url().includes("/v1/me/liked-posts"),
+    );
+    await page.route(url, (route) => route.abort("internetdisconnected"));
+    await page.getByRole("button", { name: "뒤로" }).click();
+    await refused;
+    await expect(opened).toBeVisible();
+    await expect(page.getByRole("button", { name: "다시 불러오기" })).toHaveCount(0);
+    await page.unroute(url);
+  }
 });
