@@ -10,8 +10,9 @@ export async function renderStagePreview(
   params: TwinParams,
   outfit: Outfit,
   catalog: ReadonlyMap<string, CatalogItem>,
+  options?: { cutouts?: boolean },
 ): Promise<Uint8Array> {
   await LoadSkiaWeb(SKIA_WEB_OPTIONS);
   const { drawStagePreview } = await import("./stage-preview-drawing");
-  return drawStagePreview(twinKey, params, outfit, catalog);
+  return drawStagePreview(twinKey, params, outfit, catalog, options);
 }

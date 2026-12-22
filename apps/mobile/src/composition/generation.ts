@@ -33,6 +33,7 @@ import type { SqlExecutor } from "@nuno/device-db";
 import { isSampleGarmentKey, type Outfit, type SampleGarmentKey } from "@nuno/outfit";
 import {
   currentTwinParams,
+  isDefaultTwinParams,
   isDefaultTwinPhoto,
   isPresetTwinKey,
   twinPhotoSource,
@@ -48,7 +49,7 @@ import { systemClock } from "../adapters/system-clock";
 import { uuidGenerator } from "../adapters/uuid";
 import { renderTwinFront } from "../ui/twin-front-render";
 import { renderStagePreview } from "../ui/stage-preview-render";
-import type { CatalogItem } from "../ui/coordi-catalog";
+import { lookPhotoOf, type CatalogItem } from "../ui/coordi-catalog";
 import { SAMPLE_GARMENT_IMAGES } from "../ui/sample-assets";
 import { canDevSignIn, canUploadTwinReference, forgetSession, sessionToken } from "./account";
 import { getDeviceDb } from "./device-db";
@@ -197,7 +198,9 @@ export interface StageSnapshot {
 
 /**
  * 시험 빌드(웹 개발 빌드, EXPO_PUBLIC_DEV_SIGN_IN=1 기기 빌드)에서만 무대에서 입힌 모습을 그려 올린다.
- * 개발 서버 가짜 공급사가 이 그림을 결과로 돌려줘, 결과가 입힌 트윈과 옷으로 보인다. 실제 공급사는 읽지 않는다.
+ * 개발 서버 가짜 공급사가 이 그림을 결과로 돌려줘, 결과가 입힌 트윈과 옷으로 보인다.
+ * 실제 공급사는 「무대 그림 함께」 줄만 이 그림을 받는다. 그 줄은 옷 그림을 겹친 모습이 필요해,
+ * 추천 코디 그대로라 착장 사진을 올릴 때는 옷 그림을 겹친 그림을 한 장 더 올린다.
  * 그리기나 올리기에 실패해도 접수는 막지 않는다(가짜 공급사는 트윈 사진을 돌려준다).
  */
 async function uploadStagePreview(
@@ -210,9 +213,34 @@ async function uploadStagePreview(
   try {
     const bytes = await renderStagePreview(twinKey, params, stage.outfit, stage.catalog);
     const put = await uploadBytes(token, new Uint8Array(bytes));
-    return put.ok
-      ? { ref: { uploadId: put.data.uploadId, imageHash: put.data.sha256 }, bytes }
-      : null;
+    if (!put.ok) return null;
+    const ref: NonNullable<GenerationManifest["stagePreview"]> = {
+      uploadId: put.data.uploadId,
+      imageHash: put.data.sha256,
+    };
+    if (isDefaultTwinParams(params) && lookPhotoOf(twinKey, stage.outfit)) {
+      const layoutId = await uploadLayout(token, twinKey, params, stage);
+      if (layoutId) ref.layoutUploadId = layoutId;
+    }
+    return { ref, bytes };
+  } catch {
+    return null;
+  }
+}
+
+/** 추천 코디를 옷 그림으로 겹쳐 그려 올린다. 실패하면 null 이고 착장 사진만 남는다 */
+async function uploadLayout(
+  token: string,
+  twinKey: PresetTwinKey,
+  params: TwinParams,
+  stage: StageSnapshot,
+): Promise<string | null> {
+  try {
+    const bytes = await renderStagePreview(twinKey, params, stage.outfit, stage.catalog, {
+      cutouts: true,
+    });
+    const put = await uploadBytes(token, new Uint8Array(bytes));
+    return put.ok ? put.data.uploadId : null;
   } catch {
     return null;
   }

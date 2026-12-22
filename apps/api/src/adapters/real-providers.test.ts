@@ -111,6 +111,29 @@ describe("GPT Image 편집", () => {
     expect(seen[0]?.body).toMatchObject({ model: "m-1", n: 1, output_format: "jpeg" });
   });
 
+  it("무대 그림이 있으면 옷 그림 뒤 마지막 그림으로 보내고 트윈 사진과 같은 비율로 받는다", async () => {
+    respond = () => ({ status: 200, json: { data: [{ b64_json: b64(RESULT) }] } });
+    const provider = createOpenAiImageProvider(options(0.07));
+    // 기본 트윈 사진은 900x1205, 꾸민 정면 사진은 900x1338 이다. 머리에 크기 조각(SOF0)만 넣은 JPEG 다
+    const twinOf = (height: number) =>
+      Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8, height >> 8, height & 255, 900 >> 8, 900 & 255, 1, 1, 0x11, 0, 0xff, 0xd9]);
+    await provider.generate({ ...request, twinImage: twinOf(1205), layoutImage: SECOND }, signal());
+    await provider.generate(request, signal());
+    await provider.generate({ ...request, twinImage: twinOf(1338), layoutImage: SECOND }, signal());
+    expect(seen[2]?.body).toMatchObject({ size: "896x1328" });
+    expect(seen[0]?.body).toMatchObject({
+      size: "896x1200",
+      images: [
+        { image_url: `data:image/jpeg;base64,${b64(twinOf(1205))}` },
+        { image_url: `data:image/png;base64,${b64(PNG)}` },
+        { image_url: `data:image/jpeg;base64,${b64(JPEG)}` },
+        { image_url: `data:image/jpeg;base64,${b64(SECOND)}` },
+      ],
+    });
+    expect(seen[1]?.body).toMatchObject({ size: "1024x1536" });
+    expect((seen[1]?.body?.images as unknown[]).length).toBe(3);
+  });
+
   it("moderation_blocked 는 거절이다", async () => {
     respond = () => ({ status: 400, json: { error: { code: "moderation_blocked", message: "x" } } });
     expect(await createOpenAiImageProvider(options(0.09)).generate(request, signal())).toEqual({

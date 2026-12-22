@@ -89,7 +89,8 @@ Hono 로 만든 API 서버다. 워크스페이스 필터 이름은 `api` 다. �
   게시물과 댓글 신고(`target_kind` `post`, `comment`, 판 34)는 신고자에게 열린 대상만 받는다. 밀리면 `feed_posts` 를 끈다.
   공유 링크 신고는 링크 열기 판정 뒤 `nuno_record_result_report` 로 넣는다. 남의 결과 ID 를 내보내는 주소는 이 판정에 기댄다.
 - 실제 공급사는 `generation/provider-catalog.ts` 목록과 `adapters/<공급사>-provider.ts` 다. 여는 곳은 `composition/providers.ts` 하나다.
-  목록은 모델마다 한 줄이고, 같은 공급사 줄 가운데 첫 줄이 기본 모델이다. 옛 모델 줄은 지우지 않는다(plan_TP3).
+  목록은 모델과 지시문마다 한 줄이고, 같은 공급사 줄 가운데 첫 줄이 기본 모델이다. 옛 모델 줄은 지우지 않는다(plan_TP3).
+  `layoutPrompt` 줄은 무대 그림을 마지막 그림으로 보내고 `try-on-layout-prompt.ts` 를 쓴다. 무대 그림이 없으면 겹침 지시문이다(plan_TP4).
   worker 는 작업의 공급사 설정 줄 (공급사, 모델)로 연다(`fake` 는 가짜). 키가 없거나, 출시 설정에서 막았거나(Gemini), 목록에 없는 모델이면
   시도 줄(예산 예약) 없이 provider_error 로 끝난다.
   바깥 호출은 `callProvider` 시한 안에서 하고, 공급사가 준 결과 주소는 받는 즉시 내려받는다. 키는 오류 글과 기록에 넣지 않는다.

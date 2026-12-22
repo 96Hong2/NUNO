@@ -18,6 +18,9 @@ if (!provider || !outPath || !twinPath || garmentPaths.length === 0) {
 }
 const entry = modelArg ? catalogEntry(provider, modelArg) : defaultCatalogEntry(provider);
 if (!entry) throw new Error(`목록에 없는 공급사나 모델: ${provider} ${modelArg ?? ""}`);
+if (entry.layoutPrompt) {
+  throw new Error(`${entry.model} 은 앱이 올린 무대 그림이 있어야 한다. 앱의 「생성 공급사」 에서 골라 만든다`);
+}
 const adapter = openRealProvider(process.env, provider, entry.model);
 if (!adapter) throw new Error(`${provider} 를 쓸 수 없다: ${providerAvailability(process.env, entry)}`);
 
