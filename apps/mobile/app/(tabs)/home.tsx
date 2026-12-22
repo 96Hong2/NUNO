@@ -80,6 +80,7 @@ import { TwinSwitchSheet } from "../../src/ui/twin-switch-sheet";
 import { useFeedOn } from "../../src/ui/use-feed-on";
 import { useStartGarment } from "../../src/ui/use-start-garment";
 import { TwinFace } from "../../src/ui/twin-face";
+import { FIXED_BOX_FONT_SCALE } from "../../src/ui/font-scale";
 import { Text } from "../../src/ui/text";
 
 const INK = "#151314";
@@ -719,7 +720,12 @@ function StageButton({ label, strong, buttonRef, onPress, children }: StageButto
       style={styles.stageButton}
     >
       <View style={styles.circleBox}>{children}</View>
-      <Text style={[styles.stageLabel, strong && styles.stageLabelStrong]}>{label}</Text>
+      <Text
+        maxFontSizeMultiplier={FIXED_BOX_FONT_SCALE}
+        style={[styles.stageLabel, strong && styles.stageLabelStrong]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }

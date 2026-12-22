@@ -5,9 +5,10 @@ import {
   showsSeenUrl,
   type ReportDraft,
 } from "@nuno/safety";
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { OverlaySheet } from "./overlay-sheet";
 import { Text } from "./text";
+import { TextInput } from "./text-input";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

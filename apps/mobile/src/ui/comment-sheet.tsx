@@ -16,7 +16,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -44,6 +43,7 @@ import { ReportSheet } from "./report-sheet";
 import { COLOR } from "./theme";
 import { useLike } from "./use-post-like";
 import { Text } from "./text";
+import { TextInput } from "./text-input";
 
 /** 댓글 줄 하트와 수. 누르면 켜고 끈다 */
 function CommentLike({ comment }: { comment: PostComment }) {

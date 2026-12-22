@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { Image, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Image, Keyboard, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   searchDevice,
@@ -14,6 +14,7 @@ import {
 import { BackIcon, SearchIcon } from "../src/ui/line-icon";
 import { SAMPLE_GARMENT_IMAGES } from "../src/ui/sample-assets";
 import { Text } from "../src/ui/text";
+import { TextInput } from "../src/ui/text-input";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

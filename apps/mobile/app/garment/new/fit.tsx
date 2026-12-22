@@ -19,7 +19,6 @@ import {
   PanResponder,
   Pressable,
   StyleSheet,
-  TextInput,
   View,
   type GestureResponderEvent,
   type LayoutChangeEvent,
@@ -51,6 +50,7 @@ import { FlowScreen, PrimaryButton } from "../../../src/ui/flow-screen";
 import { twinAssetsFor } from "../../../src/ui/twin-assets";
 import { useTwinHairs } from "../../../src/ui/use-twin-hairs";
 import { Text } from "../../../src/ui/text";
+import { TextInput } from "../../../src/ui/text-input";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

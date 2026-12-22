@@ -15,7 +15,7 @@ import {
 } from "@nuno/wardrobe";
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   currentDraft,
   markDraftStep,
@@ -26,6 +26,7 @@ import { useAppToast } from "../../../src/ui/app-toast";
 import { FlowScreen, PrimaryButton } from "../../../src/ui/flow-screen";
 import { useReleaseScope } from "../../../src/ui/use-release-scope";
 import { Text } from "../../../src/ui/text";
+import { TextInput } from "../../../src/ui/text-input";
 
 const OWNERSHIP = [
   { closet: "wanted", label: "사고 싶은 옷", hint: "옷장의 담은 옷에 추가해요" },

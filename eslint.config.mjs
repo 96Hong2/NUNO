@@ -121,7 +121,7 @@ export default defineConfig(
   // 화면 글자는 앱 글자 부품으로만 그린다. react-native 의 Text 를 바로 쓰면 아이폰에서 낱말 가운데가 끊긴다.
   {
     files: ["apps/mobile/{app,src}/**/*.{ts,tsx}"],
-    ignores: ["apps/mobile/src/ui/text.tsx"],
+    ignores: ["apps/mobile/src/ui/text.tsx", "apps/mobile/src/ui/text-input.tsx"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -131,6 +131,12 @@ export default defineConfig(
               name: "react-native",
               importNames: ["Text"],
               message: "apps/mobile/src/ui/text.tsx 의 Text 를 쓴다. 어절 단위 줄바꿈이 들어 있다.",
+            },
+            {
+              name: "react-native",
+              importNames: ["TextInput"],
+              message:
+                "apps/mobile/src/ui/text-input.tsx 의 TextInput 을 쓴다. 글자 크기 한도가 들어 있다.",
             },
           ],
         },

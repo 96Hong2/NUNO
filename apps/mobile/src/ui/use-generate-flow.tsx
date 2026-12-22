@@ -12,7 +12,14 @@ import { layered, refKey, type Outfit } from "@nuno/outfit";
 import { isSignedIn, signInNotice } from "@nuno/safety";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, AppState, Pressable, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  AppState,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import {
   canDevSignIn,
   loadAccount,
@@ -32,6 +39,7 @@ import type { CatalogItem } from "./coordi-catalog";
 import { GENERATE_CHERRY, JoinSheet, MakeLookSheet } from "./generate-sheets";
 import { useGoldCharge } from "./gold-charge";
 import { drawnOnStage } from "./stage-config";
+import { FIXED_BOX_FONT_SCALE } from "./font-scale";
 import { Text } from "./text";
 
 const INK = "#151314";
@@ -353,6 +361,8 @@ function StageGenerateButton({
   onOpen: (jobId: string) => void;
 }) {
   const frame = [styles.base, styles.full];
+  // 글자를 키운 아이폰에서는 한 줄에 두면 좁은 화면 밖으로 나가, 남은 장 글자를 단추 글자 아래에 둔다.
+  const stacked = useWindowDimensions().fontScale > 1;
 
   if (state.kind === "done") {
     return (
@@ -391,20 +401,29 @@ function StageGenerateButton({
       style={({ pressed }) => [
         ...frame,
         styles.make,
+        stacked && styles.stacked,
         state.empty && styles.dim,
         !state.empty && (pressed || busy) && styles.pressed,
       ]}
     >
       {/* 확인 중 표시는 남은 장 글자(없으면 단추 글자) 자리에 겹쳐 그려 단추 폭이 바뀌지 않게 한다. */}
       <View>
-        <Text style={[styles.label, busy && state.note === null && styles.hidden]}>
+        <Text
+          maxFontSizeMultiplier={FIXED_BOX_FONT_SCALE}
+          style={[styles.label, busy && state.note === null && styles.hidden]}
+        >
           이대로 입히기
         </Text>
         {busy && state.note === null ? <BusyMark /> : null}
       </View>
       {state.note === null ? null : (
         <View>
-          <Text style={[styles.note, busy && styles.hidden]}>{state.note}</Text>
+          <Text
+            maxFontSizeMultiplier={FIXED_BOX_FONT_SCALE}
+            style={[styles.note, busy && styles.hidden]}
+          >
+            {state.note}
+          </Text>
           {busy ? <BusyMark /> : null}
         </View>
       )}
@@ -455,6 +474,7 @@ const styles = StyleSheet.create({
   // 무대 바닥 도구 줄 오른쪽: 높이 48, 모서리 24, 좌우 안쪽 20
   full: { height: 48, paddingHorizontal: 20, borderRadius: 24 },
   make: { backgroundColor: GENERATE_CHERRY },
+  stacked: { flexDirection: "column", gap: 0 },
   running: {
     borderWidth: 1,
     borderColor: "#E7E6E3",

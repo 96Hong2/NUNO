@@ -43,6 +43,7 @@ import {
 import { OverlayHeader } from "../src/ui/overlay-screen";
 import { drawnOnStage } from "../src/ui/stage-config";
 import { COLOR, SIZE, SPACE, TEXT } from "../src/ui/theme";
+import { FIXED_BOX_FONT_SCALE } from "../src/ui/font-scale";
 import { Text } from "../src/ui/text";
 
 const INK = COLOR.ink;
@@ -504,7 +505,9 @@ function AdjustSlider({
   const step = (delta: number) => onChange(Math.min(max, Math.max(min, value + delta)));
   return (
     <View style={styles.sliderRow}>
-      <Text style={styles.sliderLabel}>{label}</Text>
+      <Text maxFontSizeMultiplier={FIXED_BOX_FONT_SCALE} style={styles.sliderLabel}>
+        {label}
+      </Text>
       <View
         role="slider"
         aria-label={label}
@@ -536,7 +539,9 @@ function AdjustSlider({
         <View pointerEvents="none" style={styles.trackLine} />
         <View pointerEvents="none" style={[styles.sliderThumb, { left: thumbLeft }]} />
       </View>
-      <Text style={styles.sliderValue}>{`${value}${unit}`}</Text>
+      <Text maxFontSizeMultiplier={FIXED_BOX_FONT_SCALE} style={styles.sliderValue}>
+        {`${value}${unit}`}
+      </Text>
     </View>
   );
 }

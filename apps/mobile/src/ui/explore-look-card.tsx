@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
   },
   badgeLabel: { fontSize: 11, fontWeight: "700", color: COLOR.ink },
-  title: { marginTop: 8, height: 20, lineHeight: 20, fontSize: 14, fontWeight: "600", color: COLOR.ink },
+  title: { marginTop: 8, minHeight: 20, lineHeight: 20, fontSize: 14, fontWeight: "600", color: COLOR.ink },
   author: { marginTop: 2, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 28 },
   authorName: { flexShrink: 1, fontSize: 13, fontWeight: "600", color: COLOR.ink },
 });
