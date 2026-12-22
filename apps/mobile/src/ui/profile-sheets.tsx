@@ -8,11 +8,12 @@ import {
   type ProfileEdit,
 } from "@nuno/profile";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useAppToast } from "./app-toast";
 import { OverlaySheet } from "./overlay-sheet";
 import { StyleTagChips } from "./style-tag-chips";
 import { Text } from "./text";
+import { TextInput } from "./text-input";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

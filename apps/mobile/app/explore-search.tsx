@@ -21,7 +21,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   useWindowDimensions,
   View,
   type NativeScrollEvent,
@@ -47,6 +46,7 @@ import { COLOR } from "../src/ui/theme";
 import { useFeedOn } from "../src/ui/use-feed-on";
 import { UserFindRow } from "../src/ui/user-find-row";
 import { Text } from "../src/ui/text";
+import { TextInput } from "../src/ui/text-input";
 
 const DEBOUNCE_MS = 300;
 const SUGGEST_USERS = 3;

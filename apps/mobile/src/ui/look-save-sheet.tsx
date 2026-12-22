@@ -1,10 +1,12 @@
 import { SAMPLE_GARMENTS, type SampleGarmentKey } from "@nuno/outfit";
 import { categoryLabel } from "@nuno/wardrobe";
 import { useRef, useState, type ComponentRef } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { MAX_FONT_SCALE } from "./font-scale";
 import { LookImage, lookCaption, type LookPicture } from "./look-image";
 import { OverlaySheet } from "./overlay-sheet";
 import { Text } from "./text";
+import { TextInput } from "./text-input";
 
 interface LookSaveSheetProps {
   visible: boolean;
@@ -21,7 +23,7 @@ const INK = "#151314";
 const SUB = "#5F5C56";
 const LINE = "#E7E6E3";
 const DEFAULT_TITLE = "첫 코디";
-/** 제목 한 줄 높이. 칸은 두 줄까지 늘고 그 뒤로는 늘지 않는다 */
+/** 글자를 키우지 않았을 때 제목 한 줄 높이. 칸은 두 줄까지 늘고 그 뒤로는 늘지 않는다 */
 const TITLE_LINE = 24;
 
 function kindLabel(sampleKey: string): string | null {
@@ -39,7 +41,10 @@ export function LookSaveSheet(props: LookSaveSheetProps) {
   const { visible, look, owner, date, saving } = props;
   // 시트를 닫았다 다시 열어도 고친 제목을 남긴다.
   const [title, setTitle] = useState(DEFAULT_TITLE);
-  const [titleHeight, setTitleHeight] = useState(TITLE_LINE);
+  const titleLine = Math.ceil(
+    TITLE_LINE * Math.min(useWindowDimensions().fontScale, MAX_FONT_SCALE),
+  );
+  const [titleHeight, setTitleHeight] = useState(titleLine);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const shown = title.trim() || DEFAULT_TITLE;
 
@@ -67,8 +72,8 @@ export function LookSaveSheet(props: LookSaveSheetProps) {
             onContentSizeChange={(event) =>
               setTitleHeight(
                 Math.min(
-                  TITLE_LINE * 2,
-                  Math.max(TITLE_LINE, Math.ceil(event.nativeEvent.contentSize.height)),
+                  titleLine * 2,
+                  Math.max(titleLine, Math.ceil(event.nativeEvent.contentSize.height)),
                 ),
               )
             }

@@ -27,7 +27,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   useWindowDimensions,
   View,
   type LayoutChangeEvent,
@@ -44,6 +43,7 @@ import { TwinFigure } from "../../src/ui/twin-figure";
 import { twinFrame } from "../../src/ui/twin-figure-frame";
 import { ValueSlider } from "../../src/ui/value-slider";
 import { Text } from "../../src/ui/text";
+import { TextInput } from "../../src/ui/text-input";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -64,7 +64,6 @@ const DETAIL_STEP = 10;
 
 const HEIGHT_RANGE = TWIN_PARAM_RANGES.heightCm;
 const HEIGHT_GUIDE = `키는 ${HEIGHT_RANGE.min}~${HEIGHT_RANGE.max}cm 사이 숫자로 넣어 주세요`;
-
 
 interface Loaded {
   twinKey: PresetTwinKey;

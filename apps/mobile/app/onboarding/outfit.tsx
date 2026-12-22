@@ -149,6 +149,12 @@ const styles = StyleSheet.create({
     backgroundColor: FRAME.neutral,
   },
   photoOn: { borderColor: CHERRY },
-  cardLabel: { fontSize: 13, lineHeight: 18, fontWeight: "500", color: FRAME.ink },
+  cardLabel: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "500",
+    color: FRAME.ink,
+    textAlign: "center",
+  },
   cardLabelOn: { fontWeight: "700" },
 });

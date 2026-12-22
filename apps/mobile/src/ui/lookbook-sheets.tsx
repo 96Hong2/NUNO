@@ -8,12 +8,13 @@ import {
   type PutSheetState,
 } from "@nuno/lookbook";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { PlusMark } from "./fitting-plus-menu";
 import { CHERRY } from "./garment-card";
 import { OverlaySheet } from "./overlay-sheet";
 import { COLOR, RADIUS, SIZE, SPACE, TEXT } from "./theme";
 import { Text } from "./text";
+import { TextInput } from "./text-input";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -322,9 +323,7 @@ export function PutLookSheet({
         </Pressable>
       </ScrollView>
       <View style={styles.divider} />
-      <Text style={styles.note}>
-        {followNote ? `${state.note}. ${followNote}` : state.note}
-      </Text>
+      <Text style={styles.note}>{followNote ? `${state.note}. ${followNote}` : state.note}</Text>
       <View style={styles.buttons}>
         <Pressable
           role="button"

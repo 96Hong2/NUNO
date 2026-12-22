@@ -87,7 +87,10 @@ export default function TwinPickScreen() {
         />
       </View>
       <ScrollView
-        contentContainerStyle={[styles.body, { paddingBottom: FOOTER_HEIGHT + insets.bottom + 16 }]}
+        contentContainerStyle={[
+          styles.body,
+          { paddingBottom: (footerHeight ?? FOOTER_HEIGHT + insets.bottom) + 16 },
+        ]}
       >
         <Text role="heading" aria-level={1} style={[frameText.title, styles.title]}>
           옷을 입어 볼 트윈을 골라 주세요

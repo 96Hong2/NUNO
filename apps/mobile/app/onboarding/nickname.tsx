@@ -6,7 +6,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,6 +26,7 @@ import {
 import { OnboardingHead } from "../../src/ui/onboarding-head";
 import { useProfile } from "../../src/ui/profile-gate";
 import { Text } from "../../src/ui/text";
+import { TextInput } from "../../src/ui/text-input";
 
 type CheckState = { kind: "idle" } | { kind: "checking" } | NicknameCheck;
 

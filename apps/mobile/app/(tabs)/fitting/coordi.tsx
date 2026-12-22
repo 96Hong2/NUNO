@@ -67,6 +67,7 @@ import { SuggestScopeSheet } from "../../../src/ui/suggest-scope-sheet";
 import { useGenerateFlow } from "../../../src/ui/use-generate-flow";
 import { useStartGarment } from "../../../src/ui/use-start-garment";
 import { TwinFace } from "../../../src/ui/twin-face";
+import { FIXED_BOX_FONT_SCALE } from "../../../src/ui/font-scale";
 import { Text } from "../../../src/ui/text";
 
 const ZOOM = { min: 1, max: 3 } as const;
@@ -80,7 +81,11 @@ type PanFrame = { width: number; height: number; person: PersonBox | null };
  * 사람은 사진 가운데 좁은 띠라 층 범위만 걸면 크게 키웠을 때 사람이 무대 밖으로 다 나간다.
  * 키운 사람이 무대보다 크면 무대를 덮은 채로만, 작으면 무대 안에서만 옮긴다.
  */
-function clampPan(pan: { x: number; y: number }, zoom: number, frame: PanFrame): { x: number; y: number } {
+function clampPan(
+  pan: { x: number; y: number },
+  zoom: number,
+  frame: PanFrame,
+): { x: number; y: number } {
   if (zoom <= ZOOM.min) return { x: 0, y: 0 };
   const limit = (value: number, extent: number, start?: number, length?: number) => {
     const edge = Math.max(0, ((zoom - 1) * extent) / 2);
@@ -733,7 +738,9 @@ export default function CoordiScreen() {
                   <View style={styles.bulbGlass} />
                   <View style={styles.bulbBase} />
                 </View>
-                <Text style={styles.pillTallLabel}>코디 추천</Text>
+                <Text maxFontSizeMultiplier={FIXED_BOX_FONT_SCALE} style={styles.pillTallLabel}>
+                  코디 추천
+                </Text>
               </Pressable>
               {generate.button}
             </View>

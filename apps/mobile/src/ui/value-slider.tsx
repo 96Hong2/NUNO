@@ -6,6 +6,7 @@ import {
   type GestureResponderEvent,
   type LayoutChangeEvent,
 } from "react-native";
+import { FIXED_BOX_FONT_SCALE } from "./font-scale";
 import { Text } from "./text";
 
 const INK = "#151314";
@@ -182,7 +183,9 @@ export function ValueSlider({
           pointerEvents="none"
           style={[styles.bubble, { left: thumbLeft + THUMB / 2 - BUBBLE / 2 }]}
         >
-          <Text style={styles.bubbleText}>{bubbleLabel(value, showZero)}</Text>
+          <Text maxFontSizeMultiplier={FIXED_BOX_FONT_SCALE} style={styles.bubbleText}>
+            {bubbleLabel(value, showZero)}
+          </Text>
         </View>
         <View pointerEvents="none" style={[styles.thumb, { left: thumbLeft }]} />
       </View>

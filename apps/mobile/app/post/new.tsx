@@ -24,7 +24,6 @@ import {
   ScrollView,
   StyleSheet,
   Switch,
-  TextInput,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -36,6 +35,7 @@ import { CHERRY } from "../../src/ui/garment-card";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { COLOR, SPACE } from "../../src/ui/theme";
 import { Text } from "../../src/ui/text";
+import { TextInput } from "../../src/ui/text-input";
 
 const GAP = 4;
 
