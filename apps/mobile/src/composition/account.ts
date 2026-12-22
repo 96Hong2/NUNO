@@ -284,6 +284,8 @@ function saveOpenScreens(): void {
  * 아직 판정하지 않았으면 null 이다.
  */
 let lastFeedOn: boolean | null = atLaunch.feed ?? null;
+/** 이 앱 실행에서 피드가 열린 것을 서버에서 읽었다 */
+let feedReadOpen = false;
 
 /**
  * 홈 「추천」, 「팔로잉」 피드와 게시물을 보일지. 로그인했고, 2차 출시 범위이고, 피드 스위치가 켜져 있어야 한다.
@@ -300,8 +302,19 @@ export async function canUseFeed(): Promise<boolean> {
   // 아직 판정한 적이 없으면 닫힌 것으로 답하되 판정하지 않은 채(null) 두어, 화면이 다시 읽게 한다.
   if (switches.switchesUnread) return lastFeedOn ?? false;
   lastFeedOn = switches.releaseScope === "second" && switches.feedPostsOn;
+  feedReadOpen = lastFeedOn;
   saveOpenScreens();
   return lastFeedOn;
+}
+
+/**
+ * 피드, 탐색, 게시물 읽기를 보내도 되는지. 이 앱 실행에서 열린 것을 서버에서 읽었으면 스위치를 다시 기다리지 않는다.
+ * 하단 탭이 화면을 옮길 때마다 스위치를 다시 읽어 닫힌 값을 반영하고, 꺼진 기능의 요청은 서버가 거절한다.
+ * 지난 실행의 기억만 있으면 스위치부터 읽는다.
+ */
+export async function mayReadFeed(): Promise<boolean> {
+  if (feedReadOpen && lastFeedOn && (await sessionToken())) return true;
+  return canUseFeed();
 }
 
 /**
@@ -323,6 +336,8 @@ export interface WishlistAccess {
 let lastWishlist: WishlistAccess | null = atLaunch.wishlist
   ? { on: true, styles: atLaunch.styles === true }
   : null;
+/** 이 앱 실행에서 찜이 열린 것을 서버에서 읽었다 */
+let wishlistReadOpen = false;
 
 /**
  * 찜 탭, 입은 옷 시트 「찜 N」, 하트를 보일지. 로그인했고, 2차 출시 범위이고, wishlist 스위치가 켜져 있어야 한다.
@@ -339,8 +354,15 @@ export async function loadWishlistAccess(): Promise<WishlistAccess> {
   if (switches.switchesUnread && lastWishlist !== null) return lastWishlist;
   const on = switches.releaseScope === "second" && switches.wishlistOn;
   lastWishlist = { on, styles: on && switches.twinMarketOn };
+  wishlistReadOpen = on;
   saveOpenScreens();
   return lastWishlist;
+}
+
+/** 찜 목록 읽기를 보내도 되는지. 까닭은 mayReadFeed 와 같다 */
+export async function mayReadWishlist(): Promise<boolean> {
+  if (wishlistReadOpen && lastWishlist?.on && (await sessionToken())) return true;
+  return canUseWishlist();
 }
 
 export async function canUseWishlist(): Promise<boolean> {

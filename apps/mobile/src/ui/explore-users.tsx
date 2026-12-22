@@ -14,6 +14,7 @@ import { EXPLORE_STYLE_TAGS, findUsers, type UserFindRow as Row } from "../compo
 import { setFollowing } from "../composition/social";
 import { useAppToast } from "./app-toast";
 import { SearchIcon } from "./line-icon";
+import { LIST_LOADING, LoadFailed, LoadingMark } from "./load-failed";
 import { COLOR } from "./theme";
 import { UserFindRow } from "./user-find-row";
 import { Text } from "./text";
@@ -52,6 +53,9 @@ export function ExploreUsers({
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const ticket = useRef(0);
+  /** 지금 보이는 줄을 받을 때의 검색 글과 칩. 아직 받은 줄이 없으면 null */
+  const shownKey = useRef<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const needsTags = chip?.kind === "similar" && myTags.length === 0;
 
   useEffect(() => {
@@ -63,9 +67,11 @@ export function ExploreUsers({
   useEffect(() => {
     const mine = ++ticket.current;
     if (needsTags) {
+      shownKey.current = null;
       setRows([]);
       return;
     }
+    const key = JSON.stringify([query, chip, tagsKey]);
     void findUsers({
       query,
       tag: chip?.kind === "tag" ? chip.tag : null,
@@ -73,10 +79,19 @@ export function ExploreUsers({
     }).then((found) => {
       if (mine !== ticket.current) return;
       setFailed(found === null);
+      // 같은 조건으로 다시 읽기가 실패하면 보던 줄을 그대로 둔다.
+      if (!found && shownKey.current === key) return;
+      shownKey.current = found ? key : null;
       setRows(found?.users ?? []);
     });
     // myTags 는 글자 열쇠로 본다.
-  }, [refresh, query, chip, tagsKey, needsTags]);
+  }, [refresh, query, chip, tagsKey, needsTags, attempt]);
+
+  const retry = () => {
+    shownKey.current = null;
+    setRows(null);
+    setAttempt((now) => now + 1);
+  };
 
   const follow = async (row: Row) => {
     if (busy) return;
@@ -136,8 +151,12 @@ export function ExploreUsers({
             <Text style={styles.promptButtonLabel}>{PICK_MY_TAGS}</Text>
           </Pressable>
         </View>
-      ) : rows === null ? null : rows.length === 0 ? (
-        <Text style={styles.empty}>{failed ? EXPLORE_LOAD_FAILED : EMPTY_USERS}</Text>
+      ) : rows === null ? (
+        <LoadingMark label={LIST_LOADING} />
+      ) : rows.length === 0 && failed ? (
+        <LoadFailed message={EXPLORE_LOAD_FAILED} onRetry={retry} />
+      ) : rows.length === 0 ? (
+        <Text style={styles.empty}>{EMPTY_USERS}</Text>
       ) : (
         <View style={styles.list}>
           {rows.map((row) => (

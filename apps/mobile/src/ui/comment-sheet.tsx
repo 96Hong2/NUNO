@@ -38,6 +38,7 @@ import { ConfirmSheet } from "./generate-sheets";
 import { InitialAvatar } from "./initial-avatar";
 import { LikeButton } from "./like-button";
 import { HeartIcon } from "./line-icon";
+import { LoadFailed } from "./load-failed";
 import { OverlaySheet } from "./overlay-sheet";
 import { ReportSheet } from "./report-sheet";
 import { COLOR } from "./theme";
@@ -232,7 +233,15 @@ export function CommentSheet({
           onScroll={onScroll}
           scrollEventThrottle={100}
         >
-          {rows === null && loadFailed ? <Text style={styles.empty}>{COMMENT_LOAD_FAILED}</Text> : null}
+          {rows === null && loadFailed ? (
+            <LoadFailed
+              message={COMMENT_LOAD_FAILED}
+              onRetry={() => {
+                setLoadFailed(false);
+                void reload();
+              }}
+            />
+          ) : null}
           {rows !== null && rows.length === 0 ? <Text style={styles.empty}>{COMMENT_EMPTY}</Text> : null}
           {(rows ?? []).map((comment) => (
             <View key={comment.commentId} testID="comment-row" style={styles.row}>

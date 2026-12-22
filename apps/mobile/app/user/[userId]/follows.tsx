@@ -13,6 +13,7 @@ import { useAppToast } from "../../../src/ui/app-toast";
 import { FollowButton } from "../../../src/ui/follow-button";
 import { InitialAvatar } from "../../../src/ui/initial-avatar";
 import { SearchIcon } from "../../../src/ui/line-icon";
+import { LoadFailed } from "../../../src/ui/load-failed";
 import { OverlayHeader } from "../../../src/ui/overlay-screen";
 import { Spinner } from "../../../src/ui/spinner";
 import { COLOR, SPACE } from "../../../src/ui/theme";
@@ -36,12 +37,18 @@ export default function FollowListScreen() {
   const [failed, setFailed] = useState(false);
   const busy = useRef(new Set<string>());
   const asked = useRef(0);
+  /** 지금 보이는 줄의 탭과 검색 글자. 아직 받은 줄이 없으면 null */
+  const shownKey = useRef<string | null>(null);
 
   const fetchRows = useCallback(
     async (nextKind: FollowListKind, text: string) => {
       const ticket = ++asked.current;
       const loaded = await loadFollowList(params.userId, nextKind, text);
       if (ticket !== asked.current) return;
+      const key = `${nextKind} ${text}`;
+      // 같은 목록의 다시 읽기가 실패하면 보던 줄을 그대로 둔다.
+      if (!loaded && shownKey.current === key) return;
+      shownKey.current = loaded ? key : null;
       setFailed(loaded === null);
       setRows(loaded ?? []);
     },
@@ -61,6 +68,11 @@ export default function FollowListScreen() {
     const timer = setTimeout(() => void fetchRows(kind, query), SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
   }, [query, kind, fetchRows]);
+
+  const retry = () => {
+    setRows(null);
+    void fetchRows(kind, query);
+  };
 
   const pickTab = (next: FollowListKind) => {
     if (next === kind) return;
@@ -133,7 +145,7 @@ export default function FollowListScreen() {
       {rows === null ? (
         <Spinner aria-label="목록을 불러오는 중" color={COLOR.ink} style={styles.loading} />
       ) : failed ? (
-        <Text style={styles.empty}>목록을 불러오지 못했어요</Text>
+        <LoadFailed message="목록을 불러오지 못했어요" onRetry={retry} />
       ) : rows.length === 0 ? (
         <Text style={styles.empty}>{emptyFollowText(kind, query.trim() !== "")}</Text>
       ) : (

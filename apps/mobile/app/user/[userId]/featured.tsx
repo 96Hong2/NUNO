@@ -24,6 +24,7 @@ import {
 import { toastAboveFooter, useAppToast } from "../../../src/ui/app-toast";
 import { FollowButton } from "../../../src/ui/follow-button";
 import { InitialAvatar } from "../../../src/ui/initial-avatar";
+import { LoadFailed } from "../../../src/ui/load-failed";
 import { OverlayFooter, OverlayHeader } from "../../../src/ui/overlay-screen";
 import { OverlaySheet } from "../../../src/ui/overlay-sheet";
 import { PhotoPager } from "../../../src/ui/photo-pager";
@@ -59,6 +60,7 @@ export default function FeaturedLookViewer() {
   const [trying, setTrying] = useState(false);
   const toastOffset = { bottom: toastAboveFooter(insets.bottom) };
 
+  const [attempt, setAttempt] = useState(0);
   useFocusEffect(
     useCallback(() => {
       let live = true;
@@ -69,15 +71,22 @@ export default function FeaturedLookViewer() {
           setFollow({ following: next.profile.following, followerCount: next.profile.followerCount });
           setIndex((current) => Math.min(current, viewLooks(next.profile, one).length - 1));
           setState("ready");
-        } else if (next.kind === "failed") setState("failed");
+        } else if (next.kind === "failed") {
+          // 돌아올 때의 다시 읽기가 실패하면 보던 룩을 그대로 둔다.
+          setState((now) => (now === "ready" ? now : "failed"));
+        }
         else if (next.kind === "me") router.replace("/my");
         else setState("closed");
       });
       return () => {
         live = false;
       };
-    }, [params.userId, router, one]),
+    }, [params.userId, router, one, attempt]),
   );
+  const retry = () => {
+    setState("loading");
+    setAttempt((now) => now + 1);
+  };
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/home"));
   const looks = profile ? viewLooks(profile, one) : [];
@@ -154,11 +163,14 @@ export default function FeaturedLookViewer() {
           <Spinner aria-label="대표 룩을 불러오는 중" color={COLOR.ink} />
         </View>
       ) : null}
-      {state === "closed" || state === "failed" ? (
+      {state === "failed" ? (
         <View style={styles.center}>
-          <Text style={styles.deadTitle}>
-            {state === "closed" ? UNVIEWABLE_PROFILE : "대표 룩을 불러오지 못했어요"}
-          </Text>
+          <LoadFailed message="대표 룩을 불러오지 못했어요" onRetry={retry} />
+        </View>
+      ) : null}
+      {state === "closed" ? (
+        <View style={styles.center}>
+          <Text style={styles.deadTitle}>{UNVIEWABLE_PROFILE}</Text>
         </View>
       ) : null}
       {profile && look && follow ? (

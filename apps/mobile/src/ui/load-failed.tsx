@@ -9,6 +9,9 @@ import { COLOR, SPACE, TEXT } from "./theme";
 /** 이만큼(ms) 넘게 기다릴 때만 진행 표시를 보인다. 금방 읽히는 화면이 깜박이지 않게 한다 */
 const SHOW_AFTER_MS = 300;
 
+/** 목록 화면의 진행 표시 이름 */
+export const LIST_LOADING = "목록을 불러오는 중";
+
 /** 첫 읽기를 기다리는 동안의 진행 표시 */
 export function LoadingMark(props: { label: string }) {
   const [shown, setShown] = useState(false);

@@ -11,6 +11,7 @@ import {
 import type { PostCard } from "../composition/feed";
 import { EXPLORE_CARD_TEXT, ExploreLookCard } from "./explore-look-card";
 import { FeedCard } from "./feed-card";
+import { LIST_LOADING, LoadFailed, LoadingMark } from "./load-failed";
 import { COLOR } from "./theme";
 import { Text } from "./text";
 
@@ -42,6 +43,7 @@ export function ExploreRecommended({
 }) {
   const [items, setItems] = useState<RecommendedItem[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const cursor = useRef<string | null>(null);
   const loading = useRef(false);
   const ticket = useRef(0);
@@ -54,10 +56,15 @@ export function ExploreRecommended({
       if (mine !== ticket.current) return;
       loading.current = false;
       setFailed(page === null);
-      setItems(page?.items ?? []);
-      cursor.current = page?.nextCursor ?? null;
+      // 다시 읽기가 실패하면 보던 카드와 이어 받을 자리를 그대로 둔다.
+      if (!page) {
+        setItems((now) => now ?? []);
+        return;
+      }
+      setItems(page.items);
+      cursor.current = page.nextCursor;
     });
-  }, [refresh]);
+  }, [refresh, attempt]);
 
   useEffect(() => {
     if (more === 0 || loading.current || !cursor.current || items === null) return;
@@ -74,10 +81,15 @@ export function ExploreRecommended({
     // 다음 쪽은 more 신호에만 붙인다.
   }, [more]);
 
-  if (items === null) return null;
-  if (items.length === 0) {
-    return <Text style={styles.empty}>{failed ? EXPLORE_LOAD_FAILED : EMPTY_RECOMMENDED}</Text>;
+  if (items === null) return <LoadingMark label={LIST_LOADING} />;
+  if (items.length === 0 && failed) {
+    const retry = () => {
+      setItems(null);
+      setAttempt((now) => now + 1);
+    };
+    return <LoadFailed message={EXPLORE_LOAD_FAILED} onRetry={retry} />;
   }
+  if (items.length === 0) return <Text style={styles.empty}>{EMPTY_RECOMMENDED}</Text>;
 
   const cardWidth = (width - SIDE * 2 - GAP) / 2;
   const heights = items.map(
