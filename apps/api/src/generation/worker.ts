@@ -9,9 +9,11 @@ import {
   type ProviderOutcome,
 } from "./provider.ts";
 import { TRY_ON_PROMPT } from "./provider-catalog.ts";
+import { tryOnLayoutPrompt } from "./try-on-layout-prompt.ts";
 import { tryOnPlan } from "./try-on-prompt.ts";
 import { manifestTwin, readTwinReference } from "./twin-reference.ts";
 import {
+  manifestLayoutId,
   manifestStagePreviewId,
   manifestUploadIds,
   sha256Hex,
@@ -57,6 +59,8 @@ export interface ProviderChoice {
   failCheckOnce: boolean;
   /** 개발 전용: 앱이 올린 무대 그림을 요청에 싣는다. 가짜 공급사만 켠다 */
   wantsStagePreview?: boolean;
+  /** 무대 그림을 마지막 그림으로 보내고 `try-on-layout-prompt.ts` 지시문을 쓴다 */
+  layoutPrompt?: boolean;
 }
 
 export interface WorkerDeps {
@@ -214,14 +218,14 @@ async function loadGarmentImages(
 }
 
 /**
- * 앱 시험 빌드가 입력 목록 `stagePreview` 에 적은 무대 그림을 읽는다. 옷 그림과 같은 규칙으로
+ * 앱 시험 빌드가 입력 목록 `stagePreview` 에 적은 무대 그림(올리기 ID)을 읽는다. 옷 그림과 같은 규칙으로
  * 그 사용자의 확정 줄이고 해시가 같을 때만 준다. 없거나 맞지 않으면 작업을 실패시키지 않고 undefined 다.
  */
 async function loadStagePreview(
   deps: WorkerDeps,
   job: ClaimedJob,
+  id: string | null,
 ): Promise<GenerationRequest["stagePreview"]> {
-  const id = manifestStagePreviewId(job.manifest);
   if (!id) return undefined;
   const [row] = await deps.db.query<UploadRow>("SELECT * FROM nuno_job_uploads($1, $2, $3)", [
     job.userId,
@@ -265,7 +269,23 @@ async function runClaimed(
   if (!provider) return failJob(deps, job, leaseToken, "provider_error");
   // 「다시 만들기」 둘째 차례도 같은 요청을 다시 보낸다. 입력은 입력 목록의 판 번호로 한 번만 읽는다.
   const request: GenerationRequest = { twinImage, garmentImages, prompt: plan?.prompt ?? TRY_ON_PROMPT };
-  if (choice.wantsStagePreview) request.stagePreview = await loadStagePreview(deps, job);
+  if (choice.wantsStagePreview) {
+    request.stagePreview = await loadStagePreview(deps, job, manifestStagePreviewId(job.manifest));
+  }
+  if (choice.layoutPrompt) {
+    // 두 지시문은 옷 그림 차례가 같다. 무대 그림이 없으면 겹침 지시문을 그대로 쓴다
+    const layoutPrompt = tryOnLayoutPrompt(job.manifest);
+    const preview = layoutPrompt
+      ? await loadStagePreview(deps, job, manifestLayoutId(job.manifest))
+      : undefined;
+    if (layoutPrompt && preview) {
+      request.prompt = layoutPrompt;
+      request.layoutImage = preview.image;
+    } else {
+      const why = layoutPrompt ? "무대 그림이 없다" : "입력 목록을 읽을 수 없다";
+      console.warn(`작업 ${job.jobId}: ${why}. 무대 그림 없이 만든다`);
+    }
+  }
 
   for (const round of [1, 2]) {
     const [attempt] = await db.query<{ id: string | null }>(

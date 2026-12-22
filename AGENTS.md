@@ -44,7 +44,7 @@
 | 「검색」 맞춤 규칙, 「유사 상품」 점수 | 규칙은 `packages/wardrobe`, `packages/outfit`, `packages/lookbook` 도메인, 잇기는 `apps/mobile/src/composition/search.ts` |
 | 옷장 칸 상한과 「옷장 칸 추가」 | 문구와 자리 검사 `packages/wardrobe`, 주소 `apps/api/src/gold`, 시트 `apps/mobile/src/ui/closet-slot-sheets.tsx` |
 | 실제 생성 공급사 목록과 어댑터, 모델 바꿔 끼우기와 기본 모델(같은 공급사 첫 줄), 설정 「생성 공급사」 | 목록 `apps/api/src/generation/provider-catalog.ts`, 어댑터 `apps/api/src/adapters/*-provider.ts`, 열기 `composition/providers.ts`, 시트 `apps/mobile/src/ui/test-provider-sheet.tsx` |
-| 「이대로 입히기」 겹침 지시문과 서버에 옮긴 견본 옷 값 | `apps/api/src/generation/try-on-prompt.ts`, `try-on-samples.ts`. 입력 목록 자리와 순위는 `apps/mobile/src/ui/use-generate-flow.tsx` |
+| 「이대로 입히기」 겹침 지시문, 무대 그림을 함께 보내는 지시문, 서버에 옮긴 견본 옷 값 | `apps/api/src/generation/try-on-prompt.ts`, `try-on-layout-prompt.ts`, `try-on-samples.ts`. 입력 목록 자리와 순위는 `apps/mobile/src/ui/use-generate-flow.tsx` |
 | 「옷 조정」 「착용 방식」 칩과 서버 착용 방식 문장 | 칩과 읽기 규칙 `packages/outfit` 의 `wear-style.ts`, 칩 줄 `apps/mobile/app/outfit-adjust.tsx`, 문장 `try-on-prompt.ts` 의 `WEAR_STYLE_LINES` |
 | 충전, 구매 대조, 웹훅 | `apps/api/src/purchase`. RevenueCat 은 `adapters/revenuecat.ts`, 개발 가짜는 `adapters/fake-purchase-source.ts` |
 | 가입, 동의, 계정 삭제 | `apps/api/src/account`(서버 업무 코드 자리, ADR 0002) |

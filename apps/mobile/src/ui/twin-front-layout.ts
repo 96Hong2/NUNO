@@ -24,11 +24,15 @@ export interface TwinFrontLayout {
 /**
  * 정면 사진 캔버스. 그림 좌표는 무대와 같은 landmarks `image` 크기를 기준으로 하고,
  * 폭을 TWIN_FRONT_WIDTH 로 맞춘 배율로 그린다. 무대 상자 크기와 키 배율은 쓰지 않는다.
+ * topPad 는 사진 위쪽 여백이다. 0 이면 프리셋 기본 사진(base.jpg)과 같은 틀이다.
  */
-export function twinFrontLayout(image: { width: number; height: number }): TwinFrontLayout {
+export function twinFrontLayout(
+  image: { width: number; height: number },
+  topPad = TWIN_FRONT_TOP_PAD,
+): TwinFrontLayout {
   const scale = TWIN_FRONT_WIDTH / image.width;
   const height = image.height * scale;
-  const top = height * TWIN_FRONT_TOP_PAD;
+  const top = height * topPad;
   return {
     width: TWIN_FRONT_WIDTH,
     height: Math.round(top + height),
