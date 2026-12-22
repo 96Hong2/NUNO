@@ -34,6 +34,7 @@ import { AddGarmentSheet } from "../../../src/ui/add-garment-sheet";
 import { useAppToast } from "../../../src/ui/app-toast";
 import { ClosetFilterButton, ClosetFilterSheet } from "../../../src/ui/closet-filter-sheet";
 import { GarmentCard } from "../../../src/ui/garment-card";
+import { pressedState } from "../../../src/ui/pressed-state";
 import { useReleaseScope } from "../../../src/ui/use-release-scope";
 import { useStartGarment } from "../../../src/ui/use-start-garment";
 import { Text } from "../../../src/ui/text";
@@ -277,7 +278,7 @@ export default function ClosetScreen() {
               <Pressable
                 key={key}
                 role="button"
-                aria-pressed={on}
+                {...pressedState(on)}
                 aria-label={`${CLOSET_LABELS[key]} ${view?.counts[key] ?? 0}`}
                 onPress={() => switchCloset(key)}
                 style={StyleSheet.flatten([styles.segmentItem, on && styles.segmentOn])}
@@ -316,7 +317,7 @@ export default function ClosetScreen() {
                     <Pressable
                       key={item.key}
                       role="button"
-                      aria-pressed={on}
+                      {...pressedState(on)}
                       onPress={() => pickChip(item.filter)}
                       style={StyleSheet.flatten([styles.chip, on && styles.chipOn])}
                     >

@@ -13,15 +13,7 @@ import {
 import { outfitTitle, refKey, type OutfitPiece, type RecentOutfit } from "@nuno/outfit";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  Image,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { FlatList, Image, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadMarkedPosts, type PostCard } from "../src/composition/feed";
 import { loadTriedOutfits, rewearTriedOutfit } from "../src/composition/outfit";
@@ -29,6 +21,7 @@ import { loadClosetImages } from "../src/composition/wardrobe";
 import { buildCatalog, type CatalogItem } from "../src/ui/coordi-catalog";
 import { BackIcon } from "../src/ui/line-icon";
 import { RecentOutfitPicture } from "../src/ui/recent-outfit-picture";
+import { Spinner } from "../src/ui/spinner";
 import { COLOR, SIZE, SPACE } from "../src/ui/theme";
 import { useFeedOn } from "../src/ui/use-feed-on";
 import { Text } from "../src/ui/text";
@@ -176,7 +169,7 @@ export default function SavedPostsScreen() {
     if (list.status === "loading" && list.posts.length === 0) {
       return (
         <View style={styles.center}>
-          <ActivityIndicator aria-label="목록을 불러오는 중" color={COLOR.ink} />
+          <Spinner aria-label="목록을 불러오는 중" color={COLOR.ink} />
         </View>
       );
     }
@@ -228,7 +221,7 @@ export default function SavedPostsScreen() {
     if (!tried) {
       return (
         <View style={styles.center}>
-          <ActivityIndicator aria-label="목록을 불러오는 중" color={COLOR.ink} />
+          <Spinner aria-label="목록을 불러오는 중" color={COLOR.ink} />
         </View>
       );
     }

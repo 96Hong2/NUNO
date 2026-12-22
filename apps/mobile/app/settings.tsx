@@ -8,7 +8,7 @@ import { shareLinksRowSub } from "@nuno/share";
 import type { PresetTwinKey } from "@nuno/twin";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   loadAccount,
@@ -34,6 +34,7 @@ import { ConfirmSheet } from "../src/ui/generate-sheets";
 import { useRestorePurchases } from "../src/ui/gold-charge";
 import { OverlaySheet } from "../src/ui/overlay-sheet";
 import { OverlayHeader } from "../src/ui/overlay-screen";
+import { Spinner } from "../src/ui/spinner";
 import { COLOR, RADIUS, SIZE, SPACE, TEXT } from "../src/ui/theme";
 import { useProfile } from "../src/ui/profile-gate";
 import { useProfileEditor } from "../src/ui/use-profile-editor";
@@ -324,11 +325,7 @@ export default function SettingsScreen() {
                 <Text style={styles.rowTitle}>구매 내역 복원</Text>
                 <Text style={styles.rowSub}>휴대폰을 바꿨거나 충전한 골드가 안 보일 때 눌러요</Text>
               </View>
-              {restoring ? (
-                <ActivityIndicator color={COLOR.ink} />
-              ) : (
-                <Text style={styles.chevron}>›</Text>
-              )}
+              {restoring ? <Spinner color={COLOR.ink} /> : <Text style={styles.chevron}>›</Text>}
             </Pressable>
             <Pressable
               role="button"
@@ -415,7 +412,7 @@ export default function SettingsScreen() {
           </Text>
         ) : null}
         {retention.kind === "loading" ? (
-          <ActivityIndicator aria-label="보관 기간을 불러오는 중" color={COLOR.ink} />
+          <Spinner aria-label="보관 기간을 불러오는 중" color={COLOR.ink} />
         ) : null}
         {retention.kind === "failed" ? (
           <View style={styles.missing}>

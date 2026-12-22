@@ -328,6 +328,21 @@ test("D11: 기본 제공 옷 상세 하트와 찜한 사람 수, 다른 계정 �
   await call(page.request, world.c.token, "DELETE", `/v1/me/wishlist/sample/${key}`);
 });
 
+test("찜 목록을 읽는 동안에는 「옷 0」 을 보이지 않고, 읽은 뒤 칸이 나온다", async ({ page }) => {
+  await signInAsA(page);
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/v1/me/wishlist", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/wish");
+  await expect(page.getByRole("progressbar", { name: "찜 목록을 불러오는 중" })).toBeVisible();
+  await expect(wishCells(page).getByRole("tab")).toHaveCount(0);
+  release();
+  await expect(wishCells(page).getByRole("tab", { name: /^옷 \d+$/ })).toBeVisible();
+});
+
 test("D12: 트윈 마켓 카드 하트, 「찜 목록」, 찜 탭 「꾸미기」 의 「담기」 와 해제, 카드로 칩 켜진 마켓 열기", async ({
   page,
 }) => {

@@ -2,6 +2,7 @@ import { POST_SAVE_LABEL } from "@nuno/feed";
 import { formatFollowCount } from "@nuno/social";
 import { Pressable, StyleSheet, type ColorValue } from "react-native";
 import { BookmarkIcon } from "./line-icon";
+import { pressedState } from "./pressed-state";
 import { COLOR } from "./theme";
 import { Text } from "./text";
 
@@ -34,7 +35,7 @@ export function BookmarkButton({
       role="button"
       testID={testID}
       aria-label={`${label ? `${label} ` : ""}${POST_SAVE_LABEL}${text === null ? "" : ` ${text}`}`}
-      aria-pressed={saved}
+      {...pressedState(saved)}
       hitSlop={6}
       onPress={onPress}
       style={styles.button}

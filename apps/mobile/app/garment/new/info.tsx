@@ -24,6 +24,7 @@ import {
 } from "../../../src/composition/wardrobe";
 import { useAppToast } from "../../../src/ui/app-toast";
 import { FlowScreen, PrimaryButton } from "../../../src/ui/flow-screen";
+import { pressedState } from "../../../src/ui/pressed-state";
 import { useReleaseScope } from "../../../src/ui/use-release-scope";
 import { Text } from "../../../src/ui/text";
 import { TextInput } from "../../../src/ui/text-input";
@@ -367,7 +368,7 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
   return (
     <Pressable
       role="button"
-      aria-pressed={on}
+      {...pressedState(on)}
       hitSlop={{ top: 4, bottom: 4 }}
       onPress={onPress}
       style={StyleSheet.flatten([styles.chip, on && styles.chipOn])}

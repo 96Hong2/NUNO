@@ -28,7 +28,7 @@ import {
 import { UNWISH_FAILED, UNWISHED, WISH_FAILED, WISHED_MARKET } from "@nuno/wishlist";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   addToCart,
   isDefaultItem,
@@ -48,6 +48,8 @@ import { useAppToast } from "../../src/ui/app-toast";
 import { CartButton } from "../../src/ui/cart-button";
 import { HeartIcon } from "../../src/ui/line-icon";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
+import { pressedState } from "../../src/ui/pressed-state";
+import { Spinner } from "../../src/ui/spinner";
 import { TwinFigure } from "../../src/ui/twin-figure";
 import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
 import { TwinSwitchSheet } from "../../src/ui/twin-switch-sheet";
@@ -292,7 +294,7 @@ export default function TwinMarketScreen() {
             <View style={styles.stageActions}>
               <Pressable
                 role="button"
-                aria-pressed={comparing}
+                {...pressedState(comparing)}
                 onPress={() => setComparing((on) => !on)}
                 style={styles.stagePill}
               >
@@ -323,7 +325,7 @@ export default function TwinMarketScreen() {
           })}
         </View>
         {load.kind === "loading" ? (
-          <ActivityIndicator aria-label="트윈 마켓을 불러오는 중" color={INK} />
+          <Spinner aria-label="트윈 마켓을 불러오는 중" color={INK} />
         ) : null}
         {load.kind === "closed" ? (
           <View style={styles.missing}>
@@ -358,7 +360,7 @@ export default function TwinMarketScreen() {
                     <Pressable
                       role="button"
                       aria-label={on ? `${name}, ${MARKET_TRYING}` : `${name} 입어 보기`}
-                      aria-pressed={on}
+                      {...pressedState(on)}
                       onPress={() => toggleTry(item)}
                       style={[styles.thumbRing, on && styles.thumbOn]}
                     >
@@ -385,7 +387,7 @@ export default function TwinMarketScreen() {
                       <Pressable
                         role="button"
                         aria-label={wishes.has(item.id) ? `${name} 찜 해제` : `${name} 찜하기`}
-                        aria-pressed={wishes.has(item.id)}
+                        {...pressedState(wishes.has(item.id))}
                         onPress={() => void toggleWish(item)}
                         style={styles.cardHeart}
                       >

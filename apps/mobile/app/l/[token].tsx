@@ -8,7 +8,7 @@ import {
 import { GARMENT_CATEGORIES } from "@nuno/wardrobe";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   blockShareLinkOwner,
   sendShareLinkReport,
@@ -21,6 +21,7 @@ import { ConfirmSheet } from "../../src/ui/generate-sheets";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { InitialAvatar } from "../../src/ui/initial-avatar";
 import { ReportSheet } from "../../src/ui/report-sheet";
+import { Spinner } from "../../src/ui/spinner";
 import { Text } from "../../src/ui/text";
 
 const INK = "#151314";
@@ -124,7 +125,7 @@ export default function SharedLookScreen() {
       <OverlayHeader onBack={close} backKind="close" />
       {load.kind === "loading" ? (
         <View style={styles.center}>
-          <ActivityIndicator aria-label="룩을 불러오는 중" color={INK} />
+          <Spinner aria-label="룩을 불러오는 중" color={INK} />
         </View>
       ) : null}
       {load.kind === "failed" ? (

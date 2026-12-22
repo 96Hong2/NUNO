@@ -47,6 +47,7 @@ import {
 import { useAppToast } from "../../../src/ui/app-toast";
 import { useClosetSlotGuard } from "../../../src/ui/closet-slot-sheets";
 import { FlowScreen, PrimaryButton } from "../../../src/ui/flow-screen";
+import { pressedState } from "../../../src/ui/pressed-state";
 import { twinAssetsFor } from "../../../src/ui/twin-assets";
 import { useTwinHairs } from "../../../src/ui/use-twin-hairs";
 import { Text } from "../../../src/ui/text";
@@ -368,7 +369,7 @@ export default function FitScreen() {
               <Pressable
                 key={size}
                 role="button"
-                aria-pressed={on}
+                {...pressedState(on)}
                 hitSlop={{ top: 4, bottom: 4 }}
                 onPress={() => change({ sizeLabel: on ? null : size })}
                 style={StyleSheet.flatten([styles.chip, on && styles.chipOn])}

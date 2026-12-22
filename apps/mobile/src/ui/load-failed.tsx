@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Spinner } from "./spinner";
 import { Text } from "./text";
 import { COLOR, SPACE, TEXT } from "./theme";
 
@@ -17,7 +18,7 @@ export function LoadingMark(props: { label: string }) {
   }, []);
   return (
     <View style={styles.box}>
-      {shown ? <ActivityIndicator aria-label={props.label} color={COLOR.ink} /> : null}
+      {shown ? <Spinner aria-label={props.label} color={COLOR.ink} /> : null}
     </View>
   );
 }

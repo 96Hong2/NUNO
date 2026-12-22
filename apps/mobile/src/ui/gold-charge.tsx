@@ -19,12 +19,13 @@ import {
 } from "@nuno/generation";
 import { isSignedIn, signInNotice } from "@nuno/safety";
 import { useCallback, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from "react-native";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { canDevSignIn, loadAccount, signInWithTestAccount } from "../composition/account";
 import { chargeGold, restorePurchases, type ChargeOutcome } from "../composition/purchase";
 import { useAppToast } from "./app-toast";
 import { JoinSheet } from "./generate-sheets";
 import { OverlaySheet } from "./overlay-sheet";
+import { Spinner } from "./spinner";
 import { Text } from "./text";
 
 const INK = "#151314";
@@ -284,7 +285,7 @@ function ChargeSheet({
       </Pressable>
       {checking ? (
         <View style={styles.checking}>
-          <ActivityIndicator color={INK} />
+          <Spinner color={INK} />
           <Text style={styles.checkingLabel}>{CHARGE_CHECKING}</Text>
         </View>
       ) : (
