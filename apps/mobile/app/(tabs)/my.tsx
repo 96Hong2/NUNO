@@ -37,7 +37,8 @@ export default function MyScreen() {
     reloadAccount();
     loadCurrentTwin().then(setTwin, () => setTwin(null));
     loadShelf().then(
-      (shelf) => setBookCount(shelf.books.length),
+      // 서버를 읽지 못하면 0권 대신 수를 비운다
+      (shelf) => setBookCount(shelf.serverRead ? shelf.books.length : null),
       () => setBookCount(null),
     );
     void loadMyShareLinks().then((links) => setOpenLinks(links ? openLinkCount(links) : null));

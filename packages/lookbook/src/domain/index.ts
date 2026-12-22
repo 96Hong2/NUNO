@@ -4,12 +4,14 @@ export { searchLooks } from "./look-search";
 export { closetSavedMessage, wornSheetState, type WornSheetState } from "./worn-sheet";
 export {
   bookPages,
+  LOOKBOOK_LOAD_FAILED,
   LOOKBOOK_TITLE_MAX,
   lookbookRenamedMessage,
   lookTitleFromNames,
   putBlockedMessage,
   putSheetRows,
   putSheetState,
+  SOME_LOOKS_LOAD_FAILED,
   stepPage,
   type LookbookSummary,
   type PutSheetRow,
