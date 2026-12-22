@@ -5,13 +5,13 @@
 경계는 피부색 평균을 맞춘 뒤 라플라시안 피라미드로 섞어 지운다.
 
 헤어 칸 `landmarks.json` 의 얼굴 점은 옮긴 기본 얼굴 점으로 바꾼다. 몸 점과 사진 크기는 그대로 둔다.
-홈 무대 사진(`outfit.png`)도 같은 방법으로 트윈 기본 무대 사진의 얼굴로 맞춘다. 알파와 크기는 그대로 둔다.
+홈 무대 사진(`home-outfit.png`)도 같은 방법으로 트윈 기본 무대 사진의 얼굴로 맞춘다. 알파와 크기는 그대로 둔다.
 원본 헤어 칸 사진은 `--source` 폴더에서 읽는다. 같은 원본으로 몇 번을 돌려도 결과가 같다.
 
 사용:
   uv run --with numpy==2.5.5 --with pillow==13.0.0 --with opencv-python-headless==5.1.0.95 \
     python tools/twin-landmarks/rebake-hair-face.py --source <원본 twins 폴더> --out apps/mobile/assets/twins \
-    [--check <비교 그림 폴더>] [트윈 키 ...]
+    --outfits assets-source/twins [--check <비교 그림 폴더>] [트윈 키 ...]
 """
 
 import argparse
@@ -189,9 +189,12 @@ def rebake_photo(base_img, base_marks, hair_img, hair_marks):
     return result, new_marks
 
 
+OUTFIT = "home-outfit.png"
+
+
 def load_outfit(dir_path):
-    """outfit.png 를 흰 바탕에 얹은 RGB 와 원래 RGBA. 얼굴 맞추기는 흰 바탕 RGB 로 하고 저장은 원래 RGBA 위에 한다."""
-    rgba = np.asarray(Image.open(os.path.join(dir_path, "outfit.png")).convert("RGBA"))
+    """홈 무대 사진을 흰 바탕에 얹은 RGB 와 원래 RGBA. 얼굴 맞추기는 흰 바탕 RGB 로 하고 저장은 원래 RGBA 위에 한다."""
+    rgba = np.asarray(Image.open(os.path.join(dir_path, OUTFIT)).convert("RGBA"))
     alpha = rgba[..., 3:4].astype(np.float32) / 255
     rgb = rgba[..., :3].astype(np.float32) * alpha + 255 * (1 - alpha)
     return np.round(rgb).astype(np.uint8), rgba
@@ -213,7 +216,7 @@ def put_back_outfit(composited, reach, original):
 
 
 def outfit_face(photo, photo_face, outfit):
-    """같은 트윈 같은 머리의 사진 얼굴 점을 무대 사진(outfit.png) 얼굴 자리로 옮긴다.
+    """같은 트윈 같은 머리의 사진 얼굴 점을 무대 사진 얼굴 자리로 옮긴다.
 
     무대 사진은 사진을 줄인 크기로 따로 만든 그림이라 얼굴이 조금 비켜나 있다. 줄인 배율에서 시작해
     얼굴 둘레 밝기를 ECC 로 맞춘 아핀 변환으로 점을 옮긴다.
@@ -254,6 +257,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", required=True, help="원본 twins 폴더(헤어 칸 원본 사진과 점)")
     parser.add_argument("--out", required=True, help="결과를 쓸 twins 폴더")
+    parser.add_argument("--outfits", required=True, help="홈 무대 사진(home-outfit.png)을 두는 twins 폴더. 결과를 여기 쓴다")
     parser.add_argument("--check", help="비교 그림 폴더")
     parser.add_argument("twins", nargs="*")
     args = parser.parse_args()
@@ -261,28 +265,29 @@ def main():
     for twin in twins:
         base_img, base_marks = load(os.path.join(args.out, twin))
         base_face = face_px(base_marks, (base_img.shape[1], base_img.shape[0]))
-        base_outfit, _ = load_outfit(os.path.join(args.out, twin))
+        base_outfit, _ = load_outfit(os.path.join(args.outfits, twin))
         base_outfit_face = outfit_face(base_img, base_face, base_outfit)
         hair_root = os.path.join(args.source, twin, "hair")
         rows = []
         outfit_rows = []
         for hair in sorted(os.listdir(hair_root)):
             hair_img, hair_marks = load(os.path.join(hair_root, hair))
+            hair_outfit, hair_rgba = load_outfit(os.path.join(hair_root, hair))
             if hair_img.shape != base_img.shape:
                 raise SystemExit(f"사진 크기가 다르다: {twin}/{hair}")
             result, new_marks = rebake_photo(base_img, base_marks, hair_img, hair_marks)
             dest = os.path.join(args.out, twin, "hair", hair)
+            outfit_dest = os.path.join(args.outfits, twin, "hair", hair)
             Image.fromarray(result).save(os.path.join(dest, "base.jpg"), quality=90, subsampling=2)
             with open(os.path.join(dest, "landmarks.json"), "w", encoding="utf-8") as fp:
                 json.dump(new_marks, fp, ensure_ascii=False)
 
             # 홈 무대 사진도 트윈 기본 무대 사진의 얼굴로 맞춘다. 알파와 섞은 자리 밖 화소는 원래 것을 쓴다.
-            hair_outfit, hair_rgba = load_outfit(os.path.join(hair_root, hair))
             hair_outfit_face = outfit_face(hair_img, face_px(hair_marks, (hair_img.shape[1], hair_img.shape[0])),
                                            hair_outfit)
             outfit_result, _, _, reach = rebake(base_outfit, base_outfit_face, hair_outfit, hair_outfit_face)
             rgba = put_back_outfit(outfit_result, reach, hair_rgba)
-            Image.fromarray(rgba, mode="RGBA").save(os.path.join(dest, "outfit.png"), optimize=True)
+            Image.fromarray(rgba, mode="RGBA").save(os.path.join(outfit_dest, OUTFIT), optimize=True)
             print(f"{twin}/{hair}")
             if args.check:
                 hair_face = face_px(hair_marks, (hair_img.shape[1], hair_img.shape[0]))
@@ -291,7 +296,7 @@ def main():
                              crop(hair_img, hair_face.mean(0), size),
                              crop(np.asarray(Image.open(os.path.join(dest, "base.jpg"))), hair_face.mean(0), size)))
                 outfit_size = np.ptp(base_outfit_face[:, 0]) * 1.9
-                new_outfit, _ = load_outfit(dest)
+                new_outfit, _ = load_outfit(outfit_dest)
                 outfit_rows.append((hair, crop(base_outfit, base_outfit_face.mean(0), outfit_size),
                                     crop(hair_outfit, hair_outfit_face.mean(0), outfit_size),
                                     crop(new_outfit, hair_outfit_face.mean(0), outfit_size)))
