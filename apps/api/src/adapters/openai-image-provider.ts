@@ -11,6 +11,33 @@ import {
 
 const BASE_URL = "https://api.openai.com";
 
+/** 무대 그림을 함께 보낼 때의 결과 폭. 두 변 모두 16의 배수여야 한다 */
+const LAYOUT_WIDTH = 896;
+
+/** JPEG 머리에서 읽은 가로세로. 읽지 못하면 null */
+function jpegSize(bytes: Uint8Array): { width: number; height: number } | null {
+  const at = (i: number) => bytes[i] ?? 0;
+  if (at(0) !== 0xff || at(1) !== 0xd8) return null;
+  let i = 2;
+  while (i + 8 < bytes.length && at(i) === 0xff) {
+    const marker = at(i + 1);
+    // 크기 조각(SOF). C4, C8, CC 는 다른 표다
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      const height = at(i + 5) * 256 + at(i + 6);
+      const width = at(i + 7) * 256 + at(i + 8);
+      return width > 0 && height > 0 ? { width, height } : null;
+    }
+    i += 2 + at(i + 2) * 256 + at(i + 3);
+  }
+  return null;
+}
+
+/** 트윈 사진과 같은 비율의 결과 크기. 비율이 다르면 무대 그림의 자리와 크기를 그대로 견줄 수 없다 */
+function layoutSize(twinImage: Uint8Array): string {
+  const { width, height } = jpegSize(twinImage) ?? { width: 900, height: 1205 };
+  return `${LAYOUT_WIDTH}x${Math.round((LAYOUT_WIDTH * height) / width / 16) * 16}`;
+}
+
 interface ImagesResponse {
   data?: { b64_json?: string }[];
 }
@@ -21,6 +48,9 @@ export function createOpenAiImageProvider(options: RealProviderOptions): Generat
   return {
     name: "openai",
     async generate(request, signal): Promise<ProviderAnswer> {
+      const { layoutImage } = request;
+      const images = [request.twinImage, ...request.garmentImages];
+      if (layoutImage) images.push(layoutImage);
       let body: ImagesResponse;
       try {
         body = (await requestJson(
@@ -31,10 +61,10 @@ export function createOpenAiImageProvider(options: RealProviderOptions): Generat
             body: {
               model: options.model,
               prompt: request.prompt,
-              images: [request.twinImage, ...request.garmentImages].map((bytes) => ({
+              images: images.map((bytes) => ({
                 image_url: imageDataUrl(bytes),
               })),
-              size: "1024x1536",
+              size: layoutImage ? layoutSize(request.twinImage) : "1024x1536",
               quality: "medium",
               output_format: "jpeg",
               n: 1,

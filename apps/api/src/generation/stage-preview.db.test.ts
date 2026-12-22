@@ -10,11 +10,14 @@ import { openPostgres } from "../adapters/postgres.ts";
 import { CONSENT_KIND, CONSENT_TEXT_VERSION } from "../account/consent.ts";
 import { createApp } from "../app.ts";
 import { seedPresetTwins } from "../composition/seed-preset-twins.ts";
+import type { GenerationProvider, GenerationRequest } from "./provider.ts";
+import { tryOnLayoutPrompt } from "./try-on-layout-prompt.ts";
+import { tryOnPlan } from "./try-on-prompt.ts";
 import { runNextJob, type WorkerDeps } from "./worker.ts";
 
 // 개발 서버 가짜 공급사의 결과 되돌리기 시험. 앱 시험 빌드가 입력 목록 stagePreview 에 적은 무대 그림을
-// 결과로 주고, 무대 그림이 없거나 맞지 않으면 요청한 트윈 사진을 준다. 실제 공급사 자리(무대 그림을 원하지 않음)는
-// 무대 그림을 요청에 싣지 않는다. worker 는 가장 오래된 접수 작업부터 선점하므로 2038년 시각만 쓴다.
+// 결과로 주고, 무대 그림이 없거나 맞지 않으면 요청한 트윈 사진을 준다. 무대 그림을 원하지 않는 공급사 자리는
+// 무대 그림을 요청에 싣지 않는다. 「무대 그림 함께」 줄은 옷 그림 뒤 마지막 그림으로 싣는다. worker 는 가장 오래된 접수 작업부터 선점하므로 2038년 시각만 쓴다.
 const apiUrl = process.env.TEST_DATABASE_API_URL;
 const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
 if (!apiUrl || !adminUrl) {
@@ -30,6 +33,10 @@ const PNG = Buffer.from(
 );
 /** 무대 그림 자리. 머리와 끝 표시만 갖춘 JPEG 꼴 바이트다 */
 const STAGE_JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x01, 0x02, 0x03, 0xff, 0xd9]);
+/** 코트 사진 자리. 니트 자리(PNG)와 다른 바이트다 */
+const COAT = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x0a, 0x0b, 0xff, 0xd9]);
+/** 옷 그림을 겹친 그림 자리 */
+const LAYOUT = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x0c, 0x0d, 0xff, 0xd9]);
 const TWIN_ASSETS = new URL("../../../mobile/assets/twins/", import.meta.url);
 
 const SEED_PROVIDER = `db-test-stage-${randomUUID()}`;
@@ -119,7 +126,28 @@ function at(now: Date) {
     return ((await response.json()) as { jobId: string }).jobId;
   }
 
-  return { now, readyUser, upload, submit };
+  /** 앱처럼 자리와 겹침 순위를 적은 판 2 입력 목록으로 접수한다. 담은 차례(코트, 니트)와 겹침 차례가 반대다 */
+  async function submitLayered(token: string, stagePreview?: unknown) {
+    const coat = await upload(token, COAT);
+    const knit = await upload(token, PNG);
+    const manifest = {
+      twin: { preset: "noel", version: 1 },
+      items: [
+        { id: `g:${coat.uploadId}`, slot: "outer", layer: 1, uploadId: coat.uploadId },
+        { id: `g:${knit.uploadId}`, slot: "top", layer: 0, uploadId: knit.uploadId },
+      ],
+      promptVersion: 2,
+      ...(stagePreview === undefined ? {} : { stagePreview }),
+    };
+    const response = await call("/v1/generation-jobs", token, {
+      method: "POST",
+      json: { requestId: `req-${randomUUID()}`, manifest, consentVersion: CONSENT_TEXT_VERSION },
+    });
+    expect(response.status).toBe(202);
+    return { jobId: ((await response.json()) as { jobId: string }).jobId, manifest };
+  }
+
+  return { now, readyUser, upload, submit, submitLayered };
 }
 
 /** 개발 worker 와 같은 가짜 공급사. wantsStagePreview 를 끄면 실제 공급사 자리와 같다 */
@@ -206,5 +234,78 @@ describe("가짜 공급사 무대 그림 되돌리기", () => {
 
     expect(await runNextJob(worker(t.now, false))).toEqual({ jobId, outcome: "succeeded" });
     expect(await resultBytes(jobId)).toEqual(await noelBase());
+  });
+});
+
+describe("무대 그림을 함께 보내는 지시문", () => {
+  /** 받은 요청을 그대로 남기는 공급사로 worker 를 돌린다 */
+  function recording(now: Date, layoutPrompt: boolean) {
+    const requests: GenerationRequest[] = [];
+    const provider: GenerationProvider = {
+      name: "openai",
+      generate: (request) => {
+        requests.push(request);
+        const image = new Uint8Array(STAGE_JPEG);
+        return Promise.resolve({ kind: "succeeded", image, mimeType: "image/jpeg", costUsd: 0 });
+      },
+    };
+    const deps: WorkerDeps = {
+      ...worker(now, false),
+      chooseProvider: () =>
+        Promise.resolve({ provider, model: "m", failCheckOnce: false, layoutPrompt }),
+    };
+    return { requests, deps };
+  }
+  const bytes = (image: Uint8Array | undefined) => image && Buffer.from(image);
+
+  it("그 줄로 받은 작업은 겹침 순서의 옷 그림과 무대 그림을 그 지시문과 함께 보낸다", async () => {
+    const t = at(nextAt());
+    const user = await t.readyUser();
+    const preview = await t.upload(user.token, STAGE_JPEG);
+    const { jobId, manifest } = await t.submitLayered(user.token, preview);
+
+    const { requests, deps } = recording(t.now, true);
+    expect(await runNextJob(deps)).toEqual({ jobId, outcome: "succeeded" });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.garmentImages.map(bytes)).toEqual([PNG, COAT]);
+    expect(bytes(requests[0]?.layoutImage)).toEqual(STAGE_JPEG);
+    expect(requests[0]?.prompt).toBe(tryOnLayoutPrompt(manifest));
+    expect(requests[0]?.prompt).toContain("as shown in Image 4");
+  });
+
+  it("앱이 옷 그림을 겹친 그림을 따로 올렸으면 착장 사진 대신 그 그림을 보낸다", async () => {
+    const t = at(nextAt());
+    const user = await t.readyUser();
+    const look = await t.upload(user.token, STAGE_JPEG);
+    const layout = await t.upload(user.token, LAYOUT);
+    const { jobId } = await t.submitLayered(user.token, { ...look, layoutUploadId: layout.uploadId });
+
+    const { requests, deps } = recording(t.now, true);
+    expect(await runNextJob(deps)).toEqual({ jobId, outcome: "succeeded" });
+    expect(bytes(requests[0]?.layoutImage)).toEqual(LAYOUT);
+  });
+
+  it("무대 그림이 없으면 겹침 지시문으로 보내고 작업은 끝까지 간다", async () => {
+    const t = at(nextAt());
+    const user = await t.readyUser();
+    const { jobId, manifest } = await t.submitLayered(user.token);
+
+    const { requests, deps } = recording(t.now, true);
+    expect(await runNextJob(deps)).toEqual({ jobId, outcome: "succeeded" });
+    expect(requests[0]?.layoutImage).toBeUndefined();
+    expect(requests[0]?.prompt).toBe(tryOnPlan(manifest)?.prompt);
+  });
+
+  it("다른 줄로 받은 작업에는 무대 그림을 보내지 않는다", async () => {
+    const t = at(nextAt());
+    const user = await t.readyUser();
+    const preview = await t.upload(user.token, STAGE_JPEG);
+    const { jobId, manifest } = await t.submitLayered(user.token, preview);
+
+    const { requests, deps } = recording(t.now, false);
+    expect(await runNextJob(deps)).toEqual({ jobId, outcome: "succeeded" });
+    expect(requests[0]?.layoutImage).toBeUndefined();
+    expect(requests[0]?.stagePreview).toBeUndefined();
+    expect(requests[0]?.prompt).toBe(tryOnPlan(manifest)?.prompt);
   });
 });

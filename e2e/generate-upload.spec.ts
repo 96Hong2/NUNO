@@ -72,7 +72,7 @@ interface UploadLog {
   confirmed: { pathId: string; uploadId: string; sha256: string }[];
   /** `POST /v1/generation-jobs` 본문의 옷 목록 */
   jobs: ManifestItem[][];
-  /** 접수 본문 `stagePreview` 의 올리기 ID. 웹 개발 빌드는 접수마다 무대 그림을 한 장 올린다 */
+  /** 접수 본문 `stagePreview` 의 올리기 ID. 웹 개발 빌드는 접수마다 무대 그림을 한 장(추천 코디면 두 장) 올린다 */
   previews: string[];
 }
 
@@ -91,10 +91,15 @@ function watchUploads(page: Page): UploadLog {
     if (path === "/v1/uploads") log.issued += 1;
     if (path === "/v1/generation-jobs") {
       const body = request.postDataJSON() as {
-        manifest: { items: ManifestItem[]; stagePreview?: { uploadId: string } };
+        manifest: {
+          items: ManifestItem[];
+          stagePreview?: { uploadId: string; layoutUploadId?: string };
+        };
       };
       log.jobs.push(body.manifest.items);
-      if (body.manifest.stagePreview) log.previews.push(body.manifest.stagePreview.uploadId);
+      const preview = body.manifest.stagePreview;
+      if (preview) log.previews.push(preview.uploadId);
+      if (preview?.layoutUploadId) log.previews.push(preview.layoutUploadId);
     }
   });
   page.on("response", async (response) => {
@@ -376,5 +381,7 @@ test("옷 조정한 코디로 접수해도 「이대로 입히기」 요청 옷 
   }
   expect(JSON.stringify(log.jobs[0])).not.toMatch(/offset|scale|rotation|flipped/);
   // 무대에 그린 옷은 하프코트 하나라 자리는 아우터, 겹침 순위는 맨 안쪽 0 이다.
-  expect(log.jobs[0]?.map(({ slot, layer }) => ({ slot, layer }))).toEqual([{ slot: "outer", layer: 0 }]);
+  expect(log.jobs[0]?.map(({ slot, layer }) => ({ slot, layer }))).toEqual([
+    { slot: "outer", layer: 0 },
+  ]);
 });

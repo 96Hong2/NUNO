@@ -160,7 +160,8 @@ test("노엘에 재킷을 입혀 「이대로 입히기」 하면 만드는 중 
   const { result } = (await view.json()) as { result: { url: string } };
   const photo = Buffer.from(await (await page.request.get(result.url)).body());
   const size = jpegSize(photo);
-  // 결과는 정면 사진 캔버스(폭 900, 위 여백 뒤 사진 자리)다.
+  // 처음 값 트윈의 무대 그림은 서버가 공급사에 보내는 기본 사진과 같은 틀이다.
+  expect(size).toEqual(jpegSize(NOEL_BASE));
   const rectHeight = size.width / aspect;
   const resultCrop: Crop = {
     base64: photo.toString("base64"),
