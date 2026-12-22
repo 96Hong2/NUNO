@@ -4,6 +4,7 @@ import {
   HOME_LOOK_CHANGED_MESSAGE,
   homeLookFirst,
   LOOKBOOK_LOAD_FAILED,
+  LOOKBOOK_LOADING,
   publishedAndFeaturedMessage,
   SAVE_FAILED_MESSAGE,
   shelfTagFilters,
@@ -36,7 +37,7 @@ import { HomeLookCard } from "../../../src/ui/home-look-card";
 import { HomeLookPickerSheet } from "../../../src/ui/home-look-picker-sheet";
 import { useVisibilitySheet, VisibilityPill } from "../../../src/ui/lookbook-visibility-sheet";
 import { SearchIcon } from "../../../src/ui/line-icon";
-import { LoadFailed, PartialLoadFailed } from "../../../src/ui/load-failed";
+import { LoadFailed, LoadingMark, PartialLoadFailed } from "../../../src/ui/load-failed";
 import { NewLookbookSheet } from "../../../src/ui/lookbook-sheets";
 import { ONBOARDING_LOOK_PHOTOS } from "../../../src/ui/sample-assets";
 import { COLOR, SIZE, SPACE, TEXT } from "../../../src/ui/theme";
@@ -244,7 +245,9 @@ export default function LookbookScreen() {
         {shelf && !shelf.serverRead && !empty ? (
           <PartialLoadFailed message={SOME_LOOKS_LOAD_FAILED} onRetry={() => void reload()} />
         ) : null}
-        {shelf === null ? null : empty && !shelf.serverRead ? (
+        {shelf === null ? (
+          <LoadingMark label={LOOKBOOK_LOADING} />
+        ) : empty && !shelf.serverRead ? (
           <LoadFailed
             message={LOOKBOOK_LOAD_FAILED}
             onRetry={() => {

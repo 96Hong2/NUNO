@@ -21,6 +21,12 @@ function parseJson(text: string): unknown {
   }
 }
 
+/**
+ * 읽기(GET) 요청을 기다리는 한도. 신호가 약해 서버가 답하지 않으면 OS 시간 초과까지 1분 넘게 걸려
+ * 화면이 빈 채로 멈춘다. 쓰기 요청에는 걸지 않는다: 서버가 처리한 일을 실패로 알리게 된다.
+ */
+const READ_TIMEOUT_MS = 10_000;
+
 interface ApiRequest {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   token?: string | null;
@@ -29,7 +35,7 @@ interface ApiRequest {
   /** 그대로 보낼 바이트 본문. body 와 함께 쓰지 않는다 */
   bytes?: Uint8Array<ArrayBuffer>;
   /**
-   * 이 시간(ms) 안에 응답이 없으면 끊고 `network` 로 준다. 없으면 OS 시간 초과까지 기다린다.
+   * 이 시간(ms) 안에 응답이 없으면 끊고 `network` 로 준다. 없으면 읽기는 READ_TIMEOUT_MS, 쓰기는 OS 시간 초과까지 기다린다.
    * 서버가 패킷을 버리는 망(LTE 에서 사설 주소)에서는 OS 시간 초과가 수십 초라 화면이 그동안 멈춘다.
    */
   timeoutMs?: number;
@@ -42,8 +48,9 @@ export async function apiRequest<T>(path: string, request: ApiRequest = {}): Pro
   if (request.body !== undefined) headers["Content-Type"] = "application/json";
   if (request.bytes) headers["Content-Type"] = "application/octet-stream";
   const method = request.method ?? "GET";
-  const abort = request.timeoutMs === undefined ? null : new AbortController();
-  const timer = abort ? setTimeout(() => abort.abort(), request.timeoutMs) : null;
+  const timeoutMs = request.timeoutMs ?? (method === "GET" ? READ_TIMEOUT_MS : undefined);
+  const abort = timeoutMs === undefined ? null : new AbortController();
+  const timer = abort ? setTimeout(() => abort.abort(), timeoutMs) : null;
   const signal = abort?.signal;
   let response: Pick<Response, "ok" | "status" | "text">;
   let text: string;
@@ -56,7 +63,11 @@ export async function apiRequest<T>(path: string, request: ApiRequest = {}): Pro
           body: request.body === undefined ? undefined : JSON.stringify(request.body),
           signal,
         });
-    text = await response.text().catch(() => "");
+    text = await response.text().catch((error: unknown) => {
+      // 본문을 받다가 시간이 다 되면 빈 본문의 성공이 아니라 닿지 못한 것이다
+      if (signal?.aborted) throw error;
+      return "";
+    });
   } catch {
     return { ok: false, status: 0, error: "network" };
   } finally {
