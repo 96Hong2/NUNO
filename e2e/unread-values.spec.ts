@@ -68,7 +68,9 @@ test("V2, V3: 쓰던 중 끊겨도 홈의 버튼과 「내 골드」 카드가 �
   await page.screenshot({ path: `${EVIDENCE}/V3-my-offline.png` });
 });
 
-test("V3: 골드를 한 번도 읽지 못했으면 카드에 「불러오지 못했어요」 가 보인다", async ({ page }) => {
+test("V3: 골드를 한 번도 읽지 못했으면 카드에 「불러오지 못했어요」 가 보인다", async ({
+  page,
+}) => {
   await signInWithGold(page, 10);
   await page.route("**/v1/gold", (route) => route.abort("internetdisconnected"));
   await page.goto("/my");
