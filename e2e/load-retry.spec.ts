@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { API_URL, keepResult, makeResult, signInWithGold } from "./server-looks";
+import { API_URL, keepResult, lookbookWith, makeResult, signInWithGold } from "./server-looks";
 import { uniqueNickname } from "./signup";
 
 // 피드와 탐색, 게시물, 프로필, 골드, 댓글을 읽지 못했을 때와 늦게 읽힐 때.
@@ -37,7 +37,10 @@ interface Author {
 let author: Author;
 
 /** 닉네임과 「전체 공개」 를 붙인 새 계정으로 로그인한다 */
-async function signIn(page: Page, prefix: string): Promise<{ token: string; userId: string; name: string }> {
+async function signIn(
+  page: Page,
+  prefix: string,
+): Promise<{ token: string; userId: string; name: string }> {
   const token = await signInWithGold(page, 20);
   const name = uniqueNickname(prefix);
   await call(page.request, token, "PUT", "/v1/me/nickname", { nickname: name });
@@ -62,24 +65,44 @@ test.beforeAll(async ({ browser }) => {
     visibility: "public",
     clientRequestId: crypto.randomUUID(),
   });
-  const { resultId } = await call<{ resultId: string }>(page.request, who.token, "GET", `/v1/generation-jobs/${jobId}`);
+  const { resultId } = await call<{ resultId: string }>(
+    page.request,
+    who.token,
+    "GET",
+    `/v1/generation-jobs/${jobId}`,
+  );
+  // 대표 룩은 공개한 룩북의 룩만 고를 수 있다.
+  const bookId = await lookbookWith(page, who.token, "겨울 출근", [lookId]);
+  await call(page.request, who.token, "PUT", `/v1/lookbooks/${bookId}/visibility`, {
+    visibility: "public",
+  });
   await call(page.request, who.token, "PUT", "/v1/featured-looks", { resultIds: [resultId] });
-  await call(page.request, who.token, "POST", `/v1/posts/${postId}/comments`, { body: "첫 댓글이에요" });
+  await call(page.request, who.token, "POST", `/v1/posts/${postId}/comments`, {
+    body: "첫 댓글이에요",
+  });
   author = { ...who, postId, title };
   await context.close();
 });
 
 const again = (page: Page) =>
-  page.getByRole("button", { name: "다시 불러오기", exact: true }).and(page.locator(":not([inert] *)"));
+  page
+    .getByRole("button", { name: "다시 불러오기", exact: true })
+    .and(page.locator(":not([inert] *)"));
 const loadingMark = (page: Page) =>
-  page.getByRole("progressbar", { name: "목록을 불러오는 중" }).and(page.locator(":not([inert] *)"));
-const shown = (page: Page, text: string) => page.getByText(text).and(page.locator(":not([inert] *)")).first();
+  page
+    .getByRole("progressbar", { name: "목록을 불러오는 중" })
+    .and(page.locator(":not([inert] *)"));
+const shown = (page: Page, text: string) =>
+  page.getByText(text).and(page.locator(":not([inert] *)")).first();
 const exploreTab = (page: Page, name: string) =>
   page.getByRole("tablist", { name: "탐색 칸" }).getByRole("tab", { name, exact: true });
 const authorPost = (page: Page) =>
-  page.getByRole("button", { name: `${author.title} 게시물 보기` }).and(page.locator(":not([inert] *)"));
+  page
+    .getByRole("button", { name: `${author.title} 게시물 보기` })
+    .and(page.locator(":not([inert] *)"));
 
-const cut = (page: Page, url: string) => page.route(url, (route) => route.abort("internetdisconnected"));
+const cut = (page: Page, url: string) =>
+  page.route(url, (route) => route.abort("internetdisconnected"));
 
 /** url 을 끊고 화면을 열면 message 와 「다시 불러오기」 가 보이고, 되살린 뒤 누르면 그 자리에서 content 가 보인다 */
 async function failsThenReloads(
@@ -106,7 +129,13 @@ test("U1: 홈 피드와 탐색 세 칸은 읽지 못하면 다시 불러올 수 
   test.setTimeout(120_000);
   await signIn(page, "보는이");
   const FAILED = "목록을 불러오지 못했어요";
-  await failsThenReloads(page, "**/v1/feed?**", () => page.goto("/home"), FAILED, () => authorPost(page).first());
+  await failsThenReloads(
+    page,
+    "**/v1/feed?**",
+    () => page.goto("/home"),
+    FAILED,
+    () => authorPost(page).first(),
+  );
 
   await failsThenReloads(
     page,
@@ -129,7 +158,9 @@ test("U1: 홈 피드와 탐색 세 칸은 읽지 못하면 다시 불러올 수 
   await page.unroute("**/v1/explore/users?**");
   await again(page).click();
   await page.getByRole("textbox", { name: "유저 찾기" }).fill(author.name);
-  await expect(page.getByRole("button", { name: `${author.name} 프로필 보기` }).last()).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: `${author.name} 프로필 보기` }).last(),
+  ).toBeVisible();
 });
 
 test("U1: 게시물, 댓글, 프로필, 대표 룩, 팔로워 목록, 골드도 읽지 못하면 다시 불러올 수 있다", async ({
@@ -198,7 +229,9 @@ test("U2: 다른 화면을 보고 돌아올 때 읽기가 실패해도 보던 �
     await expect(authorPost(page)).toBeVisible();
     await authorPost(page).click();
     await expect(page.getByTestId("post-detail")).toBeVisible();
-    const refused = page.waitForEvent("requestfailed", (request) => request.url().includes("/v1/explore/"));
+    const refused = page.waitForEvent("requestfailed", (request) =>
+      request.url().includes("/v1/explore/"),
+    );
     await cut(page, url);
     await page.getByRole("button", { name: "뒤로" }).click();
     await refused;
@@ -209,10 +242,13 @@ test("U2: 다른 화면을 보고 돌아올 때 읽기가 실패해도 보던 �
 
   await page.goto(`/user/${author.userId}`);
   await expect(page.getByTestId("user-profile")).toBeVisible();
-  await page.getByRole("button", { name: /^팔로워 1/ }).click();
+  // 앞 시험의 계정도 이 사람을 팔로우해, 수는 시험을 도는 순서에 따라 다르다.
+  await page.getByRole("button", { name: /^팔로워 \d+/ }).click();
   const row = page.getByRole("list", { name: "팔로워" }).getByText(me.name);
   await expect(row).toBeVisible();
-  const refused = page.waitForEvent("requestfailed", (request) => request.url().endsWith("/profile"));
+  const refused = page.waitForEvent("requestfailed", (request) =>
+    request.url().endsWith("/profile"),
+  );
   await cut(page, `**/v1/users/${author.userId}/profile`);
   await page.getByRole("button", { name: "뒤로" }).click();
   await refused;
@@ -225,34 +261,36 @@ test("U3, U4: 늦게 읽히면 진행 표시가 보이고, 피드가 열린 것�
 }) => {
   test.setTimeout(120_000);
   await signIn(page, "보는이");
-  const held: (() => void)[] = [];
-  const hold = (url: string) =>
-    page.route(url, async (route) => {
-      await new Promise<void>((resolve) => held.push(resolve));
+  /** url 의 응답을 붙잡아 둔다. 돌려준 함수를 부르면 붙잡은 것과 그 뒤의 요청이 모두 지나간다 */
+  const hold = async (url: string) => {
+    let open = () => undefined as void;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    await page.route(url, async (route) => {
+      await gate;
       await route.continue();
     });
-  const release = () => held.splice(0).forEach((go) => go());
+    return open;
+  };
 
-  await hold("**/v1/feed?**");
+  const openFeed = await hold("**/v1/feed?**");
   await page.goto("/home");
   await expect(loadingMark(page)).toBeVisible();
   await page.screenshot({ path: `${EVIDENCE}/U3-home-loading.png` });
-  release();
-  await page.unroute("**/v1/feed?**");
+  openFeed();
   await expect(authorPost(page).first()).toBeVisible();
   await expect(loadingMark(page)).toHaveCount(0);
 
   // 여기부터 스위치 요청은 답하지 않는다.
   await page.route(SWITCHES, () => undefined);
-  await hold("**/v1/explore/**");
+  const openExplore = await hold("**/v1/explore/**");
   await page.getByRole("tab", { name: "탐색", exact: true }).click();
   for (const name of ["추천", "코디", "유저"]) {
     await exploreTab(page, name).click();
     await expect(loadingMark(page)).toBeVisible();
   }
-  await exploreTab(page, "추천").click();
-  await page.unroute("**/v1/explore/**");
-  release();
+  openExplore();
   await exploreTab(page, "코디").click();
   await expect(authorPost(page)).toBeVisible({ timeout: 3_000 });
 });
@@ -266,7 +304,11 @@ test("U5: 피드 스위치가 꺼지면 다음에 여는 화면에서 탐색이 
     const response = await fetch(route.request().url());
     const body = (await response.json()) as { switches: { key: string; enabled: boolean }[] };
     await route.fulfill({
-      json: { switches: body.switches.map((row) => (row.key === "feed_posts" ? { ...row, enabled: false } : row)) },
+      json: {
+        switches: body.switches.map((row) =>
+          row.key === "feed_posts" ? { ...row, enabled: false } : row,
+        ),
+      },
     });
   });
   await page.getByRole("tab", { name: "마이", exact: true }).click();
