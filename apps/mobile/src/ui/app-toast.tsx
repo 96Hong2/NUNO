@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { useIsFocused } from "expo-router";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Keyboard, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ToastLayer } from "./app-toast-layer";
 import { Text } from "./text";
@@ -20,6 +20,7 @@ import { Text } from "./text";
 // 띠는 RN Modal 과 시트를 포함한 모든 화면보다 앞 층(ToastLayer)에 그린다.
 // 시트가 열려 있으면 띠를 화면 위쪽에 그린다. 띠를 띄운 뒤에 시트가 열려도 그릴 때 다시 정한다.
 // iOS 는 띠를 띄운 뒤 열린 Modal 이 층을 덮으므로, show() 번호나 시트 수가 바뀌면 층을 다시 붙인다(ToastLayer stamp).
+// 시트가 없는 화면에서 아이폰 키보드가 떠 있으면 띠를 키보드 위로 올린다.
 // 띠에서 단추가 아닌 자리는 누름을 아래 화면으로 넘긴다(와이어프레임 pointer-events:none).
 
 export interface ToastAction {
@@ -67,7 +68,6 @@ export function AppToastProvider({ children }: { children: ReactNode }) {
   const [floor, setFloor] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const shown = useRef(0);
-  const insets = useSafeAreaInsets();
 
   const countSheet = useCallback(() => {
     setOpenSheets((count) => count + 1);
@@ -109,16 +109,7 @@ export function AppToastProvider({ children }: { children: ReactNode }) {
               {children}
               {state ? (
                 <ToastLayer stamp={`${state.id}-${openSheets}`}>
-                  <View
-                    role="alert"
-                    pointerEvents="box-none"
-                    style={[
-                      styles.toast,
-                      openSheets > 0
-                        ? { top: insets.top + TOP_OVER_SHEET }
-                        : { bottom: Math.max(state.bottom, floor) },
-                    ]}
-                  >
+                  <ToastBand overSheet={openSheets > 0} bottom={Math.max(state.bottom, floor)}>
                     <View pointerEvents="none" style={styles.textBox}>
                       <Text style={styles.text}>{state.message}</Text>
                     </View>
@@ -135,7 +126,7 @@ export function AppToastProvider({ children }: { children: ReactNode }) {
                         <Text style={styles.action}>{action.label}</Text>
                       </Pressable>
                     ))}
-                  </View>
+                  </ToastBand>
                 </ToastLayer>
               ) : null}
             </View>
@@ -144,6 +135,46 @@ export function AppToastProvider({ children }: { children: ReactNode }) {
       </SheetCountContext.Provider>
     </ToastContext.Provider>
   );
+}
+
+/** 알림 띠 한 줄의 자리. 시트가 열려 있으면 화면 위쪽, 아니면 아래쪽이다 */
+function ToastBand(props: { overSheet: boolean; bottom: number; children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
+  // 아이폰 키보드는 화면을 줄이지 않고 위에 덮인다. 키보드는 아래 안전 영역까지 덮어 그만큼 뺀다.
+  // 키보드 위로 함께 올라온 아래 단추(닉네임 「다음」)도 가리지 않는다.
+  const lifted = keyboard > 0 ? keyboard + props.bottom - insets.bottom : props.bottom;
+  return (
+    <View
+      role="alert"
+      pointerEvents="box-none"
+      style={[
+        styles.toast,
+        props.overSheet ? { top: insets.top + TOP_OVER_SHEET } : { bottom: lifted },
+      ]}
+    >
+      {props.children}
+    </View>
+  );
+}
+
+/** 떠 있는 아이폰 키보드 높이. 키보드가 없거나 아이폰이 아니면 0 이다 */
+function useKeyboardHeight(): number {
+  const [height, setHeight] = useState(() =>
+    Platform.OS === "ios" ? (Keyboard.metrics()?.height ?? 0) : 0,
+  );
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    const shown = Keyboard.addListener("keyboardWillShow", (event) =>
+      setHeight(event.endCoordinates.height),
+    );
+    const hidden = Keyboard.addListener("keyboardWillHide", () => setHeight(0));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+  return height;
 }
 
 /**
