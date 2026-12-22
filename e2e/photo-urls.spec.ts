@@ -18,11 +18,19 @@ async function send(page: Page, token: string, method: "PUT" | "POST", path: str
   expect(response.ok(), `${method} ${path} ${response.status()}`).toBe(true);
 }
 
-test.beforeEach(async ({ page }) => {
-  test.setTimeout(90_000);
+async function signIn(page: Page, prefix: string): Promise<string> {
   const token = await signInWithGold(page, 20);
-  await send(page, token, "PUT", "/v1/me/nickname", { nickname: uniqueNickname("사진") });
+  await send(page, token, "PUT", "/v1/me/nickname", { nickname: uniqueNickname(prefix) });
   await send(page, token, "PUT", "/v1/me/visibility", { visibility: "public" });
+  return token;
+}
+
+// 「추천」 은 내 게시물을 빼므로 올린 사람과 보는 사람이 다르다.
+test.beforeAll(async ({ browser }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const token = await signIn(page, "올린이");
   const jobId = await makeResult(page, token, COAT);
   const lookId = await keepResult(page, token, jobId, COAT);
   title = `사진 주소 ${crypto.randomUUID().slice(0, 4)}`;
@@ -34,6 +42,11 @@ test.beforeEach(async ({ page }) => {
     visibility: "public",
     clientRequestId: crypto.randomUUID(),
   });
+  await context.close();
+});
+
+test.beforeEach(async ({ page }) => {
+  await signIn(page, "보는이");
 });
 
 const card = (page: Page) =>
