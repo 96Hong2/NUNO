@@ -185,15 +185,21 @@ const ACCOUNT_READ_TIMEOUT_MS = 8_000;
 /**
  * 화면을 열 때 탭, 홈, 피드, 알림이 저마다 스위치를 묻는다. 답을 기다리는 요청이 있으면 새로 보내지 않고 그 답을 같이 쓴다.
  * 아이폰은 한 서버에 요청을 여섯 개까지만 함께 보내, 같은 요청이 줄을 채우면 피드가 그 뒤에서 기다린다.
+ * 함께 기다리던 답이 금방 끊겼으면 저마다 다시 묻는다. 한 번 끊긴 것으로 여러 화면이 함께 닫히지 않게 한다.
  * 보낸 지 오래된 요청에는 붙지 않는다. 망이 끊겨 멈춘 요청을 「서버 연결 확인」 이 다시 기다리지 않게 한다.
  */
 const SWITCHES_JOIN_MS = 2_000;
 let switchesRead: { sentAt: number; answer: Promise<Switches> } | null = null;
 
 function loadSwitches(): Promise<Switches> {
-  const now = systemClock.now().getTime();
-  if (switchesRead && now - switchesRead.sentAt < SWITCHES_JOIN_MS) return switchesRead.answer;
-  const read = { sentAt: now, answer: readSwitches() };
+  const fresh = (sentAt: number) => systemClock.now().getTime() - sentAt < SWITCHES_JOIN_MS;
+  const joined = switchesRead;
+  if (joined && fresh(joined.sentAt)) {
+    return joined.answer.then((answer) =>
+      answer.switchesUnread && fresh(joined.sentAt) ? readSwitches() : answer,
+    );
+  }
+  const read = { sentAt: systemClock.now().getTime(), answer: readSwitches() };
   switchesRead = read;
   void read.answer.finally(() => {
     if (switchesRead === read) switchesRead = null;
@@ -402,6 +408,15 @@ export async function canUseFeed(): Promise<boolean> {
 export async function mayReadFeed(): Promise<boolean> {
   if (feedReadOpen && lastFeedOn && (await sessionToken())) return true;
   return canUseFeed();
+}
+
+/**
+ * 남의 프로필 읽기를 보내도 되는지. 피드가 열렸으면 프로필도 열려 있다. 까닭은 mayReadFeed 와 같다.
+ * 스위치를 한 번도 읽지 못했으면 닫힌 것이 아니라 모르는 것이라 null 이다.
+ */
+export async function mayReadProfile(): Promise<boolean | null> {
+  if (feedReadOpen && lastFeedOn && (await sessionToken())) return true;
+  return (await canUseProfileFollow()) || (releaseScopeKnown() ? false : null);
 }
 
 /**

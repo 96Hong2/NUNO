@@ -58,3 +58,40 @@ test("S3, S4: 탐색을 처음 열면 목록을 한 번씩만 읽고, 다른 탭
   await expect.poll(() => count(paths, "/v1/explore/recommended")).toBe(2);
   await expect.poll(() => count(paths, "/v1/explore/creators")).toBe(2);
 });
+
+test("S7, S8: 남의 프로필은 프로필과 게시물을 함께 읽고, 게시물이 늦어도 「전체」 탭이 먼저 있다", async ({
+  page,
+  browser,
+}) => {
+  const context = await browser.newContext();
+  const author = await poster(await context.newPage(), "올린이");
+  await author.post("프로필에서 볼 글");
+  await context.close();
+  await signInWithGold(page, 1);
+  await page.goto("/explore");
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/v1/users/*/profile", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const paths = reads(page);
+  await page
+    .getByTestId("explore-screen")
+    .getByRole("button", { name: /^올린이.* 프로필 보기$/ })
+    .first()
+    .click();
+  // 프로필 답을 붙들어 둔 동안에도 게시물 요청이 나간다
+  await expect
+    .poll(() => paths.filter((path) => /\/users\/[^/]+\/posts$/.test(path)).length)
+    .toBe(1);
+
+  await page.route("**/v1/users/*/posts*", () => undefined);
+  await page.reload();
+  release();
+  await expect(page.getByRole("tab", { name: "전체", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByRole("progressbar", { name: "목록을 불러오는 중" })).toBeVisible();
+});

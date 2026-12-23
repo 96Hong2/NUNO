@@ -25,7 +25,7 @@ import { FollowButton } from "../../../src/ui/follow-button";
 import { ConfirmSheet } from "../../../src/ui/generate-sheets";
 import { InitialAvatar } from "../../../src/ui/initial-avatar";
 import { LinkIcon } from "../../../src/ui/line-icon";
-import { LoadFailed, MoreLoadFailed } from "../../../src/ui/load-failed";
+import { LIST_LOADING, LoadFailed, LoadingMark, MoreLoadFailed } from "../../../src/ui/load-failed";
 import { OverlayHeader } from "../../../src/ui/overlay-screen";
 import { OverlaySheet } from "../../../src/ui/overlay-sheet";
 import { ProfileLookbooks } from "../../../src/ui/profile-lookbooks";
@@ -86,6 +86,8 @@ export default function UserProfileScreen() {
   useShownEffect(
     useCallback(() => {
       let live = true;
+      // 게시물은 프로필을 기다리지 않고 함께 읽는다. 프로필이 닫혀 있으면 그리지 않는다.
+      void rereadPosts();
       void loadUserProfile(userId).then((next) => {
         if (!live) return;
         if (next.kind === "me") {
@@ -96,7 +98,6 @@ export default function UserProfileScreen() {
         setLoad((now) => (next.kind === "failed" && now.kind === "ready" ? now : next));
         if (next.kind === "ready") {
           setFollow({ following: next.profile.following, followerCount: next.profile.followerCount });
-          void rereadPosts();
         }
       });
       return () => {
@@ -173,7 +174,8 @@ export default function UserProfileScreen() {
   };
 
   const profile = load.kind === "ready" ? load.profile : null;
-  const showAll = posts !== null || (postsFailed && exploreOn);
+  // 피드가 열렸으면 게시물이 늦게 와도 「전체」 탭 자리를 먼저 둔다. 「룩북」 을 보이다가 바뀌지 않게 한다.
+  const showAll = posts !== null || exploreOn;
   const openList = (kind: "followers" | "following") =>
     router.push({
       pathname: "/user/[userId]/follows",
@@ -360,7 +362,11 @@ export default function UserProfileScreen() {
           )}
           {showAll && tab === "all" ? (
             !posts ? (
-              <LoadFailed message={USER_POSTS_LOAD_FAILED} onRetry={() => void rereadPosts()} />
+              postsFailed ? (
+                <LoadFailed message={USER_POSTS_LOAD_FAILED} onRetry={() => void rereadPosts()} />
+              ) : (
+                <LoadingMark label={LIST_LOADING} />
+              )
             ) : posts.posts.length === 0 ? (
               <Text style={styles.postsEmpty}>{USER_POSTS_EMPTY}</Text>
             ) : (

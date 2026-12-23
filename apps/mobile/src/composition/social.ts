@@ -9,7 +9,7 @@ import {
 } from "@nuno/social";
 import { listClosetSampleKeys } from "@nuno/wardrobe";
 import { apiRequest } from "../adapters/api-client";
-import { canUseProfileFollow, forgetSession, sessionToken } from "./account";
+import { canUseProfileFollow, forgetSession, mayReadProfile, sessionToken } from "./account";
 import { getDeviceDb } from "./device-db";
 import { changeOutfit, leaveOutfitNotice, showTwinOnStage, wearSamples } from "./outfit";
 import { UNNAMED_USER } from "./safety";
@@ -68,7 +68,8 @@ interface ProfileBody extends Omit<UserProfile, "name"> {
 export async function loadUserProfile(userId: string): Promise<UserProfileLoad> {
   const token = await sessionToken();
   if (!token) return { kind: "signed_out" };
-  if (!(await canUseProfileFollow())) return { kind: "closed" };
+  const open = await mayReadProfile();
+  if (!open) return { kind: open === null ? "failed" : "closed" };
   const result = await apiRequest<ProfileBody>(`/v1/users/${encodeURIComponent(userId)}/profile`, {
     token,
   });
@@ -128,7 +129,7 @@ export async function loadFollowList(
   query: string,
 ): Promise<FollowRow[] | null> {
   const token = await sessionToken();
-  if (!token || !(await canUseProfileFollow())) return null;
+  if (!token || !(await mayReadProfile())) return null;
   const q = query.trim();
   const result = await apiRequest<{ users: (Omit<FollowRow, "name"> & { nickname: string | null })[] }>(
     `/v1/users/${encodeURIComponent(userId)}/${kind}${q ? `?q=${encodeURIComponent(q)}` : ""}`,
