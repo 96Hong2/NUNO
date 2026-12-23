@@ -180,7 +180,7 @@ async function openExplore(page: Page) {
   await expect(bottomTab(page, "탐색")).toBeVisible();
   await bottomTab(page, "탐색").click();
   await expect(exploreTab(page, "추천")).toHaveAttribute("aria-selected", "true");
-  // 「이번 주 주목받는 유저」 줄은 늦게 받아 탭 줄을 아래로 민다. 줄이 선 뒤에 탭 줄을 눌러야 엉뚱한 자리를 누르지 않는다.
+  // 「이번 주 주목받는 유저」 줄이 있는 화면에서 시작한다.
   await expect(page.getByRole("heading", { name: "이번 주 주목받는 유저" })).toBeVisible();
 }
 

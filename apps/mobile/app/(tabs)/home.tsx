@@ -15,7 +15,13 @@ import {
   type TwinParams,
 } from "@nuno/twin";
 import { categoryLabel, type GarmentMethod } from "@nuno/wardrobe";
-import { FEED_TABS, HOME_SEARCH_PLACEHOLDER, type FeedTab } from "@nuno/feed";
+import {
+  CHALLENGE_CLOSED,
+  CHALLENGE_LOAD_FAILED,
+  FEED_TABS,
+  HOME_SEARCH_PLACEHOLDER,
+  type FeedTab,
+} from "@nuno/feed";
 import {
   Tabs,
   useFocusEffect,
@@ -43,7 +49,12 @@ import {
   wearTodayLook,
 } from "../../src/composition/outfit";
 import { onAccountChange } from "../../src/composition/account";
-import { joinChallenge, loadCurrentChallenge, type WeeklyChallenge } from "../../src/composition/challenge";
+import {
+  joinChallenge,
+  lastReadChallengeOn,
+  loadCurrentChallenge,
+  type WeeklyChallenge,
+} from "../../src/composition/challenge";
 import {
   loadHomeView,
   onHomeLookChange,
@@ -147,7 +158,10 @@ export default function HomeScreen() {
   const [feedReload, setFeedReload] = useState(0);
   const [mineMenu, setMineMenu] = useState(false);
   // 이번 주 챌린지. 피드가 닫혔거나 그 주 챌린지가 없으면 null 이고 무대 「챌린지」 와 카드를 그리지 않는다.
-  const [challenge, setChallenge] = useState<WeeklyChallenge | null>(null);
+  // undefined 는 아직 읽지 못한 것이고 null 은 이번 주 챌린지가 없는 것이다.
+  const [challenge, setChallenge] = useState<WeeklyChallenge | null | undefined>(undefined);
+  // 읽기 전에는 지난번에 있었는지로 버튼 자리를 정한다. 늦게 끼어들면 아래 「룩북」 버튼이 밀린다.
+  const challengeOn = challenge === undefined ? lastReadChallengeOn() : challenge !== null;
   // 트윈 마켓 스위치. 2차 출시 홈(feedOn)에서만 머리글 장바구니, 무대 「마켓」, 「트윈 마켓 새 상품」 줄을 연다.
   const [marketSwitch, setMarketSwitch] = useState(false);
   const marketOn = feedOn === true && marketSwitch;
@@ -343,8 +357,16 @@ export default function HomeScreen() {
   const openCoordi = () => router.navigate("/fitting/coordi");
   // 「참여하기」 와 무대 「챌린지」: 참여한 상태로 피팅룸 「코디」 로 간다.
   const joinWeeklyChallenge = () => {
-    if (!challenge) return;
-    void joinChallenge(challenge).then(openCoordi);
+    void (async () => {
+      const live = challenge ?? (await loadCurrentChallenge());
+      if (live !== undefined) setChallenge(live);
+      if (!live) {
+        toast.show(live === null ? CHALLENGE_CLOSED : CHALLENGE_LOAD_FAILED);
+        return;
+      }
+      await joinChallenge(live);
+      openCoordi();
+    })();
   };
 
   // 추천 코디 카드는 코디 탭 「추천 코디」 카드와 같이 그 코디를 입힌다.
@@ -395,7 +417,7 @@ export default function HomeScreen() {
         endSignal={feedEnd}
         reloadSignal={feedReload}
         onMine={() => setMineMenu(true)}
-        challenge={challenge}
+        challenge={challenge ?? null}
         onJoinChallenge={joinWeeklyChallenge}
         marketOn={marketOn}
       />
@@ -592,7 +614,7 @@ export default function HomeScreen() {
                 <SunIcon color={INK} />
               </View>
             </StageButton>
-            {feedOn && challenge ? (
+            {feedOn && challengeOn ? (
               <StageButton label="챌린지" onPress={joinWeeklyChallenge}>
                 <View style={styles.circle}>
                   <FlagIcon color={INK} />

@@ -17,7 +17,7 @@ import { loadFeed, loadStories, rereadPages, type FeedStory, type PostCard } fro
 import { isDefaultItem, loadMarket } from "../composition/market";
 import { ChallengeCard } from "./challenge-card";
 import { FeedCard } from "./feed-card";
-import { FeedHero } from "./feed-hero";
+import { FeedHero, feedHeroHeight } from "./feed-hero";
 import { FeedStoryRow } from "./feed-story-row";
 import { HomeMarketRow } from "./home-market-row";
 import { LIST_LOADING, LoadFailed, LoadingMark, MoreLoadFailed } from "./load-failed";
@@ -200,7 +200,14 @@ export function HomeFeedSheet({
 
   return (
     <View testID={`home-feed-${tab}`}>
-      <FeedHero posts={state.posts.slice(0, HERO_SIZE)} width={width} onOpen={(post) => open(post.postId)} />
+      {state.loaded ? (
+        <FeedHero posts={state.posts.slice(0, HERO_SIZE)} width={width} onOpen={(post) => open(post.postId)} />
+      ) : (
+        // 큰 판이 올 자리를 비워 둔다. 비워 두지 않으면 피드가 도착할 때 아래 줄이 밀려 누르던 것이 빗나간다.
+        <View style={[styles.heroSpace, { height: feedHeroHeight(width) }]}>
+          <LoadingMark label={LIST_LOADING} />
+        </View>
+      )}
       <FeedStoryRow
         twinKey={twinKey}
         hair={hair}
@@ -208,7 +215,6 @@ export function HomeFeedSheet({
         onMine={onMine}
         onOpen={(story) => open(story.postId)}
       />
-      {state.loaded ? null : <LoadingMark label={LIST_LOADING} />}
       {state.loaded && state.failed && state.posts.length === 0 ? (
         <LoadFailed message={EXPLORE_LOAD_FAILED} onRetry={retry} />
       ) : null}
@@ -277,6 +283,7 @@ export function FeedMineMenu({ visible, onClose }: { visible: boolean; onClose: 
 }
 
 const styles = StyleSheet.create({
+  heroSpace: { justifyContent: "center", backgroundColor: COLOR.stage },
   grid: { paddingHorizontal: SIDE, flexDirection: "row", flexWrap: "wrap", columnGap: GAP, rowGap: 20 },
   wide: { paddingHorizontal: SIDE, paddingTop: 8 },
   wideCell: { width: "100%" },

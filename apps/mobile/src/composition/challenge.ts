@@ -1,9 +1,11 @@
 import { apiRequest } from "../adapters/api-client";
-import { canUseFeed, forgetSession, sessionToken } from "./account";
+import { canUseFeed, forgetSession, lastReadChallengeOn, rememberChallengeOn, sessionToken } from "./account";
 
 // 이번 주 챌린지 카드, 「참여하기」 상태. 2차 출시 범위이고 로그인했고 피드 스위치가 켜졌을 때만 서버를 부른다.
 // 참여 상태는 기기 DB 에 두지 않고 앱 실행 동안만 기억한다. 참여할 때의 세션 토큰과 함께 두어
 // 로그아웃하거나 계정을 바꾸면 앞 계정의 참여가 이어지지 않는다.
+
+export { lastReadChallengeOn };
 
 export interface ChallengePhoto {
   postId: string;
@@ -32,6 +34,7 @@ async function fetchCurrent(token: string): Promise<WeeklyChallenge | null | und
     if (result.status === 401) await forgetSession();
     return undefined;
   }
+  rememberChallengeOn(result.data.challenge !== null);
   return result.data.challenge;
 }
 
