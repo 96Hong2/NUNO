@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { pinReleaseScope } from "./release-scope";
+import { pinReleaseScope, unpinSwitches } from "./release-scope";
 import { API_URL, signInWithGold } from "./server-looks";
 import { uniqueNickname } from "./signup";
 
@@ -253,7 +253,7 @@ test("D9: 출시 범위가 1차이거나 profile_follow 가 꺼지면 만든 사
   await expect(page.getByRole("button", { name: "NUNO 둘러보기" })).toBeVisible();
   await shot(page, "D9-1-first-scope");
 
-  await page.unroute("**/v1/feature-switches");
+  await unpinSwitches(page);
   await page.route("**/v1/feature-switches", async (route) => {
     const response = await route.fetch();
     const body = (await response.json()) as { switches: { key: string; enabled: boolean }[] };
