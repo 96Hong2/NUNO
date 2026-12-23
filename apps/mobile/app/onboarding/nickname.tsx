@@ -25,6 +25,7 @@ import {
 } from "../../src/ui/onboarding-frame";
 import { OnboardingHead } from "../../src/ui/onboarding-head";
 import { useProfile } from "../../src/ui/profile-gate";
+import { Spinner } from "../../src/ui/spinner";
 import { Text } from "../../src/ui/text";
 import { TextInput } from "../../src/ui/text-input";
 
@@ -138,10 +139,16 @@ export default function NicknameScreen() {
           <Pressable
             role="button"
             aria-disabled={check.kind === "checking"}
+            aria-busy={check.kind === "checking"}
             onPress={() => void runCheck()}
             style={styles.checkButton}
           >
-            <Text style={styles.checkLabel}>중복 확인</Text>
+            <Text style={[styles.checkLabel, check.kind === "checking" && styles.checkLabelWaiting]}>
+              중복 확인
+            </Text>
+            {check.kind === "checking" ? (
+              <Spinner size="small" color={FRAME.ink} style={styles.checkMark} />
+            ) : null}
           </Pressable>
         </View>
         {message !== null ? (
@@ -153,7 +160,8 @@ export default function NicknameScreen() {
       <OnboardingFooter>
         <OnboardingButton
           label="다음"
-          disabled={!confirmed || saving}
+          disabled={!confirmed}
+          busy={saving}
           onPress={() => void next()}
         />
       </OnboardingFooter>
@@ -191,6 +199,9 @@ const styles = StyleSheet.create({
     backgroundColor: FRAME.neutral,
   },
   checkLabel: { fontSize: 15, lineHeight: 22, fontWeight: "600", color: FRAME.ink },
+  // 글자 자리를 남겨 버튼 폭이 바뀌지 않게 한다.
+  checkLabelWaiting: { opacity: 0 },
+  checkMark: { position: "absolute" },
   message: { marginTop: 8, fontSize: 13, lineHeight: 18 },
   error: { color: FRAME.danger },
   ok: { color: FRAME.success },
