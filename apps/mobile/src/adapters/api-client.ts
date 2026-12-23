@@ -2,6 +2,7 @@
 // 바이트 본문(옷 그림 올리기)은 expo/fetch 로 보낸다. 아이폰 기본 fetch 는 Uint8Array 본문을 보내지 못한다.
 
 import { fetch as fetchBytes } from "expo/fetch";
+import { reusePhotoUrl } from "./photo-urls";
 
 const BASE_URL = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 
@@ -15,7 +16,11 @@ export type ApiResult<T> =
 
 function parseJson(text: string): unknown {
   try {
-    return text ? JSON.parse(text) : null;
+    return text
+      ? JSON.parse(text, (_key, value: unknown) =>
+          typeof value === "string" ? reusePhotoUrl(value) : value,
+        )
+      : null;
   } catch {
     return null;
   }

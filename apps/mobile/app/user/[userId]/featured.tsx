@@ -12,7 +12,7 @@ import {
 } from "@nuno/social";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { sendResultReport } from "../../../src/composition/safety";
 import {
   loadUserProfile,
@@ -33,6 +33,7 @@ import { ReportSheet } from "../../../src/ui/report-sheet";
 import { Spinner } from "../../../src/ui/spinner";
 import { COLOR, SPACE } from "../../../src/ui/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ServerPhoto } from "../../../src/ui/server-photo";
 import { Text } from "../../../src/ui/text";
 
 // 남의 대표 룩만 넘겨 보는 화면(2차 출시). 머리 줄 「<이름>의 대표 룩」, 작성자 줄(「대표 룩 n / N」, 「팔로우」),
@@ -218,7 +219,7 @@ export default function FeaturedLookViewer() {
                     onPress={() => worn.open(item.wornItems)}
                     style={styles.fill}
                   >
-                    <Image source={{ uri: item.imageUrl }} resizeMode="cover" style={styles.fill} />
+                    <ServerPhoto uri={item.imageUrl} resizeMode="cover" style={styles.fill} />
                   </Pressable>
                 );
               }}
@@ -258,7 +259,7 @@ export default function FeaturedLookViewer() {
                     onPress={() => setIndex(page)}
                     style={[styles.thumb, page === index && styles.thumbOn]}
                   >
-                    <Image source={{ uri: item.imageUrl }} resizeMode="cover" style={styles.fill} />
+                    <ServerPhoto uri={item.imageUrl} resizeMode="cover" style={styles.fill} />
                   </Pressable>
                 ))}
               </View>

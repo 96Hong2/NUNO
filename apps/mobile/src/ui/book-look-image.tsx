@@ -1,6 +1,7 @@
-import { Image, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import type { BookLook } from "../composition/lookbook";
 import { STAGE_PINK } from "./coordi-stage";
+import { ServerPhoto } from "./server-photo";
 import { LookImage } from "./look-image";
 
 /**
@@ -21,8 +22,8 @@ export function BookLookImage({
   if (look.kind === "device") return <LookImage look={look.look} label={label} />;
   return (
     <View role="img" aria-label={label} style={styles.frame}>
-      <Image
-        source={{ uri: look.look.imageUrl }}
+      <ServerPhoto
+        uri={look.look.imageUrl}
         resizeMode="contain"
         style={styles.fill}
         onLoad={onLoad}

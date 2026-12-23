@@ -1,7 +1,8 @@
 import { CREATORS_TITLE } from "@nuno/feed";
-import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { ExploreCreator } from "../composition/explore";
 import { COLOR } from "./theme";
+import { ServerPhoto } from "./server-photo";
 import { Text } from "./text";
 
 /** 「이번 주 주목받는 유저」: 최근 게시물 사진 원(56)과 이름을 옆으로 민다. 누르면 그 사람 프로필이다 */
@@ -27,7 +28,7 @@ export function ExploreCreatorsRow({
             onPress={() => onOpen(creator.userId)}
             style={styles.item}
           >
-            <Image source={{ uri: creator.imageUrl }} resizeMode="cover" style={styles.photo} />
+            <ServerPhoto uri={creator.imageUrl} resizeMode="cover" style={styles.photo} />
             <Text style={styles.name} numberOfLines={1}>
               {creator.name}
             </Text>

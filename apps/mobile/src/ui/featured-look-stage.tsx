@@ -7,7 +7,6 @@ import {
 import { AI_IMAGE_NOTE } from "@nuno/generation";
 import { useState } from "react";
 import {
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -19,6 +18,7 @@ import {
 import type { FeaturedLook } from "../composition/lookbook";
 import { CHERRY } from "./garment-card";
 import { COLOR, RADIUS, SPACE, TEXT } from "./theme";
+import { ServerPhoto } from "./server-photo";
 import { Text } from "./text";
 
 /** 대표 룩 제목. 입은 옷 이름으로 만든다 */
@@ -87,7 +87,7 @@ export function FeaturedLookStage({
               const title = featuredTitle(look);
               return (
                 <View key={look.resultId} style={[styles.photo, { width }]}>
-                  <Image source={{ uri: look.imageUrl }} resizeMode="contain" style={styles.fill} />
+                  <ServerPhoto uri={look.imageUrl} resizeMode="contain" style={styles.fill} />
                   <Text style={styles.lookTitle} numberOfLines={1}>
                     {title}
                   </Text>

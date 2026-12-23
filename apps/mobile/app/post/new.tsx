@@ -18,7 +18,7 @@ import {
 import { LOOKBOOK_LOAD_FAILED } from "@nuno/lookbook";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { joinedChallenge, loadCurrentChallenge, type JoinedChallenge } from "../../src/composition/challenge";
 import { createPost, loadComposeSource, type ComposeSource } from "../../src/composition/feed";
@@ -30,6 +30,7 @@ import { Spinner } from "../../src/ui/spinner";
 import { Switch } from "../../src/ui/switch";
 import { COLOR, SPACE } from "../../src/ui/theme";
 import { Text } from "../../src/ui/text";
+import { ServerPhoto } from "../../src/ui/server-photo";
 import { TextInput } from "../../src/ui/text-input";
 
 const GAP = 4;
@@ -205,7 +206,7 @@ export default function PostComposeScreen() {
                     onPress={() => setPicked(on ? null : item.lookId)}
                     style={[styles.cell, { width: cell, height: Math.round((cell * 4) / 3) }, on && styles.cellOn]}
                   >
-                    <Image source={{ uri: item.imageUrl }} resizeMode="cover" style={styles.fill} />
+                    <ServerPhoto uri={item.imageUrl} resizeMode="cover" style={styles.fill} />
                     {on ? (
                       <View style={styles.order}>
                         <Text style={styles.orderLabel}>1</Text>
@@ -228,9 +229,9 @@ export default function PostComposeScreen() {
             글 쓰기
           </Text>
           {look ? (
-            <Image
+            <ServerPhoto
               testID="compose-thumb"
-              source={{ uri: look.imageUrl }}
+              uri={look.imageUrl}
               resizeMode="cover"
               style={styles.thumb}
             />

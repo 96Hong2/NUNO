@@ -14,7 +14,7 @@ import { EMPTY_REPORT_DRAFT, reportOutcomeMessage, type ReportDraft } from "@nun
 import { FOLLOW_FAILED, TRY_ON_DIRECT_ONLY } from "@nuno/social";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   deletePost,
@@ -44,6 +44,7 @@ import { Spinner } from "../../src/ui/spinner";
 import { COLOR, SPACE } from "../../src/ui/theme";
 import { useDoubleTap, useLike } from "../../src/ui/use-post-like";
 import { useSave } from "../../src/ui/use-post-save";
+import { ServerPhoto } from "../../src/ui/server-photo";
 import { Text } from "../../src/ui/text";
 
 const BODY_CLAMP_LINES = 2;
@@ -300,7 +301,7 @@ export default function PostDetailScreen() {
             </View>
             <View style={{ width, height: photoHeight }}>
               <Pressable role="button" aria-label="이 사진의 옷 보기" onPress={pressPhoto} style={styles.fill}>
-                <Image source={{ uri: post.imageUrl }} resizeMode="cover" style={styles.fill} />
+                <ServerPhoto uri={post.imageUrl} resizeMode="cover" style={styles.fill} />
               </Pressable>
               {burst ? (
                 <View testID="like-burst" style={styles.burst} pointerEvents="none">

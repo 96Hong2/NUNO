@@ -17,6 +17,7 @@ import { CHERRY } from "./garment-card";
 import { HomeIcon } from "./line-icon";
 import { PhotoEdgeFill } from "./photo-edge-fill";
 import { ONBOARDING_LOOK_PHOTOS } from "./sample-assets";
+import { ServerPhoto } from "./server-photo";
 import { Text } from "./text";
 
 /**
@@ -47,8 +48,8 @@ export function HomeLookPicture({
   } else if (look?.kind === "server") {
     backdrop = { uri: look.look.imageUrl };
     picture = (
-      <Image
-        source={{ uri: look.look.imageUrl }}
+      <ServerPhoto
+        uri={look.look.imageUrl}
         resizeMode={fit}
         style={styles.fill}
         onError={onError}

@@ -49,6 +49,7 @@ import { BackIcon, CloseIcon } from "../../src/ui/line-icon";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { ResultFeedbackSheet } from "../../src/ui/result-feedback-sheet";
 import { ShareLinkButton } from "../../src/ui/share-link-button";
+import { ServerPhoto } from "../../src/ui/server-photo";
 import { Text } from "../../src/ui/text";
 
 const INK = "#151314";
@@ -405,10 +406,10 @@ export default function GenerateJobScreen() {
       <ScrollView contentContainerStyle={styles.resultBody}>
         <View style={styles.photo}>
           {job.result ? (
-            <Image
+            <ServerPhoto
               role="img"
               aria-label="완성 룩 사진"
-              source={{ uri: job.result.url }}
+              uri={job.result.url}
               resizeMode="contain"
               style={styles.fill}
             />
