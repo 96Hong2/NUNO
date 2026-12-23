@@ -753,16 +753,16 @@ export async function publishLook(
 /** 공개 범위 시트의 룩 칸. 읽지 못하면 빈 목록이다 */
 export async function loadVisibilityLooks(
   lookbookId: string,
-): Promise<{ lookId: string; imageUrl: string; isPublic: boolean }[]> {
+): Promise<{ lookId: string; imageUrl: string; isPublic: boolean }[] | null> {
   const token = await lookbookToken();
-  if (!token) return [];
+  if (!token) return null;
   const result = await apiRequest<{ looks: ServerLook[] }>(
     `/v1/looks?lookbook=${encodeURIComponent(lookbookId)}`,
     { token },
   );
   return result.ok
     ? result.data.looks.map(({ lookId, imageUrl, isPublic }) => ({ lookId, imageUrl, isPublic }))
-    : [];
+    : null;
 }
 
 /** 「선택 완료」 와 「대표 룩에 추가」: 대표 룩을 순서대로 통째로 저장한다 */
@@ -804,8 +804,8 @@ export async function updateLookbook(
   return result.ok ? result.data : null;
 }
 
-/** 「검색」 의 「룩북」 묶음이 찾을 서버 룩북. 가입 전이거나 읽지 못하면 빈 목록이다 */
-export async function loadShelfBooks(): Promise<LookbookSummary[]> {
+/** 「검색」 의 「룩북」 묶음이 찾을 서버 룩북. 가입 전이면 빈 목록이고, 읽지 못하면 null 이다 */
+export async function loadShelfBooks(): Promise<LookbookSummary[] | null> {
   const token = await lookbookToken();
   if (!token) return [];
   const shelf = await apiRequest<{ books: ShelfBook[] }>("/v1/lookbooks", { token });
@@ -816,7 +816,7 @@ export async function loadShelfBooks(): Promise<LookbookSummary[]> {
         lookCount,
         tags: tags ?? [],
       }))
-    : [];
+    : null;
 }
 
 /** 입은 옷 시트의 한 줄. 룩북 크게 보기의 기기 견본 룩과 서버 완성 룩이 함께 쓴다 */
