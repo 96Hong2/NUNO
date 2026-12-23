@@ -54,6 +54,7 @@ import { TwinFigure } from "../../src/ui/twin-figure";
 import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
 import { TwinSwitchSheet } from "../../src/ui/twin-switch-sheet";
 import { Text } from "../../src/ui/text";
+import { useLatestSend } from "../../src/ui/use-latest-send";
 import { useShownEffect } from "../../src/ui/use-shown-effect";
 
 const INK = "#151314";
@@ -90,7 +91,7 @@ export default function TwinMarketScreen() {
   const [tab, setTab] = useState<MarketItemKind>(kindParam === "makeup" ? "makeup" : "hair");
   // 찜한 상품 ID. 찜이 닫혔으면 null 이고 하트를 그리지 않는다.
   const [wishes, setWishes] = useState<Set<string> | null>(null);
-  const wishing = useRef(false);
+  const wishReads = useRef(0);
   const [trying, setTrying] = useState<Trying>({});
   // 「전후 비교」 를 눌러 입어 보기 전 모습을 보는 중인지
   const [comparing, setComparing] = useState(false);
@@ -118,9 +119,12 @@ export default function TwinMarketScreen() {
   }, [kindParam]);
   useFocusEffect(
     useCallback(() => {
+      // 겹쳐 읽으면 마지막에 시작한 읽기만 쓴다.
       const read = async () => {
+        const turn = ++wishReads.current;
         const access = await loadWishlistAccess();
         const items = access.styles ? await loadWishlist() : null;
+        if (turn !== wishReads.current) return;
         setWishes(
           items
             ? new Set(items.filter((item) => item.kind === "market").map((item) => item.key))
@@ -132,24 +136,6 @@ export default function TwinMarketScreen() {
     }, []),
   );
 
-  // 누른 직후 하트를 바꾸고, 서버가 받지 않으면 되돌린다.
-  const toggleWish = async (item: MarketItem) => {
-    if (!wishes || wishing.current) return;
-    wishing.current = true;
-    const on = !wishes.has(item.id);
-    const before = wishes;
-    const next = new Set(before);
-    if (on) next.add(item.id);
-    else next.delete(item.id);
-    setWishes(next);
-    const ok = await setWished("market", item.id, on);
-    wishing.current = false;
-    if (ok) toast.show(on ? WISHED_MARKET : UNWISHED);
-    else {
-      setWishes(before);
-      toast.show(on ? WISH_FAILED : UNWISH_FAILED);
-    }
-  };
   const openWishes = () => {
     if (router.canDismiss()) router.dismissAll();
     router.navigate({ pathname: "/wish", params: { tab: "market" } });
@@ -387,17 +373,7 @@ export default function TwinMarketScreen() {
                         </View>
                       ) : null}
                     </Pressable>
-                    {wishes ? (
-                      <Pressable
-                        role="button"
-                        aria-label={wishes.has(item.id) ? `${name} 찜 해제` : `${name} 찜하기`}
-                        {...pressedState(wishes.has(item.id))}
-                        onPress={() => void toggleWish(item)}
-                        style={styles.cardHeart}
-                      >
-                        <HeartIcon color={CHERRY} filled={wishes.has(item.id)} size={16} />
-                      </Pressable>
-                    ) : null}
+                    {wishes ? <CardHeart id={item.id} name={name} wishes={wishes} /> : null}
                   </View>
                   <Text numberOfLines={1} style={styles.cardName}>
                     {name}
@@ -456,6 +432,28 @@ export default function TwinMarketScreen() {
 }
 
 const THUMB = 76;
+
+/** 상품 카드의 찜 하트. 카드마다 따로 보내 여러 개를 이어 눌러도 모두 찜한다 */
+function CardHeart({ id, name, wishes }: { id: string; name: string; wishes: ReadonlySet<string> }) {
+  const toast = useAppToast();
+  const { state: on, change } = useLatestSend(wishes.has(id), wishes, {
+    isOn: (value) => value,
+    send: (value) => setWished("market", id, value),
+    onSent: (value) => toast.show(value ? WISHED_MARKET : UNWISHED),
+    onFailed: (value) => toast.show(value ? WISH_FAILED : UNWISH_FAILED),
+  });
+  return (
+    <Pressable
+      role="button"
+      aria-label={on ? `${name} 찜 해제` : `${name} 찜하기`}
+      {...pressedState(on)}
+      onPress={() => change((now) => !now)}
+      style={styles.cardHeart}
+    >
+      <HeartIcon color={CHERRY} filled={on} size={16} />
+    </Pressable>
+  );
+}
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },
