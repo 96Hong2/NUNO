@@ -1,11 +1,11 @@
-import { BIG_VIEW, coordiCountLabel, EMPTY_COORDI, EXPLORE_LOAD_FAILED, GRID_VIEW } from "@nuno/feed";
+import { BIG_VIEW, coordiCountLabel, EMPTY_COORDI, EXPLORE_LOAD_FAILED, GRID_VIEW, MORE_POSTS_FAILED } from "@nuno/feed";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { EXPLORE_STYLE_TAGS, findPosts, rereadPosts } from "../composition/explore";
 import type { PostCard } from "../composition/feed";
 import { FeedCard } from "./feed-card";
 import { BigViewIcon, GridViewIcon } from "./line-icon";
-import { LIST_LOADING, LoadFailed, LoadingMark } from "./load-failed";
+import { LIST_LOADING, LoadFailed, LoadingMark, MoreLoadFailed } from "./load-failed";
 import { pressedState } from "./pressed-state";
 import { COLOR } from "./theme";
 import { ServerPhoto } from "./server-photo";
@@ -46,6 +46,7 @@ export function ExploreCoordi({
   /** 지금 보이는 목록을 받을 때 켜져 있던 칩. 아직 받은 목록이 없으면 null */
   const shownKey = useRef<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [moreFailed, setMoreFailed] = useState(false);
 
   useEffect(() => {
     const mine = ++ticket.current;
@@ -60,27 +61,33 @@ export function ExploreCoordi({
       // 같은 칩으로 다시 읽기가 실패하면 보던 목록을 그대로 둔다. 칩을 바꾼 뒤의 실패는 다른 목록이라 비운다.
       if (!page && shownKey.current === key) return;
       shownKey.current = page ? key : null;
+      setMoreFailed(false);
       setPosts(page?.posts ?? []);
       setTotal(page?.total ?? 0);
       cursor.current = page?.nextCursor ?? null;
     });
   }, [refresh, chips, attempt]);
 
-  useEffect(() => {
-    if (more === 0 || loading.current || !cursor.current) return;
+  const loadMore = () => {
+    if (loading.current || !cursor.current) return;
     const mine = ticket.current;
     loading.current = true;
     void findPosts({ tags: chips, cursor: cursor.current }).then((page) => {
       if (mine !== ticket.current) return;
       loading.current = false;
-      cursor.current = page?.nextCursor ?? null;
+      setMoreFailed(page === null);
       if (!page) return;
+      cursor.current = page.nextCursor;
       pages.current += 1;
       setPosts((now) => {
         const known = new Set((now ?? []).map((post) => post.postId));
         return [...(now ?? []), ...page.posts.filter((post) => !known.has(post.postId))];
       });
     });
+  };
+
+  useEffect(() => {
+    if (more > 0 && !moreFailed) loadMore();
     // 다음 쪽은 more 신호에만 붙인다.
   }, [more]);
 
@@ -176,6 +183,7 @@ export function ExploreCoordi({
           ))}
         </View>
       )}
+      {moreFailed ? <MoreLoadFailed message={MORE_POSTS_FAILED} onRetry={loadMore} /> : null}
     </View>
   );
 }

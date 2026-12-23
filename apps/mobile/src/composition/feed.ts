@@ -96,10 +96,10 @@ export async function loadFeed(tab: FeedTab, cursor: string | null): Promise<Fee
  * 게시물 목록을 첫 쪽부터 pages 쪽까지 다시 받는다. 상세에서 숨기거나 차단하고 돌아온 화면이 그 카드를 빼면서도
  * 내려 둔 길이를 지키게 한다. 한 쪽이라도 못 받으면 null 이다. 받은 데까지만 주면 목록이 짧아져 보던 자리를 잃는다.
  */
-export async function rereadPages<P extends FeedPage>(
-  read: (cursor: string | null) => Promise<P | null>,
+export async function rereadPages<T extends { postId: string }, R extends object>(
+  read: (cursor: string | null) => Promise<(R & { posts: T[]; nextCursor: string | null }) | null>,
   pages: number,
-): Promise<P | null> {
+): Promise<(R & { posts: T[]; nextCursor: string | null }) | null> {
   const first = await read(null);
   if (!first) return null;
   const posts = [...first.posts];
@@ -389,19 +389,24 @@ export interface UserPostThumb {
   title: string;
 }
 
-/** 남의 프로필 「게시물」 수와 「전체」 탭. 피드가 닫혔거나 읽지 못하면 null */
-export async function loadUserPosts(userId: string): Promise<{ count: number; posts: UserPostThumb[] } | null> {
+export interface UserPostsPage {
+  /** 나에게 열린 전체 게시물 수 */
+  count: number;
+  posts: UserPostThumb[];
+  nextCursor: string | null;
+}
+
+/** 남의 프로필 「게시물」 수와 「전체」 탭 한 쪽. 읽지 못하면 null */
+export async function loadUserPosts(userId: string, cursor: string | null): Promise<UserPostsPage | null> {
   const token = await feedToken();
   if (!token) return null;
-  const result = await apiRequest<{ count: number; posts: UserPostThumb[] }>(
-    `/v1/users/${encodeURIComponent(userId)}/posts`,
-    { token },
-  );
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  const result = await apiRequest<UserPostsPage>(`/v1/users/${encodeURIComponent(userId)}/posts${query}`, { token });
   if (!result.ok) {
     await signedOutOn401(result.status);
     return null;
   }
-  return { count: result.data.count, posts: result.data.posts };
+  return result.data;
 }
 
 /**

@@ -9,6 +9,7 @@ import {
   TRIED_EMPTY,
   TRIED_REWORN,
   type SavedTab,
+  MORE_POSTS_FAILED,
 } from "@nuno/feed";
 import { outfitTitle, refKey, type OutfitPiece, type RecentOutfit } from "@nuno/outfit";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -24,6 +25,7 @@ import { RecentOutfitPicture } from "../src/ui/recent-outfit-picture";
 import { Spinner } from "../src/ui/spinner";
 import { COLOR, SIZE, SPACE } from "../src/ui/theme";
 import { useFeedOn } from "../src/ui/use-feed-on";
+import { MoreLoadFailed } from "../src/ui/load-failed";
 import { ServerPhoto } from "../src/ui/server-photo";
 import { Text } from "../src/ui/text";
 
@@ -36,9 +38,11 @@ interface PostList {
   nextCursor: string | null;
   /** 다음 쪽을 읽는 중 */
   more: boolean;
+  /** 다음 쪽을 받지 못했다 */
+  moreFailed: boolean;
 }
 
-const EMPTY_LIST: PostList = { status: "loading", posts: [], total: null, nextCursor: null, more: false };
+const EMPTY_LIST: PostList = { status: "loading", posts: [], total: null, nextCursor: null, more: false, moreFailed: false };
 
 interface Tried {
   twinKey: string;
@@ -80,7 +84,7 @@ export default function SavedPostsScreen() {
     setLists((current) => {
       if (page) {
         const { posts, total, nextCursor } = page;
-        return { ...current, [kind]: { status: "ready", posts, total, nextCursor, more: false } };
+        return { ...current, [kind]: { status: "ready", posts, total, nextCursor, more: false, moreFailed: false } };
       }
       return keep(current[kind])
         ? current
@@ -111,14 +115,14 @@ export default function SavedPostsScreen() {
     const list = lists[kind];
     if (list.status !== "ready" || list.more || !list.nextCursor) return;
     const cursor = list.nextCursor;
-    setLists((current) => ({ ...current, [kind]: { ...current[kind], more: true } }));
+    setLists((current) => ({ ...current, [kind]: { ...current[kind], more: true, moreFailed: false } }));
     void loadMarkedPosts(kind, cursor).then((page) => {
       // 그사이 목록을 다시 읽었으면 붙이지 않는다.
       if (shown.current[kind].nextCursor !== cursor) return;
       if (page) pages.current[kind] += 1;
       setLists((current) => {
         const before = current[kind];
-        if (!page) return { ...current, [kind]: { ...before, more: false } };
+        if (!page) return { ...current, [kind]: { ...before, more: false, moreFailed: true } };
         const known = new Set(before.posts.map((post) => post.postId));
         return {
           ...current,
@@ -216,8 +220,13 @@ export default function SavedPostsScreen() {
         aria-label={savedTabLabel(kind, null)}
         contentContainerStyle={styles.grid}
         columnWrapperStyle={styles.gridRow}
-        onEndReached={() => loadMore(kind)}
+        onEndReached={() => {
+          if (!list.moreFailed) loadMore(kind);
+        }}
         onEndReachedThreshold={0.5}
+        ListFooterComponent={
+          list.moreFailed ? <MoreLoadFailed message={MORE_POSTS_FAILED} onRetry={() => loadMore(kind)} /> : undefined
+        }
         renderItem={({ item }) => (
           <Pressable
             role="button"

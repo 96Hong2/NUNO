@@ -5,6 +5,7 @@ import {
   FOLLOWING_EMPTY_ACTION,
   HERO_SIZE,
   type FeedTab,
+  MORE_POSTS_FAILED,
 } from "@nuno/feed";
 import { marketNewItems, type MarketItem } from "@nuno/market";
 import type { PresetTwinKey, TwinParams } from "@nuno/twin";
@@ -19,7 +20,7 @@ import { FeedCard } from "./feed-card";
 import { FeedHero } from "./feed-hero";
 import { FeedStoryRow } from "./feed-story-row";
 import { HomeMarketRow } from "./home-market-row";
-import { LIST_LOADING, LoadFailed, LoadingMark } from "./load-failed";
+import { LIST_LOADING, LoadFailed, LoadingMark, MoreLoadFailed } from "./load-failed";
 import { OverlaySheet } from "./overlay-sheet";
 import { COLOR } from "./theme";
 import { Text } from "./text";
@@ -32,9 +33,11 @@ interface TabState {
   nextCursor: string | null;
   loaded: boolean;
   failed: boolean;
+  /** 다음 쪽을 받지 못했다. 안내 줄이 떠 있는 동안 스크롤로는 다시 부르지 않는다 */
+  moreFailed: boolean;
 }
 
-const EMPTY: TabState = { posts: [], nextCursor: null, loaded: false, failed: false };
+const EMPTY: TabState = { posts: [], nextCursor: null, loaded: false, failed: false, moreFailed: false };
 
 /**
  * 2차 출시 홈 시트의 「추천」, 「팔로잉」 내용. 큰 판, 얼굴 줄, 2열 카드 차례다.
@@ -98,7 +101,7 @@ export function HomeFeedSheet({
     setTabs((current) => ({
       ...current,
       [which]: page
-        ? { posts: page.posts, nextCursor: page.nextCursor, loaded: true, failed: false }
+        ? { posts: page.posts, nextCursor: page.nextCursor, loaded: true, failed: false, moreFailed: false }
         : { ...current[which], loaded: true, failed: true },
     }));
   }, []);
@@ -132,15 +135,19 @@ export function HomeFeedSheet({
     // 탭이 바뀔 때는 위 화면 보임 효과가 읽는다.
   }, [reloadSignal]);
 
-  useEffect(() => {
+  const loadMore = () => {
     const state = tabs[tab];
-    if (endSignal === 0 || !state.nextCursor || loadingMore.current) return;
+    if (!state.nextCursor || loadingMore.current) return;
     loadingMore.current = true;
     const cursor = state.nextCursor;
     void loadFeed(tab, cursor)
       .then((page) => {
         // 그사이 목록을 다시 읽었으면 붙이지 않는다.
-        if (!page || shown.current[tab].nextCursor !== cursor) return;
+        if (shown.current[tab].nextCursor !== cursor) return;
+        if (!page) {
+          setTabs((current) => ({ ...current, [tab]: { ...current[tab], moreFailed: true } }));
+          return;
+        }
         pages.current[tab] += 1;
         setTabs((current) => {
           const now = current[tab];
@@ -151,6 +158,7 @@ export function HomeFeedSheet({
               ...now,
               posts: [...now.posts, ...page.posts.filter((post) => !known.has(post.postId))],
               nextCursor: page.nextCursor,
+              moreFailed: false,
             },
           };
         });
@@ -158,6 +166,10 @@ export function HomeFeedSheet({
       .finally(() => {
         loadingMore.current = false;
       });
+  };
+
+  useEffect(() => {
+    if (endSignal > 0 && !tabs[tab].moreFailed) loadMore();
     // 끝에 닿은 신호에만 반응한다.
   }, [endSignal]);
 
@@ -238,6 +250,7 @@ export function HomeFeedSheet({
             : [card];
         })}
       </View>
+      {state.moreFailed ? <MoreLoadFailed message={MORE_POSTS_FAILED} onRetry={loadMore} /> : null}
     </View>
   );
 }

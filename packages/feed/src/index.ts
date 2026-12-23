@@ -17,6 +17,8 @@ export {
   COMMENT_FAILED,
   COMMENT_HIDDEN,
   COMMENT_LOAD_FAILED,
+  MORE_COMMENTS_FAILED,
+  MORE_POSTS_FAILED,
   COMMENT_PRIVATE_NOTE,
   COMMENT_SENT,
   commentCountLabel,
@@ -58,6 +60,7 @@ export {
   replyPrefix,
   UNVIEWABLE_POST,
   USER_POSTS_EMPTY,
+  USER_POSTS_LOAD_FAILED,
   wornInfoLabel,
 } from "./domain";
 export type { ExploreItem, ExploreTab, SearchResultTab } from "./domain";

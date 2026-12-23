@@ -261,6 +261,8 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
     const owner = c.req.param("userId");
     const viewer = c.get("userId");
     if (!UUID.test(owner)) return notFound(c);
+    const cursor = decodeCursor(c.req.query("cursor"));
+    if (cursor === "invalid") return badRequest(c, "invalid_cursor");
     // 남의 프로필이 닫혀 있으면 프로필과 같은 404 다.
     if (owner !== viewer) {
       const [open] = await db.query("SELECT 1 FROM nuno_social_profile($1, $2)", [owner, viewer]);
@@ -273,9 +275,17 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
       created_at: Date;
       comment_count: number;
       sponsored: boolean;
+      cursor_at: string;
       total: number;
-    }>("SELECT * FROM nuno_user_posts($1, $2, $3)", [owner, viewer, USER_POSTS_LIMIT]);
+    }>("SELECT * FROM nuno_user_posts($1, $2, $3::timestamptz, $4, $5)", [
+      owner,
+      viewer,
+      cursor?.at ?? null,
+      cursor?.id ?? null,
+      USER_POSTS_LIMIT,
+    ]);
     const count = rows[0]?.total ?? 0;
+    const last = rows.at(-1);
     const urlOf = signer();
     return c.json({
       count,
@@ -293,6 +303,7 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
           })),
         ),
       ),
+      nextCursor: rows.length === USER_POSTS_LIMIT && last ? encodeCursor(last.cursor_at, last.post_id) : null,
     });
   });
 

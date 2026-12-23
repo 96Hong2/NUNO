@@ -1,4 +1,4 @@
-import { EMPTY_RECOMMENDED, EXPLORE_LOAD_FAILED, placeInColumns } from "@nuno/feed";
+import { EMPTY_RECOMMENDED, EXPLORE_LOAD_FAILED, MORE_POSTS_FAILED, placeInColumns } from "@nuno/feed";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
@@ -11,7 +11,7 @@ import {
 import type { PostCard } from "../composition/feed";
 import { EXPLORE_CARD_TEXT, ExploreLookCard } from "./explore-look-card";
 import { FeedCard } from "./feed-card";
-import { LIST_LOADING, LoadFailed, LoadingMark } from "./load-failed";
+import { LIST_LOADING, LoadFailed, LoadingMark, MoreLoadFailed } from "./load-failed";
 import { COLOR } from "./theme";
 import { Text } from "./text";
 
@@ -44,6 +44,7 @@ export function ExploreRecommended({
   const [items, setItems] = useState<RecommendedItem[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [moreFailed, setMoreFailed] = useState(false);
   const cursor = useRef<string | null>(null);
   const loading = useRef(false);
   const ticket = useRef(0);
@@ -62,22 +63,28 @@ export function ExploreRecommended({
         return;
       }
       setItems(page.items);
+      setMoreFailed(false);
       cursor.current = page.nextCursor;
     });
   }, [refresh, attempt]);
 
-  useEffect(() => {
-    if (more === 0 || loading.current || !cursor.current || items === null) return;
+  const loadMore = () => {
+    if (loading.current || !cursor.current || items === null) return;
     const mine = ticket.current;
     loading.current = true;
     void loadRecommended(cursor.current, new Set(items.map(recommendedKey))).then((page) => {
       if (mine !== ticket.current) return;
       loading.current = false;
-      cursor.current = page?.nextCursor ?? null;
+      setMoreFailed(page === null);
       if (!page) return;
+      cursor.current = page.nextCursor;
       pages.current += 1;
       setItems((now) => [...(now ?? []), ...page.items]);
     });
+  };
+
+  useEffect(() => {
+    if (more > 0 && !moreFailed) loadMore();
     // 다음 쪽은 more 신호에만 붙인다.
   }, [more]);
 
@@ -105,29 +112,32 @@ export function ExploreRecommended({
   });
 
   return (
-    <View testID="explore-recommended" style={[styles.board, { height: Math.max(...tops) + 8 }]}>
-      {placed.map(({ item, left, top }) => (
-        <View key={recommendedKey(item)} style={[styles.slot, { left, top }]}>
-          {item.kind === "post" ? (
-            <FeedCard
-              post={item.post}
-              width={cardWidth}
-              aspectRatio={POST_RATIO}
-              titleFirst
-              onOpen={() => onPost(item.post)}
-              onAuthor={() => onAuthor(item.post.author.userId, item.post.author.isMe)}
-            />
-          ) : (
-            <ExploreLookCard
-              look={item.look}
-              width={cardWidth}
-              onOpen={() => onLook(item.look)}
-              onAuthor={() => onAuthor(item.look.ownerId, false)}
-            />
-          )}
-        </View>
-      ))}
-    </View>
+    <>
+      <View testID="explore-recommended" style={[styles.board, { height: Math.max(...tops) + 8 }]}>
+        {placed.map(({ item, left, top }) => (
+          <View key={recommendedKey(item)} style={[styles.slot, { left, top }]}>
+            {item.kind === "post" ? (
+              <FeedCard
+                post={item.post}
+                width={cardWidth}
+                aspectRatio={POST_RATIO}
+                titleFirst
+                onOpen={() => onPost(item.post)}
+                onAuthor={() => onAuthor(item.post.author.userId, item.post.author.isMe)}
+              />
+            ) : (
+              <ExploreLookCard
+                look={item.look}
+                width={cardWidth}
+                onOpen={() => onLook(item.look)}
+                onAuthor={() => onAuthor(item.look.ownerId, false)}
+              />
+            )}
+          </View>
+        ))}
+      </View>
+      {moreFailed ? <MoreLoadFailed message={MORE_POSTS_FAILED} onRetry={loadMore} /> : null}
+    </>
   );
 }
 

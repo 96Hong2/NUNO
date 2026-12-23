@@ -98,6 +98,17 @@ test("P1, P3: 탭을 다시 오가도 받은 사진을 다시 받지 않고, 5�
   expect(photos.length).toBeGreaterThan(before);
 });
 
+/** 카드의 사진이 실제로 그려졌는지 */
+const photoDrawn = (page: Page) =>
+  card(page)
+    .first()
+    .locator("img")
+    .evaluateAll((images) =>
+      (images as unknown as { complete: boolean; naturalWidth: number }[]).some(
+        (image) => image.complete && image.naturalWidth > 0,
+      ),
+    );
+
 test("P2: 사진을 열지 못했으면 돌아올 때 다시 받는다", async ({ page }) => {
   const files = "**/v1/files/**";
   await page.route(files, (route) => route.fulfill({ status: 403, body: "" }));
@@ -106,11 +117,10 @@ test("P2: 사진을 열지 못했으면 돌아올 때 다시 받는다", async (
   await expect(card(page).first()).toBeVisible();
   await expect.poll(() => photos.length).toBeGreaterThan(0);
   await page.waitForLoadState("networkidle");
-  const failed = new Set(photos);
+  expect(await photoDrawn(page)).toBe(false);
   await page.unroute(files);
 
   await openTab(page, "홈");
-  photos.length = 0;
   await openTab(page, "탐색");
-  await expect.poll(() => photos.some((photo) => failed.has(photo))).toBe(true);
+  await expect.poll(() => photoDrawn(page)).toBe(true);
 });

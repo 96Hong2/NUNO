@@ -54,7 +54,17 @@ export function PartialLoadFailed(props: { message: string; onRetry: () => void 
   );
 }
 
+/** 목록을 내리다 다음 쪽을 받지 못했을 때 목록 끝에 두는 안내 줄. 떠 있는 동안 스크롤로는 다시 부르지 않는다 */
+export function MoreLoadFailed(props: { message: string; onRetry: () => void }) {
+  return (
+    <View style={styles.more}>
+      <PartialLoadFailed {...props} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  more: { width: "100%", paddingTop: SPACE.s12 },
   box: { alignItems: "center", gap: 8, paddingVertical: 60, paddingHorizontal: SPACE.gutter },
   title: { ...TEXT.section, color: COLOR.ink, textAlign: "center" },
   retry: {
