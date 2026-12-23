@@ -10,6 +10,7 @@ import {
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useAppToast } from "./app-toast";
+import { HashtagText } from "./hashtag-text";
 import { OverlaySheet } from "./overlay-sheet";
 import { StyleTagChips } from "./style-tag-chips";
 import { Text } from "./text";
@@ -138,11 +139,11 @@ export function ProfileEditSheet({
               <Text style={styles.action}>바꾸기</Text>
             </Pressable>
           </View>
-          <Text style={styleTags.length ? styles.value : styles.placeholder}>
-            {styleTags.length
-              ? styleTags.map((tag) => `#${tag}`).join(" ")
-              : "아직 고른 해시태그가 없어요"}
-          </Text>
+          {styleTags.length ? (
+            <HashtagText tags={styleTags} style={styles.value} />
+          ) : (
+            <Text style={styles.placeholder}>아직 고른 해시태그가 없어요</Text>
+          )}
         </View>
 
         <View style={styles.field}>
