@@ -119,7 +119,8 @@ test("E3: 「홈」, 「탐색」, 탐색 검색, 「저장」 은 다음 쪽을
 }) => {
   test.setTimeout(240_000);
   const { token } = await poster(page, "보는이");
-  for (const id of owner.ids) await send(page, token, "PUT", `/v1/posts/${id}/like`);
+  // 좋아요는 누르지 않는다. 「추천」 이 좋아요 순이라 다른 시험의 게시물이 첫 쪽에서 밀려난다.
+  for (const id of owner.ids) await send(page, token, "PUT", `/v1/posts/${id}/save`);
   const next = await cutNextPages(page);
 
   await page.goto("/home");
@@ -142,6 +143,7 @@ test("E3: 「홈」, 「탐색」, 탐색 검색, 「저장」 은 다음 쪽을
   await expectRetryAtEnd(page, next, "탐색 검색");
 
   await page.goto("/saved-posts");
+  await page.getByRole("tab", { name: `저장 ${TOTAL}` }).click();
   await expect(page.getByTestId("saved-post-cell").first()).toBeVisible();
   await expectRetryAtEnd(page, next, "저장");
 });

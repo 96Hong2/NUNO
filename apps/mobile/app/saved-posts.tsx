@@ -220,7 +220,9 @@ export default function SavedPostsScreen() {
         aria-label={savedTabLabel(kind, null)}
         contentContainerStyle={styles.grid}
         columnWrapperStyle={styles.gridRow}
-        onEndReached={() => loadMore(kind)}
+        onEndReached={() => {
+          if (!list.moreFailed) loadMore(kind);
+        }}
         onEndReachedThreshold={0.5}
         ListFooterComponent={
           list.moreFailed ? <MoreLoadFailed message={MORE_POSTS_FAILED} onRetry={() => loadMore(kind)} /> : undefined
