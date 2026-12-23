@@ -29,6 +29,7 @@ const LOOK_RATIO = 3 / 4;
 export function ExploreRecommended({
   width,
   refresh,
+  onRead,
   more,
   onPost,
   onLook,
@@ -36,6 +37,8 @@ export function ExploreRecommended({
 }: {
   width: number;
   refresh: number;
+  /** 다시 읽기가 끝나면 부른다. 읽지 못했으면 false 다 */
+  onRead: (done: boolean) => void;
   more: number;
   onPost: (post: PostCard) => void;
   onLook: (look: ExploreLook) => void;
@@ -57,6 +60,7 @@ export function ExploreRecommended({
       if (mine !== ticket.current) return;
       loading.current = false;
       setFailed(page === null);
+      onRead(page !== null);
       // 다시 읽기가 실패하면 보던 카드와 이어 받을 자리를 그대로 둔다.
       if (!page) {
         setItems((now) => now ?? []);

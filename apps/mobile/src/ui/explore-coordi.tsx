@@ -23,12 +23,15 @@ const BIG_GAP = 12;
 export function ExploreCoordi({
   width,
   refresh,
+  onRead,
   more,
   onPost,
   onAuthor,
 }: {
   width: number;
   refresh: number;
+  /** 다시 읽기가 끝나면 부른다. 읽지 못했으면 false 다 */
+  onRead: (done: boolean) => void;
   more: number;
   onPost: (post: PostCard) => void;
   onAuthor: (userId: string, isMe: boolean) => void;
@@ -58,6 +61,7 @@ export function ExploreCoordi({
       if (mine !== ticket.current) return;
       loading.current = false;
       setFailed(page === null);
+      onRead(page !== null);
       // 같은 칩으로 다시 읽기가 실패하면 보던 목록을 그대로 둔다. 칩을 바꾼 뒤의 실패는 다른 목록이라 비운다.
       if (!page && shownKey.current === key) return;
       shownKey.current = page ? key : null;

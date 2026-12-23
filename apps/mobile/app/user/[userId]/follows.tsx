@@ -20,6 +20,7 @@ import { COLOR, SPACE } from "../../../src/ui/theme";
 import { Text } from "../../../src/ui/text";
 import { TextInput } from "../../../src/ui/text-input";
 import { useShownEffect } from "../../../src/ui/use-shown-effect";
+import { KEYBOARD_SCROLL } from "../../../src/ui/keyboard-scroll";
 
 const SEARCH_DELAY_MS = 300;
 
@@ -153,7 +154,7 @@ export default function FollowListScreen() {
         <ScrollView
           role="list"
           aria-label={kind === "followers" ? "팔로워" : "팔로잉"}
-          keyboardShouldPersistTaps="handled"
+          {...KEYBOARD_SCROLL}
           automaticallyAdjustKeyboardInsets
         >
           {rows.map((row) => (

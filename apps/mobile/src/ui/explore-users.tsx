@@ -31,6 +31,7 @@ const DEBOUNCE_MS = 300;
  */
 export function ExploreUsers({
   refresh,
+  onRead,
   chip,
   onChip,
   myTags,
@@ -39,6 +40,8 @@ export function ExploreUsers({
   onPost,
 }: {
   refresh: number;
+  /** 다시 읽기가 끝나면 부른다. 읽지 못했으면 false 다 */
+  onRead: (done: boolean) => void;
   chip: UserChip;
   onChip: (chip: UserChip) => void;
   myTags: readonly string[];
@@ -69,6 +72,7 @@ export function ExploreUsers({
     if (needsTags) {
       shownKey.current = null;
       setRows([]);
+      onRead(true);
       return;
     }
     const key = JSON.stringify([query, chip, tagsKey]);
@@ -79,6 +83,7 @@ export function ExploreUsers({
     }).then((found) => {
       if (mine !== ticket.current) return;
       setFailed(found === null);
+      onRead(found !== null);
       // 같은 조건으로 다시 읽기가 실패하면 보던 줄을 그대로 둔다.
       if (!found && shownKey.current === key) return;
       shownKey.current = found ? key : null;

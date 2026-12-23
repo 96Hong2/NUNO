@@ -1,6 +1,6 @@
 import { EXPLORE_CLOSED, EXPLORE_HEAD_PLACEHOLDER, EXPLORE_TABS, readExploreTab, type ExploreTab } from "@nuno/feed";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -23,6 +23,8 @@ import { useFeedOn } from "../../src/ui/use-feed-on";
 import { useProfileEditor } from "../../src/ui/use-profile-editor";
 import { Text } from "../../src/ui/text";
 import { useShownEffect } from "../../src/ui/use-shown-effect";
+import { KEYBOARD_SCROLL } from "../../src/ui/keyboard-scroll";
+import { usePullRefresh } from "../../src/ui/use-pull-refresh";
 
 /** 바닥에서 이만큼 남으면 다음 쪽을 부른다 */
 const END_THRESHOLD = 600;
@@ -61,6 +63,20 @@ export default function ExploreScreen() {
       setRefresh((value) => value + 1);
     }, []),
   );
+
+  // 당겨서 새로 읽기. 지금 칸이 다시 읽고 onRead 로 알리면 끝난다.
+  const pulled = useRef<((done: boolean) => void) | null>(null);
+  const refreshControl = usePullRefresh(
+    () =>
+      new Promise((resolve) => {
+        pulled.current = resolve;
+        setRefresh((value) => value + 1);
+      }),
+  );
+  const onRead = (done: boolean) => {
+    pulled.current?.(done);
+    pulled.current = null;
+  };
 
   useEffect(() => {
     if (feedOn !== true) return;
@@ -109,10 +125,11 @@ export default function ExploreScreen() {
         </Pressable>
       </View>
       <ScrollView
+        refreshControl={refreshControl}
         stickyHeaderIndices={[1]}
         onScroll={onScroll}
         scrollEventThrottle={100}
-        keyboardShouldPersistTaps="handled"
+        {...KEYBOARD_SCROLL}
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.body}
       >
@@ -141,6 +158,7 @@ export default function ExploreScreen() {
             <ExploreRecommended
               width={width}
               refresh={refresh}
+              onRead={onRead}
               more={more}
               onPost={(post) => openPost(post.postId)}
               onLook={(look) =>
@@ -155,6 +173,7 @@ export default function ExploreScreen() {
             <ExploreCoordi
               width={width}
               refresh={refresh}
+              onRead={onRead}
               more={more}
               onPost={(post) => openPost(post.postId)}
               onAuthor={openUser}
@@ -163,6 +182,7 @@ export default function ExploreScreen() {
             <ExploreUsers
               key={usersKey}
               refresh={refresh}
+              onRead={onRead}
               chip={chip}
               onChip={setChip}
               myTags={profile.styleTags}

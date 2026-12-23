@@ -46,6 +46,7 @@ import { COLOR } from "./theme";
 import { useLike } from "./use-post-like";
 import { Text } from "./text";
 import { TextInput } from "./text-input";
+import { KEYBOARD_SCROLL } from "./keyboard-scroll";
 
 /** 댓글 줄 하트와 수. 누르면 켜고 끈다 */
 function CommentLike({ comment }: { comment: PostComment }) {
@@ -235,7 +236,7 @@ export function CommentSheet({
         <ScrollView
           style={styles.list}
           contentContainerStyle={styles.listBody}
-          keyboardShouldPersistTaps="handled"
+          {...KEYBOARD_SCROLL}
           onScroll={onScroll}
           scrollEventThrottle={100}
         >

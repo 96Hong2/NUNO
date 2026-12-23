@@ -46,6 +46,7 @@ import { useLeaveGuard } from "../../src/ui/use-leave-guard";
 import { ValueSlider } from "../../src/ui/value-slider";
 import { Text } from "../../src/ui/text";
 import { TextInput } from "../../src/ui/text-input";
+import { KEYBOARD_SCROLL } from "../../src/ui/keyboard-scroll";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -315,6 +316,7 @@ export default function TwinBodyScreen() {
       <ScrollView
         style={styles.body}
         contentContainerStyle={[styles.bodyContent, { paddingBottom: 24 + insets.bottom }]}
+        {...KEYBOARD_SCROLL}
         automaticallyAdjustKeyboardInsets
       >
         <Text style={[styles.section, styles.sectionFirst]}>체형 고르기</Text>

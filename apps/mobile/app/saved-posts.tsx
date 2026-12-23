@@ -28,6 +28,7 @@ import { useFeedOn } from "../src/ui/use-feed-on";
 import { MoreLoadFailed } from "../src/ui/load-failed";
 import { ServerPhoto } from "../src/ui/server-photo";
 import { Text } from "../src/ui/text";
+import { usePullRefresh } from "../src/ui/use-pull-refresh";
 import { useShownEffect } from "../src/ui/use-shown-effect";
 
 type PostKind = "liked" | "saved";
@@ -72,7 +73,7 @@ export default function SavedPostsScreen() {
   /** 칸마다 받은 쪽 수. 게시물을 보고 돌아올 때 그만큼 다시 받아 보던 자리를 지킨다 */
   const pages = useRef<Record<PostKind, number>>({ liked: 1, saved: 1 });
 
-  const reread = useCallback(async (kind: PostKind): Promise<void> => {
+  const reread = useCallback(async (kind: PostKind): Promise<boolean> => {
     // 보던 목록이 있으면 다시 받는 동안에도, 받지 못해도 그대로 둔다.
     const keep = (list: PostList) => list.status === "ready";
     setLists((current) =>
@@ -91,7 +92,9 @@ export default function SavedPostsScreen() {
         ? current
         : { ...current, [kind]: { ...EMPTY_LIST, status: "failed" } };
     });
+    return page !== null;
   }, []);
+  const refreshControl = usePullRefresh(async () => tab === "tried" || (await reread(tab)));
 
   useShownEffect(
     useCallback(() => {
@@ -214,6 +217,7 @@ export default function SavedPostsScreen() {
     return (
       <FlatList
         key={kind}
+        refreshControl={refreshControl}
         data={list.posts}
         keyExtractor={(post) => post.postId}
         numColumns={COLUMNS}
