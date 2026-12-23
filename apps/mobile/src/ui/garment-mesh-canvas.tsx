@@ -11,6 +11,7 @@ import {
 } from "@shopify/react-native-skia";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ImageSourcePropType } from "react-native";
+import { afterLastDraw } from "./after-last-draw";
 import type { GarmentMesh } from "./garment-mesh";
 import { skiaDataSource } from "./skia-data-source";
 
@@ -61,7 +62,7 @@ export default function GarmentMeshCanvas({
         const old = shown.current;
         shown.current = made;
         setImage(made);
-        if (old) setTimeout(() => old.dispose(), 1000);
+        if (old) afterLastDraw(() => old.dispose());
       })
       .catch(onFail);
     return () => {
@@ -72,7 +73,7 @@ export default function GarmentMeshCanvas({
     () => () => {
       const last = shown.current;
       shown.current = null;
-      if (last) setTimeout(() => last.dispose(), 1000);
+      if (last) afterLastDraw(() => last.dispose());
     },
     [],
   );

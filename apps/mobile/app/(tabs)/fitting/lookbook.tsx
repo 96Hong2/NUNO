@@ -3,6 +3,7 @@ import {
   filterBooksByTag,
   HOME_LOOK_CHANGED_MESSAGE,
   homeLookFirst,
+  FEATURED_LOAD_FAILED,
   LOOKBOOK_LOAD_FAILED,
   LOOKBOOK_LOADING,
   publishedAndFeaturedMessage,
@@ -51,6 +52,12 @@ const TOAST_FROM_TOP = 140;
 /** 가입 전에 「룩북 만들기」 를 누르면 코디 칸으로 보내며 띄우는 알림 */
 const MAKE_LOOK_FIRST = "옷을 고르고 「이대로 입히기」를 누르면 룩북이 돼요";
 
+/** 대표 룩만 읽지 못했으면 앞서 읽은 것을 쓴다. 「대표 룩 고르기」 에서 고르던 것이 풀리지 않는다 */
+const keepFeatured = (now: ShelfView | null, next: ShelfView): ShelfView => ({
+  ...next,
+  featured: next.featured ?? now?.featured ?? null,
+});
+
 // 피팅룸 「룩북」: 저장한 룩을 2열 책장으로 보인다. 첫 카드는 「모든 룩」, 그다음 가입한 사용자의 서버 룩북들이다.
 // 머리 줄 돋보기는 「검색」 화면을 연다. 룩북에 태그가 있으면 그 아래 태그 필터 칩 줄(「전체」, 쓰인 태그들)을 둔다.
 // 「피팅룸 + 메뉴」 의 「룩북 만들기」 는 이 칸을 new=1 로 열어 같은 시트를 띄운다.
@@ -73,7 +80,10 @@ export default function LookbookScreen() {
   // 카드 사진의 서명 주소 기한이 지나 열리지 않으면 한 번만 다시 읽는다
   const homeRefetched = useRef(false);
 
-  const reload = useCallback(() => loadShelf().then(setShelf), []);
+  const reload = useCallback(
+    () => loadShelf().then((next) => setShelf((now) => keepFeatured(now, next))),
+    [],
+  );
   useEffect(() => onHomeLookChange(() => void reload()), [reload]);
   const notify = (message: string, actions?: ToastAction[]) =>
     toast.show(message, actions, picking ? overSheet : undefined);
@@ -84,7 +94,7 @@ export default function LookbookScreen() {
   useShownEffect(
     useCallback(() => {
       // 서버 룩을 보던 중이면 다시 읽지 못해도 그대로 둔다.
-      void loadShelf().then((next) => setShelf((now) => (now?.serverRead && !next.serverRead ? now : next)));
+      void loadShelf().then((next) => setShelf((now) => (now?.serverRead && !next.serverRead ? now : keepFeatured(now, next))));
     }, []),
   );
 
@@ -288,7 +298,10 @@ export default function LookbookScreen() {
                 }}
               />
             ) : null}
-            {shelf.visibilityOn && shelf.serverRead ? (
+            {shelf.visibilityOn && shelf.serverRead && shelf.featured === null ? (
+              <PartialLoadFailed message={FEATURED_LOAD_FAILED} onRetry={() => void reload()} />
+            ) : null}
+            {shelf.visibilityOn && shelf.serverRead && shelf.featured ? (
               <FeaturedLookStage
                 looks={shelf.featured}
                 max={FEATURED_LOOKS_MAX}
@@ -380,7 +393,7 @@ export default function LookbookScreen() {
       <FeaturedLookPickerSheet
         visible={picking}
         candidates={candidates}
-        initial={shelf?.featured.map((look) => look.resultId) ?? []}
+        initial={shelf?.featured?.map((look) => look.resultId) ?? []}
         max={FEATURED_LOOKS_MAX}
         busy={saving}
         onNotice={(message, actions) => toast.show(message, actions, overSheet)}

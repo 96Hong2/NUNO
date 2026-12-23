@@ -25,6 +25,7 @@ import {
   type TwinParams,
 } from "@nuno/twin";
 import { useEffect, useMemo, useState, type ReactElement, type RefObject } from "react";
+import { afterLastDraw } from "./after-last-draw";
 import { twinMeshOf, type TwinFrame } from "./twin-figure-frame";
 import type { StageView } from "./twin-stage-zoom";
 import { TWIN_ASSETS, twinAssetsFor, twinMakeupLayer, type TwinMakeupLayer } from "./twin-assets";
@@ -335,9 +336,6 @@ interface ImageHandle {
   release: () => void;
 }
 
-/** 붙든 곳이 없어진 그림을 푸는 데 기다리는 시간 */
-const DISPOSE_DELAY_MS = 1000;
-
 // 그림 자산 하나를 한 번만 읽어 나눠 쓴다. 붙든 곳이 없어지면 풀어(dispose) 웹 메모리가 쌓이지 않게 한다.
 const images = new Map<unknown, ImageEntry>();
 
@@ -362,12 +360,12 @@ function retainImage(source: unknown): ImageHandle {
       released = true;
       held.refs -= 1;
       if (held.refs > 0) return;
-      // 캔버스가 앞 그림으로 한 번 더 그릴 수 있어 조금 기다렸다 푼다. 그사이 다시 붙들면 그대로 둔다.
-      setTimeout(() => {
+      // 기다리는 사이 다시 붙들면 그대로 둔다.
+      afterLastDraw(() => {
         if (held.refs > 0 || images.get(source) !== held) return;
         images.delete(source);
         void held.image.then((image) => image?.dispose());
-      }, DISPOSE_DELAY_MS);
+      });
     },
   };
 }
@@ -431,7 +429,7 @@ export default function TwinFigureCanvas({
         makeup,
         release: () => {
           for (const handle of handles) handle?.release();
-          if (makeup) setTimeout(() => makeup.image.dispose(), DISPOSE_DELAY_MS);
+          if (makeup) afterLastDraw(() => makeup.image.dispose());
         },
       });
     });

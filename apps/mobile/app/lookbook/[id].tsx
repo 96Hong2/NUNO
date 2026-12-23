@@ -36,6 +36,7 @@ import {
   keepSamplesInCloset,
   isBookOf,
   loadBook,
+  loadFeaturedIds,
   loadWornRows,
   moveLook,
   publishLook,
@@ -132,7 +133,12 @@ export default function LookbookBookScreen() {
   const reload = useCallback(async () => {
     const loaded = await loadBook(id);
     // 보던 룩북이 있으면 다시 읽지 못해도 그대로 둔다
-    setView((now) => (loaded === "unread" && isBookOf(now, id) ? now : (loaded ?? "missing")));
+    setView((now) => {
+      if (!isBookOf(now, id)) return loaded ?? "missing";
+      if (loaded === "unread") return now;
+      // 대표 룩만 읽지 못했으면 앞서 읽은 것을 쓴다
+      return loaded ? { ...loaded, featured: loaded.featured ?? now.featured } : "missing";
+    });
     return loaded;
   }, [id]);
   const visibility = useVisibilitySheet({
@@ -232,6 +238,7 @@ export default function LookbookBookScreen() {
   const current: BookLook | undefined = pages[index];
   const favoriteCount = book.looks.filter((item) => item.isFavorite).length;
   const server = current?.kind === "server" ? current : null;
+  const isFeatured = server !== null && (book.featured?.includes(server.look.resultId) ?? false);
   const rows = server ? putSheetRows(book.books, book.id, server.look.inLookbooks) : [];
   const pickedRow = rows.find((row) => row.id === picked) ?? null;
   const sheetState = putSheetState(book.id === null ? null : book.title, pickedRow !== null);
@@ -399,13 +406,13 @@ export default function LookbookBookScreen() {
   };
 
   /** 「대표 룩에 추가」 를 저장한다. 공개 룩만 받는다 */
-  const addFeatured = async (resultId: string, publishedTitle: string | null) => {
-    if (book.featured.length >= FEATURED_LOOKS_MAX) {
-      notify(featuredLimitMessage(FEATURED_LOOKS_MAX));
-      return;
-    }
+  const addFeatured = async (
+    featured: readonly string[],
+    resultId: string,
+    publishedTitle: string | null,
+  ) => {
     setBusy(true);
-    const ok = await saveFeaturedLooks([...book.featured, resultId]);
+    const ok = await saveFeaturedLooks([...featured, resultId]);
     setBusy(false);
     if (!ok) {
       notify(SAVE_FAILED_MESSAGE);
@@ -416,15 +423,29 @@ export default function LookbookBookScreen() {
   };
 
   const featureLook = async () => {
-    if (!server || busy) return;
-    if (book.featured.includes(server.look.resultId)) return;
+    if (!server || busy || isFeatured) return;
+    let featured = book.featured;
+    if (featured === null) {
+      setBusy(true);
+      featured = await loadFeaturedIds();
+      setBusy(false);
+      if (featured === null) {
+        notify(SAVE_FAILED_MESSAGE);
+        return;
+      }
+      if (featured.includes(server.look.resultId)) {
+        setView({ ...book, featured });
+        return;
+      }
+    }
+    const before = featured;
     // 상한은 「공개하기」 전에 본다. 공개만 되고 대표 룩에는 못 드는 일을 막는다
-    if (book.featured.length >= FEATURED_LOOKS_MAX) {
+    if (before.length >= FEATURED_LOOKS_MAX) {
       notify(featuredLimitMessage(FEATURED_LOOKS_MAX));
       return;
     }
     if (server.look.resultPublic) {
-      await addFeatured(server.look.resultId, null);
+      await addFeatured(before, server.look.resultId, null);
       return;
     }
     if (server.look.inLookbooks.length === 0) {
@@ -441,7 +462,7 @@ export default function LookbookBookScreen() {
               notify(SAVE_FAILED_MESSAGE);
               return;
             }
-            await addFeatured(target.look.resultId, result.lookbookTitle);
+            await addFeatured(before, target.look.resultId, result.lookbookTitle);
           }),
       },
     ]);
@@ -784,20 +805,20 @@ export default function LookbookBookScreen() {
                 {book.visibilityOn ? (
                   <Pressable
                     role="button"
-                    aria-disabled={book.featured.includes(server.look.resultId)}
+                    aria-disabled={isFeatured}
                     onPress={() => void featureLook()}
                     style={[
                       styles.action,
-                      book.featured.includes(server.look.resultId) && styles.actionOn,
+                      isFeatured && styles.actionOn,
                     ]}
                   >
                     <Text
                       style={[
                         styles.actionLabel,
-                        book.featured.includes(server.look.resultId) && styles.actionLabelOn,
+                        isFeatured && styles.actionLabelOn,
                       ]}
                     >
-                      {book.featured.includes(server.look.resultId)
+                      {isFeatured
                         ? "대표 룩이에요"
                         : "대표 룩에 추가"}
                     </Text>

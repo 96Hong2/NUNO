@@ -1,9 +1,11 @@
+import { LOOKBOOK_LOAD_FAILED, LOOKBOOK_LOADING } from "@nuno/lookbook";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Image, Keyboard, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   searchDevice,
+  searchServerLookbooks,
   wearSearchOutfit,
   wearSearchSample,
   type SearchLookbookHit,
@@ -12,6 +14,7 @@ import {
   type SearchResult,
 } from "../src/composition/search";
 import { BackIcon, SearchIcon } from "../src/ui/line-icon";
+import { LoadingMark, PartialLoadFailed } from "../src/ui/load-failed";
 import { SAMPLE_GARMENT_IMAGES } from "../src/ui/sample-assets";
 import { Text } from "../src/ui/text";
 import { TextInput } from "../src/ui/text-input";
@@ -34,13 +37,18 @@ const OUTFIT_KIND: Record<SearchOutfitHit["kind"], string> = {
 const PRODUCT_SUBLINE = (hit: SearchProductHit) =>
   hit.kind === "sample" ? "기본 제공 옷" : hit.closet === "mine" ? "내 옷" : "담은 옷";
 
+/** 「룩북」 묶음. 서버를 기다리는 중이면 loading, 읽지 못했으면 failed 다 */
+type Books = "loading" | "failed" | SearchLookbookHit[];
+
+const hitsOf = (books: Books) => (typeof books === "string" ? [] : books);
+
 /** 결과가 있는 첫 탭: 코디, 상품, 룩북 순. 모두 없으면 코디 */
-const firstTab = (result: SearchResult): Tab =>
+const firstTab = (result: SearchResult, books: Books): Tab =>
   result.outfits.length > 0
     ? "outfits"
     : result.products.length > 0
       ? "products"
-      : result.lookbooks.length > 0
+      : hitsOf(books).length > 0
         ? "lookbooks"
         : "outfits";
 
@@ -51,41 +59,58 @@ export default function SearchScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState("");
-  const [searched, setSearched] = useState<{ query: string; result: SearchResult } | null>(null);
+  const [searched, setSearched] = useState<{
+    query: string;
+    result: SearchResult;
+    books: Books;
+  } | null>(null);
   const [tab, setTab] = useState<Tab>("outfits");
   const lastQuery = useRef<string | null>(null);
-  // 서버 룩북 목록을 받느라 응답 순서가 바뀔 수 있다. 마지막으로 보낸 찾기만 화면에 반영한다.
+  // 응답 순서가 바뀔 수 있다. 마지막으로 보낸 찾기만 화면에 반영한다.
   const latest = useRef(0);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/fitting/closet"));
 
-  const run = async () => {
-    const query = text.trim();
-    if (query === "") return;
-    Keyboard.dismiss();
+  // 기기에서 찾은 코디와 상품을 먼저 보이고, 서버 룩북은 도착하면 더한다.
+  const search = useCallback(async (query: string, pickTab: boolean) => {
     const ticket = ++latest.current;
+    const serverBooks = searchServerLookbooks(query);
     const result = await searchDevice(query);
     if (ticket !== latest.current) return;
     lastQuery.current = query;
-    setSearched({ query, result });
-    setTab(firstTab(result));
+    setSearched((now) => ({
+      query,
+      result,
+      books: !pickTab && now && now.books !== "failed" ? now.books : "loading",
+    }));
+    if (pickTab) setTab(firstTab(result, "loading"));
+    const books = (await serverBooks) ?? "failed";
+    if (ticket !== latest.current) return;
+    // 다시 찾다 끊겼으면 보던 룩북 결과를 둔다
+    setSearched((now) =>
+      now && books === "failed" && typeof now.books !== "string" ? now : { query, result, books },
+    );
+    // 기기에서 찾은 것이 없는데 룩북이 있거나, 보던 「룩북」 탭이 없어졌으면 탭을 다시 고른다
+    const local = result.outfits.length + result.products.length;
+    setTab((now) =>
+      (now === "lookbooks" ? hitsOf(books).length === 0 && books !== "failed" : local === 0)
+        ? firstTab(result, books)
+        : now,
+    );
+  }, []);
+
+  const run = () => {
+    const query = text.trim();
+    if (query === "") return;
+    Keyboard.dismiss();
+    void search(query, true);
   };
 
   // 결과에서 옷 상세를 열어 옷을 지우거나 칸을 옮기고 돌아오면, 같은 검색어로 결과를 다시 읽는다. 고른 탭은 그대로 둔다.
   useFocusEffect(
     useCallback(() => {
-      const query = lastQuery.current;
-      if (query === null) return;
-      const ticket = ++latest.current;
-      void searchDevice(query).then((result) => {
-        if (ticket !== latest.current) return;
-        setSearched({ query, result });
-        // 다시 찾은 결과에 「룩북」 탭이 없어졌으면 처음 찾을 때와 같은 규칙으로 탭을 다시 고른다
-        setTab((now) =>
-          now === "lookbooks" && result.lookbooks.length === 0 ? firstTab(result) : now,
-        );
-      });
-    }, []),
+      if (lastQuery.current !== null) void search(lastQuery.current, false);
+    }, [search]),
   );
 
   const toCoordi = () => {
@@ -105,7 +130,7 @@ export default function SearchScreen() {
 
   const outfits = searched?.result.outfits ?? [];
   const products = searched?.result.products ?? [];
-  const lookbooks = searched?.result.lookbooks ?? [];
+  const lookbooks = searched ? hitsOf(searched.books) : [];
   const tabs: (readonly [Tab, string])[] = [
     ["outfits", `코디 ${outfits.length}`],
     ["products", `상품 ${products.length}`],
@@ -130,7 +155,7 @@ export default function SearchScreen() {
             aria-label="검색어"
             value={text}
             onChangeText={setText}
-            onSubmitEditing={() => void run()}
+            onSubmitEditing={run}
             placeholder="숏패딩 코디, 롱코트"
             placeholderTextColor="#A8A59F"
             returnKeyType="search"
@@ -138,7 +163,7 @@ export default function SearchScreen() {
             style={styles.input}
           />
         </View>
-        <Pressable role="button" onPress={() => void run()} style={styles.go}>
+        <Pressable role="button" onPress={run} style={styles.go}>
           <Text style={styles.goLabel}>검색</Text>
         </Pressable>
       </View>
@@ -166,8 +191,20 @@ export default function SearchScreen() {
             automaticallyAdjustKeyboardInsets
             contentContainerStyle={styles.body}
           >
+            {searched.books === "failed" ? (
+              <View style={styles.failed}>
+                <PartialLoadFailed
+                  message={LOOKBOOK_LOAD_FAILED}
+                  onRetry={() => void search(searched.query, false)}
+                />
+              </View>
+            ) : null}
             {outfits.length + products.length + lookbooks.length === 0 ? (
-              <Text style={styles.none}>「{searched.query}」 결과가 없어요.</Text>
+              searched.books === "loading" ? (
+                <LoadingMark label={LOOKBOOK_LOADING} />
+              ) : searched.books === "failed" ? null : (
+                <Text style={styles.none}>「{searched.query}」 결과가 없어요.</Text>
+              )
             ) : tab === "lookbooks" ? (
               lookbooks.map((hit) => (
                 <Pressable
@@ -280,6 +317,7 @@ const styles = StyleSheet.create({
   tabLabel: { fontSize: 14, fontWeight: "600", color: SUB },
   tabLabelOn: { fontWeight: "700", color: INK },
   body: { paddingBottom: 40 },
+  failed: { paddingTop: 12 },
   none: { marginTop: 16, marginHorizontal: 16, fontSize: 14, lineHeight: 21, color: INK },
   row: {
     minHeight: 52,

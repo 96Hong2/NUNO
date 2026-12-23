@@ -42,17 +42,16 @@ export interface SearchLookbookHit {
 export interface SearchResult {
   outfits: SearchOutfitHit[];
   products: SearchProductHit[];
-  lookbooks: SearchLookbookHit[];
 }
 
+/** 「코디」 와 「상품」 묶음. 기기 자료만 찾아 서버를 기다리지 않는다 */
 export async function searchDevice(query: string): Promise<SearchResult> {
   const { db } = await getDeviceDb();
-  const [twinKey, saved, looks, garments, books] = await Promise.all([
+  const [twinKey, saved, looks, garments] = await Promise.all([
     loadCurrentTwin(),
     listSavedOutfits(db),
     listLooks(db),
     searchGarmentCards(query),
-    loadShelfBooks(),
   ]);
   const savedRows = saved.map((item) => ({ ...item, name: item.title }));
   const recommended = RECOMMENDED_LOOKS[twinKey] ?? [];
@@ -96,11 +95,13 @@ export async function searchDevice(query: string): Promise<SearchResult> {
       sampleKey: sample.sampleKey,
     })),
   ];
-  const lookbooks = searchLookbooks(books, query).map((book): SearchLookbookHit => ({
-    ...book,
-    key: `book:${book.id}`,
-  }));
-  return { outfits, products, lookbooks };
+  return { outfits, products };
+}
+
+/** 「룩북」 묶음. 가입 전이면 빈 목록이고, 서버를 읽지 못하면 null 이다 */
+export async function searchServerLookbooks(query: string): Promise<SearchLookbookHit[] | null> {
+  const books = await loadShelfBooks();
+  return books && searchLookbooks(books, query).map((book) => ({ ...book, key: `book:${book.id}` }));
 }
 
 /** 「코디」 묶음의 「내 코디」, 추천 코디 줄: 그 코디를 지금 트윈에 입힌다 */

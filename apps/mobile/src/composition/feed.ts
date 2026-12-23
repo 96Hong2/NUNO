@@ -16,7 +16,7 @@ import {
   sessionToken,
 } from "./account";
 import { leaveChallenge } from "./challenge";
-import { loadShelf } from "./lookbook";
+import { loadLooks } from "./lookbook";
 import { UNNAMED_USER } from "./safety";
 import { tryOnPublicLook, type TryOnOutcome } from "./social";
 
@@ -187,7 +187,7 @@ export interface ComposeSource {
 /** 「게시물 올리기」 를 열 때 읽는 값. 피드가 닫혔으면 null */
 export async function loadComposeSource(): Promise<ComposeSource | null> {
   if (!(await feedToken())) return null;
-  const [shelf, visibility] = await Promise.all([loadShelf(), loadAccountVisibility()]);
+  const [shelf, visibility] = await Promise.all([loadLooks(), loadAccountVisibility()]);
   const seen = new Set<string>();
   const looks: ComposeLook[] = [];
   for (const book of shelf.allLooks) {

@@ -1,6 +1,5 @@
 import {
   commentCountLabel,
-  hashtagLine,
   POST_DELETED,
   POST_HIDDEN,
   postWornSectionTitle,
@@ -35,6 +34,7 @@ import { ConfirmSheet } from "../../src/ui/generate-sheets";
 import { InitialAvatar } from "../../src/ui/initial-avatar";
 import { LikeButton } from "../../src/ui/like-button";
 import { CommentIcon, HeartIcon } from "../../src/ui/line-icon";
+import { HashtagText } from "../../src/ui/hashtag-text";
 import { LoadFailed } from "../../src/ui/load-failed";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { OverlaySheet } from "../../src/ui/overlay-sheet";
@@ -385,7 +385,7 @@ export default function PostDetailScreen() {
                 ) : null}
               </View>
             ) : null}
-            {post.tags.length > 0 ? <Text style={styles.tags}>{hashtagLine(post.tags)}</Text> : null}
+            {post.tags.length > 0 ? <HashtagText tags={post.tags} style={styles.tags} /> : null}
             <Pressable role="button" onPress={() => setCommentsOpen(true)} style={styles.commentLink}>
               <Text style={styles.commentLinkLabel}>{commentCountLabel(post.commentCount)}</Text>
             </Pressable>

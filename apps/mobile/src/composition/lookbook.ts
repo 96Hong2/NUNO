@@ -308,8 +308,8 @@ export interface ShelfView {
   books: ShelfBook[];
   /** 공개 범위 알약, 대표 룩 무대를 보인다(스위치가 켜졌고 가입했다) */
   visibilityOn: boolean;
-  /** 대표 룩, 순서대로. visibilityOn 이 아니면 빈 목록이다 */
-  featured: FeaturedLook[];
+  /** 대표 룩, 순서대로. visibilityOn 이 아니면 빈 목록이고, 읽지 못했으면 null 이다 */
+  featured: FeaturedLook[] | null;
 }
 
 export interface BookView {
@@ -325,8 +325,8 @@ export interface BookView {
   visibility: LookbookVisibility | null;
   /** 공개 범위 알약과 칩을 보인다 */
   visibilityOn: boolean;
-  /** 대표 룩 결과 ID, 순서대로 */
-  featured: string[];
+  /** 대표 룩 결과 ID, 순서대로. 읽지 못했으면 null 이다. 빈 목록으로 보고 저장하면 앞서 고른 대표 룩이 지워진다 */
+  featured: string[] | null;
   /** 홈 화면 룩의 룩 키(`BookLook.key`). 이 룩북에 없거나 고르지 않았으면 null */
   homeLookKey: string | null;
 }
@@ -464,16 +464,15 @@ async function resolveHome(allLooks: BookLook[], serverRead: boolean): Promise<H
   };
 }
 
-/** 피팅룸 「룩북」 책장 */
-export async function loadShelf(): Promise<ShelfView> {
+/** 룩과 룩북, 홈 화면 룩. 공개 범위와 대표 룩을 쓰지 않는 화면은 이것만 읽어 그 답을 기다리지 않는다 */
+export type LooksView = Omit<ShelfView, "visibilityOn" | "featured">;
+
+export async function loadLooks(): Promise<LooksView> {
   const { db } = await getDeviceDb();
   const [device, session] = await Promise.all([listLooks(db), lookbookToken()]);
-  const [read, visibilityOn] = session
-    ? await Promise.all([serverShelf(session), canUseLookbookVisibility()])
-    : [null, false];
+  const read = session ? await serverShelf(session) : null;
   const token = read === "signed_out" ? null : session;
   const server = read === "signed_out" ? null : read;
-  const featured = token && visibilityOn ? await loadFeaturedLooks(token) : [];
   const allLooks = [...device.map(deviceLook), ...(server?.looks ?? []).map(serverLook)].sort(
     newestFirst,
   );
@@ -484,9 +483,28 @@ export async function loadShelf(): Promise<ShelfView> {
     home: await resolveHome(allLooks, serverRead),
     allLooks,
     books: server?.books ?? [],
-    visibilityOn: token !== null && visibilityOn,
-    featured,
   };
+}
+
+/** 피팅룸 「룩북」 책장. 대표 룩은 룩과 함께 읽는다 */
+export async function loadShelf(): Promise<ShelfView> {
+  const [looks, mine] = await Promise.all([loadLooks(), loadMyFeatured()]);
+  const visibilityOn = looks.signedIn && mine.visibilityOn;
+  return { ...looks, visibilityOn, featured: visibilityOn ? mine.featured : [] };
+}
+
+/** 내 대표 룩과 공개 범위 스위치. 가입 전이거나 스위치가 꺼졌으면 대표 룩을 읽지 않는다 */
+async function loadMyFeatured(): Promise<Pick<ShelfView, "visibilityOn" | "featured">> {
+  const token = await lookbookToken();
+  if (!token || !(await canUseLookbookVisibility())) return { visibilityOn: false, featured: [] };
+  return { visibilityOn: true, featured: await loadFeaturedLooks(token) };
+}
+
+/** 「대표 룩에 추가」 를 누를 때 화면이 대표 룩을 읽지 못한 채면 다시 읽는다. 여전히 읽지 못하면 null */
+export async function loadFeaturedIds(): Promise<string[] | null> {
+  const token = await lookbookToken();
+  const looks = token ? await loadFeaturedLooks(token) : null;
+  return looks && looks.map((look) => look.resultId);
 }
 
 /**
@@ -520,14 +538,19 @@ export async function clearHomeLookChoice(): Promise<void> {
 }
 
 /** 홈: 「최근 저장한 룩」(최근 저장 순 그대로)과 홈 무대를 책장 한 번 읽기로 함께 준다 */
-export async function loadHomeView(): Promise<{ recent: BookLook[]; home: HomeLookView }> {
-  const shelf = await loadShelf();
-  return { recent: shelf.allLooks, home: shelf.home };
+export async function loadHomeView(): Promise<{
+  recent: BookLook[];
+  /** 거짓이면 서버 룩을 읽지 못했다. recent 가 비어도 룩이 없는 것이 아니다 */
+  serverRead: boolean;
+  home: HomeLookView;
+}> {
+  const { allLooks, serverRead, home } = await loadLooks();
+  return { recent: allLooks, serverRead, home };
 }
 
-async function loadFeaturedLooks(token: string): Promise<FeaturedLook[]> {
+async function loadFeaturedLooks(token: string): Promise<FeaturedLook[] | null> {
   const result = await apiRequest<{ looks: FeaturedLook[] }>("/v1/featured-looks", { token });
-  return result.ok ? result.data.looks : [];
+  return result.ok ? result.data.looks : null;
 }
 
 /**
@@ -580,7 +603,7 @@ export async function loadBook(id: string): Promise<BookView | "unread" | null> 
   if (!shelf.serverRead && (id !== "all" || shelf.allLooks.length === 0)) return "unread";
   const books = shelf.books;
   const visibilityOn = shelf.visibilityOn;
-  const featured = shelf.featured.map((look) => look.resultId);
+  const featured = shelf.featured && shelf.featured.map((look) => look.resultId);
   const homeKey = shelf.home.chosen?.key ?? null;
   // 홈 화면 룩이 든 룩북은 그 룩이 1번째다. 크게 보기와 목록 보기가 같은 순서를 쓴다
   const ordered = (looks: BookLook[]) => {
@@ -730,16 +753,16 @@ export async function publishLook(
 /** 공개 범위 시트의 룩 칸. 읽지 못하면 빈 목록이다 */
 export async function loadVisibilityLooks(
   lookbookId: string,
-): Promise<{ lookId: string; imageUrl: string; isPublic: boolean }[]> {
+): Promise<{ lookId: string; imageUrl: string; isPublic: boolean }[] | null> {
   const token = await lookbookToken();
-  if (!token) return [];
+  if (!token) return null;
   const result = await apiRequest<{ looks: ServerLook[] }>(
     `/v1/looks?lookbook=${encodeURIComponent(lookbookId)}`,
     { token },
   );
   return result.ok
     ? result.data.looks.map(({ lookId, imageUrl, isPublic }) => ({ lookId, imageUrl, isPublic }))
-    : [];
+    : null;
 }
 
 /** 「선택 완료」 와 「대표 룩에 추가」: 대표 룩을 순서대로 통째로 저장한다 */
@@ -781,8 +804,8 @@ export async function updateLookbook(
   return result.ok ? result.data : null;
 }
 
-/** 「검색」 의 「룩북」 묶음이 찾을 서버 룩북. 가입 전이거나 읽지 못하면 빈 목록이다 */
-export async function loadShelfBooks(): Promise<LookbookSummary[]> {
+/** 「검색」 의 「룩북」 묶음이 찾을 서버 룩북. 가입 전이면 빈 목록이고, 읽지 못하면 null 이다 */
+export async function loadShelfBooks(): Promise<LookbookSummary[] | null> {
   const token = await lookbookToken();
   if (!token) return [];
   const shelf = await apiRequest<{ books: ShelfBook[] }>("/v1/lookbooks", { token });
@@ -793,7 +816,7 @@ export async function loadShelfBooks(): Promise<LookbookSummary[]> {
         lookCount,
         tags: tags ?? [],
       }))
-    : [];
+    : null;
 }
 
 /** 입은 옷 시트의 한 줄. 룩북 크게 보기의 기기 견본 룩과 서버 완성 룩이 함께 쓴다 */
