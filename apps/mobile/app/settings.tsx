@@ -25,7 +25,7 @@ import {
 import { canResetApp, resetApp } from "../src/composition/app-reset";
 import { businessRows, legalInfo, openLink, openMail } from "../src/composition/legal";
 import { loadBlocks } from "../src/composition/safety";
-import { loadMyShareLinks, openLinkCount } from "../src/composition/share";
+import { loadOpenShareLinkCount } from "../src/composition/share";
 import { replayTour } from "../src/composition/profile";
 import { loadCurrentTwin } from "../src/composition/twin";
 import { useAppToast } from "../src/ui/app-toast";
@@ -88,7 +88,7 @@ export default function SettingsScreen() {
     void loadAccountVisibility().then(setVisibility);
     loadCurrentTwin().then(setTwin, () => setTwin(null));
     void loadBlocks().then((blocks) => setBlockCount(blocks ? blocks.length : null));
-    void loadMyShareLinks().then((links) => setOpenLinks(links ? openLinkCount(links) : null));
+    void loadOpenShareLinkCount().then(setOpenLinks);
     if (canChooseTestProvider()) reloadProviders();
   }, [reloadProviders]);
   useFocusEffect(reload);

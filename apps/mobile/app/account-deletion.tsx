@@ -14,7 +14,7 @@ import {
   requestAccountDeletion,
 } from "../src/composition/account";
 import { legalInfo, openMail } from "../src/composition/legal";
-import { loadMyShareLinks, openLinkCount } from "../src/composition/share";
+import { loadOpenShareLinkCount } from "../src/composition/share";
 import { useAppToast } from "../src/ui/app-toast";
 import { ConfirmSheet } from "../src/ui/generate-sheets";
 import { OverlayFooter, OverlayHeader } from "../src/ui/overlay-screen";
@@ -41,9 +41,7 @@ export default function AccountDeletionScreen() {
     void Promise.all([
       loadDeletionPreview().catch(() => null),
       loadPhotoRetention().catch(() => null),
-      loadMyShareLinks()
-        .then((links) => (links ? openLinkCount(links) : null))
-        .catch(() => null),
+      loadOpenShareLinkCount().catch(() => null),
     ]).then(([paidBalance, retentionDays, openLinks]) => {
       if (alive) setRows(deletionNoticeRows(paidBalance, retentionDays, openLinks));
     });

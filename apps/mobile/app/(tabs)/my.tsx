@@ -13,7 +13,7 @@ import {
 } from "../../src/composition/account";
 import { canUseFeed, lastReadFeedOn, loadSavedPostCount } from "../../src/composition/feed";
 import { loadShelf } from "../../src/composition/lookbook";
-import { loadMyShareLinks, openLinkCount } from "../../src/composition/share";
+import { loadOpenShareLinkCount } from "../../src/composition/share";
 import { loadCurrentTwin } from "../../src/composition/twin";
 import { useGoldCharge } from "../../src/ui/gold-charge";
 import { BodyIcon, BookIcon, BookmarkIcon, LinkIcon, SettingsIcon } from "../../src/ui/line-icon";
@@ -58,7 +58,7 @@ export default function MyScreen() {
       (shelf) => setBookCount(shelf.serverRead ? shelf.books.length : null),
       () => setBookCount(null),
     );
-    void loadMyShareLinks().then((links) => setOpenLinks(links ? openLinkCount(links) : null));
+    void loadOpenShareLinkCount().then(setOpenLinks);
     void canUseFeed().then(
       (on) => {
         setFeedOn(on);

@@ -17,16 +17,17 @@
   로그인, 로그아웃, 골드 변화가 있으면 비운다. 그 전에 보낸 읽기가 늦게 끝나도 적지 않는다.
 - 읽은 값이 없으면 다른 목록 화면과 같은 진행 표시를 보인다.
 - 「내 공유 링크」 줄은 읽는 동안 링크 수 한 줄을 비워 둔다.
+- 마이, 「설정」, 「계정 삭제」 는 링크 수만 필요한데 룩북 전체를 이어서 읽었다. 링크 목록만 읽는 `loadOpenShareLinkCount` 로 바꿔 기다림을 반으로 줄인다.
 
 ## DoD
 
-- [ ] M1 [e2e] 다시 켜면 골드를 읽기 전에도 「내 골드」 카드와 「충전」 이 있고 「내 룩북」 줄이 읽은 뒤와 같은 자리다.
-- [ ] M2 [e2e] 「내 룩북」 을 누르고 있는 동안 골드가 도착해도 「룩북」 칸이 열린다.
-- [ ] M3 [e2e] 마이에서 「설정」 과 「내 골드」 를 열면 서버를 기다리지 않고 내용이 보이고, 「로그아웃」 이 밀리지 않는다.
-- [ ] M4 [e2e] 읽은 적이 없으면 두 화면이 진행 표시를 보인다.
+- [x] M1 [e2e] 다시 켜면 골드를 읽기 전에도 「내 골드」 카드와 「충전」 이 있고 「내 룩북」 줄이 읽은 뒤와 같은 자리다.
+- [x] M2 [e2e] 「내 룩북」 을 누르고 있는 동안 골드가 도착해도 「룩북」 칸이 열린다.
+- [x] M3 [e2e] 마이에서 「설정」 과 「내 골드」 를 열면 서버를 기다리지 않고 내용이 보이고, 「로그아웃」 이 밀리지 않는다.
+- [x] M4 [e2e] 읽은 적이 없으면 두 화면이 진행 표시를 보인다.
 - [ ] M5 [iOS] 통신이 느릴 때 세 화면이 위와 같다(`evidence/UX47/`).
 - [ ] M6 [명령] `pnpm verify:fast` 와 전체 e2e 가 통과한다.
 
 ## 바꿀 파일
 
-- `apps/mobile/src/composition/account.ts`, `apps/mobile/app/(tabs)/my.tsx`, `settings.tsx`, `gold.tsx`, 새 시험 `e2e/my-steady.spec.ts`.
+- `apps/mobile/src/composition/account.ts`, `apps/mobile/app/(tabs)/my.tsx`, `settings.tsx`, `gold.tsx`, `account-deletion.tsx`, `apps/mobile/src/composition/share.ts`, 새 시험 `e2e/my-steady.spec.ts`.
