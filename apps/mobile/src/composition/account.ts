@@ -182,8 +182,27 @@ let lastShownScreens: ShownScreens = {
  */
 const ACCOUNT_READ_TIMEOUT_MS = 8_000;
 
+/**
+ * 화면을 열 때 탭, 홈, 피드, 알림이 저마다 스위치를 묻는다. 답을 기다리는 요청이 있으면 새로 보내지 않고 그 답을 같이 쓴다.
+ * 아이폰은 한 서버에 요청을 여섯 개까지만 함께 보내, 같은 요청이 줄을 채우면 피드가 그 뒤에서 기다린다.
+ * 보낸 지 오래된 요청에는 붙지 않는다. 망이 끊겨 멈춘 요청을 「서버 연결 확인」 이 다시 기다리지 않게 한다.
+ */
+const SWITCHES_JOIN_MS = 2_000;
+let switchesRead: { sentAt: number; answer: Promise<Switches> } | null = null;
+
+function loadSwitches(): Promise<Switches> {
+  const now = systemClock.now().getTime();
+  if (switchesRead && now - switchesRead.sentAt < SWITCHES_JOIN_MS) return switchesRead.answer;
+  const read = { sentAt: now, answer: readSwitches() };
+  switchesRead = read;
+  void read.answer.finally(() => {
+    if (switchesRead === read) switchesRead = null;
+  });
+  return read.answer;
+}
+
 /** 켜진 기능 스위치. 읽지 못하면 만들기, 충전, 공유는 꺼진 것으로 보고 switchesUnread 로 알린다 */
-async function loadSwitches(): Promise<Switches> {
+async function readSwitches(): Promise<Switches> {
   const result = await apiRequest<{ switches: { key: string; enabled: boolean }[] }>(
     "/v1/feature-switches",
     { timeoutMs: ACCOUNT_READ_TIMEOUT_MS },

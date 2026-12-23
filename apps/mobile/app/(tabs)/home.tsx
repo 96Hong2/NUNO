@@ -261,9 +261,11 @@ export default function HomeScreen() {
   }, [loadChallenge]);
   useShownEffect(loadFeedExtras);
   useEffect(() => onAccountChange(loadFeedExtras), [loadFeedExtras]);
-  // 피드가 늦게 열리면(스위치 다시 읽기) 챌린지와 마켓도 다시 읽는다.
+  // 피드가 늦게 열리면(스위치 다시 읽기) 챌린지와 마켓도 다시 읽는다. 처음부터 열려 있었으면 위에서 이미 읽었다.
+  const feedWasOn = useRef(feedOn === true);
   useEffect(() => {
-    if (feedOn) loadFeedExtras();
+    if (feedOn && !feedWasOn.current) loadFeedExtras();
+    feedWasOn.current = feedOn === true;
   }, [feedOn, loadFeedExtras]);
 
   // 게시물을 올리고 돌아오면 「추천」 을 맨 위부터 다시 읽는다.

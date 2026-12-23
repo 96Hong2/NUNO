@@ -71,9 +71,12 @@ export default function ExploreScreen() {
     if (params.top !== undefined) scroll.current?.scrollTo({ y: 0, animated: true });
   }, [params.top]);
 
+  // 다른 화면에서 돌아오면 다시 읽는다. 처음 보일 때는 아래 줄과 칸이 스스로 읽으므로 더 부르지 않는다.
+  const shownBefore = useRef(false);
   useShownEffect(
     useCallback(() => {
-      setRefresh((value) => value + 1);
+      if (shownBefore.current) setRefresh((value) => value + 1);
+      shownBefore.current = true;
     }, []),
   );
 
