@@ -9,6 +9,7 @@ import {
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type ScrollViewInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EXPLORE_STYLE_TAGS, loadCreators, type ExploreCreator } from "../../src/composition/explore";
@@ -37,7 +38,13 @@ export default function ExploreScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const params = useLocalSearchParams<{ n?: string; reset?: string; tab?: string; tag?: string }>();
+  const params = useLocalSearchParams<{
+    n?: string;
+    reset?: string;
+    top?: string;
+    tab?: string;
+    tag?: string;
+  }>();
   const feedOn = useFeedOn();
   const { profile } = useProfile();
   const editor = useProfileEditor();
@@ -57,6 +64,12 @@ export default function ExploreScreen() {
     setUsersKey((key) => key + 1);
     // 신호가 바뀔 때만 맞춘다.
   }, [signal]);
+
+  // 탐색을 보는 중에 하단 「탐색」 을 다시 누르면(top) 맨 위로 간다. 다른 탭에서 돌아올 때는 보던 자리 그대로다.
+  const scroll = useRef<ScrollViewInstance>(null);
+  useEffect(() => {
+    if (params.top !== undefined) scroll.current?.scrollTo({ y: 0, animated: true });
+  }, [params.top]);
 
   useShownEffect(
     useCallback(() => {
@@ -125,6 +138,7 @@ export default function ExploreScreen() {
         </Pressable>
       </View>
       <ScrollView
+        ref={scroll}
         refreshControl={refreshControl}
         stickyHeaderIndices={[1]}
         onScroll={onScroll}

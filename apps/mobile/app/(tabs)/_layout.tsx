@@ -129,13 +129,16 @@ export default function TabsLayout() {
         />
         <Tabs.Screen
           name="explore"
-          listeners={{
+          listeners={({ navigation }: { navigation: { isFocused: () => boolean } }) => ({
             // 하단 「탐색」 을 누르면 늘 「추천」 칸부터다. 탭 화면은 마운트된 채 남아 새 reset 값으로 처음 칸을 알린다.
+            // 탐색을 보는 중에 다시 눌렀으면 top 도 함께 보내 맨 위로 올린다.
             tabPress: (event) => {
               event.preventDefault();
-              router.navigate({ pathname: "/explore", params: { reset: String(Date.now()) } });
+              const reset = String(Date.now());
+              const top = navigation.isFocused() ? { top: reset } : {};
+              router.navigate({ pathname: "/explore", params: { reset, ...top } });
             },
-          }}
+          })}
           options={{
             title: "탐색",
             // 와이어프레임처럼 머리 줄 없이 검색창이 맨 위다. 화면 이름은 탐색 화면의 숨은 제목이 맡는다.
