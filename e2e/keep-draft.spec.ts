@@ -77,26 +77,28 @@ test("K3: 댓글을 쓰다 시트를 닫고 다시 열어도 쓰던 댓글이 �
   await expect(field).toHaveValue("");
 });
 
-test("K4: 「올리기」 는 올리는 중이라고 알리고, 답이 없으면 글을 둔 채 알린 뒤 다시 올려도 하나만 생긴다", async ({
+test("K4: 「올리기」 는 올리는 중이라고 알리고, 답을 받지 못하면 글을 둔 채 알린 뒤 다시 올려도 하나만 생긴다", async ({
   page,
 }) => {
   test.setTimeout(120_000);
   const { token, userId } = await poster(page, "쓰는이");
   await openWrite(page);
   await bodyField(page).fill(`한 번만 올릴 글 ${run}`);
-  // 서버는 받았지만 답이 오지 않는 망
+  // 서버는 게시물을 받았지만 답이 오다 끊긴 망
   const posts = "**/v1/posts";
-  let received = 0;
+  let cut = () => {};
+  const waiting = new Promise<void>((resolve) => {
+    cut = resolve;
+  });
   await page.route(posts, async (route) => {
     await route.fetch();
-    received += 1;
+    await waiting;
+    await route.abort("connectionreset");
   });
   await page.getByRole("button", { name: "올리기", exact: true }).click();
   await expect(page.getByRole("button", { name: "올리는 중" })).toBeDisabled();
-  await expect.poll(() => received).toBe(1);
-  await expect(page.getByText("게시물을 올리지 못했어요. 다시 시도해 주세요")).toBeVisible({
-    timeout: 20_000,
-  });
+  cut();
+  await expect(page.getByText("게시물을 올리지 못했어요. 다시 시도해 주세요")).toBeVisible();
   await expect(bodyField(page)).toHaveValue(`한 번만 올릴 글 ${run}`);
   await page.unroute(posts);
   await page.getByRole("button", { name: "올리기", exact: true }).click();

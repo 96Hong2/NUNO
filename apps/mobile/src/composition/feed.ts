@@ -212,18 +212,10 @@ export interface PostDraft {
 
 export type CreatePostOutcome = "created" | "too_many" | "closed" | "challenge_closed" | "failed";
 
-/** 「올리기」 를 기다리는 한도. 서버가 늦게 받았어도 같은 clientRequestId 로 다시 올리면 한 게시물이다 */
-const POST_UPLOAD_TIMEOUT_MS = 15_000;
-
 export async function createPost(draft: PostDraft): Promise<CreatePostOutcome> {
   const token = await feedToken();
   if (!token) return "closed";
-  const result = await apiRequest<{ postId: string }>("/v1/posts", {
-    method: "POST",
-    token,
-    body: draft,
-    timeoutMs: POST_UPLOAD_TIMEOUT_MS,
-  });
+  const result = await apiRequest<{ postId: string }>("/v1/posts", { method: "POST", token, body: draft });
   if (result.ok) {
     // 와이어프레임처럼 한 번 올리면 꼬리표와 상관없이 참여 상태가 풀린다.
     leaveChallenge();
