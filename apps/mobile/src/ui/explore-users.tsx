@@ -54,7 +54,7 @@ export function ExploreUsers({
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const ticket = useRef(0);
   /** 지금 보이는 줄을 받을 때의 검색 글과 칩. 아직 받은 줄이 없으면 null */
   const shownKey = useRef<string | null>(null);
@@ -99,8 +99,8 @@ export function ExploreUsers({
   };
 
   const follow = async (row: Row) => {
-    if (busy) return;
-    setBusy(row.userId);
+    if (busy.has(row.userId)) return;
+    setBusy((now) => new Set(now).add(row.userId));
     const next = toggleFollow({ following: row.following, followerCount: row.followerCount });
     const patch = (state: { following: boolean; followerCount: number }) =>
       setRows((now) => now?.map((item) => (item.userId === row.userId ? { ...item, ...state } : item)) ?? null);
@@ -109,7 +109,7 @@ export function ExploreUsers({
       patch({ following: row.following, followerCount: row.followerCount });
       toast.show(FOLLOW_FAILED);
     }
-    setBusy(null);
+    setBusy((now) => new Set([...now].filter((id) => id !== row.userId)));
   };
 
   const matched = (tag: string) =>
@@ -170,7 +170,7 @@ export function ExploreUsers({
               row={row}
               similar={chip?.kind === "similar"}
               matched={matched}
-              busy={busy === row.userId}
+              busy={busy.has(row.userId)}
               onOpen={() => onOpen(row.userId)}
               onPost={onPost}
               onFollow={() => void follow(row)}

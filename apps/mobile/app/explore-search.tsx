@@ -88,7 +88,7 @@ export default function ExploreSearchScreen() {
   const [suggestUsers, setSuggestUsers] = useState<Row[]>([]);
   const [result, setResult] = useState<Result | null>(null);
   const [tab, setTab] = useState<SearchResultTab>("posts");
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const ticket = useRef(0);
   const loadingMore = useRef(false);
   const shown = useRef<Result | null>(null);
@@ -196,8 +196,8 @@ export default function ExploreSearchScreen() {
   };
 
   const follow = async (row: Row) => {
-    if (busy || !result) return;
-    setBusy(row.userId);
+    if (busy.has(row.userId) || !result) return;
+    setBusy((now) => new Set(now).add(row.userId));
     const next = toggleFollow({ following: row.following, followerCount: row.followerCount });
     const patch = (state: { following: boolean; followerCount: number }) =>
       setResult((now) =>
@@ -210,7 +210,7 @@ export default function ExploreSearchScreen() {
       patch({ following: row.following, followerCount: row.followerCount });
       toast.show(FOLLOW_FAILED);
     }
-    setBusy(null);
+    setBusy((now) => new Set([...now].filter((id) => id !== row.userId)));
   };
 
   const openPost = (postId: string) => router.push({ pathname: "/post/[postId]", params: { postId } });
@@ -348,7 +348,7 @@ export default function ExploreSearchScreen() {
                   row={row}
                   similar={false}
                   matched={(tag) => isMatchedTag(tag, { chip: null, query: result.query, similarTo: [] })}
-                  busy={busy === row.userId}
+                  busy={busy.has(row.userId)}
                   onOpen={() => openUser(row.userId)}
                   onPost={openPost}
                   onFollow={() => void follow(row)}
