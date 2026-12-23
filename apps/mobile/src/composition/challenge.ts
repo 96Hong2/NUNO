@@ -35,11 +35,11 @@ async function fetchCurrent(token: string): Promise<WeeklyChallenge | null | und
   return result.data.challenge;
 }
 
-/** 이번 주 챌린지. 피드가 닫혔거나, 그 주 챌린지가 없거나, 읽지 못하면 null */
-export async function loadCurrentChallenge(): Promise<WeeklyChallenge | null> {
+/** 이번 주 챌린지. 피드가 닫혔거나 그 주 챌린지가 없으면 null 이고, 읽지 못하면 undefined 다 */
+export async function loadCurrentChallenge(): Promise<WeeklyChallenge | null | undefined> {
   const token = await sessionToken();
   if (!token || !(await canUseFeed())) return null;
-  return (await fetchCurrent(token)) ?? null;
+  return fetchCurrent(token);
 }
 
 let joined: (JoinedChallenge & { token: string }) | null = null;

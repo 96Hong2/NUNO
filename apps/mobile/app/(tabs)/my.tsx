@@ -17,6 +17,8 @@ import { useProfileEditor } from "../../src/ui/use-profile-editor";
 import { TwinFace } from "../../src/ui/twin-face";
 import { Text } from "../../src/ui/text";
 
+const GOLD_UNREAD = "불러오지 못했어요";
+
 // 마이: 머리 줄 왼쪽 「마이」, 오른쪽 선 톱니 「설정」. 그 아래 얼굴 원, 이름, 스타일 해시태그 칩, 소개, 프로필 링크.
 // 생년월일은 보이지 않는다. 고치기는 「프로필 편집」 시트와 해시태그 칩을 누르면 뜨는 「내 해시태그」 시트로 한다.
 // 가입 뒤에는 「내 골드」 카드(오른쪽 「충전」), 가입 전에는 그 자리에 「골드 충전」 줄을 둔다. 충전 스위치가 꺼지면 충전 버튼을 숨긴다.
@@ -32,7 +34,16 @@ export default function MyScreen() {
   const [openLinks, setOpenLinks] = useState<number | null>(null);
   const [feedOn, setFeedOn] = useState(false);
   const [savedCount, setSavedCount] = useState<number | null>(null);
-  const reloadAccount = useCallback(() => void loadAccount().then(setAccount), []);
+  // 골드를 읽지 못했으면 앞서 읽은 골드를 그대로 둔다. 카드가 사라져 아래 메뉴가 옮겨 가지 않게 한다.
+  const reloadAccount = useCallback(
+    () =>
+      void loadAccount().then((next) =>
+        setAccount((prev) =>
+          next.signedIn && next.gold === null && prev?.signedIn ? { ...next, gold: prev.gold } : next,
+        ),
+      ),
+    [],
+  );
   const reload = useCallback(() => {
     reloadAccount();
     loadCurrentTwin().then(setTwin, () => setTwin(null));
@@ -126,16 +137,20 @@ export default function MyScreen() {
           <Text style={styles.editLabel}>프로필 편집</Text>
         </Pressable>
 
-        {account?.signedIn && account.gold ? (
+        {account?.signedIn ? (
           <View style={styles.goldCard}>
             <Pressable
               role="button"
-              aria-label={`내 골드 ${account.gold.balance}골드`}
+              aria-label={account.gold ? `내 골드 ${account.gold.balance}골드` : `내 골드 ${GOLD_UNREAD}`}
               onPress={() => router.push("/gold")}
               style={styles.goldText}
             >
               <Text style={styles.goldLabel}>내 골드</Text>
-              <Text style={styles.goldValue}>{account.gold.balance}골드</Text>
+              {account.gold ? (
+                <Text style={styles.goldValue}>{account.gold.balance}골드</Text>
+              ) : (
+                <Text style={styles.goldUnread}>{GOLD_UNREAD}</Text>
+              )}
             </Pressable>
             {account.chargeOn ? (
               <Pressable role="button" onPress={() => charge.open()} style={styles.chargeButton}>
@@ -297,6 +312,7 @@ const styles = StyleSheet.create({
   goldText: { flex: 1, gap: 2, paddingVertical: 18, paddingLeft: 20 },
   goldLabel: { ...TEXT.caption, color: COLOR.sub },
   goldValue: { fontSize: 24, lineHeight: 32, fontWeight: "700", color: COLOR.ink },
+  goldUnread: { fontSize: 16, lineHeight: 32, fontWeight: "600", color: COLOR.sub },
   chargeButton: {
     height: 36,
     marginRight: 16,

@@ -12,6 +12,9 @@ const SHOW_AFTER_MS = 300;
 /** 목록 화면의 진행 표시 이름 */
 export const LIST_LOADING = "목록을 불러오는 중";
 
+/** 버튼을 눌렀는데 서버에 닿지 못했을 때의 알림 */
+export const SERVER_UNREACHED = "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요";
+
 /** 첫 읽기를 기다리는 동안의 진행 표시 */
 export function LoadingMark(props: { label: string }) {
   const [shown, setShown] = useState(false);
