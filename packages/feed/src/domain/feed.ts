@@ -42,12 +42,16 @@ export const COMMENT_HIDDEN = "댓글을 숨겼어요";
 export const COMMENT_FAILED = "댓글을 남기지 못했어요. 다시 시도해 주세요";
 export const COMMENT_EMPTY = "첫 댓글을 남겨 보세요";
 export const COMMENT_LOAD_FAILED = "댓글을 불러오지 못했어요";
+/** 목록을 내리다 다음 쪽을 받지 못했을 때 목록 끝의 안내 줄 */
+export const MORE_COMMENTS_FAILED = "댓글을 더 불러오지 못했어요";
+export const MORE_POSTS_FAILED = "게시물을 더 불러오지 못했어요";
 export const COMMENT_PRIVATE_NOTE = "댓글은 계정 공개 범위가 「전체 공개」일 때 남길 수 있어요";
 export const ACCOUNT_PRIVATE_POST_NOTE = "계정 공개 범위가 「나만 보기」라 이 게시물은 나만 볼 수 있어요";
 export const PRIVATE_LOOK_POST_NOTE = "게시물로 올리면 룩북 공개 범위와 상관없이 이 룩이 보여요";
 export const POST_BODY_PLACEHOLDER = "오늘 코디 이야기를 적어 주세요";
 export const POST_TAGS_PLACEHOLDER = "#태그 (띄어쓰기로 구분)";
 export const USER_POSTS_EMPTY = "아직 올린 게시물이 없어요";
+export const USER_POSTS_LOAD_FAILED = "게시물을 불러오지 못했어요";
 
 /** 피드 빈 상태 글. 「팔로잉」 은 와이어프레임 「S02 홈」 빈 상태 글이다 */
 export function emptyFeedText(tab: FeedTab): string {

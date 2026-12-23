@@ -12,6 +12,8 @@ import {
   suggestTags,
   TRENDING_TAGS_TITLE,
   type SearchResultTab,
+  EXPLORE_LOAD_FAILED,
+  MORE_POSTS_FAILED,
 } from "@nuno/feed";
 import { FOLLOW_FAILED, isMatchedTag, toggleFollow } from "@nuno/social";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -43,6 +45,7 @@ import { useAppToast } from "../src/ui/app-toast";
 import { FeedCard } from "../src/ui/feed-card";
 import { BackIcon, ClockIcon, SearchIcon } from "../src/ui/line-icon";
 import { COLOR } from "../src/ui/theme";
+import { LoadFailed, MoreLoadFailed } from "../src/ui/load-failed";
 import { useFeedOn } from "../src/ui/use-feed-on";
 import { UserFindRow } from "../src/ui/user-find-row";
 import { Text } from "../src/ui/text";
@@ -60,6 +63,10 @@ interface Result {
   nextCursor: string | null;
   /** 받은 「코디」 쪽 수. 돌아와 다시 읽을 때 이만큼 받는다 */
   pages: number;
+  /** 다음 쪽을 받지 못했다. 안내 줄이 떠 있는 동안 스크롤로는 다시 부르지 않는다 */
+  moreFailed: boolean;
+  /** 찾기를 받지 못했다 */
+  failed: boolean;
   users: Row[];
   userTotal: number;
 }
@@ -99,6 +106,8 @@ export default function ExploreSearchScreen() {
       postTotal: posts.total ?? 0,
       nextCursor: posts.nextCursor,
       pages: now.pages,
+      moreFailed: false,
+      failed: false,
       users: users.users,
       userTotal: users.total,
     });
@@ -146,6 +155,8 @@ export default function ExploreSearchScreen() {
       postTotal: posts?.total ?? 0,
       nextCursor: posts?.nextCursor ?? null,
       pages: 1,
+      moreFailed: false,
+      failed: posts === null || users === null,
       users: users?.users ?? [],
       userTotal: users?.total ?? 0,
     };
@@ -156,18 +167,27 @@ export default function ExploreSearchScreen() {
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
     if (contentOffset.y + layoutMeasurement.height < contentSize.height - 600) return;
+    if (!result?.moreFailed) loadMore();
+  };
+
+  const loadMore = () => {
     if (!result?.nextCursor || loadingMore.current || tab !== "posts") return;
     loadingMore.current = true;
     const mine = ticket.current;
     void findPosts({ query: result.query, cursor: result.nextCursor }).then((page) => {
       if (mine !== ticket.current) return;
       loadingMore.current = false;
-      // 다음 쪽을 못 받으면 더 부르지 않는다. 다시 찾거나 돌아오면 새로 읽는다.
       setResult((now) =>
         now
           ? page
-            ? { ...now, posts: [...now.posts, ...page.posts], nextCursor: page.nextCursor, pages: now.pages + 1 }
-            : { ...now, nextCursor: null }
+            ? {
+                ...now,
+                posts: [...now.posts, ...page.posts],
+                nextCursor: page.nextCursor,
+                pages: now.pages + 1,
+                moreFailed: false,
+              }
+            : { ...now, moreFailed: true }
           : now,
       );
     });
@@ -276,6 +296,8 @@ export default function ExploreSearchScreen() {
             </Pressable>
           ))}
         </ScrollView>
+      ) : result?.failed ? (
+        <LoadFailed message={EXPLORE_LOAD_FAILED} onRetry={() => void run(result.query)} />
       ) : result ? (
         <>
           <View role="tablist" aria-label="검색 결과" style={styles.tabs}>
@@ -310,6 +332,7 @@ export default function ExploreSearchScreen() {
                     onAuthor={() => openUser(post.author.userId, post.author.isMe)}
                   />
                 ))}
+                {result.moreFailed ? <MoreLoadFailed message={MORE_POSTS_FAILED} onRetry={loadMore} /> : null}
               </View>
             ) : (
               result.users.map((row) => (

@@ -834,7 +834,37 @@ describe("남의 프로필 게시물", () => {
     expect(await (await call(`/v1/users/${empty.userId}/posts`, viewer.token)).json()).toEqual({
       count: 0,
       posts: [],
+      nextCursor: null,
     });
+  });
+
+  it("31개를 올린 사람의 게시물은 30개와 1개로 나눠 오고, 겹치거나 빠지지 않는다", async () => {
+    const viewer = await newUser();
+    const owner = await newUser();
+    const look = await savedLook(owner);
+    const made: string[] = [];
+    for (let i = 0; i < 31; i += 1) {
+      // 하루 상한(20건)에 걸리지 않게 하루씩 띄운다.
+      clock = new Date(NOW.getTime() + (i + 10) * 24 * 60 * 60 * 1000);
+      const response = await createPost(owner, { lookId: look.lookId });
+      expect(response.status).toBe(201);
+      made.push(((await response.json()) as { postId: string }).postId);
+    }
+    clock = NOW;
+    interface Page {
+      count: number;
+      posts: { postId: string }[];
+      nextCursor: string | null;
+    }
+    const path = `/v1/users/${owner.userId}/posts`;
+    const first = (await (await call(path, viewer.token)).json()) as Page;
+    expect(first.posts).toHaveLength(30);
+    expect(first.nextCursor).not.toBeNull();
+    const second = (await (await call(`${path}?cursor=${first.nextCursor}`, viewer.token)).json()) as Page;
+    expect([...first.posts, ...second.posts].map((post) => post.postId)).toEqual([...made].reverse());
+    expect(second.nextCursor).toBeNull();
+    expect([first.count, second.count]).toEqual([31, 31]);
+    expect((await call(`${path}?cursor=xx`, viewer.token)).status).toBe(400);
   });
 });
 

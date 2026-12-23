@@ -6,10 +6,18 @@ import {
   type FollowState,
 } from "@nuno/social";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { USER_POSTS_EMPTY } from "@nuno/feed";
-import { loadUserPosts, type UserPostThumb } from "../../../src/composition/feed";
+import { useCallback, useRef, useState } from "react";
+import {
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from "react-native";
+import { MORE_POSTS_FAILED, USER_POSTS_EMPTY, USER_POSTS_LOAD_FAILED } from "@nuno/feed";
+import { loadUserPosts, rereadPages, type UserPostsPage } from "../../../src/composition/feed";
 import { blockUser } from "../../../src/composition/safety";
 import { loadUserProfile, setFollowing, type UserProfileLoad } from "../../../src/composition/social";
 import { useAppToast } from "../../../src/ui/app-toast";
@@ -17,7 +25,7 @@ import { FollowButton } from "../../../src/ui/follow-button";
 import { ConfirmSheet } from "../../../src/ui/generate-sheets";
 import { InitialAvatar } from "../../../src/ui/initial-avatar";
 import { LinkIcon } from "../../../src/ui/line-icon";
-import { LoadFailed } from "../../../src/ui/load-failed";
+import { LoadFailed, MoreLoadFailed } from "../../../src/ui/load-failed";
 import { OverlayHeader } from "../../../src/ui/overlay-screen";
 import { OverlaySheet } from "../../../src/ui/overlay-sheet";
 import { ProfileLookbooks } from "../../../src/ui/profile-lookbooks";
@@ -27,6 +35,9 @@ import { COLOR, SPACE } from "../../../src/ui/theme";
 import { useFeedOn } from "../../../src/ui/use-feed-on";
 import { ServerPhoto } from "../../../src/ui/server-photo";
 import { Text } from "../../../src/ui/text";
+
+/** 목록 끝에서 이만큼 남았을 때 다음 쪽을 받는다 */
+const END_THRESHOLD = 600;
 
 type Load = { kind: "loading" } | UserProfileLoad;
 
@@ -47,9 +58,28 @@ export default function UserProfileScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
   const [blocking, setBlocking] = useState(false);
-  // 피드가 열렸으면 「게시물」 수와 「전체」 탭을 더한다. 닫혔으면 null 이고 지금처럼 「룩북」 탭만이다.
-  const [posts, setPosts] = useState<{ count: number; posts: UserPostThumb[] } | null>(null);
+  // 피드가 열렸으면 「게시물」 수와 「전체」 탭을 더한다. 닫혔으면 null 이고 「룩북」 탭만이다.
+  const [posts, setPosts] = useState<UserPostsPage | null>(null);
+  const [postsFailed, setPostsFailed] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
+  const loadingMore = useRef(false);
+  const shownPosts = useRef(posts);
+  shownPosts.current = posts;
+  /** 받은 쪽 수. 게시물을 보고 돌아올 때 그만큼 다시 받아 보던 자리를 지킨다 */
+  const pages = useRef(1);
   const [tab, setTab] = useState<"all" | "lookbook">("all");
+
+  const rereadPosts = useCallback(async (): Promise<void> => {
+    const wanted = pages.current;
+    const loaded = await rereadPages((cursor) => loadUserPosts(userId, cursor), wanted);
+    // 다시 받는 사이 다음 쪽이 붙었다. 늘어난 길이로 다시 받는다.
+    if (loaded && pages.current !== wanted) return rereadPosts();
+    setPostsFailed(loaded === null);
+    // 받지 못했으면 보던 목록을 그대로 둔다.
+    if (!loaded) return;
+    setPosts(loaded);
+    setMoreFailed(false);
+  }, [userId]);
 
   const [attempt, setAttempt] = useState(0);
   useFocusEffect(
@@ -65,19 +95,45 @@ export default function UserProfileScreen() {
         setLoad((now) => (next.kind === "failed" && now.kind === "ready" ? now : next));
         if (next.kind === "ready") {
           setFollow({ following: next.profile.following, followerCount: next.profile.followerCount });
-          void loadUserPosts(userId).then((loaded) => {
-            if (live) setPosts(loaded);
-          });
+          void rereadPosts();
         }
       });
       return () => {
         live = false;
       };
-    }, [userId, router, attempt]),
+    }, [userId, router, attempt, rereadPosts]),
   );
   const retry = () => {
     setLoad({ kind: "loading" });
     setAttempt((now) => now + 1);
+  };
+
+  const loadMore = () => {
+    const cursor = posts?.nextCursor;
+    if (!cursor || loadingMore.current) return;
+    loadingMore.current = true;
+    void loadUserPosts(userId, cursor).then((page) => {
+      loadingMore.current = false;
+      // 그사이 목록을 다시 읽었으면 붙이지 않는다.
+      if (shownPosts.current?.nextCursor !== cursor) return;
+      setMoreFailed(page === null);
+      if (!page) return;
+      pages.current += 1;
+      setPosts((now) => {
+        if (!now) return now;
+        const known = new Set(now.posts.map((post) => post.postId));
+        return {
+          ...now,
+          posts: [...now.posts, ...page.posts.filter((post) => !known.has(post.postId))],
+          nextCursor: page.nextCursor,
+        };
+      });
+    });
+  };
+  const onScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
+    if (contentOffset.y + layoutMeasurement.height < contentSize.height - END_THRESHOLD) return;
+    if (tab === "all" && !moreFailed) loadMore();
   };
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/home"));
@@ -116,6 +172,7 @@ export default function UserProfileScreen() {
   };
 
   const profile = load.kind === "ready" ? load.profile : null;
+  const showAll = posts !== null || (postsFailed && exploreOn);
   const openList = (kind: "followers" | "following") =>
     router.push({
       pathname: "/user/[userId]/follows",
@@ -162,7 +219,12 @@ export default function UserProfileScreen() {
         </View>
       ) : null}
       {profile && follow ? (
-        <ScrollView testID="user-profile" contentContainerStyle={styles.body}>
+        <ScrollView
+          testID="user-profile"
+          onScroll={onScroll}
+          scrollEventThrottle={100}
+          contentContainerStyle={styles.body}
+        >
           <View style={styles.top}>
             <InitialAvatar name={profile.name} size={84} />
             <View style={styles.counts}>
@@ -269,7 +331,7 @@ export default function UserProfileScreen() {
               </View>
             </View>
           ) : null}
-          {posts ? (
+          {showAll ? (
             <View role="tablist" style={styles.tabs}>
               {(
                 [
@@ -295,8 +357,10 @@ export default function UserProfileScreen() {
               </View>
             </View>
           )}
-          {posts && tab === "all" ? (
-            posts.posts.length === 0 ? (
+          {showAll && tab === "all" ? (
+            !posts ? (
+              <LoadFailed message={USER_POSTS_LOAD_FAILED} onRetry={() => void rereadPosts()} />
+            ) : posts.posts.length === 0 ? (
               <Text style={styles.postsEmpty}>{USER_POSTS_EMPTY}</Text>
             ) : (
               <View testID="user-posts" style={styles.postGrid}>
@@ -316,6 +380,7 @@ export default function UserProfileScreen() {
           ) : (
             <ProfileLookbooks lookbooks={profile.lookbooks} onWorn={(look) => worn.open(look.wornItems)} />
           )}
+          {moreFailed && tab === "all" ? <MoreLoadFailed message={MORE_POSTS_FAILED} onRetry={loadMore} /> : null}
         </ScrollView>
       ) : null}
       <OverlaySheet visible={menuOpen} title="더 보기" onClose={() => setMenuOpen(false)}>

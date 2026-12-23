@@ -9,6 +9,7 @@ import {
   COMMENT_SENT,
   commentCountLabel,
   replyPrefix,
+  MORE_COMMENTS_FAILED,
 } from "@nuno/feed";
 import { EMPTY_REPORT_DRAFT, reportOutcomeMessage, type ReportDraft } from "@nuno/safety";
 import { useEffect, useRef, useState } from "react";
@@ -38,7 +39,7 @@ import { ConfirmSheet } from "./generate-sheets";
 import { InitialAvatar } from "./initial-avatar";
 import { LikeButton } from "./like-button";
 import { HeartIcon } from "./line-icon";
-import { LoadFailed } from "./load-failed";
+import { LoadFailed, MoreLoadFailed } from "./load-failed";
 import { OverlaySheet } from "./overlay-sheet";
 import { ReportSheet } from "./report-sheet";
 import { COLOR } from "./theme";
@@ -98,6 +99,7 @@ export function CommentSheet({
   const [loadFailed, setLoadFailed] = useState(false);
   const nextCursor = useRef<string | null>(null);
   const loadingMore = useRef(false);
+  const [moreFailed, setMoreFailed] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [canWrite, setCanWrite] = useState(true);
@@ -117,6 +119,7 @@ export function CommentSheet({
     }
     nextCursor.current = page.nextCursor;
     setLoadFailed(false);
+    setMoreFailed(false);
     setRows(page.comments);
     setTotal(page.total);
     onCount(page.total);
@@ -128,7 +131,9 @@ export function CommentSheet({
     loadingMore.current = true;
     const page = await loadComments(postId, cursor);
     loadingMore.current = false;
-    if (!page || nextCursor.current !== cursor) return;
+    if (nextCursor.current !== cursor) return;
+    setMoreFailed(page === null);
+    if (!page) return;
     nextCursor.current = page.nextCursor;
     setRows((current) => {
       const known = new Set((current ?? []).map((row) => row.commentId));
@@ -139,7 +144,7 @@ export function CommentSheet({
 
   const onScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
-    if (contentOffset.y + layoutMeasurement.height >= contentSize.height - 200) void loadMore();
+    if (contentOffset.y + layoutMeasurement.height >= contentSize.height - 200 && !moreFailed) void loadMore();
   };
 
   useEffect(() => {
@@ -147,6 +152,7 @@ export function CommentSheet({
     setRows(null);
     setTotal(null);
     setLoadFailed(false);
+    setMoreFailed(false);
     nextCursor.current = null;
     setText("");
     void reload();
@@ -308,6 +314,7 @@ export function CommentSheet({
               </View>
             </View>
           ))}
+          {moreFailed ? <MoreLoadFailed message={MORE_COMMENTS_FAILED} onRetry={() => void loadMore()} /> : null}
         </ScrollView>
         {writable ? (
           <View style={styles.inputRow}>
