@@ -46,6 +46,7 @@ import { drawnOnStage } from "../src/ui/stage-config";
 import { COLOR, SIZE, SPACE, TEXT } from "../src/ui/theme";
 import { FIXED_BOX_FONT_SCALE } from "../src/ui/font-scale";
 import { Text } from "../src/ui/text";
+import { useLeaveGuard } from "../src/ui/use-leave-guard";
 
 const INK = COLOR.ink;
 /** 쓸 수 없는 겹침 버튼 글자와 아이콘(시안 02 의 흐린 회색) */
@@ -80,6 +81,7 @@ function contains(frame: StagePieceFrame, x: number, y: number): boolean {
  * 「옷 조정」: 코디 무대의 「조정하기」 가 연다. 입은 옷을 하나 골라 자리, 크기, 각도, 좌우, 겹침 순서를 바꾼다.
  * 가방과 아이웨어는 「착용 방식」 도 고른다.
  * 「완료」 를 누를 때만 지금 코디에 쓰고, 「취소」 는 아무것도 쓰지 않고 닫는다.
+ * 조정한 것이 있는데 화면 왼쪽 끝을 밀면 닫기 전에 묻는다.
  */
 export default function OutfitAdjustScreen() {
   const router = useRouter();
@@ -263,6 +265,13 @@ export default function OutfitAdjustScreen() {
     return { corner: make("corner"), rotate: make("rotate") };
   }, []);
 
+  const changed = loaded !== null && !sameArrangement(loaded.outfit, draft);
+  const { leaveNow, sheet: leaveSheet } = useLeaveGuard({
+    dirty: changed,
+    body: "조정한 내용은 사라져요",
+    stay: "계속 조정",
+  });
+
   if (!loaded) return <View style={styles.screen} />;
   // 겹침 순서는 무대에 그리는 옷만으로 센다.
   const drawn = (piece: OutfitPiece) => drawnOnStage(piece, loaded.catalog);
@@ -274,12 +283,11 @@ export default function OutfitAdjustScreen() {
   const leave = (save: boolean) => {
     if (leaving.current) return;
     leaving.current = true;
-    const changed = save && !sameArrangement(loaded.outfit, draft);
     void (
-      changed
+      save && changed
         ? changeOutfit(draft, { on: loaded.twinKey, twinKey: loaded.twinKey })
         : Promise.resolve(null)
-    ).then(() => router.back());
+    ).then(() => leaveNow(() => router.back()));
   };
 
   return (
@@ -449,6 +457,7 @@ export default function OutfitAdjustScreen() {
           </Pressable>
         </View>
       </View>
+      {leaveSheet}
     </View>
   );
 }
