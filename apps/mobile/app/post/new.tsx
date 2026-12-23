@@ -36,6 +36,7 @@ import { COLOR, SPACE } from "../../src/ui/theme";
 import { Text } from "../../src/ui/text";
 import { ServerPhoto } from "../../src/ui/server-photo";
 import { TextInput } from "../../src/ui/text-input";
+import { KEYBOARD_SCROLL } from "../../src/ui/keyboard-scroll";
 
 const GAP = 4;
 
@@ -256,7 +257,7 @@ export default function PostComposeScreen() {
         <ScrollView
           testID="compose-write"
           contentContainerStyle={styles.body}
-          keyboardShouldPersistTaps="handled"
+          {...KEYBOARD_SCROLL}
           automaticallyAdjustKeyboardInsets
         >
           <Text role="heading" aria-level={2} style={styles.stepTitle}>

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { OverlayFooter, OverlayHeader } from "./overlay-screen";
 import { Text } from "./text";
+import { KEYBOARD_SCROLL } from "./keyboard-scroll";
 
 interface FlowScreenProps {
   /** 오른쪽 위 「2 / 4」. 없으면 비운다. */
@@ -40,7 +41,7 @@ export function FlowScreen(props: FlowScreenProps) {
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.body}
-        keyboardShouldPersistTaps="handled"
+        {...KEYBOARD_SCROLL}
         automaticallyAdjustKeyboardInsets
         scrollEnabled={props.scrollEnabled !== false}
       >

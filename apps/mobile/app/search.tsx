@@ -15,6 +15,7 @@ import { BackIcon, SearchIcon } from "../src/ui/line-icon";
 import { SAMPLE_GARMENT_IMAGES } from "../src/ui/sample-assets";
 import { Text } from "../src/ui/text";
 import { TextInput } from "../src/ui/text-input";
+import { KEYBOARD_SCROLL } from "../src/ui/keyboard-scroll";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -160,7 +161,11 @@ export default function SearchScreen() {
               );
             })}
           </View>
-          <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={styles.body}>
+          <ScrollView
+            {...KEYBOARD_SCROLL}
+            automaticallyAdjustKeyboardInsets
+            contentContainerStyle={styles.body}
+          >
             {outfits.length + products.length + lookbooks.length === 0 ? (
               <Text style={styles.none}>「{searched.query}」 결과가 없어요.</Text>
             ) : tab === "lookbooks" ? (

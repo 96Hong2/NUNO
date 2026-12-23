@@ -23,6 +23,7 @@ import { useFeedOn } from "../../src/ui/use-feed-on";
 import { useProfileEditor } from "../../src/ui/use-profile-editor";
 import { Text } from "../../src/ui/text";
 import { useShownEffect } from "../../src/ui/use-shown-effect";
+import { KEYBOARD_SCROLL } from "../../src/ui/keyboard-scroll";
 
 /** 바닥에서 이만큼 남으면 다음 쪽을 부른다 */
 const END_THRESHOLD = 600;
@@ -112,7 +113,7 @@ export default function ExploreScreen() {
         stickyHeaderIndices={[1]}
         onScroll={onScroll}
         scrollEventThrottle={100}
-        keyboardShouldPersistTaps="handled"
+        {...KEYBOARD_SCROLL}
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.body}
       >

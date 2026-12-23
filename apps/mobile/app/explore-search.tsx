@@ -51,6 +51,7 @@ import { UserFindRow } from "../src/ui/user-find-row";
 import { Text } from "../src/ui/text";
 import { TextInput } from "../src/ui/text-input";
 import { useShownEffect } from "../src/ui/use-shown-effect";
+import { KEYBOARD_SCROLL } from "../src/ui/keyboard-scroll";
 
 const DEBOUNCE_MS = 300;
 const SUGGEST_USERS = 3;
@@ -264,7 +265,7 @@ export default function ExploreSearchScreen() {
 
       {typing ? (
         <ScrollView
-          keyboardShouldPersistTaps="handled"
+          {...KEYBOARD_SCROLL}
           automaticallyAdjustKeyboardInsets
           contentContainerStyle={styles.body}
         >
@@ -317,7 +318,12 @@ export default function ExploreSearchScreen() {
               );
             })}
           </View>
-          <ScrollView onScroll={onScroll} scrollEventThrottle={100} contentContainerStyle={styles.body}>
+          <ScrollView
+            {...KEYBOARD_SCROLL}
+            onScroll={onScroll}
+            scrollEventThrottle={100}
+            contentContainerStyle={styles.body}
+          >
             {counts.posts + counts.users === 0 ? (
               <Text style={styles.none}>{noSearchResultText(result.query)}</Text>
             ) : tab === "posts" ? (
@@ -353,7 +359,7 @@ export default function ExploreSearchScreen() {
         </>
       ) : (
         <ScrollView
-          keyboardShouldPersistTaps="handled"
+          {...KEYBOARD_SCROLL}
           automaticallyAdjustKeyboardInsets
           contentContainerStyle={styles.body}
         >
