@@ -33,6 +33,7 @@ interface OverlaySheetProps {
 /**
  * 화면 안에서 아래로부터 올라오는 시트. 뒤는 어둡게 덮고 바깥을 누르면 닫힌다.
  * 키보드가 떠 있으면 바깥 첫 누름은 키보드만 내린다. 키보드를 내리려다 쓰던 글을 잃지 않게 한다.
+ * 아이폰 화면 읽어 주기는 시트 안만 읽고, 두 손가락으로 Z 를 그리면 시트가 닫힌다.
  * Modal 을 쓰지 않아 앱 알림 띠가 시트 위에 보인다. 열려 있는 동안 알림 띠는 화면 위쪽에 뜬다.
  */
 export function OverlaySheet({
@@ -54,6 +55,8 @@ export function OverlaySheet({
     <View
       ref={layerRef}
       style={styles.layer}
+      accessibilityViewIsModal
+      onAccessibilityEscape={onClose}
       onLayout={
         IOS ? () => layerRef.current?.measureInWindow((_x, y) => setLayerTop(y)) : undefined
       }
