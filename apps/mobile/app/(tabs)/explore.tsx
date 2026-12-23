@@ -50,7 +50,7 @@ export default function ExploreScreen() {
   const editor = useProfileEditor();
   const [tab, setTab] = useState<ExploreTab>(() => readExploreTab(params.tab));
   const [chip, setChip] = useState<UserChip>(() => chipFrom(params.tag));
-  const [creators, setCreators] = useState<ExploreCreator[]>([]);
+  const [creators, setCreators] = useState<ExploreCreator[] | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [more, setMore] = useState(0);
   const [usersKey, setUsersKey] = useState(0);
@@ -95,7 +95,8 @@ export default function ExploreScreen() {
     if (feedOn !== true) return;
     let live = true;
     void loadCreators().then((rows) => {
-      if (live && rows) setCreators(rows);
+      // 읽지 못했으면 보던 줄을 두고, 아직 없었으면 빈 자리를 치운다.
+      if (live) setCreators((now) => rows ?? now ?? []);
     });
     return () => {
       live = false;

@@ -14,6 +14,9 @@ import { COLOR } from "./theme";
 import { ServerPhoto } from "./server-photo";
 import { Text } from "./text";
 
+/** 큰 판 높이. 읽는 동안 같은 자리를 비워 두는 데도 쓴다 */
+export const feedHeroHeight = (width: number) => Math.round((width * 4) / 5);
+
 /**
  * 홈 피드 큰 판: 화면 너비 사진, 오른쪽 위 「2/5」, 왼쪽 아래 제목과 작성자 이름.
  * 4초마다 다음 장으로 넘어가고, 손으로 밀면 6초 멈춘다. 누르면 그 게시물이 열린다.
@@ -31,7 +34,7 @@ export function FeedHero({
   const scroll = useRef<ScrollViewInstance>(null);
   const pausedUntil = useRef(0);
   const count = posts.length;
-  const height = Math.round((width * 4) / 5);
+  const height = feedHeroHeight(width);
 
   // 목록이 바뀌어 장 수가 줄면 처음으로 돌아간다.
   useEffect(() => {

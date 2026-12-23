@@ -1,3 +1,4 @@
+import { fixedClock } from "@nuno/clock/testing";
 import { describe, expect, it } from "vitest";
 import {
   composeNotes,
@@ -50,12 +51,17 @@ describe("postTitleFrom", () => {
 });
 
 describe("postDateLabel", () => {
+  const now = fixedClock("2046-12-01T00:00:00Z").now();
   it("한국 날짜로 「10월 8일」 이다", () => {
-    expect(postDateLabel(new Date("2046-10-08T03:00:00Z"))).toBe("10월 8일");
+    expect(postDateLabel(new Date("2046-10-08T03:00:00Z"), now)).toBe("10월 8일");
   });
   it("UTC 15:00 은 한국 다음 날 자정이다", () => {
-    expect(postDateLabel(new Date("2046-10-08T14:59:59Z"))).toBe("10월 8일");
-    expect(postDateLabel(new Date("2046-10-08T15:00:00Z"))).toBe("10월 9일");
+    expect(postDateLabel(new Date("2046-10-08T14:59:59Z"), now)).toBe("10월 8일");
+    expect(postDateLabel(new Date("2046-10-08T15:00:00Z"), now)).toBe("10월 9일");
+  });
+  it("한국 날짜로 올해가 아니면 연도를 붙인다", () => {
+    expect(postDateLabel(new Date("2045-12-31T14:59:59Z"), now)).toBe("2045년 12월 31일");
+    expect(postDateLabel(new Date("2045-12-31T15:00:00Z"), now)).toBe("1월 1일");
   });
 });
 

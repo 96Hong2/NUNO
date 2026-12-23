@@ -10,6 +10,8 @@ const CHALLENGE_AFTER_CARDS = 4;
 export const CHALLENGE_JOIN = "참여하기";
 /** 「올리기」 를 눌렀는데 이번 주 챌린지가 끝났다(서버 409 challenge_closed) */
 export const CHALLENGE_CLOSED = "이번 주 챌린지가 끝났어요";
+/** 챌린지를 읽지 못한 채 무대 「챌린지」 를 눌렀을 때 알림 */
+export const CHALLENGE_LOAD_FAILED = "챌린지를 불러오지 못했어요. 다시 시도해 주세요";
 /** 결과 화면 룩북 저장 알림의 단추 */
 export const CHALLENGE_POST_ACTION = "챌린지에 올리기";
 

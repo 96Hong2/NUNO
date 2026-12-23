@@ -48,6 +48,7 @@ export function VisibilityPill({
     <Pressable
       role="button"
       aria-label={`${title} 공개 범위, ${label}`}
+      hitSlop={9}
       onPress={onPress}
       style={[styles.pill, visibility === "private" ? styles.pillPrivate : styles.pillOpen]}
     >
@@ -173,7 +174,7 @@ export function LookbookVisibilitySheet({
           <View style={styles.pickHead}>
             <Text style={styles.counter}>{state.counter}</Text>
             {total > 0 ? (
-              <Pressable role="button" onPress={toggleAll} style={styles.selectAll}>
+              <Pressable role="button" hitSlop={10} onPress={toggleAll} style={styles.selectAll}>
                 <Text style={styles.selectAllLabel}>{state.selectAll}</Text>
               </Pressable>
             ) : null}

@@ -69,6 +69,27 @@ type Load =
   | { kind: "failed" }
   | { kind: "ready"; samples: WishItem[]; styles: StyleCard[] | null; twin: PresetTwinKey };
 
+type Ready = Extract<Load, { kind: "ready" }>;
+
+const wishId = (kind: WishKind, key: string) => `${kind}:${key}`;
+
+/** 해제를 보내는 중인 것을 뺀 목록 */
+function without(load: Ready, removing: ReadonlySet<string>): Ready {
+  return {
+    ...load,
+    samples: load.samples.filter((item) => !removing.has(wishId("sample", item.key))),
+    styles: load.styles?.filter((card) => !removing.has(wishId("market", card.item.id))) ?? null,
+  };
+}
+
+/** before 에 있던 하나를 now 의 같은 자리에 되돌린다 */
+function putBack<T>(now: T[], before: T[], isIt: (row: T) => boolean): T[] {
+  const index = before.findIndex(isIt);
+  const row = before[index];
+  if (row === undefined || now.some(isIt)) return now;
+  return [...now.slice(0, index), row, ...now.slice(index)];
+}
+
 /** 이 앱 실행 동안 마지막으로 본 칸 */
 let lastTab: WishKind = "sample";
 
@@ -95,7 +116,11 @@ export default function WishTabScreen() {
     lastTab = tab;
   }, [tab]);
 
+  // 해제를 보내는 중인 찜. 그 사이 다시 읽어도 목록에 되살리지 않는다.
+  const removing = useRef(new Set<string>());
+  const reads = useRef(0);
   const reload = useCallback(async () => {
+    const turn = ++reads.current;
     const access = await loadWishlistAccess();
     if (!access.on) {
       router.replace("/home");
@@ -106,6 +131,8 @@ export default function WishTabScreen() {
       access.styles ? loadMarket() : Promise.resolve(null),
       loadCurrentTwin(),
     ]);
+    // 겹쳐 읽으면 마지막에 시작한 읽기만 쓴다.
+    if (turn !== reads.current) return;
     if (!items) {
       // 다시 읽기가 실패하면 보던 목록을 그대로 둔다.
       setLoad((now) => (now.kind === "ready" ? now : { kind: "failed" }));
@@ -120,7 +147,7 @@ export default function WishTabScreen() {
         return item ? [{ item, inCart: market.cart.includes(item.id) }] : [];
       });
     }
-    setLoad({ kind: "ready", samples, styles, twin });
+    setLoad(without({ kind: "ready", samples, styles, twin }, removing.current));
   }, [router]);
 
   useShownEffect(
@@ -130,36 +157,38 @@ export default function WishTabScreen() {
     }, [reload]),
   );
 
-  const removeSample = async (key: string) => {
+  /** 목록에서 바로 빼고 서버에 보낸다. 받지 않으면 그 하나만 있던 자리에 되돌린다 */
+  const remove = async (kind: WishKind, key: string) => {
     if (load.kind !== "ready") return;
-    const before = load;
-    setLoad({ ...before, samples: before.samples.filter((item) => item.key !== key) });
-    if (await setWished("sample", key, false)) toast.show(UNWISHED);
-    else {
-      setLoad(before);
-      toast.show(UNWISH_FAILED);
+    const id = wishId(kind, key);
+    const at = { samples: load.samples, styles: load.styles ?? [] };
+    removing.current.add(id);
+    setLoad((now) => (now.kind === "ready" ? without(now, removing.current) : now));
+    const ok = await setWished(kind, key, false);
+    removing.current.delete(id);
+    if (!ok) {
+      setLoad((now) => {
+        if (now.kind !== "ready") return now;
+        return kind === "sample"
+          ? { ...now, samples: putBack(now.samples, at.samples, (item) => item.key === key) }
+          : { ...now, styles: now.styles && putBack(now.styles, at.styles, (card) => card.item.id === key) };
+      });
     }
-  };
-
-  const removeStyle = async (id: string) => {
-    if (load.kind !== "ready" || !load.styles) return;
-    const before = load;
-    setLoad({ ...before, styles: (before.styles ?? []).filter((card) => card.item.id !== id) });
-    if (await setWished("market", id, false)) toast.show(UNWISHED);
-    else {
-      setLoad(before);
-      toast.show(UNWISH_FAILED);
-    }
+    toast.show(ok ? UNWISHED : UNWISH_FAILED);
   };
 
   const toggleCart = async (card: StyleCard) => {
     if (load.kind !== "ready" || !load.styles) return;
     if (card.inCart) await removeFromCart([card.item.id]);
     else await addToCart(card.item.id);
-    setLoad({
-      ...load,
-      styles: load.styles.map((row) => (row.item.id === card.item.id ? { ...row, inCart: !card.inCart } : row)),
-    });
+    setLoad((now) =>
+      now.kind === "ready" && now.styles
+        ? {
+            ...now,
+            styles: now.styles.map((row) => (row.item.id === card.item.id ? { ...row, inCart: !card.inCart } : row)),
+          }
+        : now,
+    );
     toast.show(card.inCart ? CART_REMOVED : CART_ADDED);
   };
 
@@ -244,7 +273,8 @@ export default function WishTabScreen() {
                     <Pressable
                       role="button"
                       aria-label={`${name} 찜 해제`}
-                      onPress={() => void removeSample(wish.key)}
+                      hitSlop={6}
+                      onPress={() => void remove("sample", wish.key)}
                       style={styles.heart}
                     >
                       <HeartIcon color={CHERRY} filled size={20} />
@@ -297,7 +327,8 @@ export default function WishTabScreen() {
                     <Pressable
                       role="button"
                       aria-label={`${name} 찜 해제`}
-                      onPress={() => void removeStyle(item.id)}
+                      hitSlop={6}
+                      onPress={() => void remove("market", item.id)}
                       style={styles.heart}
                     >
                       <HeartIcon color={CHERRY} filled size={20} />

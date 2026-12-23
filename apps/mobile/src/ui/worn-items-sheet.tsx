@@ -121,6 +121,7 @@ export function WornItemsSheet(props: WornItemsSheetProps) {
       headerAction={
         <Pressable
           role="button"
+          hitSlop={10}
           onPress={() => onPick(allPicked ? [] : choosable)}
           style={styles.pickAll}
         >

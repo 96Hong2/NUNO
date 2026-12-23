@@ -143,6 +143,7 @@ export function ExploreCoordi({
                 role="button"
                 aria-label={label}
                 {...pressedState(on)}
+                hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
                 onPress={() => setView(key)}
                 style={[styles.viewButton, on && styles.viewButtonOn]}
               >

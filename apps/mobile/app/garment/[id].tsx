@@ -170,6 +170,7 @@ export default function GarmentDetailScreen() {
               <Text style={styles.fitTitle}>입력한 사이즈와 치수</Text>
               <Pressable
                 role="button"
+                hitSlop={9}
                 onPress={() => {
                   if (opening.current) return;
                   opening.current = true;

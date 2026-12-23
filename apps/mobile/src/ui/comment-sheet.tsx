@@ -65,6 +65,9 @@ function CommentLike({ comment }: { comment: PostComment }) {
   );
 }
 
+/** 댓글 아래 작은 글자 단추를 누르는 범위. 이웃 단추와 겹치지 않게 옆은 간격의 절반이다 */
+const ACTION_SLOP = { top: 11, bottom: 11, left: 8, right: 8 };
+
 /**
  * 댓글 시트(화면 70% 높이). 제목 「댓글 N」, 최근 순 줄, 아래 입력 칸 「댓글 달기」 와 「보내기」.
  * 줄마다 하트와 좋아요 수, 「답글」(입력 칸을 「@이름 」 으로 채운다)과 「신고」, 내 댓글은 「삭제」(확인 시트를 거친다),
@@ -282,18 +285,19 @@ export function CommentSheet({
                 <View style={styles.actions}>
                   <CommentLike comment={comment} />
                   {!comment.isMine ? (
-                    <Pressable role="button" aria-label={`${comment.author.name}에게 답글`} onPress={() => reply(comment)}>
+                    <Pressable role="button" aria-label={`${comment.author.name}에게 답글`} hitSlop={ACTION_SLOP} onPress={() => reply(comment)}>
                       <Text style={styles.action}>답글</Text>
                     </Pressable>
                   ) : null}
                   {comment.isMine ? (
-                    <Pressable role="button" aria-label="내 댓글 삭제" onPress={() => setRemoving(comment)}>
+                    <Pressable role="button" aria-label="내 댓글 삭제" hitSlop={ACTION_SLOP} onPress={() => setRemoving(comment)}>
                       <Text style={styles.action}>삭제</Text>
                     </Pressable>
                   ) : (
                     <Pressable
                       role="button"
                       aria-label={`${comment.author.name}의 댓글 신고`}
+                      hitSlop={ACTION_SLOP}
                       onPress={() => {
                         setDraft(EMPTY_REPORT_DRAFT);
                         setReporting(comment);
@@ -306,6 +310,7 @@ export function CommentSheet({
                     <Pressable
                       role="button"
                       aria-label={`${comment.author.name}의 댓글 숨기기`}
+                      hitSlop={ACTION_SLOP}
                       onPress={() => void hide(comment)}
                     >
                       <Text style={styles.action}>숨기기</Text>

@@ -59,7 +59,7 @@ export function FeaturedLookStage({
       <View style={styles.head}>
         <Text style={styles.count}>{featuredCountLabel(looks.length, max)}</Text>
         {looks.length > 0 ? (
-          <Pressable role="button" onPress={onPick} style={styles.pickLink}>
+          <Pressable role="button" hitSlop={8} onPress={onPick} style={styles.pickLink}>
             <Text style={styles.pickLinkLabel}>대표 룩 고르기</Text>
           </Pressable>
         ) : null}
@@ -94,6 +94,7 @@ export function FeaturedLookStage({
                   <Pressable
                     role="button"
                     aria-label={`${title}, 입은 옷 ${look.wornItems.length}벌 보기`}
+                    hitSlop={7}
                     onPress={() => onWorn(look)}
                     style={styles.wornPill}
                   >
@@ -116,7 +117,7 @@ export function FeaturedLookStage({
           <Text style={styles.guide}>{FEATURED_STAGE_GUIDE}</Text>
         </>
       )}
-      <Pressable role="button" onPress={onAll} style={styles.allLink}>
+      <Pressable role="button" hitSlop={10} onPress={onAll} style={styles.allLink}>
         <Text style={styles.allLinkLabel}>내 룩북 전체 보기 {">"}</Text>
       </Pressable>
     </View>

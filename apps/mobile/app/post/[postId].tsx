@@ -3,7 +3,6 @@ import {
   hashtagLine,
   POST_DELETED,
   POST_HIDDEN,
-  postDateLabel,
   postWornSectionTitle,
   postWornSheetTitle,
   UNVIEWABLE_POST,
@@ -20,6 +19,7 @@ import {
   deletePost,
   hidePost,
   loadPost,
+  postDate,
   setPostLiked,
   setPostSaved,
   tryOnPost,
@@ -286,7 +286,7 @@ export default function PostDetailScreen() {
                 <View>
                   <Text style={styles.authorName}>{post.author.name}</Text>
                   <Text style={styles.date}>
-                    {postDateLabel(new Date(post.createdAt))}
+                    {postDate(post.createdAt)}
                     {post.sponsored ? <Text style={styles.sponsored}> 협찬</Text> : null}
                   </Text>
                 </View>

@@ -498,6 +498,7 @@ function StepButton({
       role="button"
       aria-label={label}
       disabled={disabled}
+      hitSlop={6}
       onPress={onPress}
       style={[styles.stepButton, disabled && styles.off]}
     >

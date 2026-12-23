@@ -100,6 +100,7 @@ export type { LikeState } from "./likes";
 export { DOUBLE_TAP_MS, LIKE_FAILED, likeOnDoubleTap, toggleLike } from "./likes";
 export {
   CHALLENGE_CLOSED,
+  CHALLENGE_LOAD_FAILED,
   CHALLENGE_JOIN,
   CHALLENGE_POST_ACTION,
   CHALLENGE_THUMBS,

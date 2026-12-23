@@ -263,6 +263,8 @@ interface OpenScreens {
   feed?: true;
   wishlist?: true;
   styles?: true;
+  /** 이번 주 챌린지가 있어 홈 무대에 「챌린지」 버튼이 있었다 */
+  challenge?: true;
 }
 
 let savedScreens = readSavedScreens();
@@ -292,6 +294,7 @@ function saveOpenScreens(): void {
     ...(lastFeedOn ? { feed: true } : null),
     ...(lastWishlist?.on ? { wishlist: true } : null),
     ...(lastWishlist?.styles ? { styles: true } : null),
+    ...(lastFeedOn && lastChallengeOn ? { challenge: true } : null),
   };
   const text = Object.keys(open).length > 0 ? JSON.stringify(open) : null;
   if (text === savedScreens) return;
@@ -304,6 +307,20 @@ function saveOpenScreens(): void {
  * 아직 판정하지 않았으면 null 이다.
  */
 let lastFeedOn: boolean | null = atLaunch.feed ?? null;
+/** 마지막으로 읽었을 때 이번 주 챌린지가 있었는지. 앱을 켤 때는 지난 실행의 값에서 시작한다 */
+let lastChallengeOn = atLaunch.challenge === true;
+
+/** 홈 무대가 챌린지를 읽기 전에 「챌린지」 버튼 자리를 잡아 둘지. 늦게 끼어들면 아래 「룩북」 버튼이 밀린다 */
+export function lastReadChallengeOn(): boolean {
+  return lastChallengeOn;
+}
+
+/** 서버에서 읽은 이번 주 챌린지가 있는지를 적어 둔다 */
+export function rememberChallengeOn(on: boolean): void {
+  lastChallengeOn = on;
+  saveOpenScreens();
+}
+
 /** 이 앱 실행에서 피드가 열린 것을 서버에서 읽었다 */
 let feedReadOpen = false;
 
