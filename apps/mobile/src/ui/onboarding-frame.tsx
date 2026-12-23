@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Spinner } from "./spinner";
 import { COLOR, RADIUS, SIZE, SPACE, TEXT } from "./theme";
 import { Text } from "./text";
 
@@ -53,20 +54,24 @@ interface OnboardingButtonProps {
   disabled?: boolean;
   /** 회색으로 보이지만 누르면 무엇이 빠졌는지 알림을 띄운다 */
   dimmed?: boolean;
+  /** 답을 기다린다. 누를 수 없고 글자 옆에 진행 표시를 보인다 */
+  busy?: boolean;
 }
 
 /** 온보딩 주요 버튼. 높이 50, 모서리 12, 글자 16/600. */
-export function OnboardingButton({ label, onPress, disabled, dimmed }: OnboardingButtonProps) {
+export function OnboardingButton({ label, onPress, disabled, dimmed, busy = false }: OnboardingButtonProps) {
   const off = disabled === true || dimmed === true;
   return (
     <Pressable
       role="button"
-      aria-disabled={off}
-      disabled={disabled}
+      aria-disabled={off || busy}
+      aria-busy={busy}
+      disabled={disabled || busy}
       onPress={onPress}
       style={StyleSheet.flatten([styles.button, off && styles.buttonOff])}
     >
       <Text style={[styles.label, off && styles.labelOff]}>{label}</Text>
+      {busy ? <Spinner size="small" color="#fff" /> : null}
     </Pressable>
   );
 }
@@ -79,6 +84,8 @@ const styles = StyleSheet.create({
     backgroundColor: FRAME.canvas,
   },
   button: {
+    flexDirection: "row",
+    gap: 8,
     height: FRAME.buttonHeight,
     borderRadius: FRAME.radius,
     alignItems: "center",
