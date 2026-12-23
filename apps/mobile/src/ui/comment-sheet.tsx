@@ -39,7 +39,7 @@ import { ConfirmSheet } from "./generate-sheets";
 import { InitialAvatar } from "./initial-avatar";
 import { LikeButton } from "./like-button";
 import { HeartIcon } from "./line-icon";
-import { LoadFailed, MoreLoadFailed } from "./load-failed";
+import { LoadFailed, LoadingMark, MoreLoadFailed } from "./load-failed";
 import { OverlaySheet } from "./overlay-sheet";
 import { ReportSheet } from "./report-sheet";
 import { COLOR } from "./theme";
@@ -252,6 +252,7 @@ export function CommentSheet({
               }}
             />
           ) : null}
+          {rows === null && !loadFailed ? <LoadingMark label="댓글을 불러오는 중" /> : null}
           {rows !== null && rows.length === 0 ? <Text style={styles.empty}>{COMMENT_EMPTY}</Text> : null}
           {(rows ?? []).map((comment) => (
             <View key={comment.commentId} testID="comment-row" style={styles.row}>
