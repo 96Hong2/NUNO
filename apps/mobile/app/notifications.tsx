@@ -11,8 +11,14 @@ import {
   type SocialNotificationKind,
 } from "@nuno/social";
 import { useRouter } from "expo-router";
-import { useCallback, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useCallback, useState, type ReactElement } from "react";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type RefreshControlProps,
+} from "react-native";
 import {
   filterNotificationEntries,
   loadNotificationScreen,
@@ -26,6 +32,7 @@ import { NotificationChipRow, NotificationRowV2 } from "../src/ui/notification-l
 import { OverlayHeader } from "../src/ui/overlay-screen";
 import { Spinner } from "../src/ui/spinner";
 import { Text } from "../src/ui/text";
+import { usePullRefresh } from "../src/ui/use-pull-refresh";
 import { useShownEffect } from "../src/ui/use-shown-effect";
 
 const INK = "#151314";
@@ -46,16 +53,18 @@ export default function NotificationsScreen() {
 
   const reload = useCallback(() => {
     const failed: NotificationScreenLoad = { version: "first", load: { kind: "failed" } };
-    void loadNotificationScreen()
+    return loadNotificationScreen()
       .catch(() => failed)
-      .then((next) =>
+      .then((next) => {
         // 다시 읽기가 실패하면 보던 목록을 그대로 둔다.
         setScreen((now) =>
           next.load.kind === "failed" && now.version !== "loading" && now.load.kind === "ready" ? now : next,
-        ),
-      );
+        );
+        return next.load.kind !== "failed";
+      });
   }, []);
-  useShownEffect(reload);
+  useShownEffect(useCallback(() => void reload(), [reload]));
+  const refreshControl = usePullRefresh(reload);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/home"));
 
@@ -76,7 +85,8 @@ export default function NotificationsScreen() {
         chip={chip}
         onChip={setChip}
         onBack={back}
-        onRetry={reload}
+        onRetry={() => void reload()}
+        refreshControl={refreshControl}
         readLocally={readLocally}
       />
     );
@@ -123,12 +133,12 @@ export default function NotificationsScreen() {
           ) : null
         }
       />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView refreshControl={refreshControl} contentContainerStyle={styles.body}>
         {load.kind === "loading" ? <Spinner aria-label="알림을 불러오는 중" color={INK} /> : null}
         {load.kind === "failed" ? (
           <View style={styles.missing}>
             <Text style={styles.missingText}>알림을 불러오지 못했어요</Text>
-            <Pressable role="button" onPress={reload} style={styles.retry}>
+            <Pressable role="button" onPress={() => void reload()} style={styles.retry}>
               <Text style={styles.retryLabel}>다시 불러오기</Text>
             </Pressable>
           </View>
@@ -177,6 +187,7 @@ function SecondNotifications(props: {
   onChip: (chip: SocialNotificationKind | null) => void;
   onBack: () => void;
   onRetry: () => void;
+  refreshControl: ReactElement<RefreshControlProps>;
   readLocally: (ids: readonly string[]) => void;
 }) {
   const router = useRouter();
@@ -223,7 +234,7 @@ function SecondNotifications(props: {
         canReadAll={unread}
         onReadAll={() => void readAll()}
       />
-      <ScrollView contentContainerStyle={styles.bodyV2}>
+      <ScrollView refreshControl={props.refreshControl} contentContainerStyle={styles.bodyV2}>
         {load.kind === "ready" && load.partial ? (
           <View role="alert" style={styles.partial}>
             <Text style={styles.partialText}>일부 알림을 불러오지 못했어요</Text>
