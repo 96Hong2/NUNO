@@ -27,6 +27,7 @@ import {
   type NotificationEntry,
   type NotificationScreenLoad,
 } from "../src/composition/notifications";
+import { lastReadFeedOn } from "../src/composition/feed";
 import { useAppToast } from "../src/ui/app-toast";
 import { NotificationChipRow, NotificationRowV2 } from "../src/ui/notification-list-v2";
 import { OverlayHeader } from "../src/ui/overlay-screen";
@@ -78,10 +79,11 @@ export default function NotificationsScreen() {
         : current,
     );
 
-  if (screen.version === "second") {
+  // 읽는 동안에도 피드가 열렸으면 2차 머리줄과 칩 줄을 먼저 그린다. 제목이 가운데에서 왼쪽으로 옮겨 가지 않게 한다.
+  if (screen.version === "second" || (screen.version === "loading" && lastReadFeedOn() === true)) {
     return (
       <SecondNotifications
-        load={screen.load}
+        load={screen.version === "loading" ? { kind: "loading" } : screen.load}
         chip={chip}
         onChip={setChip}
         onBack={back}
@@ -178,7 +180,8 @@ export default function NotificationsScreen() {
   );
 }
 
-type SecondLoad = Extract<NotificationScreenLoad, { version: "second" }>["load"];
+type SecondLoad =
+  { kind: "loading" } | Extract<NotificationScreenLoad, { version: "second" }>["load"];
 
 /** 2차 알림 목록. 칩 줄과 「모두 읽음」 은 「알림 목록」 영역 밖, 줄은 얼굴 원과 오른쪽 안 읽음 점이다 */
 function SecondNotifications(props: {
@@ -235,6 +238,9 @@ function SecondNotifications(props: {
         onReadAll={() => void readAll()}
       />
       <ScrollView refreshControl={props.refreshControl} contentContainerStyle={styles.bodyV2}>
+        {load.kind === "loading" ? (
+          <Spinner aria-label="알림을 불러오는 중" color={INK} style={styles.loadingV2} />
+        ) : null}
         {load.kind === "ready" && load.partial ? (
           <View role="alert" style={styles.partial}>
             <Text style={styles.partialText}>일부 알림을 불러오지 못했어요</Text>
@@ -281,6 +287,7 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 40, gap: 10 },
   bodyV2: { paddingBottom: 28 },
   emptyV2: { marginVertical: 48, marginHorizontal: 16, fontSize: 14, color: SUB, textAlign: "center" },
+  loadingV2: { marginVertical: 48 },
   missingV2: { marginHorizontal: 16, marginTop: 12 },
   partial: {
     flexDirection: "row",

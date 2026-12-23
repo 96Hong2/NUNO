@@ -1,5 +1,5 @@
 import { apiRequest } from "../adapters/api-client";
-import { canUseFeed, forgetSession, lastReadChallengeOn, rememberChallengeOn, sessionToken } from "./account";
+import { forgetSession, lastReadChallengeOn, mayReadFeed, rememberChallengeOn, sessionToken } from "./account";
 
 // 이번 주 챌린지 카드, 「참여하기」 상태. 2차 출시 범위이고 로그인했고 피드 스위치가 켜졌을 때만 서버를 부른다.
 // 참여 상태는 기기 DB 에 두지 않고 앱 실행 동안만 기억한다. 참여할 때의 세션 토큰과 함께 두어
@@ -41,7 +41,7 @@ async function fetchCurrent(token: string): Promise<WeeklyChallenge | null | und
 /** 이번 주 챌린지. 피드가 닫혔거나 그 주 챌린지가 없으면 null 이고, 읽지 못하면 undefined 다 */
 export async function loadCurrentChallenge(): Promise<WeeklyChallenge | null | undefined> {
   const token = await sessionToken();
-  if (!token || !(await canUseFeed())) return null;
+  if (!token || !(await mayReadFeed())) return null;
   return fetchCurrent(token);
 }
 
@@ -65,7 +65,7 @@ export async function joinedChallenge(): Promise<JoinedChallenge | null> {
     if (joined === current) joined = null;
     return null;
   }
-  if (!(await canUseFeed())) return null;
+  if (!(await mayReadFeed())) return null;
   const live = await fetchCurrent(current.token);
   if (live !== undefined && live?.challengeId !== current.challengeId) {
     if (joined === current) joined = null;
