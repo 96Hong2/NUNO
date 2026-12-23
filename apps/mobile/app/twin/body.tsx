@@ -42,6 +42,7 @@ import { twinAssetsFor } from "../../src/ui/twin-assets";
 import { twinEditDraftFor } from "../../src/ui/twin-edit-draft";
 import { TwinFigure } from "../../src/ui/twin-figure";
 import { twinFrame } from "../../src/ui/twin-figure-frame";
+import { useLeaveGuard } from "../../src/ui/use-leave-guard";
 import { ValueSlider } from "../../src/ui/value-slider";
 import { Text } from "../../src/ui/text";
 import { TextInput } from "../../src/ui/text-input";
@@ -129,6 +130,11 @@ export default function TwinBodyScreen() {
   const dirty =
     loaded !== null &&
     !sameTwinParams(loaded.saved, { ...loaded.saved, ...pickTwinItems(draft, BODY_ITEMS) });
+  const { leaveNow, sheet: leaveSheet } = useLeaveGuard({
+    dirty,
+    body: "바꾼 체형은 사라져요",
+    stay: "계속 수정",
+  });
 
   // 바꾸기 전 값을 「되돌리기」 목록에 쌓는다. 막대와 손잡이는 한 번 밀 때 값이 처음 바뀌기 직전에 한 번만 쌓는다.
   const draftRef = useRef(draft);
@@ -190,7 +196,7 @@ export default function TwinBodyScreen() {
       setHistory([]);
       setHeightText(null);
       toast.show("체형을 저장했어요. 옷 핏 미리보기에 바로 써요");
-      back();
+      leaveNow(back);
     } catch {
       toast.show("저장하지 못했어요. 잠시 후 다시 시도해 주세요");
     } finally {
@@ -469,6 +475,7 @@ export default function TwinBodyScreen() {
           체형은 옷 핏을 미리 보는 데만 써요. 다른 사람에게 숫자를 보여 주지 않아요.
         </Text>
       </ScrollView>
+      {leaveSheet}
     </View>
   );
 }

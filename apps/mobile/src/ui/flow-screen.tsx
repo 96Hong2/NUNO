@@ -15,6 +15,8 @@ interface FlowScreenProps {
   children: ReactNode;
   /** 화면 아래에 붙는 단추 */
   footer?: ReactNode;
+  /** 화면 전체를 덮는 시트. 본문 스크롤 밖에 그린다 */
+  overlay?: ReactNode;
   dark?: boolean;
   /** 본문 스크롤. 손가락으로 붓이나 자르기 모서리를 끄는 동안 끈다 */
   scrollEnabled?: boolean;
@@ -49,6 +51,7 @@ export function FlowScreen(props: FlowScreenProps) {
         {props.children}
       </ScrollView>
       {props.footer ? <OverlayFooter dark={dark}>{props.footer}</OverlayFooter> : null}
+      {props.overlay}
     </View>
   );
 }

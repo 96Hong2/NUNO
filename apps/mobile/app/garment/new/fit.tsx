@@ -49,6 +49,7 @@ import { useClosetSlotGuard } from "../../../src/ui/closet-slot-sheets";
 import { FlowScreen, PrimaryButton } from "../../../src/ui/flow-screen";
 import { pressedState } from "../../../src/ui/pressed-state";
 import { twinAssetsFor } from "../../../src/ui/twin-assets";
+import { useLeaveGuard } from "../../../src/ui/use-leave-guard";
 import { useTwinHairs } from "../../../src/ui/use-twin-hairs";
 import { Text } from "../../../src/ui/text";
 import { TextInput } from "../../../src/ui/text-input";
@@ -77,6 +78,19 @@ function stepToward(
   return current;
 }
 
+/** 「치수 수정」 이 저장하는 값이 같은지 본다. 치수는 저장할 때처럼 숫자로 읽어 견준다. */
+const sameFit = (a: DraftForm, b: DraftForm): boolean => {
+  const fitOf = ({ sizeLabel, measurements, category, placement }: DraftForm) =>
+    JSON.stringify([
+      sizeLabel,
+      parseMeasurements(measurements, category),
+      placement.x,
+      placement.y,
+      placement.scale,
+    ]);
+  return fitOf(a) === fitOf(b);
+};
+
 const touchGap = (event: GestureResponderEvent): number | null => {
   const [a, b] = event.nativeEvent.touches;
   if (!a || !b) return null;
@@ -95,6 +109,8 @@ export default function FitScreen() {
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const draft = edit ? null : currentDraft();
   const [form, setForm] = useState<DraftForm | null>(draft?.form ?? null);
+  // 「치수 수정」 을 열 때 읽은 값. 옷을 새로 넣는 중에는 초안이 남아 null 로 둔다.
+  const [savedForm, setSavedForm] = useState<DraftForm | null>(null);
   const [source, setSource] = useState<{ cutoutUri: string } | null>(draft?.rendered ?? null);
   const [twin, setTwin] = useState<PresetTwinKey | null>(null);
   const [stage, setStage] = useState({ width: 0, height: 0 });
@@ -152,7 +168,7 @@ export default function FitScreen() {
     void loadGarment(edit).then((garment) => {
       if (!garment) return;
       setSource({ cutoutUri: garment.cutoutUri });
-      setForm({
+      const saved: DraftForm = {
         category: garment.category,
         color: garment.color,
         seasons: garment.seasons,
@@ -169,7 +185,9 @@ export default function FitScreen() {
         placement: garment.placement ?? DEFAULT_PLACEMENT,
         // 저장한 착용 위치의 상자를 기준으로 맞춘다. 머리 상자로 맞춘 값이 목 상자에 들어가지 않게 한다.
         accessorySpot: garment.accessorySpot,
-      });
+      };
+      setForm(saved);
+      setSavedForm(saved);
     });
   }, [edit]);
 
@@ -180,6 +198,12 @@ export default function FitScreen() {
     source?.cutoutUri ?? "",
     !!form && !!formSlot && !!source && legFitCandidate(form.category, formSlot),
   );
+
+  const { leaveNow, sheet: leaveSheet } = useLeaveGuard({
+    dirty: form !== null && savedForm !== null && !sameFit(savedForm, form),
+    body: "바꾼 치수와 위치는 사라져요",
+    stay: "계속 수정",
+  });
 
   if (edit && (!form || !source)) return <View style={styles.loading} />;
   if (!form || !source) return <Redirect href="/fitting/closet" />;
@@ -201,7 +225,7 @@ export default function FitScreen() {
         measurements,
         placement: form.placement,
       });
-      router.back();
+      leaveNow(() => router.back());
       toast.show("치수를 수정했어요");
     } catch (caught) {
       saving.current = false;
@@ -273,6 +297,7 @@ export default function FitScreen() {
       title={edit ? "치수 수정" : "트윈에 맞춰 보세요"}
       sub="치수는 입력하지 않아도 돼요. 입력하면 트윈에 더 정확하게 맞춰요"
       onBack={() => router.back()}
+      overlay={leaveSheet}
       footer={
         edit ? (
           <PrimaryButton label="저장" onPress={() => void saveFit()} />
