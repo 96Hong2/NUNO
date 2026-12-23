@@ -1,5 +1,6 @@
 import { useRef, useState, type ComponentRef, type ReactNode } from "react";
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -31,6 +32,7 @@ interface OverlaySheetProps {
 
 /**
  * 화면 안에서 아래로부터 올라오는 시트. 뒤는 어둡게 덮고 바깥을 누르면 닫힌다.
+ * 키보드가 떠 있으면 바깥 첫 누름은 키보드만 내린다. 키보드를 내리려다 쓰던 글을 잃지 않게 한다.
  * Modal 을 쓰지 않아 앱 알림 띠가 시트 위에 보인다. 열려 있는 동안 알림 띠는 화면 위쪽에 뜬다.
  */
 export function OverlaySheet({
@@ -47,6 +49,7 @@ export function OverlaySheet({
   const layerRef = useRef<ComponentRef<typeof View>>(null);
   const [layerTop, setLayerTop] = useState(0);
   if (!visible) return null;
+  const pressOutside = () => (Keyboard.isVisible() ? Keyboard.dismiss() : onClose());
   return (
     <View
       ref={layerRef}
@@ -62,7 +65,7 @@ export function OverlaySheet({
         keyboardVerticalOffset={layerTop}
         style={styles.avoider}
       >
-        <Pressable role="button" aria-label="닫기" style={styles.backdrop} onPress={onClose} />
+        <Pressable role="button" aria-label="닫기" style={styles.backdrop} onPress={pressOutside} />
         <View
           role="dialog"
           aria-label={title}
