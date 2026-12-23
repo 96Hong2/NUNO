@@ -273,6 +273,7 @@ export default function WishTabScreen() {
                     <Pressable
                       role="button"
                       aria-label={`${name} 찜 해제`}
+                      hitSlop={6}
                       onPress={() => void remove("sample", wish.key)}
                       style={styles.heart}
                     >
@@ -326,6 +327,7 @@ export default function WishTabScreen() {
                     <Pressable
                       role="button"
                       aria-label={`${name} 찜 해제`}
+                      hitSlop={6}
                       onPress={() => void remove("market", item.id)}
                       style={styles.heart}
                     >

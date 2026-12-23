@@ -37,6 +37,7 @@ export function HomeMarketRow({
         <Pressable
           role="button"
           aria-label="마켓 가기"
+          hitSlop={6}
           onPress={() => router.push("/twin-market")}
           style={styles.go}
         >

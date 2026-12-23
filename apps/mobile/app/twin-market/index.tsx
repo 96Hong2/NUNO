@@ -274,6 +274,7 @@ export default function TwinMarketScreen() {
             <Pressable
               role="button"
               aria-label={`트윈 고르기, 지금 ${presetTwin(viewing.twinKey).name}`}
+              hitSlop={7}
               onPress={() => setPicking(true)}
               style={styles.twinChip}
             >
@@ -285,6 +286,7 @@ export default function TwinMarketScreen() {
               <Pressable
                 role="button"
                 {...pressedState(comparing)}
+                hitSlop={{ top: 7, bottom: 7 }}
                 onPress={() => setComparing((on) => !on)}
                 style={styles.stagePill}
               >
@@ -292,7 +294,7 @@ export default function TwinMarketScreen() {
                   {comparing ? MARKET_COMPARE_OFF : MARKET_COMPARE}
                 </Text>
               </Pressable>
-              <Pressable role="button" onPress={resetTry} style={styles.stagePill}>
+              <Pressable role="button" hitSlop={{ top: 7, bottom: 7 }} onPress={resetTry} style={styles.stagePill}>
                 <Text style={styles.stagePillLabel}>{MARKET_TRY_RESET}</Text>
               </Pressable>
             </View>
@@ -386,6 +388,7 @@ export default function TwinMarketScreen() {
                       role="button"
                       aria-label={`${name} ${button}`}
                       disabled={busy === item.id}
+                      hitSlop={6}
                       onPress={() => void toggleCart(item, inCart)}
                       style={[styles.cardButton, inCart && styles.cardButtonOn]}
                     >
@@ -447,6 +450,7 @@ function CardHeart({ id, name, wishes }: { id: string; name: string; wishes: Rea
       role="button"
       aria-label={on ? `${name} 찜 해제` : `${name} 찜하기`}
       {...pressedState(on)}
+      hitSlop={8}
       onPress={() => change((now) => !now)}
       style={styles.cardHeart}
     >

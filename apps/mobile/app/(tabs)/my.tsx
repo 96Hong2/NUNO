@@ -106,6 +106,7 @@ export default function MyScreen() {
             <Pressable
               role="button"
               aria-label={profile.styleTags.length ? "해시태그 바꾸기" : "내 해시태그 고르기"}
+              hitSlop={{ top: 6, bottom: 10 }}
               onPress={openTags}
               style={styles.tags}
             >

@@ -57,6 +57,7 @@ export function FeedCard({
         <Pressable
           role="button"
           aria-label={`${post.author.name} 프로필 보기`}
+          hitSlop={{ top: 6, bottom: 6 }}
           onPress={onAuthor}
           style={styles.author}
         >

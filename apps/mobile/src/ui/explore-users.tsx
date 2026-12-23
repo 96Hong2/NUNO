@@ -136,7 +136,7 @@ export function ExploreUsers({
           style={styles.input}
         />
         {text.length > 0 ? (
-          <Pressable role="button" aria-label="지우기" onPress={() => setText("")} style={styles.clear}>
+          <Pressable role="button" aria-label="지우기" hitSlop={6} onPress={() => setText("")} style={styles.clear}>
             <Text style={styles.clearLabel}>지우기</Text>
           </Pressable>
         ) : null}
