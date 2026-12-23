@@ -83,12 +83,24 @@ const SIGNED_OUT: AccountState = {
 
 const listeners = new Set<() => void>();
 
+/** 이 앱 실행에서 마지막으로 읽은 계정 값. 로그인, 골드, 스위치가 바뀌면 비운다 */
+let lastAccount: AccountState | null = null;
+/** 계정이 바뀔 때마다 하나 는다. 바뀌기 전에 보낸 읽기가 늦게 끝나 앞 계정 값을 남기지 않게 한다 */
+let accountTurn = 0;
+
+/** 설정과 「내 골드」 가 서버를 기다리는 동안 먼저 그릴 계정 값. 읽은 적이 없거나 그 뒤 바뀌었으면 null 이다 */
+export function lastReadAccount(): AccountState | null {
+  return lastAccount;
+}
+
 export function onAccountChange(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
 function accountChanged(): void {
+  accountTurn += 1;
+  lastAccount = null;
   for (const listener of listeners) listener();
 }
 
@@ -170,8 +182,33 @@ let lastShownScreens: ShownScreens = {
  */
 const ACCOUNT_READ_TIMEOUT_MS = 8_000;
 
+/**
+ * 화면을 열 때 탭, 홈, 피드, 알림이 저마다 스위치를 묻는다. 답을 기다리는 요청이 있으면 새로 보내지 않고 그 답을 같이 쓴다.
+ * 아이폰은 한 서버에 요청을 여섯 개까지만 함께 보내, 같은 요청이 줄을 채우면 피드가 그 뒤에서 기다린다.
+ * 함께 기다리던 답이 금방 끊겼으면 저마다 다시 묻는다. 한 번 끊긴 것으로 여러 화면이 함께 닫히지 않게 한다.
+ * 보낸 지 오래된 요청에는 붙지 않는다. 망이 끊겨 멈춘 요청을 「서버 연결 확인」 이 다시 기다리지 않게 한다.
+ */
+const SWITCHES_JOIN_MS = 2_000;
+let switchesRead: { sentAt: number; answer: Promise<Switches> } | null = null;
+
+function loadSwitches(): Promise<Switches> {
+  const fresh = (sentAt: number) => systemClock.now().getTime() - sentAt < SWITCHES_JOIN_MS;
+  const joined = switchesRead;
+  if (joined && fresh(joined.sentAt)) {
+    return joined.answer.then((answer) =>
+      answer.switchesUnread && fresh(joined.sentAt) ? readSwitches() : answer,
+    );
+  }
+  const read = { sentAt: systemClock.now().getTime(), answer: readSwitches() };
+  switchesRead = read;
+  void read.answer.finally(() => {
+    if (switchesRead === read) switchesRead = null;
+  });
+  return read.answer;
+}
+
 /** 켜진 기능 스위치. 읽지 못하면 만들기, 충전, 공유는 꺼진 것으로 보고 switchesUnread 로 알린다 */
-async function loadSwitches(): Promise<Switches> {
+async function readSwitches(): Promise<Switches> {
   const result = await apiRequest<{ switches: { key: string; enabled: boolean }[] }>(
     "/v1/feature-switches",
     { timeoutMs: ACCOUNT_READ_TIMEOUT_MS },
@@ -265,6 +302,10 @@ interface OpenScreens {
   styles?: true;
   /** 이번 주 챌린지가 있어 홈 무대에 「챌린지」 버튼이 있었다 */
   challenge?: true;
+  /** 로그인해 있었다. 마이의 「내 골드」 카드와 「내 공유 링크」 줄이 있었다 */
+  signedIn?: true;
+  /** 충전 버튼이 있었다 */
+  charge?: true;
 }
 
 let savedScreens = readSavedScreens();
@@ -295,6 +336,8 @@ function saveOpenScreens(): void {
     ...(lastWishlist?.on ? { wishlist: true } : null),
     ...(lastWishlist?.styles ? { styles: true } : null),
     ...(lastFeedOn && lastChallengeOn ? { challenge: true } : null),
+    ...(lastMine?.signedIn ? { signedIn: true } : null),
+    ...(lastMine?.chargeOn ? { charge: true } : null),
   };
   const text = Object.keys(open).length > 0 ? JSON.stringify(open) : null;
   if (text === savedScreens) return;
@@ -319,6 +362,19 @@ export function lastReadChallengeOn(): boolean {
 export function rememberChallengeOn(on: boolean): void {
   lastChallengeOn = on;
   saveOpenScreens();
+}
+
+/**
+ * 마지막으로 읽은 로그인 상태와 충전 버튼. 앱을 켤 때는 지난 실행의 값에서 시작한다.
+ * 마이가 서버를 기다리는 동안 이 값으로 자리를 잡아, 「내 골드」 카드가 늦게 끼어들어 아래 메뉴가 밀리지 않게 한다.
+ */
+let lastMine: Pick<AccountState, "signedIn" | "chargeOn"> | null =
+  atLaunch.signedIn || atLaunch.charge
+    ? { signedIn: atLaunch.signedIn === true, chargeOn: atLaunch.charge === true }
+    : null;
+
+export function lastReadMine(): Pick<AccountState, "signedIn" | "chargeOn"> | null {
+  return lastMine;
 }
 
 /** 이 앱 실행에서 피드가 열린 것을 서버에서 읽었다 */
@@ -352,6 +408,15 @@ export async function canUseFeed(): Promise<boolean> {
 export async function mayReadFeed(): Promise<boolean> {
   if (feedReadOpen && lastFeedOn && (await sessionToken())) return true;
   return canUseFeed();
+}
+
+/**
+ * 남의 프로필 읽기를 보내도 되는지. 피드가 열렸으면 프로필도 열려 있다. 까닭은 mayReadFeed 와 같다.
+ * 스위치를 한 번도 읽지 못했으면 닫힌 것이 아니라 모르는 것이라 null 이다.
+ */
+export async function mayReadProfile(): Promise<boolean | null> {
+  if (feedReadOpen && lastFeedOn && (await sessionToken())) return true;
+  return (await canUseProfileFollow()) || (releaseScopeKnown() ? false : null);
 }
 
 /**
@@ -462,6 +527,21 @@ export async function sendInitialAccountVisibility(
 
 /** 무대 단추, 마이, 설정이 쓰는 계정 값. 서버가 없으면 모두 빈 값이다. */
 export async function loadAccount(): Promise<AccountState> {
+  const turn = accountTurn;
+  const next = await readAccount();
+  // 읽는 사이 로그인이나 로그아웃, 골드 변화가 있었으면 앞 계정의 답이다. 다시 읽은 값을 준다
+  if (turn !== accountTurn) return loadAccount();
+  lastAccount = next;
+  // 스위치를 읽지 못했으면 충전 버튼은 앞서 읽은 값을 그대로 둔다
+  lastMine = {
+    signedIn: next.signedIn,
+    chargeOn: next.switchesUnread ? lastMine?.chargeOn === true : next.chargeOn,
+  };
+  saveOpenScreens();
+  return next;
+}
+
+async function readAccount(): Promise<AccountState> {
   if (!hasApiServer()) return SIGNED_OUT;
   const token = await sessionToken();
   const switchesLoad = loadSwitches();
@@ -508,6 +588,7 @@ export async function signInWithTestAccount(): Promise<SignInOutcome> {
   });
   if (!result.ok) return result.error === "account_deleted" ? "accountDeleted" : "failed";
   await sessionStore.write(result.data.token);
+  lastMine = { signedIn: true, chargeOn: lastMine?.chargeOn === true };
   // 로그인에 성공하면 그 계정은 삭제 대기가 아니다. 취소된 신청이나 응답을 잃은 신청의 기록을 지운다.
   await clearDeletionRecordIfAny();
   accountChanged();
@@ -528,6 +609,7 @@ export async function signInWithSocialAccount(
   if (result.kind === "accountDeleted") return "accountDeleted";
   if (result.kind === "failed") return "failed";
   await sessionStore.write(result.token);
+  lastMine = { signedIn: true, chargeOn: lastMine?.chargeOn === true };
   await clearDeletionRecordIfAny();
   accountChanged();
   return result.deletionCancelled ? "deletionCancelled" : "signedIn";

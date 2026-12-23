@@ -72,15 +72,25 @@ interface ListedShareLink {
   imageUrl: string | null;
 }
 
-/** 내가 만든 공유 링크(닫힌 것 포함). 가입 전이거나 서버를 읽지 못하면 null 이다 */
-export async function loadMyShareLinks(): Promise<MyShareLink[] | null> {
+async function readShareLinks(): Promise<ListedShareLink[] | null> {
   const token = await sessionToken();
   if (!token) return null;
   const result = await apiRequest<{ links: ListedShareLink[] }>("/v1/share-links", { token });
-  if (!result.ok) {
-    if (result.status === 401) await forgetSession();
-    return null;
-  }
+  if (result.ok) return result.data.links;
+  if (result.status === 401) await forgetSession();
+  return null;
+}
+
+/** 아직 열려 있는 공유 링크 수. 룩 제목이 필요 없어 룩북은 읽지 않는다. 가입 전이거나 서버를 읽지 못하면 null 이다 */
+export async function loadOpenShareLinkCount(): Promise<number | null> {
+  const links = await readShareLinks();
+  return links ? openShareLinkCount(links, systemClock.now()) : null;
+}
+
+/** 내가 만든 공유 링크(닫힌 것 포함). 가입 전이거나 서버를 읽지 못하면 null 이다 */
+export async function loadMyShareLinks(): Promise<MyShareLink[] | null> {
+  const links = await readShareLinks();
+  if (!links) return null;
   // 목록 응답에는 룩 제목과 입은 옷이 없다. 룩북 「모든 룩」 에서 같은 룩 ID 의 룩을 찾는다.
   const read = await loadBook("all").catch(() => null);
   const book = read === "unread" ? null : read;
@@ -93,7 +103,7 @@ export async function loadMyShareLinks(): Promise<MyShareLink[] | null> {
     looks.set(look.key, { title: look.title, worn });
   }
   const now = systemClock.now();
-  return result.data.links.map(({ lookId, ...link }) => ({
+  return links.map(({ lookId, ...link }) => ({
     ...link,
     title: looks.get(lookId)?.title ?? "",
     wornLines: shareWornLines(looks.get(lookId)?.worn ?? []),
@@ -108,10 +118,6 @@ export function revokedCard(link: MyShareLink): MyShareLink {
   const closed = { ...link, revokedAt: now.toISOString() };
   return { ...closed, state: shareCardState(closed, now), dates: shareCardDates(closed, now) };
 }
-
-/** 아직 열려 있는 링크 수(「설정」 줄 부제) */
-export const openLinkCount = (links: readonly MyShareLink[]): number =>
-  openShareLinkCount(links, systemClock.now());
 
 /** 「공유 중지」. 이미 닫힌 링크여도 서버가 받으면 true 다 */
 export async function revokeMyShareLink(linkId: string): Promise<boolean> {

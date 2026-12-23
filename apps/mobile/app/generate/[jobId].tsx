@@ -46,6 +46,7 @@ import { buildCatalog, type CatalogItem } from "../../src/ui/coordi-catalog";
 import { CoordiStage, STAGE_PINK } from "../../src/ui/coordi-stage";
 import { LeaveResultSheet } from "../../src/ui/generate-sheets";
 import { BackIcon, CloseIcon } from "../../src/ui/line-icon";
+import { LoadFailed, LoadingMark } from "../../src/ui/load-failed";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { ResultFeedbackSheet } from "../../src/ui/result-feedback-sheet";
 import { ShareLinkButton } from "../../src/ui/share-link-button";
@@ -99,6 +100,9 @@ export default function GenerateJobScreen() {
   const toast = useAppToast();
   const [job, setJob] = useState<JobView | null>(null);
   const [missing, setMissing] = useState(false);
+  /** 한 번도 읽지 못한 채 서버에 닿지 않았다. 묻기는 이어 가고, 읽으면 풀린다 */
+  const [unread, setUnread] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   /** 기기 요청 줄의 입은 옷과 트윈. 저장했거나 로그아웃한 뒤에는 줄이 없어 서버가 준 것을 쓴다 */
   const [ownItems, setOwnItems] = useState<WornGarment[]>([]);
   const [ownTwinKey, setOwnTwinKey] = useState<string | null>(null);
@@ -151,6 +155,7 @@ export default function GenerateJobScreen() {
       if (!alive) return;
       if (loaded.kind === "ok") setJob(loaded.job);
       else if (loaded.kind === "missing") setMissing(true);
+      else setUnread(true);
     };
     void tick();
     const timer = setInterval(() => void tick(), POLL_MS);
@@ -158,7 +163,7 @@ export default function GenerateJobScreen() {
       alive = false;
       clearInterval(timer);
     };
-  }, [jobId, finished, missing]);
+  }, [jobId, finished, missing, attempt]);
 
   useEffect(() => {
     if (finished) void markJobSeen(jobId);
@@ -315,7 +320,24 @@ export default function GenerateJobScreen() {
       </View>
     );
   }
-  if (!job) return <View style={styles.screen} />;
+  if (!job) {
+    return (
+      <View style={styles.screen}>
+        <Header left={<BackButton onPress={back} />} />
+        {unread ? (
+          <LoadFailed
+            message="완성 룩을 불러오지 못했어요"
+            onRetry={() => {
+              setUnread(false);
+              setAttempt((now) => now + 1);
+            }}
+          />
+        ) : (
+          <LoadingMark label="완성 룩을 불러오는 중" />
+        )}
+      </View>
+    );
+  }
   // 시험 빌드에서만 어느 공급사로 만들었는지 사진 아래에 작게 적는다.
   const providerNote = canChooseTestProvider()
     ? generatedByNote(job.provider ?? null, job.providerLabel ?? null)

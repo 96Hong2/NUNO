@@ -15,7 +15,7 @@ import {
 } from "@nuno/social";
 import { apiRequest } from "../adapters/api-client";
 import { systemClock } from "../adapters/system-clock";
-import { canUseFeed, forgetSession, sessionToken } from "./account";
+import { forgetSession, mayReadFeed, sessionToken } from "./account";
 import { getDeviceDb } from "./device-db";
 import { UNNAMED_USER } from "./safety";
 
@@ -136,7 +136,7 @@ async function readDeviceReads(): Promise<{ id: string; finishedAt: string }[]> 
  * 아니면 1차 목록 그대로이며 소셜 알림 주소를 부르지 않는다.
  */
 export async function loadNotificationScreen(): Promise<NotificationScreenLoad> {
-  if (!(await canUseFeed())) return { version: "first", load: await loadNotifications() };
+  if (!(await mayReadFeed())) return { version: "first", load: await loadNotifications() };
   const token = await sessionToken();
   if (!token) return { version: "second", load: { kind: "signedOut" } };
   const [looks, socials] = await Promise.all([

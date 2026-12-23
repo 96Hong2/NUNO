@@ -4,10 +4,16 @@ import { Link, Tabs, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { loadAccount, onAccountChange, type AccountState } from "../../src/composition/account";
-import { canUseFeed, loadSavedPostCount } from "../../src/composition/feed";
+import {
+  lastReadAccount,
+  lastReadMine,
+  loadAccount,
+  onAccountChange,
+  type AccountState,
+} from "../../src/composition/account";
+import { canUseFeed, lastReadFeedOn, loadSavedPostCount } from "../../src/composition/feed";
 import { loadShelf } from "../../src/composition/lookbook";
-import { loadMyShareLinks, openLinkCount } from "../../src/composition/share";
+import { loadOpenShareLinkCount } from "../../src/composition/share";
 import { loadCurrentTwin } from "../../src/composition/twin";
 import { useGoldCharge } from "../../src/ui/gold-charge";
 import { BodyIcon, BookIcon, BookmarkIcon, LinkIcon, SettingsIcon } from "../../src/ui/line-icon";
@@ -28,11 +34,11 @@ export default function MyScreen() {
   const { profile } = useProfile();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [account, setAccount] = useState<AccountState | null>(null);
+  const [account, setAccount] = useState<AccountState | null>(lastReadAccount);
   const [twin, setTwin] = useState<PresetTwinKey | null>(null);
   const [bookCount, setBookCount] = useState<number | null>(null);
   const [openLinks, setOpenLinks] = useState<number | null>(null);
-  const [feedOn, setFeedOn] = useState(false);
+  const [feedOn, setFeedOn] = useState(() => lastReadFeedOn() === true);
   const [savedCount, setSavedCount] = useState<number | null>(null);
   // 골드를 읽지 못했으면 앞서 읽은 골드를 그대로 둔다. 카드가 사라져 아래 메뉴가 옮겨 가지 않게 한다.
   const reloadAccount = useCallback(
@@ -52,7 +58,7 @@ export default function MyScreen() {
       (shelf) => setBookCount(shelf.serverRead ? shelf.books.length : null),
       () => setBookCount(null),
     );
-    void loadMyShareLinks().then((links) => setOpenLinks(links ? openLinkCount(links) : null));
+    void loadOpenShareLinkCount().then(setOpenLinks);
     void canUseFeed().then(
       (on) => {
         setFeedOn(on);
@@ -67,6 +73,10 @@ export default function MyScreen() {
   const charge = useGoldCharge();
   const { details, openEdit, openTags, sheets } = useProfileEditor();
   const links = details?.profileLinks ?? [];
+  // 읽기 전에는 지난번 값으로 카드와 줄의 자리를 잡아 둔다. 늦게 끼어들면 아래 메뉴가 밀려 누르던 줄이 빗나간다.
+  const mine = account ?? lastReadMine();
+
+  const goldText = account ? (account.gold ? `${account.gold.balance}골드` : GOLD_UNREAD) : "";
 
   return (
     <View style={styles.screen}>
@@ -138,29 +148,25 @@ export default function MyScreen() {
           <Text style={styles.editLabel}>프로필 편집</Text>
         </Pressable>
 
-        {account?.signedIn ? (
+        {mine?.signedIn ? (
           <View style={styles.goldCard}>
             <Pressable
               role="button"
-              aria-label={account.gold ? `내 골드 ${account.gold.balance}골드` : `내 골드 ${GOLD_UNREAD}`}
+              aria-label={`내 골드 ${goldText}`.trim()}
               onPress={() => router.push("/gold")}
               style={styles.goldText}
             >
               <Text style={styles.goldLabel}>내 골드</Text>
-              {account.gold ? (
-                <Text style={styles.goldValue}>{account.gold.balance}골드</Text>
-              ) : (
-                <Text style={styles.goldUnread}>{GOLD_UNREAD}</Text>
-              )}
+              <Text style={account?.gold ? styles.goldValue : styles.goldUnread}>{goldText || " "}</Text>
             </Pressable>
-            {account.chargeOn ? (
+            {mine.chargeOn ? (
               <Pressable role="button" onPress={() => charge.open()} style={styles.chargeButton}>
                 <Text style={styles.chargeButtonLabel}>충전</Text>
               </Pressable>
             ) : null}
           </View>
         ) : null}
-        {account && !account.signedIn && account.chargeOn ? (
+        {mine && !mine.signedIn && mine.chargeOn ? (
           <Pressable role="button" onPress={() => charge.open()} style={styles.chargeRow}>
             <Text style={styles.chargeLabel}>골드 충전</Text>
             <Text style={styles.chevron}>›</Text>
@@ -189,7 +195,7 @@ export default function MyScreen() {
               onPress={() => router.push("/saved-posts")}
             />
           ) : null}
-          {account?.signedIn ? (
+          {mine?.signedIn ? (
             <MenuRow
               icon={<LinkIcon color={COLOR.ink} />}
               label="내 공유 링크"
