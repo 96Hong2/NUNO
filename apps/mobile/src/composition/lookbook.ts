@@ -464,16 +464,15 @@ async function resolveHome(allLooks: BookLook[], serverRead: boolean): Promise<H
   };
 }
 
-/** 피팅룸 「룩북」 책장 */
-export async function loadShelf(): Promise<ShelfView> {
+/** 룩과 룩북, 홈 화면 룩. 공개 범위와 대표 룩을 쓰지 않는 화면은 이것만 읽어 그 답을 기다리지 않는다 */
+export type LooksView = Omit<ShelfView, "visibilityOn" | "featured">;
+
+export async function loadLooks(): Promise<LooksView> {
   const { db } = await getDeviceDb();
   const [device, session] = await Promise.all([listLooks(db), lookbookToken()]);
-  const [read, visibilityOn] = session
-    ? await Promise.all([serverShelf(session), canUseLookbookVisibility()])
-    : [null, false];
+  const read = session ? await serverShelf(session) : null;
   const token = read === "signed_out" ? null : session;
   const server = read === "signed_out" ? null : read;
-  const featured = token && visibilityOn ? await loadFeaturedLooks(token) : [];
   const allLooks = [...device.map(deviceLook), ...(server?.looks ?? []).map(serverLook)].sort(
     newestFirst,
   );
@@ -484,9 +483,20 @@ export async function loadShelf(): Promise<ShelfView> {
     home: await resolveHome(allLooks, serverRead),
     allLooks,
     books: server?.books ?? [],
-    visibilityOn: token !== null && visibilityOn,
-    featured,
   };
+}
+
+/** 피팅룸 「룩북」 책장. 대표 룩은 룩과 함께 읽는다 */
+export async function loadShelf(): Promise<ShelfView> {
+  const [looks, featured] = await Promise.all([loadLooks(), loadMyFeatured()]);
+  const visibilityOn = looks.signedIn && featured !== null;
+  return { ...looks, visibilityOn, featured: visibilityOn ? featured : [] };
+}
+
+/** 내 대표 룩, 순서대로. 가입 전이거나 공개 범위 스위치가 꺼졌으면 null */
+async function loadMyFeatured(): Promise<FeaturedLook[] | null> {
+  const token = await lookbookToken();
+  return token && (await canUseLookbookVisibility()) ? loadFeaturedLooks(token) : null;
 }
 
 /**
@@ -520,9 +530,14 @@ export async function clearHomeLookChoice(): Promise<void> {
 }
 
 /** 홈: 「최근 저장한 룩」(최근 저장 순 그대로)과 홈 무대를 책장 한 번 읽기로 함께 준다 */
-export async function loadHomeView(): Promise<{ recent: BookLook[]; home: HomeLookView }> {
-  const shelf = await loadShelf();
-  return { recent: shelf.allLooks, home: shelf.home };
+export async function loadHomeView(): Promise<{
+  recent: BookLook[];
+  /** 거짓이면 서버 룩을 읽지 못했다. recent 가 비어도 룩이 없는 것이 아니다 */
+  serverRead: boolean;
+  home: HomeLookView;
+}> {
+  const { allLooks, serverRead, home } = await loadLooks();
+  return { recent: allLooks, serverRead, home };
 }
 
 async function loadFeaturedLooks(token: string): Promise<FeaturedLook[]> {

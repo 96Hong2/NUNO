@@ -12,7 +12,7 @@ import {
   type AccountState,
 } from "../../src/composition/account";
 import { canUseFeed, lastReadFeedOn, loadSavedPostCount } from "../../src/composition/feed";
-import { loadShelf } from "../../src/composition/lookbook";
+import { loadLooks } from "../../src/composition/lookbook";
 import { loadOpenShareLinkCount } from "../../src/composition/share";
 import { loadCurrentTwin } from "../../src/composition/twin";
 import { useGoldCharge } from "../../src/ui/gold-charge";
@@ -53,7 +53,7 @@ export default function MyScreen() {
   const reload = useCallback(() => {
     reloadAccount();
     loadCurrentTwin().then(setTwin, () => setTwin(null));
-    loadShelf().then(
+    loadLooks().then(
       // 서버를 읽지 못하면 0권 대신 수를 비운다
       (shelf) => setBookCount(shelf.serverRead ? shelf.books.length : null),
       () => setBookCount(null),

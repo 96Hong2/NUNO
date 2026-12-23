@@ -6,7 +6,11 @@ import {
   type OutfitPiece,
   type RecommendedLook,
 } from "@nuno/outfit";
-import { HOME_LOOK_LABEL } from "@nuno/lookbook";
+import {
+  HOME_LOOK_LABEL,
+  LOOKBOOK_LOAD_FAILED,
+  SOME_LOOKS_LOAD_FAILED,
+} from "@nuno/lookbook";
 import {
   DEFAULT_PRESET_TWIN,
   PRESET_TWINS,
@@ -86,6 +90,12 @@ import { HomeRecoStrip } from "../../src/ui/home-reco-strip";
 import { FlagIcon } from "../../src/ui/challenge-card";
 import { CartButton } from "../../src/ui/cart-button";
 import { BagIcon, BellIcon, SearchIcon } from "../../src/ui/line-icon";
+import {
+  LIST_LOADING,
+  LoadFailed,
+  LoadingMark,
+  PartialLoadFailed,
+} from "../../src/ui/load-failed";
 import { LookCard } from "../../src/ui/look-card";
 import { pressedState } from "../../src/ui/pressed-state";
 import { LOOK_PHOTOS } from "../../src/ui/sample-assets";
@@ -171,7 +181,11 @@ export default function HomeScreen() {
   const nearEnd = useRef(false);
   // 두 칸 목록은 읽기 전 null 이다. 다 읽고 0건일 때만 추천 코디 줄을 보인다.
   const [recent, setRecent] = useState<ClosetView | null>(null);
-  const [looks, setLooks] = useState<BookLook[] | null>(null);
+  /** 「최근 저장한 룩」. serverRead 가 거짓이면 서버 룩이 빠져 있다 */
+  const [recentLooks, setRecentLooks] = useState<{ looks: BookLook[]; serverRead: boolean } | null>(
+    null,
+  );
+  const looks = recentLooks?.looks ?? null;
   // 홈 화면 룩. 「최근 저장한 룩」 과 같은 책장 읽기에서 함께 받는다
   const [home, setHome] = useState<HomeLookView | null>(null);
   const homeRefetched = useRef(false);
@@ -209,6 +223,23 @@ export default function HomeScreen() {
     });
   }, []);
 
+  // 서버 룩을 보던 중이면 다시 읽지 못해도 그대로 둔다
+  const showLooks = useCallback(
+    ({ recent: looks, serverRead }: Awaited<ReturnType<typeof loadHomeView>>) =>
+      setRecentLooks((now) => (now?.serverRead && !serverRead ? now : { looks, serverRead })),
+    [],
+  );
+  const retryLooks = () => {
+    setRecentLooks(null);
+    loadHomeView().then(
+      (next) => {
+        showLooks(next);
+        setHome(next.home);
+      },
+      () => setFailed((current) => ({ ...current, recentLooks: true })),
+    );
+  };
+
   useShownEffect(
     useCallback(() => {
       const load = () => {
@@ -220,7 +251,7 @@ export default function HomeScreen() {
         );
         loadHomeView().then(
           (next) => {
-            setLooks(next.recent);
+            showLooks(next);
             setHome(next.home);
             // 다른 화면(「트윈」 칸 「대표로 설정」, 코디 「내 트윈」)에서 바꾼 대표 트윈도 받는다
             setTwin(next.home.rep);
@@ -243,7 +274,7 @@ export default function HomeScreen() {
         offHome();
         offAccount();
       };
-    }, [loadOutfitName]),
+    }, [loadOutfitName, showLooks]),
   );
 
   // 챌린지를 읽지 못하면 보이던 것을 그대로 둔다. 무대 버튼이 사라져 아래 버튼이 옮겨 가지 않게 한다.
@@ -408,7 +439,7 @@ export default function HomeScreen() {
 
   let content: ReactNode;
   if (feedOn === null) {
-    content = null;
+    content = <LoadingMark label={LIST_LOADING} />;
   } else if (feedOn) {
     content = (
       <HomeFeedSheet
@@ -425,7 +456,13 @@ export default function HomeScreen() {
       />
     );
   } else if (!cellLoaded) {
-    content = failed[cell] ? <Text style={styles.loadFailed}>목록을 불러오지 못했어요</Text> : null;
+    content = failed[cell] ? (
+      <Text style={styles.loadFailed}>목록을 불러오지 못했어요</Text>
+    ) : (
+      <LoadingMark key={cell} label={LIST_LOADING} />
+    );
+  } else if (cell === "recentLooks" && looksEmpty && !recentLooks?.serverRead) {
+    content = <LoadFailed message={LOOKBOOK_LOAD_FAILED} onRetry={retryLooks} />;
   } else if (cellEmpty) {
     content = twin ? (
       <HomeRecoStrip
@@ -441,6 +478,9 @@ export default function HomeScreen() {
   } else if (cell === "recentLooks" && looks) {
     content = (
       <View>
+        {recentLooks?.serverRead ? null : (
+          <PartialLoadFailed message={SOME_LOOKS_LOAD_FAILED} onRetry={retryLooks} />
+        )}
         <View style={styles.countRow}>
           <Text style={styles.count}>저장한 룩 {looks.length}개</Text>
           {textButton("내 룩북 전체 보기 ›", () => router.navigate("/fitting/lookbook"))}
