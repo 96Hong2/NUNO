@@ -22,9 +22,16 @@ import {
   type WishItem,
   type WishKind,
 } from "@nuno/wishlist";
-import { Tabs, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Tabs, useLocalSearchParams, useRouter, useScrollToTop } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ScrollViewInstance,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   addToCart,
@@ -77,6 +84,9 @@ export default function WishTabScreen() {
   const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<WishKind>(lastTab);
   const [load, setLoad] = useState<Load>({ kind: "loading" });
+  // 찜을 보는 중에 하단 「찜」 을 다시 누르면 보던 칸의 맨 위로 간다.
+  const scroll = useRef<ScrollViewInstance>(null);
+  useScrollToTop(scroll);
 
   useEffect(() => {
     if (tabParam === "market" || tabParam === "sample") setTab(tabParam);
@@ -210,7 +220,7 @@ export default function WishTabScreen() {
             <Text style={styles.emptyNote}>{WISH_EMPTY_ITEMS_NOTE}</Text>
           </View>
         ) : (
-          <ScrollView testID="wish-items" contentContainerStyle={styles.body}>
+          <ScrollView ref={scroll} testID="wish-items" contentContainerStyle={styles.body}>
             <View style={styles.group}>
               <View style={styles.groupMark}>
                 <Text style={styles.groupMarkText}>옷</Text>
@@ -259,7 +269,7 @@ export default function WishTabScreen() {
             </Pressable>
           </View>
         ) : (
-          <ScrollView testID="wish-styles" contentContainerStyle={styles.body}>
+          <ScrollView ref={scroll} testID="wish-styles" contentContainerStyle={styles.body}>
             <View style={styles.grid2}>
               {styles_.map((card) => {
                 const { item } = card;

@@ -16,7 +16,14 @@ import {
 } from "@nuno/twin";
 import { categoryLabel, type GarmentMethod } from "@nuno/wardrobe";
 import { FEED_TABS, HOME_SEARCH_PLACEHOLDER, type FeedTab } from "@nuno/feed";
-import { Tabs, useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import {
+  Tabs,
+  useFocusEffect,
+  useIsFocused,
+  useLocalSearchParams,
+  useRouter,
+  useScrollToTop,
+} from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   Pressable,
@@ -174,6 +181,8 @@ export default function HomeScreen() {
 
   // 시트 탭을 누르면 시트 윗변까지 올린다. 시트가 화면 위에 닿으면 머리글이 트윈 얼굴, 이름, 코디 이름으로 바뀐다.
   const scroll = useRef<ScrollViewInstance>(null);
+  // 홈을 보는 중에 하단 「홈」 을 다시 누르면 맨 위로 간다.
+  useScrollToTop(scroll);
   const [sheetY, setSheetY] = useState<number | null>(null);
   const [viewHeight, setViewHeight] = useState(0);
   const [raised, setRaised] = useState(false);
