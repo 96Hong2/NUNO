@@ -16,7 +16,7 @@ import {
   MORE_POSTS_FAILED,
 } from "@nuno/feed";
 import { FOLLOW_FAILED, isMatchedTag, toggleFollow } from "@nuno/social";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Keyboard,
@@ -50,6 +50,7 @@ import { useFeedOn } from "../src/ui/use-feed-on";
 import { UserFindRow } from "../src/ui/user-find-row";
 import { Text } from "../src/ui/text";
 import { TextInput } from "../src/ui/text-input";
+import { useShownEffect } from "../src/ui/use-shown-effect";
 
 const DEBOUNCE_MS = 300;
 const SUGGEST_USERS = 3;
@@ -113,7 +114,7 @@ export default function ExploreSearchScreen() {
     });
   }, []);
 
-  useFocusEffect(
+  useShownEffect(
     useCallback(() => {
       void loadRecentSearches().then(setRecent, () => undefined);
       void loadTrendingTags().then(setTrending, () => undefined);

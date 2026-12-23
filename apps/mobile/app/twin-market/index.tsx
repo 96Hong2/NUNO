@@ -54,6 +54,7 @@ import { TwinFigure } from "../../src/ui/twin-figure";
 import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
 import { TwinSwitchSheet } from "../../src/ui/twin-switch-sheet";
 import { Text } from "../../src/ui/text";
+import { useShownEffect } from "../../src/ui/use-shown-effect";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -98,17 +99,20 @@ export default function TwinMarketScreen() {
 
   const reload = useCallback(() => {
     void loadMarket().then((market) =>
-      setLoad(
+      setLoad((now) =>
         market === "closed"
           ? { kind: "closed" }
           : market
             ? { kind: "ready", market }
-            : { kind: "failed" },
+            : // 다시 읽기가 실패하면 보던 상품을 그대로 둔다.
+              now.kind === "ready"
+              ? now
+              : { kind: "failed" },
       ),
     );
   }, []);
   // 장바구니에서 사고 돌아오면 보유와 장바구니를 다시 읽는다.
-  useFocusEffect(reload);
+  useShownEffect(reload);
   useEffect(() => {
     if (kindParam === "hair" || kindParam === "makeup") setTab(kindParam);
   }, [kindParam]);

@@ -22,7 +22,7 @@ import {
   type WishItem,
   type WishKind,
 } from "@nuno/wishlist";
-import { Tabs, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { Tabs, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -47,6 +47,7 @@ import { Spinner } from "../../src/ui/spinner";
 import { COLOR, SIZE, SPACE, TEXT } from "../../src/ui/theme";
 import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
 import { Text } from "../../src/ui/text";
+import { useShownEffect } from "../../src/ui/use-shown-effect";
 
 const CHERRY = "#B8233F";
 const KIND_LABEL = { hair: "헤어", makeup: "메이크업" } as const;
@@ -96,7 +97,8 @@ export default function WishTabScreen() {
       loadCurrentTwin(),
     ]);
     if (!items) {
-      setLoad({ kind: "failed" });
+      // 다시 읽기가 실패하면 보던 목록을 그대로 둔다.
+      setLoad((now) => (now.kind === "ready" ? now : { kind: "failed" }));
       return;
     }
     const samples = items.filter((item) => item.kind === "sample" && isSampleWishKey(item.key) && isSampleGarmentKey(item.key));
@@ -111,7 +113,7 @@ export default function WishTabScreen() {
     setLoad({ kind: "ready", samples, styles, twin });
   }, [router]);
 
-  useFocusEffect(
+  useShownEffect(
     useCallback(() => {
       void reload();
       return onWishlistChange(() => void reload());

@@ -12,7 +12,7 @@ import {
 import { AI_IMAGE_NOTE } from "@nuno/generation";
 import { EMPTY_REPORT_DRAFT, reportOutcomeMessage, type ReportDraft } from "@nuno/safety";
 import { FOLLOW_FAILED, TRY_ON_DIRECT_ONLY } from "@nuno/social";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -46,6 +46,7 @@ import { useDoubleTap, useLike } from "../../src/ui/use-post-like";
 import { useSave } from "../../src/ui/use-post-save";
 import { ServerPhoto } from "../../src/ui/server-photo";
 import { Text } from "../../src/ui/text";
+import { useShownEffect } from "../../src/ui/use-shown-effect";
 
 const BODY_CLAMP_LINES = 2;
 /** 사진을 두 번 눌렀을 때 가운데 하트를 보이는 시간 */
@@ -104,7 +105,7 @@ export default function PostDetailScreen() {
   );
 
   const [attempt, setAttempt] = useState(0);
-  useFocusEffect(
+  useShownEffect(
     useCallback(() => {
       let live = true;
       void loadPost(postId).then((next) => {

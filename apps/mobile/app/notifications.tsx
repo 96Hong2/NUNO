@@ -10,7 +10,7 @@ import {
   socialNotificationTarget,
   type SocialNotificationKind,
 } from "@nuno/social";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
@@ -26,6 +26,7 @@ import { NotificationChipRow, NotificationRowV2 } from "../src/ui/notification-l
 import { OverlayHeader } from "../src/ui/overlay-screen";
 import { Spinner } from "../src/ui/spinner";
 import { Text } from "../src/ui/text";
+import { useShownEffect } from "../src/ui/use-shown-effect";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -44,11 +45,17 @@ export default function NotificationsScreen() {
   const [chip, setChip] = useState<SocialNotificationKind | null>(null);
 
   const reload = useCallback(() => {
-    void loadNotificationScreen().then(setScreen, () =>
-      setScreen({ version: "first", load: { kind: "failed" } }),
-    );
+    const failed: NotificationScreenLoad = { version: "first", load: { kind: "failed" } };
+    void loadNotificationScreen()
+      .catch(() => failed)
+      .then((next) =>
+        // 다시 읽기가 실패하면 보던 목록을 그대로 둔다.
+        setScreen((now) =>
+          next.load.kind === "failed" && now.version !== "loading" && now.load.kind === "ready" ? now : next,
+        ),
+      );
   }, []);
-  useFocusEffect(reload);
+  useShownEffect(reload);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/home"));
 

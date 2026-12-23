@@ -12,7 +12,7 @@ import {
   MORE_POSTS_FAILED,
 } from "@nuno/feed";
 import { outfitTitle, refKey, type OutfitPiece, type RecentOutfit } from "@nuno/outfit";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -28,6 +28,7 @@ import { useFeedOn } from "../src/ui/use-feed-on";
 import { MoreLoadFailed } from "../src/ui/load-failed";
 import { ServerPhoto } from "../src/ui/server-photo";
 import { Text } from "../src/ui/text";
+import { useShownEffect } from "../src/ui/use-shown-effect";
 
 type PostKind = "liked" | "saved";
 
@@ -92,7 +93,7 @@ export default function SavedPostsScreen() {
     });
   }, []);
 
-  useFocusEffect(
+  useShownEffect(
     useCallback(() => {
       let live = true;
       void reread("liked");

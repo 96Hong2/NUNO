@@ -1,5 +1,5 @@
 import { EXPLORE_CLOSED, EXPLORE_HEAD_PLACEHOLDER, EXPLORE_TABS, readExploreTab, type ExploreTab } from "@nuno/feed";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   Pressable,
@@ -22,6 +22,7 @@ import { COLOR } from "../../src/ui/theme";
 import { useFeedOn } from "../../src/ui/use-feed-on";
 import { useProfileEditor } from "../../src/ui/use-profile-editor";
 import { Text } from "../../src/ui/text";
+import { useShownEffect } from "../../src/ui/use-shown-effect";
 
 /** 바닥에서 이만큼 남으면 다음 쪽을 부른다 */
 const END_THRESHOLD = 600;
@@ -55,7 +56,7 @@ export default function ExploreScreen() {
     // 신호가 바뀔 때만 맞춘다.
   }, [signal]);
 
-  useFocusEffect(
+  useShownEffect(
     useCallback(() => {
       setRefresh((value) => value + 1);
     }, []),

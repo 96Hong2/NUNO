@@ -10,7 +10,7 @@ import {
   shelfTagFilters,
   SOME_LOOKS_LOAD_FAILED,
 } from "@nuno/lookbook";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import {
@@ -43,6 +43,7 @@ import { pressedState } from "../../../src/ui/pressed-state";
 import { ONBOARDING_LOOK_PHOTOS } from "../../../src/ui/sample-assets";
 import { COLOR, SIZE, SPACE, TEXT } from "../../../src/ui/theme";
 import { Text } from "../../../src/ui/text";
+import { useShownEffect } from "../../../src/ui/use-shown-effect";
 
 /** 시트가 열려 있으면 알림을 화면 위쪽에 띄운다. 화면 아래에서 잰 거리는 화면 높이에서 이만큼 뺀 값이다 */
 const TOAST_FROM_TOP = 140;
@@ -80,10 +81,11 @@ export default function LookbookScreen() {
     notify: (message, actions) => toast.show(message, actions, overSheet),
     onSaved: () => void reload(),
   });
-  useFocusEffect(
+  useShownEffect(
     useCallback(() => {
-      void reload();
-    }, [reload]),
+      // 서버 룩을 보던 중이면 다시 읽지 못해도 그대로 둔다.
+      void loadShelf().then((next) => setShelf((now) => (now?.serverRead && !next.serverRead ? now : next)));
+    }, []),
   );
 
   // + 메뉴에서 왔으면 책장을 읽은 뒤 시트를 연다. 가입 전이면 서버 룩북을 만들 수 없어 코디 칸으로 보낸다.
