@@ -48,6 +48,7 @@ test("R3: 룩북을 읽지 못하면 알리고, 「다시 시도」 를 누르�
   await page.goto("/search");
   await lookup(page, "제주");
   await expect(page.getByText("룩북을 불러오지 못했어요", { exact: true })).toBeVisible();
+  await expect(page.getByText("「제주」 결과가 없어요.")).toHaveCount(0);
   await page.unroute("**/v1/lookbooks");
   await page.getByRole("button", { name: "다시 시도", exact: true }).click();
   await expect(page.getByRole("button", { name: "룩북 제주 여행", exact: true })).toBeVisible();

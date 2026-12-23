@@ -192,15 +192,17 @@ export default function SearchScreen() {
             contentContainerStyle={styles.body}
           >
             {searched.books === "failed" ? (
-              <PartialLoadFailed
-                message={LOOKBOOK_LOAD_FAILED}
-                onRetry={() => void search(searched.query, false)}
-              />
+              <View style={styles.failed}>
+                <PartialLoadFailed
+                  message={LOOKBOOK_LOAD_FAILED}
+                  onRetry={() => void search(searched.query, false)}
+                />
+              </View>
             ) : null}
             {outfits.length + products.length + lookbooks.length === 0 ? (
               searched.books === "loading" ? (
                 <LoadingMark label={LOOKBOOK_LOADING} />
-              ) : (
+              ) : searched.books === "failed" ? null : (
                 <Text style={styles.none}>「{searched.query}」 결과가 없어요.</Text>
               )
             ) : tab === "lookbooks" ? (
@@ -315,6 +317,7 @@ const styles = StyleSheet.create({
   tabLabel: { fontSize: 14, fontWeight: "600", color: SUB },
   tabLabelOn: { fontWeight: "700", color: INK },
   body: { paddingBottom: 40 },
+  failed: { paddingTop: 12 },
   none: { marginTop: 16, marginHorizontal: 16, fontSize: 14, lineHeight: 21, color: INK },
   row: {
     minHeight: 52,
