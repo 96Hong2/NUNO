@@ -382,6 +382,19 @@ test.describe("D13: 생년월일로 정한 계정 공개 범위", () => {
     await shot(page, "D13-1-adult-public");
   });
 
+  test("가입할 때 공개 범위의 첫 값을 보내지 못했어도 「게시물 올리기」 를 열면 「전체 공개」 가 된다", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const initial = "**/v1/me/visibility/initial";
+    await page.route(initial, (route) => route.abort("internetdisconnected"));
+    const token = await onboard(page, null);
+    expect(await serverVisibility(page, token)).toBeNull();
+    await page.unroute(initial);
+    await page.goto("/post/new");
+    await expect.poll(() => serverVisibility(page, token)).toBe("public");
+  });
+
   test("만 19세 미만이면 「나만 보기」 로 시작하고, 시트에서 바꾸면 줄 값과 서버 값이 바뀐다", async ({
     page,
   }) => {

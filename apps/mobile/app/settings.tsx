@@ -16,13 +16,11 @@ import {
   loadPhotoRetention,
   onAccountChange,
   saveAccountVisibility,
-  sendInitialAccountVisibility,
   signOut,
   withdrawConsent,
   type AccountState,
   type AccountVisibility,
 } from "../src/composition/account";
-import { todayKst } from "../src/composition/profile";
 import { canResetApp, resetApp } from "../src/composition/app-reset";
 import { businessRows, legalInfo, openLink, openMail } from "../src/composition/legal";
 import { loadBlocks } from "../src/composition/safety";
@@ -83,22 +81,14 @@ export default function SettingsScreen() {
   const [blockCount, setBlockCount] = useState<number | null>(null);
   const [openLinks, setOpenLinks] = useState<number | null>(null);
   const [visibility, setVisibility] = useState<AccountVisibility | undefined>(undefined);
-  const birthDate = profile?.birthDate ?? null;
   const reload = useCallback(() => {
     void loadAccount().then(setAccount);
-    // 계정 공개 범위가 아직 빈 값이고 기기에 생년월일이 있으면 첫 값을 보낸다(이 기기에서 로그인한 경우).
-    void loadAccountVisibility().then(async (value) => {
-      if (value === null && birthDate !== null) {
-        setVisibility((await sendInitialAccountVisibility(birthDate, todayKst())) ?? value);
-        return;
-      }
-      setVisibility(value);
-    });
+    void loadAccountVisibility().then(setVisibility);
     loadCurrentTwin().then(setTwin, () => setTwin(null));
     void loadBlocks().then((blocks) => setBlockCount(blocks ? blocks.length : null));
     void loadMyShareLinks().then((links) => setOpenLinks(links ? openLinkCount(links) : null));
     if (canChooseTestProvider()) reloadProviders();
-  }, [birthDate, reloadProviders]);
+  }, [reloadProviders]);
   useFocusEffect(reload);
   useEffect(() => onAccountChange(reload), [reload]);
 

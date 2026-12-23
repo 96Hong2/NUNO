@@ -11,8 +11,9 @@ import {
   type DeletionRequestOutcome,
   type SignInOutcome,
 } from "@nuno/safety";
+import { toKstDateString } from "@nuno/clock";
 import { clearHomeLook } from "@nuno/lookbook";
-import { defaultProfileVisibility, type ProfileVisibility } from "@nuno/profile";
+import { defaultProfileVisibility, readProfile, type ProfileVisibility } from "@nuno/profile";
 import { Platform } from "react-native";
 import { apiRequest, hasApiServer } from "../adapters/api-client";
 import { garmentMedia } from "../adapters/garment-media";
@@ -397,12 +398,19 @@ export function lastReadWishlistAccess(): WishlistAccess | null {
 /** 계정 공개 범위. 빈 값은 아직 정하지 않은 상태이고 남에게는 「나만 보기」 로 보인다 */
 export type AccountVisibility = ProfileVisibility | null;
 
-/** 설정 「공개 범위」 줄의 값. 로그인 전이거나 읽지 못하면 undefined 다 */
+/**
+ * 계정 공개 범위. 로그인 전이거나 읽지 못하면 undefined 다. 가입할 때 첫 값을 보내지 못해 아직 빈 값이면 여기서 보낸다.
+ * 두면 성인 계정도 게시물이 「나만 보기」 로 올라가고 댓글을 달지 못한다.
+ */
 export async function loadAccountVisibility(): Promise<AccountVisibility | undefined> {
   const token = await sessionToken();
   if (!token) return undefined;
   const result = await apiRequest<{ visibility: AccountVisibility }>("/v1/me/visibility", { token });
-  return result.ok ? result.data.visibility : undefined;
+  if (!result.ok) return undefined;
+  if (result.data.visibility !== null) return result.data.visibility;
+  const { db } = await getDeviceDb();
+  const { birthDate } = await readProfile(db);
+  return (await sendInitialAccountVisibility(birthDate, toKstDateString(systemClock.now()))) ?? null;
 }
 
 /** 설정 「공개 범위」 시트에서 고른 값을 저장한다 */
