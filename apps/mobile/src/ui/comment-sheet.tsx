@@ -154,7 +154,7 @@ export function CommentSheet({
     setLoadFailed(false);
     setMoreFailed(false);
     nextCursor.current = null;
-    setText("");
+    // 쓰던 댓글은 지우지 않는다. 시트 바깥을 잘못 눌러 닫아도 다시 열면 이어서 쓴다.
     void reload();
     void canCommentOnOthers().then(setCanWrite);
     // 기기 프로필을 못 읽으면 원은 「?」 로 둔다.

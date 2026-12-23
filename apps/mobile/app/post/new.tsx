@@ -8,15 +8,18 @@ import {
   POST_BODY_MAX,
   POST_BODY_PLACEHOLDER,
   POST_COMPOSE_CLOSED,
+  POST_LEAVE_NOTE,
+  POST_LEAVE_TITLE,
   POST_TAGS_PLACEHOLDER,
   POST_TOO_MANY,
   POST_UPLOAD_FAILED,
   POST_UPLOADED,
+  POST_UPLOADING,
   POST_VISIBILITIES,
   type PostVisibility,
 } from "@nuno/feed";
 import { LOOKBOOK_LOAD_FAILED } from "@nuno/lookbook";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -24,6 +27,7 @@ import { joinedChallenge, loadCurrentChallenge, type JoinedChallenge } from "../
 import { createPost, loadComposeSource, type ComposeSource } from "../../src/composition/feed";
 import { toastAboveFooter, useAppToast } from "../../src/ui/app-toast";
 import { CHERRY } from "../../src/ui/garment-card";
+import { ConfirmSheet } from "../../src/ui/generate-sheets";
 import { LoadFailed } from "../../src/ui/load-failed";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { Spinner } from "../../src/ui/spinner";
@@ -59,6 +63,9 @@ export default function PostComposeScreen() {
   const [challenge, setChallenge] = useState<JoinedChallenge | null>(null);
   const [challengeOn, setChallengeOn] = useState(true);
   const requestId = useRef(newRequestId());
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const pendingLeave = useRef<(() => void) | null>(null);
+  const shown = useRef(true);
   const toastOffset = { bottom: toastAboveFooter(insets.bottom) };
 
   const loadSource = useCallback(
@@ -74,7 +81,31 @@ export default function PostComposeScreen() {
     );
   }, [loadSource]);
 
+  // 화면 왼쪽 끝을 밀어도 머리줄 「뒤로」 와 같다. 「글 쓰기」 에서는 앞 단계로 가고, 쓴 글이 있으면 나가기 전에 묻는다.
+  const written = body.trim() !== "" || tags.trim() !== "";
+  const allowLeave = usePreventRemove(Boolean(source) && (step === 2 || written), ({ repeat }) => {
+    if (step === 2) {
+      setStep(1);
+      return;
+    }
+    pendingLeave.current = repeat;
+    setLeaveOpen(true);
+  });
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+
   const close = () => (router.canGoBack() ? router.back() : router.replace("/home"));
+  const leave = () => {
+    const go = pendingLeave.current ?? close;
+    pendingLeave.current = null;
+    setLeaveOpen(false);
+    allowLeave();
+    go();
+  };
   const back = () => (step === 2 ? setStep(1) : close());
   const look = source?.looks.find((item) => item.lookId === picked) ?? null;
   const cell = Math.floor((width - SPACE.gutter * 2 - GAP * 2) / 3);
@@ -107,6 +138,9 @@ export default function PostComposeScreen() {
     setSending(false);
     if (outcome === "created") {
       toast.show(POST_UPLOADED);
+      // 올리는 동안 이 화면을 나갔으면 보고 있는 화면을 바꾸지 않는다.
+      if (!shown.current) return;
+      allowLeave();
       if (router.canDismiss()) router.dismissAll();
       router.navigate({ pathname: "/home", params: { feedTop: String(Date.now()) } });
       return;
@@ -306,15 +340,26 @@ export default function PostComposeScreen() {
           <Pressable
             role="button"
             disabled={sending}
+            aria-busy={sending}
             onPress={step === 1 ? next : () => void upload()}
             style={[styles.primary, step === 1 && !look && styles.primaryIdle]}
           >
             <Text style={[styles.primaryLabel, step === 1 && !look && styles.primaryIdleLabel]}>
-              {step === 1 ? "다음" : "올리기"}
+              {step === 1 ? "다음" : sending ? POST_UPLOADING : "올리기"}
             </Text>
+            {sending ? <Spinner size="small" color="#fff" /> : null}
           </Pressable>
         </OverlayFooter>
       )}
+      <ConfirmSheet
+        visible={leaveOpen}
+        title={POST_LEAVE_TITLE}
+        body={POST_LEAVE_NOTE}
+        action="나가기"
+        busy={false}
+        onConfirm={leave}
+        onClose={() => setLeaveOpen(false)}
+      />
     </View>
   );
 }
@@ -402,7 +447,15 @@ const styles = StyleSheet.create({
   challengeLabel: { flexShrink: 1, fontSize: 14, color: COLOR.ink },
   note: { fontSize: 13, lineHeight: 19, color: COLOR.sub },
   footer: { backgroundColor: COLOR.canvas },
-  primary: { height: 52, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: COLOR.ink },
+  primary: {
+    flexDirection: "row",
+    gap: 8,
+    height: 52,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: COLOR.ink,
+  },
   primaryIdle: { backgroundColor: "#E7E6E3" },
   primaryLabel: { color: "#fff", fontSize: 16, fontWeight: "700" },
   primaryIdleLabel: { color: COLOR.sub },

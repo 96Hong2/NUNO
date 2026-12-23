@@ -173,7 +173,7 @@ export interface ComposeSource {
   looks: ComposeLook[];
   /** 서버 룩 목록을 읽었다. 거짓이면 looks 가 비어도 룩이 없는 것이 아니다 */
   looksRead: boolean;
-  /** 계정 공개 범위가 「전체 공개」 다 */
+  /** 거짓이면 계정 공개 범위 때문에 남에게 보이지 않는다 */
   accountPublic: boolean;
 }
 
@@ -193,7 +193,9 @@ export async function loadComposeSource(): Promise<ComposeSource | null> {
       resultPublic: book.look.resultPublic,
     });
   }
-  return { looks, looksRead: shelf.serverRead, accountPublic: visibility === "public" };
+  // 공개 범위를 읽지 못했으면(undefined) 「나만 보기」 라고 안내하지 않는다.
+  const accountPublic = visibility === undefined || visibility === "public";
+  return { looks, looksRead: shelf.serverRead, accountPublic };
 }
 
 export interface PostDraft {
@@ -210,10 +212,18 @@ export interface PostDraft {
 
 export type CreatePostOutcome = "created" | "too_many" | "closed" | "challenge_closed" | "failed";
 
+/** 「올리기」 를 기다리는 한도. 서버가 늦게 받았어도 같은 clientRequestId 로 다시 올리면 한 게시물이다 */
+const POST_UPLOAD_TIMEOUT_MS = 15_000;
+
 export async function createPost(draft: PostDraft): Promise<CreatePostOutcome> {
   const token = await feedToken();
   if (!token) return "closed";
-  const result = await apiRequest<{ postId: string }>("/v1/posts", { method: "POST", token, body: draft });
+  const result = await apiRequest<{ postId: string }>("/v1/posts", {
+    method: "POST",
+    token,
+    body: draft,
+    timeoutMs: POST_UPLOAD_TIMEOUT_MS,
+  });
   if (result.ok) {
     // 와이어프레임처럼 한 번 올리면 꼬리표와 상관없이 참여 상태가 풀린다.
     leaveChallenge();
