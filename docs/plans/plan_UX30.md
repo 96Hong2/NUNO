@@ -37,7 +37,7 @@
 
 - 서버: `apps/api/db/migrations/0042_user_posts_pages.sql`, `apps/api/src/feed/feed-routes.ts`, `feed.db.test.ts`.
 - 앱: `composition/feed.ts`, `ui/load-failed.tsx`, `user/[userId]/index.tsx`, `ui/explore-recommended.tsx`, `ui/explore-coordi.tsx`, `explore-search.tsx`, `ui/home-feed-sheet.tsx`, `saved-posts.tsx`, `ui/comment-sheet.tsx`.
-- `GLOSSARY.md`, `e2e/list-ends.spec.ts`(새 시험).
+- `GLOSSARY.md`, `e2e/list-ends.spec.ts`(새 시험), `e2e/server-posts.ts`(게시물 올리는 도우미, `feed-return.spec.ts` 와 함께 쓴다), `scripts/test-db.mjs`.
 
 ## 위험과 되돌리는 법
 
