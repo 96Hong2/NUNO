@@ -372,8 +372,11 @@ export default function ClosetScreen() {
                       name={garment.name}
                       thumbUri={garment.thumbUri}
                       subline={
-                        closet === "mine" && lookCounts
-                          ? lookUseLabel(lookCounts[garment.id] ?? 0)
+                        // 룩 수를 읽는 동안 한 줄을 비워 둔다. 늦게 끼어들면 아래 줄 카드가 밀린다.
+                        closet === "mine"
+                          ? lookCounts
+                            ? lookUseLabel(lookCounts[garment.id] ?? 0)
+                            : "\u00A0"
                           : null
                       }
                       priceKrw={closet === "wanted" ? garment.priceKrw : null}
