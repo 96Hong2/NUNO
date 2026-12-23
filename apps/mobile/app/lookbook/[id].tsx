@@ -68,6 +68,7 @@ import { ShareLinkButton } from "../../src/ui/share-link-button";
 import { WearTwinSheet } from "../../src/ui/wear-twin-sheet";
 import { WornItemsSheet, type WornSheetRow } from "../../src/ui/worn-items-sheet";
 import { Text } from "../../src/ui/text";
+import { useShownEffect } from "../../src/ui/use-shown-effect";
 /** 끝 쪽에서 더 넘기면 쪽 알약 글자가 바뀌어 있는 시간 */
 const EDGE_MS = 1200;
 
@@ -143,7 +144,7 @@ export default function LookbookBookScreen() {
   // 입은 옷 시트를 연 채 옷 상세에 다녀오면 「옷장에 있음」 이 바뀌었을 수 있어 시트 줄도 다시 읽는다.
   // 고른 줄은 남기되, 옷 상세에서 지워 고를 수 없게 된 줄은 뺀다.
   const wornLook = useRef<BookLook | null>(null);
-  useFocusEffect(
+  useShownEffect(
     useCallback(() => {
       void reload();
       if (!wornLook.current) return;

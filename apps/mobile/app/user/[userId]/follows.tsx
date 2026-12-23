@@ -5,7 +5,7 @@ import {
   toggleFollow,
   type FollowListKind,
 } from "@nuno/social";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { loadFollowList, setFollowing, type FollowRow } from "../../../src/composition/social";
@@ -19,6 +19,7 @@ import { Spinner } from "../../../src/ui/spinner";
 import { COLOR, SPACE } from "../../../src/ui/theme";
 import { Text } from "../../../src/ui/text";
 import { TextInput } from "../../../src/ui/text-input";
+import { useShownEffect } from "../../../src/ui/use-shown-effect";
 
 const SEARCH_DELAY_MS = 300;
 
@@ -58,7 +59,7 @@ export default function FollowListScreen() {
   // 검색 글자는 아래 effect 가 묻는다. 화면에 다시 들어오면 지금 글자로 다시 읽는다.
   const typed = useRef(query);
   typed.current = query;
-  useFocusEffect(
+  useShownEffect(
     useCallback(() => {
       void fetchRows(kind, typed.current);
     }, [fetchRows, kind]),

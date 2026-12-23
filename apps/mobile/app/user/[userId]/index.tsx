@@ -5,7 +5,7 @@ import {
   UNVIEWABLE_PROFILE,
   type FollowState,
 } from "@nuno/social";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import {
   Linking,
@@ -35,6 +35,7 @@ import { COLOR, SPACE } from "../../../src/ui/theme";
 import { useFeedOn } from "../../../src/ui/use-feed-on";
 import { ServerPhoto } from "../../../src/ui/server-photo";
 import { Text } from "../../../src/ui/text";
+import { useShownEffect } from "../../../src/ui/use-shown-effect";
 
 /** 목록 끝에서 이만큼 남았을 때 다음 쪽을 받는다 */
 const END_THRESHOLD = 600;
@@ -82,7 +83,7 @@ export default function UserProfileScreen() {
   }, [userId]);
 
   const [attempt, setAttempt] = useState(0);
-  useFocusEffect(
+  useShownEffect(
     useCallback(() => {
       let live = true;
       void loadUserProfile(userId).then((next) => {

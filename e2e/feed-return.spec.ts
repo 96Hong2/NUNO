@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { sql } from "./e2e-db";
 import { poster, send } from "./server-posts";
 
 // 여러 쪽을 내려 게시물을 보고 돌아올 때 보던 자리. 기대값은 docs/plans/plan_UX29.md 의 DoD W1, W2, W4, W5 문장이다. W3 은 feed-posts.spec.ts 가 본다.
@@ -9,6 +10,13 @@ const EACH = 20;
 const run = crypto.randomUUID().slice(0, 4);
 const OPENED = `보고 돌아올 글 ${run}`;
 const DELETED = `삭제할 글 ${run}`;
+
+// 「추천」 이 좋아요 순이라, 두면 같은 DB 를 쓰는 다음 시험의 게시물이 첫 쪽에서 밀려난다.
+test.afterAll(() => {
+  sql(
+    `DELETE FROM post_likes WHERE post_id IN (SELECT id FROM posts WHERE body LIKE '%번째 글 ${run}')`,
+  );
+});
 
 /** 다른 두 사람이 20개씩 올린다. 올린 순서대로의 게시물 ID */
 async function othersPost(page: Page): Promise<string[]> {

@@ -1,5 +1,5 @@
 import { LOOKBOOK_LOAD_FAILED, LOOKBOOK_LOADING } from "@nuno/lookbook";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { isBookOf, loadBook, type BookView } from "../../src/composition/lookbook";
@@ -8,6 +8,7 @@ import { HomeLookBadge } from "../../src/ui/home-look-picture";
 import { LoadFailed, LoadingMark } from "../../src/ui/load-failed";
 import { OverlayHeader } from "../../src/ui/overlay-screen";
 import { Text } from "../../src/ui/text";
+import { useShownEffect } from "../../src/ui/use-shown-effect";
 
 /** 칸의 가장 좁은 가로 폭과 칸 사이. 390 폭에서 4열이다 */
 const TILE_MIN = 88;
@@ -34,7 +35,7 @@ export default function LookbookGridScreen() {
     // 보던 룩북이 있으면 다시 읽지 못해도 그대로 둔다
     setView((now) => (loaded === "unread" && isBookOf(now, id) ? now : loaded));
   }, [id]);
-  useFocusEffect(
+  useShownEffect(
     useCallback(() => {
       void reload();
     }, [reload]),

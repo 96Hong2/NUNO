@@ -83,6 +83,7 @@ import { useStartGarment } from "../../src/ui/use-start-garment";
 import { TwinFace } from "../../src/ui/twin-face";
 import { FIXED_BOX_FONT_SCALE } from "../../src/ui/font-scale";
 import { Text } from "../../src/ui/text";
+import { useShownEffect } from "../../src/ui/use-shown-effect";
 
 const INK = "#151314";
 const ACCENT = "#B8233F";
@@ -185,7 +186,7 @@ export default function HomeScreen() {
     });
   }, []);
 
-  useFocusEffect(
+  useShownEffect(
     useCallback(() => {
       const load = () => {
         const fail = (key: CellKey) => setFailed((current) => ({ ...current, [key]: true }));
@@ -235,7 +236,7 @@ export default function HomeScreen() {
     loadChallenge();
     canOpenTwinMarket().then(setMarketSwitch, () => setMarketSwitch(false));
   }, [loadChallenge]);
-  useFocusEffect(loadFeedExtras);
+  useShownEffect(loadFeedExtras);
   useEffect(() => onAccountChange(loadFeedExtras), [loadFeedExtras]);
   // 피드가 늦게 열리면(스위치 다시 읽기) 챌린지와 마켓도 다시 읽는다.
   useEffect(() => {
@@ -254,9 +255,15 @@ export default function HomeScreen() {
   }, [feedTop]);
 
   const loadUnread = useCallback(() => {
-    hasUnreadNotifications().then(setUnread, () => setUnread(false));
+    // 읽지 못하면 빨간 점을 보이던 대로 둔다.
+    hasUnreadNotifications().then(
+      (next) => {
+        if (next !== undefined) setUnread(next);
+      },
+      () => undefined,
+    );
   }, []);
-  useFocusEffect(loadUnread);
+  useShownEffect(loadUnread);
   useEffect(() => onAccountChange(loadUnread), [loadUnread]);
 
   useEffect(() => {

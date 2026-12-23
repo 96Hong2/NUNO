@@ -9,7 +9,7 @@ import {
 } from "@nuno/feed";
 import { marketNewItems, type MarketItem } from "@nuno/market";
 import type { PresetTwinKey, TwinParams } from "@nuno/twin";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import type { WeeklyChallenge } from "../composition/challenge";
@@ -24,6 +24,7 @@ import { LIST_LOADING, LoadFailed, LoadingMark, MoreLoadFailed } from "./load-fa
 import { OverlaySheet } from "./overlay-sheet";
 import { COLOR } from "./theme";
 import { Text } from "./text";
+import { useShownEffect } from "./use-shown-effect";
 
 const SIDE = 16;
 const GAP = 12;
@@ -113,13 +114,13 @@ export function HomeFeedSheet({
     [reread],
   );
 
-  useFocusEffect(
+  useShownEffect(
     useCallback(() => {
       void reread(tab);
       void loadStories().then(setStories);
     }, [tab, reread]),
   );
-  useFocusEffect(loadMarketRow);
+  useShownEffect(loadMarketRow);
 
   const retry = () => {
     setTabs((current) => ({ ...current, [tab]: EMPTY }));

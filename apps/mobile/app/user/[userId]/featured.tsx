@@ -10,7 +10,7 @@ import {
   UNVIEWABLE_PROFILE,
   type FollowState,
 } from "@nuno/social";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { sendResultReport } from "../../../src/composition/safety";
@@ -35,6 +35,7 @@ import { COLOR, SPACE } from "../../../src/ui/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ServerPhoto } from "../../../src/ui/server-photo";
 import { Text } from "../../../src/ui/text";
+import { useShownEffect } from "../../../src/ui/use-shown-effect";
 
 // 남의 대표 룩만 넘겨 보는 화면(2차 출시). 머리 줄 「<이름>의 대표 룩」, 작성자 줄(「대표 룩 n / N」, 「팔로우」),
 // 사진(「n / N」, 점 표시, 「이전 대표 룩」, 「다음 대표 룩」, 「입은 옷 N」), 사진 아래 「AI로 만든 이미지」, 룩 제목, 작은 사진 줄,
@@ -62,7 +63,7 @@ export default function FeaturedLookViewer() {
   const toastOffset = { bottom: toastAboveFooter(insets.bottom) };
 
   const [attempt, setAttempt] = useState(0);
-  useFocusEffect(
+  useShownEffect(
     useCallback(() => {
       let live = true;
       void loadUserProfile(params.userId).then((next) => {

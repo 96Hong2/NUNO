@@ -4,7 +4,7 @@ import {
   SHARE_LINKS_NOTE,
   shareOpenCountLabel,
 } from "@nuno/share";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
@@ -20,6 +20,7 @@ import { OverlayHeader } from "../src/ui/overlay-screen";
 import { Spinner } from "../src/ui/spinner";
 import { ServerPhoto } from "../src/ui/server-photo";
 import { Text } from "../src/ui/text";
+import { useShownEffect } from "../src/ui/use-shown-effect";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -40,10 +41,11 @@ export default function ShareLinksScreen() {
 
   const reload = useCallback(() => {
     void loadMyShareLinks().then((links) =>
-      setLoad(links ? { kind: "ready", links } : { kind: "failed" }),
+      // 다시 읽기가 실패하면 보던 목록을 그대로 둔다.
+      setLoad((now) => (links ? { kind: "ready", links } : now.kind === "ready" ? now : { kind: "failed" })),
     );
   }, []);
-  useFocusEffect(reload);
+  useShownEffect(reload);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/settings"));
 

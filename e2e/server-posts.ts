@@ -41,5 +41,5 @@ export async function poster(page: Page, prefix: string) {
     return postId;
   };
   const { user } = await send<{ user: { id: string } }>(page, token, "GET", "/v1/me");
-  return { token, userId: user.id, post };
+  return { token, userId: user.id, lookId, post };
 }

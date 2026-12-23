@@ -196,9 +196,10 @@ export async function markRead(
   }
 }
 
-/** 홈 종 버튼의 점. 가입 전이거나 목록을 읽지 못하면 점을 달지 않는다 */
-export async function hasUnreadNotifications(): Promise<boolean> {
+/** 홈 종 버튼의 점. 가입 전이면 점이 없고, 목록을 읽지 못했으면 undefined 다 */
+export async function hasUnreadNotifications(): Promise<boolean | undefined> {
   const screen = await loadNotificationScreen();
+  if (screen.load.kind === "failed") return undefined;
   if (screen.version === "first") {
     const { load } = screen;
     return load.kind === "ready" && hasUnreadNotification(load.notifications, load.readIds);
