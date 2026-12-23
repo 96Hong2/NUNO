@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  lastReadAccount,
   loadAccount,
   loadAccountVisibility,
   loadPhotoRetention,
@@ -30,7 +31,7 @@ import { loadCurrentTwin } from "../src/composition/twin";
 import { useAppToast } from "../src/ui/app-toast";
 import { ConfirmSheet } from "../src/ui/generate-sheets";
 import { useRestorePurchases } from "../src/ui/gold-charge";
-import { SERVER_UNREACHED } from "../src/ui/load-failed";
+import { LoadingMark, SERVER_UNREACHED } from "../src/ui/load-failed";
 import { OverlaySheet } from "../src/ui/overlay-sheet";
 import { OverlayHeader } from "../src/ui/overlay-screen";
 import { Spinner } from "../src/ui/spinner";
@@ -61,7 +62,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useAppToast();
-  const [account, setAccount] = useState<AccountState | null>(null);
+  const [account, setAccount] = useState<AccountState | null>(lastReadAccount);
   const [sheet, setSheet] = useState<
     "withdraw" | "signOut" | "retention" | "business" | "reset" | "visibility" | null
   >(
@@ -79,7 +80,8 @@ export default function SettingsScreen() {
   const providerChoice = useTestProviderChoice();
   const reloadProviders = providerChoice.reload;
   const [blockCount, setBlockCount] = useState<number | null>(null);
-  const [openLinks, setOpenLinks] = useState<number | null>(null);
+  // undefined 는 아직 읽는 중, null 은 읽지 못한 것이다
+  const [openLinks, setOpenLinks] = useState<number | null | undefined>(undefined);
   const [visibility, setVisibility] = useState<AccountVisibility | undefined>(undefined);
   const reload = useCallback(() => {
     void loadAccount().then(setAccount);
@@ -281,7 +283,10 @@ export default function SettingsScreen() {
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>내 공유 링크</Text>
                 {openLinks === null ? null : (
-                  <Text style={styles.rowSub}>{shareLinksRowSub(openLinks)}</Text>
+                  <Text style={styles.rowSub}>
+                    {/* 읽는 동안 한 줄을 비워 둔다. 늦게 끼어들면 아래 「로그아웃」, 「계정 삭제」 가 밀린다 */}
+                    {openLinks === undefined ? " " : shareLinksRowSub(openLinks)}
+                  </Text>
                 )}
               </View>
               <Text style={styles.chevron}>›</Text>
@@ -349,6 +354,7 @@ export default function SettingsScreen() {
           {resetSection}
         </ScrollView>
       ) : null}
+      {account ? null : <LoadingMark label="설정을 불러오는 중" />}
       {account && !account.signedIn ? (
         <ScrollView
           contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + SPACE.s16 }]}

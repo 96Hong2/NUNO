@@ -7,9 +7,14 @@ import {
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { loadAccount, onAccountChange, type GoldSummary } from "../src/composition/account";
+import {
+  lastReadAccount,
+  loadAccount,
+  onAccountChange,
+  type GoldSummary,
+} from "../src/composition/account";
 import { useGoldCharge } from "../src/ui/gold-charge";
-import { LoadFailed } from "../src/ui/load-failed";
+import { LoadFailed, LoadingMark } from "../src/ui/load-failed";
 import { OverlayHeader } from "../src/ui/overlay-screen";
 import { Text } from "../src/ui/text";
 
@@ -20,8 +25,8 @@ const SUB = "#5F5C56";
 // 「충전하기」 는 충전 스위치가 꺼지면 숨긴다. 충전이 끝나면 잔액과 내역을 다시 읽는다.
 export default function GoldScreen() {
   const router = useRouter();
-  const [gold, setGold] = useState<GoldSummary | null>(null);
-  const [chargeOn, setChargeOn] = useState(false);
+  const [gold, setGold] = useState<GoldSummary | null>(() => lastReadAccount()?.gold ?? null);
+  const [chargeOn, setChargeOn] = useState(() => lastReadAccount()?.chargeOn === true);
   const [loaded, setLoaded] = useState(false);
   const charge = useGoldCharge();
 
@@ -80,7 +85,9 @@ export default function GoldScreen() {
               reload();
             }}
           />
-        ) : null}
+        ) : (
+          <LoadingMark label="골드를 불러오는 중" />
+        )}
       </ScrollView>
       {charge.sheets}
     </View>
