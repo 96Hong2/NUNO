@@ -529,7 +529,8 @@ export async function sendInitialAccountVisibility(
 export async function loadAccount(): Promise<AccountState> {
   const turn = accountTurn;
   const next = await readAccount();
-  if (turn !== accountTurn) return next;
+  // 읽는 사이 로그인이나 로그아웃, 골드 변화가 있었으면 앞 계정의 답이다. 다시 읽은 값을 준다
+  if (turn !== accountTurn) return loadAccount();
   lastAccount = next;
   // 스위치를 읽지 못했으면 충전 버튼은 앞서 읽은 값을 그대로 둔다
   lastMine = {

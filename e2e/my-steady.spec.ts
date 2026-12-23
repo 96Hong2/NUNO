@@ -78,3 +78,39 @@ test("M4: 읽은 적이 없으면 「설정」 과 「내 골드」 가 진행 �
   release();
   await expect(page.getByTestId("gold-screen").getByText("10골드", { exact: true })).toBeVisible();
 });
+
+test("M7: 계정을 읽는 중에 로그아웃하면, 늦게 온 앞 답이 「설정」 을 로그인한 모습으로 되돌리지 않는다", async ({
+  page,
+}) => {
+  await signInWithGold(page, 10);
+  await page.goto("/my");
+  await expect(live(page, "내 골드 10골드")).toBeVisible();
+
+  // 로그아웃하기 전에 서버가 답했지만 화면에는 로그아웃한 뒤에 닿는다
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  let answered = 0;
+  for (const path of ["**/v1/me", "**/v1/gold"]) {
+    await page.route(path, async (route) => {
+      const response = await route.fetch();
+      const body = await response.body();
+      answered += 1;
+      await held;
+      await route.fulfill({ response, body });
+    });
+  }
+  await live(page, "설정").click();
+  await expect.poll(() => answered).toBeGreaterThanOrEqual(2);
+  await live(page, "로그아웃").click();
+  await page
+    .getByRole("dialog", { name: "로그아웃할까요?" })
+    .getByRole("button", { name: "로그아웃" })
+    .click();
+  await expect(page.getByRole("alert")).toContainText("로그아웃했어요");
+  await expect(live(page, "로그아웃")).toHaveCount(0);
+  const last = page.waitForResponse("**/v1/gold");
+  release();
+  await last;
+  await page.waitForTimeout(500);
+  await expect(live(page, "로그아웃")).toHaveCount(0);
+});
