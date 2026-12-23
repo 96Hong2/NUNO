@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { pinReleaseScope } from "./release-scope";
+import { pinReleaseScope, unpinSwitches } from "./release-scope";
 import { API_URL, keepResult, makeResult, signInWithGold } from "./server-looks";
 import { uniqueNickname } from "./signup";
 
@@ -258,7 +258,7 @@ test("D8: 1차 출시 범위, feed_posts 꺼짐, 로그인 전에는 홈 시트�
   await expect(page.getByRole("button", { name: "홈으로" })).toBeVisible();
   await shot(page, "D8-3-first-scope-compose");
 
-  await page.unroute("**/v1/feature-switches");
+  await unpinSwitches(page);
   await page.route("**/v1/feature-switches", async (route) => {
     const response = await route.fetch();
     const body = (await response.json()) as { switches: { key: string; enabled: boolean }[] };

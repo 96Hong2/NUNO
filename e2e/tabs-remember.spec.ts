@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { pinReleaseScope } from "./release-scope";
+import { pinReleaseScope, unpinSwitches } from "./release-scope";
 import { signInWithGold } from "./server-looks";
 
 // 앱을 다시 켤 때 하단 탭과 홈 검색창. 기대값은 docs/plans/plan_UX25.md 의 DoD S1~S4 문장이다.
@@ -63,7 +63,7 @@ test("S3: 2차 출시 범위가 꺼진 것을 읽으면 탭이 셋이 되고, �
   await expect(bottomTabs(page)).toHaveText(THREE);
   await expect(searchBar(page)).toHaveCount(0);
 
-  await page.unroute(SWITCHES);
+  await unpinSwitches(page);
   await relaunchWaiting(page);
   await expect(bottomTabs(page)).toHaveText(THREE, { timeout: 1_000 });
 });

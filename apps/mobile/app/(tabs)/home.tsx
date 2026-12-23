@@ -524,7 +524,11 @@ export default function HomeScreen() {
       <ScrollView
         ref={scroll}
         scrollEventThrottle={16}
-        onLayout={(event) => setViewHeight(event.nativeEvent.layout.height)}
+        onLayout={(event) => {
+          // 웹은 다른 화면에 가려진 동안 크기를 0 으로 알린다. 그 값을 쓰면 목록이 짧아져 돌아올 때 보던 자리를 잃는다.
+          const { height } = event.nativeEvent.layout;
+          if (height > 0) setViewHeight(height);
+        }}
         onContentSizeChange={(_, height) => {
           contentHeight.current = height;
         }}
@@ -609,8 +613,10 @@ export default function HomeScreen() {
         <View
           style={[styles.sheet, (feedOn || !cellEmpty) && styles.sheetWithList, { minHeight: viewHeight }]}
           onLayout={(event) => {
-            setSheetY(event.nativeEvent.layout.y);
-            setSheetWidth(event.nativeEvent.layout.width);
+            const { y, width } = event.nativeEvent.layout;
+            if (width === 0) return;
+            setSheetY(y);
+            setSheetWidth(width);
           }}
         >
           <View style={styles.grip} />

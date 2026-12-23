@@ -15,7 +15,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { loadMarkedPosts, type PostCard } from "../src/composition/feed";
+import { loadMarkedPosts, rereadPages, type PostCard } from "../src/composition/feed";
 import { loadTriedOutfits, rewearTriedOutfit } from "../src/composition/outfit";
 import { loadClosetImages } from "../src/composition/wardrobe";
 import { buildCatalog, type CatalogItem } from "../src/ui/coordi-catalog";
@@ -62,24 +62,37 @@ export default function SavedPostsScreen() {
   const [lists, setLists] = useState<Record<PostKind, PostList>>({ liked: EMPTY_LIST, saved: EMPTY_LIST });
   const [tried, setTried] = useState<Tried | null>(null);
   const wearing = useRef(false);
+  const shown = useRef(lists);
+  shown.current = lists;
+  /** 칸마다 받은 쪽 수. 게시물을 보고 돌아올 때 그만큼 다시 받아 보던 자리를 지킨다 */
+  const pages = useRef<Record<PostKind, number>>({ liked: 1, saved: 1 });
 
-  const loadFirst = useCallback((kind: PostKind) => {
-    setLists((current) => ({ ...current, [kind]: { ...current[kind], status: "loading" } }));
-    void loadMarkedPosts(kind, null).then((page) => {
-      setLists((current) => ({
-        ...current,
-        [kind]: page
-          ? { status: "ready", posts: page.posts, total: page.total, nextCursor: page.nextCursor, more: false }
-          : { ...EMPTY_LIST, status: "failed" },
-      }));
+  const reread = useCallback(async (kind: PostKind): Promise<void> => {
+    // 보던 목록이 있으면 다시 받는 동안에도, 받지 못해도 그대로 둔다.
+    const keep = (list: PostList) => list.status === "ready";
+    setLists((current) =>
+      keep(current[kind]) ? current : { ...current, [kind]: { ...current[kind], status: "loading" } },
+    );
+    const wanted = pages.current[kind];
+    const page = await rereadPages((cursor) => loadMarkedPosts(kind, cursor), wanted);
+    // 다시 받는 사이 아래로 내려 다음 쪽이 붙었다. 늘어난 길이로 다시 받는다.
+    if (page && pages.current[kind] !== wanted) return reread(kind);
+    setLists((current) => {
+      if (page) {
+        const { posts, total, nextCursor } = page;
+        return { ...current, [kind]: { status: "ready", posts, total, nextCursor, more: false } };
+      }
+      return keep(current[kind])
+        ? current
+        : { ...current, [kind]: { ...EMPTY_LIST, status: "failed" } };
     });
   }, []);
 
   useFocusEffect(
     useCallback(() => {
       let live = true;
-      loadFirst("liked");
-      loadFirst("saved");
+      void reread("liked");
+      void reread("saved");
       void Promise.all([loadTriedOutfits(), loadClosetImages("mine")]).then(([state, garments]) => {
         if (!live) return;
         setTried({
@@ -91,7 +104,7 @@ export default function SavedPostsScreen() {
       return () => {
         live = false;
       };
-    }, [loadFirst]),
+    }, [reread]),
   );
 
   const loadMore = (kind: PostKind) => {
@@ -100,9 +113,11 @@ export default function SavedPostsScreen() {
     const cursor = list.nextCursor;
     setLists((current) => ({ ...current, [kind]: { ...current[kind], more: true } }));
     void loadMarkedPosts(kind, cursor).then((page) => {
+      // 그사이 목록을 다시 읽었으면 붙이지 않는다.
+      if (shown.current[kind].nextCursor !== cursor) return;
+      if (page) pages.current[kind] += 1;
       setLists((current) => {
         const before = current[kind];
-        if (before.nextCursor !== cursor) return current;
         if (!page) return { ...current, [kind]: { ...before, more: false } };
         const known = new Set(before.posts.map((post) => post.postId));
         return {
@@ -178,7 +193,7 @@ export default function SavedPostsScreen() {
       return (
         <View style={styles.center}>
           <Text style={styles.empty}>{SAVED_LOAD_FAILED}</Text>
-          <Pressable role="button" onPress={() => loadFirst(kind)} style={styles.reload}>
+          <Pressable role="button" onPress={() => void reread(kind)} style={styles.reload}>
             <Text style={styles.reloadLabel}>{SAVED_RELOAD}</Text>
           </Pressable>
         </View>
