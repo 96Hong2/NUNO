@@ -100,10 +100,11 @@ export function hashtagLine(tags: readonly string[]): string {
   return tags.map((tag) => `#${tag}`).join(" ");
 }
 
-/** 게시물 날짜 글자. 한국 날짜로 「10월 8일」 */
-export function postDateLabel(instant: Date): string {
-  const [, month, day] = toKstDateString(instant).split("-");
-  return `${Number(month)}월 ${Number(day)}일`;
+/** 게시물 날짜 글자. 한국 날짜로 「10월 8일」 이고, 올해 올린 것이 아니면 「2045년 10월 8일」 이다 */
+export function postDateLabel(instant: Date, now: Date): string {
+  const [year, month, day] = toKstDateString(instant).split("-");
+  const label = `${Number(month)}월 ${Number(day)}일`;
+  return year === toKstDateString(now).slice(0, 4) ? label : `${year}년 ${label}`;
 }
 
 export function commentCountLabel(count: number): string {

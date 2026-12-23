@@ -1,10 +1,12 @@
 import {
+  postDateLabel,
   postTryOnMessage,
   type FeedTab,
   type PostVisibility,
 } from "@nuno/feed";
 import { tryOnMessage, type PublicWornItem } from "@nuno/social";
 import { apiRequest } from "../adapters/api-client";
+import { systemClock } from "../adapters/system-clock";
 import {
   canUseFeed,
   forgetSession,
@@ -22,6 +24,11 @@ import { tryOnPublicLook, type TryOnOutcome } from "./social";
 // 모두 2차 출시 범위이고 로그인했고 서버 피드 스위치가 켜졌을 때만 서버를 부른다.
 
 export { canUseFeed, lastReadFeedOn };
+
+/** 게시물 날짜 글자. 올해 올린 것이 아니면 연도를 붙인다 */
+export function postDate(createdAt: string): string {
+  return postDateLabel(new Date(createdAt), systemClock.now());
+}
 
 /** 피드 카드 한 장. T20 탐색, T21 찜, T23 챌린지가 같은 꼴을 쓴다. 그림은 결과 서명 주소다 */
 export interface PostCard {
