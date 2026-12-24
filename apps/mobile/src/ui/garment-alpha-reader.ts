@@ -2,10 +2,10 @@ import type { AlphaGrid } from "@nuno/wardrobe";
 import { AlphaType, ColorType, loadData, Skia } from "@shopify/react-native-skia";
 
 /** 옷 그림 알파를 이 긴 변 크기로 줄여 읽는다. 무대와 생성 요청 그림이 같은 격자를 쓴다 */
-const ALPHA_LONG_SIDE = 128;
+const ALPHA_LONG_SIDE = 256;
 
 /**
- * 옷 그림(require 번호나 주소)을 Skia 로 풀어 긴 변 128 칸 알파 격자로 낸다.
+ * 옷 그림(require 번호나 주소)을 Skia 로 풀어 긴 변 256 칸 알파 격자로 낸다.
  * 웹은 canvaskit.wasm 을 받은 뒤에만 이 파일을 읽는다(garment-alpha.web.ts).
  */
 export async function decodeGarmentAlpha(source: number | string): Promise<AlphaGrid | null> {

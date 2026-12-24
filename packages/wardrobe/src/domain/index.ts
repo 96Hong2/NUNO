@@ -81,11 +81,16 @@ export {
   fitLegs,
   legBands,
   legRuns,
+  legShiftAt,
+  legWidenAt,
   type AlphaGrid,
   type LegBand,
+  type LegEdges,
   type LegFit,
+  type LegOutline,
   type LegRun,
   type LegShift,
+  type LegWiden,
 } from "./leg-fit";
 export {
   searchGarments,

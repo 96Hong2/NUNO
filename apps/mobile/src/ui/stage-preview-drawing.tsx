@@ -8,22 +8,11 @@ import {
   type TwinParams,
   type TwinPoint,
 } from "@nuno/twin";
-import { legBands } from "@nuno/wardrobe";
-import {
-  BlendMode,
-  FilterMode,
-  ImageFormat,
-  loadData,
-  MipmapMode,
-  Skia,
-  TileMode,
-  vec,
-  VertexMode,
-  type SkImage,
-} from "@shopify/react-native-skia";
+import { ImageFormat, loadData, Skia, type SkImage } from "@shopify/react-native-skia";
 import { lookPhotoOf, type CatalogItem } from "./coordi-catalog";
 import { skiaDataSource } from "./skia-data-source";
 import { garmentMesh } from "./garment-mesh";
+import { drawGarmentMesh } from "./garment-mesh-draw";
 import { drawnOnStage, STAGE_PINK } from "./stage-config";
 import { readGarmentAlpha } from "./garment-alpha";
 import { garmentFrame, garmentLegs, legFitCandidate, type Landmarks } from "./stage-layout";
@@ -158,8 +147,16 @@ export async function drawStagePreview(
       const alpha = legFitCandidate(piece.category, piece.slot)
         ? await readGarmentAlpha(item.image)
         : null;
-      const legs = garmentLegs(piece.category, piece.slot, landmarks, item, aspect, alpha);
-      const mesh = custom && legs ? garmentMesh(plain, legs, warpPoints) : null;
+      const legs = garmentLegs(
+        piece.category,
+        piece.slot,
+        landmarks,
+        item,
+        aspect,
+        alpha,
+        assets.legs,
+      );
+      const mesh = legs ? garmentMesh(plain, legs, custom ? warpPoints : undefined) : null;
       const base = mesh ? mesh.bounds : warp ? warp(plain) : plain;
       // 체형 변형이 자리를 바꿨을 때만 옷 그림을 상자에 늘려 맞춘다.
       const stretched =
@@ -184,59 +181,10 @@ export async function drawStagePreview(
         // 그물 꼭짓점을 감싼 상자 가운데 기준으로 「옷 조정」 크기를 건다. 각도와 좌우 반전은 위에서 걸었다.
         const centerX = base.x + base.width / 2;
         const centerY = base.y + base.height / 2;
-        const vertices = hold(
-          Skia.MakeVertices(
-            VertexMode.Triangles,
-            mesh.positions.map((point) =>
-              vec(
-                (point.x - centerX) * adjust.scale * rect.width,
-                (point.y - centerY) * adjust.scale * rect.height,
-              ),
-            ),
-            mesh.textures.map((point) => vec(point.x * image.width(), point.y * image.height())),
-            undefined,
-            mesh.indices,
-          ),
-        );
-        const meshPaint = hold(Skia.Paint());
-        meshPaint.setShader(
-          hold(
-            image.makeShaderOptions(
-              TileMode.Decal,
-              TileMode.Decal,
-              FilterMode.Linear,
-              MipmapMode.Linear,
-            ),
-          ),
-        );
-        canvas.drawVertices(vertices, BlendMode.SrcOver, meshPaint);
-      } else if (legs) {
-        // 무대와 같은 띠로 나눠 두 절반을 옮겨 그린다. 가랑이에서 무릎까지 띠는 기울여 옮기는 거리를 고르게 늘린다.
-        const cut = image.width() * legs.split;
-        for (const band of legBands(legs)) {
-          const srcY = image.height() * band.top;
-          const srcH = image.height() * (band.bottom - band.top);
-          const dstH = (band.bottom - band.top) * drawn.height;
-          for (const [shift, sx, sw, dx, dw] of [
-            [band.left, 0, cut, 0, legs.split],
-            [band.right, cut, image.width() - cut, legs.split, 1 - legs.split],
-          ] as const) {
-            canvas.save();
-            canvas.translate(
-              drawn.x + (dx + shift.from) * drawn.width,
-              drawn.y + band.top * drawn.height,
-            );
-            const lean = (shift.to - shift.from) * drawn.width;
-            if (lean !== 0) canvas.skew(lean / dstH, 0);
-            canvas.drawImageRect(
-              image,
-              Skia.XYWHRect(sx, srcY, sw, srcH),
-              Skia.XYWHRect(0, 0, dw * drawn.width, dstH),
-              paint,
-            );
-            canvas.restore();
-          }
-        }
+        drawGarmentMesh(canvas, image, mesh, (point) => ({
+          x: (point.x - centerX) * adjust.scale * rect.width,
+          y: (point.y - centerY) * adjust.scale * rect.height,
+        }));
       } else {
         canvas.drawImageRect(
           image,

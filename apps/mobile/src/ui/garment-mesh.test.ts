@@ -76,4 +76,30 @@ describe("garmentMesh 다리 맞춤 옷 그물", () => {
       expect(point.y).toBeLessThanOrEqual(mesh.bounds.y + mesh.bounds.height + 1e-12);
     }
   });
+
+  it("다리 폭을 늘리는 값이 있으면 네 끝이 그만큼 밖으로 나가고, 감싼 상자가 늘어난 자리를 담는다", () => {
+    const edges = [0.1, 0.4, 0.6, 0.9] as const;
+    const grow = [0.2, 0.05, 0.05, 0.2] as const;
+    const legs: LegFit = {
+      split: 0.5,
+      left: 0,
+      right: 0,
+      crotch: 0,
+      knee: 0.5,
+      widen: [
+        { row: 0, edges, grow },
+        { row: 1, edges, grow },
+      ],
+    };
+    const mesh = garmentMesh({ x: 0, y: 0, width: 1, height: 1 }, legs);
+    // 그림 왼쪽 끝은 바깥 끝과 같이 0.2 밀리고, 가르는 자리는 안쪽 끝과 같이 0.05 밀린다.
+    const xs = (u: number) =>
+      mesh.positions.filter((_, i) => mesh.textures[i]?.x === u).map((point) => point.x);
+    expect(Math.min(...xs(0))).toBeCloseTo(-0.2, 9);
+    expect(Math.max(...xs(1))).toBeCloseTo(1.2, 9);
+    expect(Math.min(...xs(0.5))).toBeCloseTo(0.45, 9);
+    expect(Math.max(...xs(0.5))).toBeCloseTo(0.55, 9);
+    expect(mesh.bounds.x).toBeCloseTo(-0.2, 9);
+    expect(mesh.bounds.width).toBeCloseTo(1.4, 9);
+  });
 });

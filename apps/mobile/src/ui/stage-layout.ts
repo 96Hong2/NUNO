@@ -9,6 +9,7 @@ import {
   type BodySpot,
   type GarmentAnchor,
   type LegFit,
+  type LegOutline,
   type Placement,
   type PosePoints,
   type Rect,
@@ -181,6 +182,7 @@ export function legFitCandidate(category: OutfitCategory, slot: OutfitSlot): boo
  * 다리 맞춤. 재료는 garmentFrame 과 같고, landmarks 는 꾸미지 않은 사진 몸 점이다.
  * 사용자가 옆으로 옮긴 거리(placement.x)는 빼고 잰다. 그래야 옮긴 만큼 그림 전체가 따라 움직인다.
  * 꾸민 트윈도 이 값을 그대로 쓰고 체형 변형은 상자에만 건다. 옮기는 거리는 상자 폭 비율이라 상자와 같이 늘어난다.
+ * 다리 폭을 늘리는 거리는 사용자가 정한 크기(placement.scale)를 빼고 잰다. 그래야 옷을 줄이면 다리 폭도 같이 준다.
  */
 export function garmentLegs(
   category: OutfitCategory,
@@ -189,12 +191,18 @@ export function garmentLegs(
   fit: GarmentFit,
   imageAspect: number | null,
   alpha: AlphaGrid | null | undefined,
+  outline: LegOutline,
 ): LegFit | null {
   if (!alpha || !legFitCandidate(category, slot)) return null;
-  const centered = { ...fit, placement: { ...fit.placement, x: 0 } };
-  return fitLegs(
-    garmentFrame(category, slot, landmarks, centered, imageAspect),
-    alpha,
-    landmarks.pose,
-  );
+  const legsAt = (placement: Placement, legOutline: LegOutline | null) =>
+    fitLegs(
+      garmentFrame(category, slot, landmarks, { ...fit, placement }, imageAspect),
+      alpha,
+      landmarks.pose,
+      legOutline,
+    );
+  const placement = { ...fit.placement, x: 0 };
+  if (placement.scale === 1) return legsAt(placement, outline);
+  const legs = legsAt(placement, null);
+  return legs && { ...legs, widen: legsAt({ ...placement, scale: 1 }, outline)?.widen };
 }

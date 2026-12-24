@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { fitLegs, legBands, legRuns, type AlphaGrid } from "./leg-fit";
+import {
+  fitLegs,
+  legBands,
+  legRuns,
+  legWidenAt,
+  type AlphaGrid,
+  type LegEdges,
+  type LegOutline,
+} from "./leg-fit";
 
 // 기대값은 plan_UX7 결정 6, 7(리뷰 반영): 두 다리 덩어리를 갈라 무릎 높이 트윈 다리 가운데로 옮긴다.
 // 덩어리가 꼭 둘이어야 하고, 덩어리 폭이 트윈 다리 간격의 1.4배를 넘으면 넓은 바지라 맞추지 않는다.
@@ -233,5 +241,102 @@ describe("가랑이 줄과 띠", () => {
     expect(fit?.crotch).toBe(0);
     // 가랑이 위 띠는 높이가 0 이라 빠지고, 첫 띠가 위 끝부터 기울어진다.
     expect(fit && legBands(fit)[0]).toMatchObject({ top: 0, left: { from: 0 } });
+  });
+});
+
+// 기대값은 plan_UX13 결정 2, 3: 옷이 트윈 다리보다 좁은 줄만 다리 끝까지 늘리고, 줄이지 않고, 이웃 줄과 매끈하게 잇는다.
+describe("다리 폭 늘리기", () => {
+  /** 사진 높이 0.4 부터 0.8 까지 줄마다 두 다리 자리를 내는 윤곽 */
+  const outline = (edges: (y: number) => LegEdges): LegOutline => ({
+    top: 0.4,
+    step: 0.01,
+    rows: Array.from({ length: 41 }, (_, i) => edges(0.4 + i * 0.01)),
+  });
+  // 상자 폭 0.2 에서 옷 다리는 사진 0.43~0.47, 0.52~0.56 이다. 가운데가 무릎 0.45, 0.54 와 같아 옮기지 않는다.
+  const FRAME = { x: 0.39, y: 0.4, width: 0.2, height: 0.4 };
+  const LEGGING = legging(20, [
+    [20, 40],
+    [65, 85],
+  ]);
+  const placed = (
+    fit: ReturnType<typeof fitLegs>,
+    side: "left" | "right",
+    u: number,
+    row: number,
+  ) => FRAME.x + (u + legWidenAt(fit?.widen ?? [], side, u, row)) * FRAME.width;
+  const ROWS = Array.from({ length: 60 }, (_, i) => 0.35 + i * 0.01);
+
+  it("옷보다 넓은 트윈 다리를 네 끝에서 모두 덮는다", () => {
+    const wide = outline((y) => [0.42 - 0.01 * Math.sin(y * 20), 0.478, 0.512, 0.575]);
+    const fit = fitLegs(FRAME, LEGGING, POSE, wide);
+    for (const row of ROWS) {
+      const y = FRAME.y + row * FRAME.height;
+      expect(placed(fit, "left", 0.2, row)).toBeLessThanOrEqual(0.42 - 0.01 * Math.sin(y * 20));
+      expect(placed(fit, "left", 0.4, row)).toBeGreaterThanOrEqual(0.478);
+      expect(placed(fit, "right", 0.65, row)).toBeLessThanOrEqual(0.512);
+      expect(placed(fit, "right", 0.85, row)).toBeGreaterThanOrEqual(0.575);
+    }
+  });
+
+  it("트윈 다리보다 넓은 옷은 줄이지도 늘리지도 않는다", () => {
+    const fit = fitLegs(
+      FRAME,
+      LEGGING,
+      POSE,
+      outline(() => [0.44, 0.46, 0.53, 0.55]),
+    );
+    for (const row of ROWS) {
+      for (const [side, u] of [
+        ["left", 0.2],
+        ["left", 0.4],
+        ["right", 0.65],
+        ["right", 0.85],
+      ] as const) {
+        expect(legWidenAt(fit?.widen ?? [], side, u, row)).toBeCloseTo(0, 9);
+      }
+    }
+  });
+
+  it("한 줄만 크게 벌어져도 이웃 줄과 고르게 이어지고, 그림이 접히지 않는다", () => {
+    const spike = outline((y) => [Math.abs(y - 0.6) < 0.005 ? 0.4 : 0.43, 0.47, 0.52, 0.56]);
+    const fit = fitLegs(FRAME, LEGGING, POSE, spike);
+    let last = placed(fit, "left", 0.2, 0.3);
+    for (let row = 0.301; row < 0.95; row += 0.001) {
+      const now = placed(fit, "left", 0.2, row);
+      // 사진 높이 0.0004 마다 옮기는 거리다. 한 줄에서 0.03 을 한 번에 튀지 않고 45도보다 완만하다.
+      expect(Math.abs(now - last)).toBeLessThan(0.001 * FRAME.height);
+      last = now;
+      for (let u = 0.02; u <= 0.5; u += 0.02) {
+        expect(placed(fit, "left", u, row)).toBeGreaterThan(placed(fit, "left", u - 0.02, row));
+      }
+    }
+  });
+
+  it("가랑이 위에서는 두 다리 안쪽이 붙어 있다", () => {
+    const fit = fitLegs(
+      FRAME,
+      LEGGING,
+      POSE,
+      outline(() => [0.42, 0.49, 0.5, 0.57]),
+    );
+    for (const row of [0, 0.1, 0.19]) {
+      expect(legWidenAt(fit?.widen ?? [], "left", fit?.split ?? 0, row)).toBeCloseTo(0, 9);
+      expect(legWidenAt(fit?.widen ?? [], "right", fit?.split ?? 0, row)).toBeCloseTo(0, 9);
+    }
+  });
+
+  it("윤곽을 넘기지 않으면 늘리지 않는다", () => {
+    expect(fitLegs(FRAME, LEGGING, POSE)?.widen).toBeUndefined();
+  });
+
+  it("레이스 구멍과 얇은 봉제선은 가랑이로 보지 않는다", () => {
+    const lace = legging(40, [
+      [20, 40],
+      [65, 85],
+    ]);
+    // 가랑이 아래 다리 안의 구멍과, 가랑이 위 가운데 봉제선 두 칸이다.
+    for (let y = 50; y < 55; y += 1) lace.alpha.fill(0, y * 100 + 28, y * 100 + 32);
+    for (let y = 5; y < 40; y += 1) lace.alpha.fill(0, y * 100 + 52, y * 100 + 54);
+    expect(fitLegs(FRAME, lace, POSE)?.crotch).toBeCloseTo(0.4, 6);
   });
 });

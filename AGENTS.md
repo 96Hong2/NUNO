@@ -24,6 +24,7 @@
 | --- | --- |
 | 프리셋 트윈 여섯, 트윈 꾸미기 계산 | `packages/twin` |
 | 트윈 그림(Skia 그물 그리기), 웹 `canvaskit.wasm` 복사 | `apps/mobile/src/ui/twin-figure*.tsx`, `apps/mobile/scripts/copy-canvaskit.mjs` |
+| 레깅스 같은 옷을 트윈 다리 폭에 맞추기 | 규칙 `packages/wardrobe` 의 `leg-fit.ts`, 다리 윤곽을 뽑는 도구 `assets-source/tools/leg-outline`(트윈 사진이나 헤어 칸을 더하면 다시 돌린다) |
 | 얼굴 확대 화면의 얼굴 둘레 초해상도 그림(얼굴 확대용 그림)과 만드는 도구 | 도구 `assets-source/tools/face-detail`, 자른 자리 `apps/mobile/assets/twins/face-detail.json`, 그리기 `twin-figure-canvas.tsx` |
 | 홈 무대의 기본 코디 그림(`outfit.webp`)과 만드는 도구 | 원본 누끼 `assets-source/twins/**/home-outfit.png`, 도구 `assets-source/tools/home-outfit` |
 | 헤어, 메이크업 샘플 목록과 트윈 기본 머리 / 헤어 칸 그림 켜기 | `packages/twin` 의 `twin-style.ts` / `apps/mobile/src/ui/twin-assets.ts` 의 `TWIN_HAIR_ASSETS` |
