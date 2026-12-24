@@ -6,8 +6,9 @@ import {
   type RecommendedLook,
 } from "@nuno/outfit";
 import type { ReactNode } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { LOOK_PHOTOS } from "./sample-assets";
+import { Text } from "./text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

@@ -1,10 +1,12 @@
 import { AI_IMAGE_NOTE } from "@nuno/generation";
 import { lookTitleFromNames } from "@nuno/lookbook";
 import { useState } from "react";
-import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import type { PublicLook, PublicLookbook } from "../composition/social";
 import { PhotoPager } from "./photo-pager";
 import { COLOR, SPACE } from "./theme";
+import { ServerPhoto } from "./server-photo";
+import { Text } from "./text";
 
 type View_ = "book" | "photo";
 
@@ -91,7 +93,7 @@ function BookCard({
             onPress={() => onWorn(item)}
             style={styles.fill}
           >
-            <Image source={{ uri: item.imageUrl }} resizeMode="cover" style={styles.fill} />
+            <ServerPhoto uri={item.imageUrl} resizeMode="cover" style={styles.fill} />
           </Pressable>
         );
       }}

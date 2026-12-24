@@ -4,17 +4,9 @@ import {
   SHARE_LINKS_NOTE,
   shareOpenCountLabel,
 } from "@nuno/share";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   copyShareLink,
   loadMyShareLinks,
@@ -25,6 +17,10 @@ import {
 import { useAppToast } from "../src/ui/app-toast";
 import { STAGE_PINK } from "../src/ui/coordi-stage";
 import { OverlayHeader } from "../src/ui/overlay-screen";
+import { Spinner } from "../src/ui/spinner";
+import { ServerPhoto } from "../src/ui/server-photo";
+import { Text } from "../src/ui/text";
+import { useShownEffect } from "../src/ui/use-shown-effect";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -45,10 +41,11 @@ export default function ShareLinksScreen() {
 
   const reload = useCallback(() => {
     void loadMyShareLinks().then((links) =>
-      setLoad(links ? { kind: "ready", links } : { kind: "failed" }),
+      // 다시 읽기가 실패하면 보던 목록을 그대로 둔다.
+      setLoad((now) => (links ? { kind: "ready", links } : now.kind === "ready" ? now : { kind: "failed" })),
     );
   }, []);
-  useFocusEffect(reload);
+  useShownEffect(reload);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/settings"));
 
@@ -84,7 +81,7 @@ export default function ShareLinksScreen() {
       <ScrollView contentContainerStyle={styles.body}>
         <Text style={styles.note}>{SHARE_LINKS_NOTE}</Text>
         {load.kind === "loading" ? (
-          <ActivityIndicator aria-label="공유 링크를 불러오는 중" color={INK} />
+          <Spinner aria-label="공유 링크를 불러오는 중" color={INK} />
         ) : null}
         {load.kind === "failed" ? (
           <View style={styles.missing}>
@@ -134,10 +131,10 @@ function LinkCard({
     <View role="listitem" style={StyleSheet.flatten([styles.card, !open && styles.closed])}>
       <View style={styles.thumb}>
         {link.imageUrl ? (
-          <Image
+          <ServerPhoto
             role="img"
             aria-label="완성 룩 사진"
-            source={{ uri: link.imageUrl }}
+            uri={link.imageUrl}
             resizeMode="contain"
             style={styles.fill}
           />

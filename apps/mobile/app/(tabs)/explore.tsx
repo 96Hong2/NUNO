@@ -1,15 +1,15 @@
 import { EXPLORE_CLOSED, EXPLORE_HEAD_PLACEHOLDER, EXPLORE_TABS, readExploreTab, type ExploreTab } from "@nuno/feed";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type ScrollViewInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EXPLORE_STYLE_TAGS, loadCreators, type ExploreCreator } from "../../src/composition/explore";
@@ -22,6 +22,10 @@ import { useProfile } from "../../src/ui/profile-gate";
 import { COLOR } from "../../src/ui/theme";
 import { useFeedOn } from "../../src/ui/use-feed-on";
 import { useProfileEditor } from "../../src/ui/use-profile-editor";
+import { Text } from "../../src/ui/text";
+import { useShownEffect } from "../../src/ui/use-shown-effect";
+import { KEYBOARD_SCROLL } from "../../src/ui/keyboard-scroll";
+import { usePullRefresh } from "../../src/ui/use-pull-refresh";
 
 /** 바닥에서 이만큼 남으면 다음 쪽을 부른다 */
 const END_THRESHOLD = 600;
@@ -34,13 +38,19 @@ export default function ExploreScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const params = useLocalSearchParams<{ n?: string; reset?: string; tab?: string; tag?: string }>();
+  const params = useLocalSearchParams<{
+    n?: string;
+    reset?: string;
+    top?: string;
+    tab?: string;
+    tag?: string;
+  }>();
   const feedOn = useFeedOn();
   const { profile } = useProfile();
   const editor = useProfileEditor();
   const [tab, setTab] = useState<ExploreTab>(() => readExploreTab(params.tab));
   const [chip, setChip] = useState<UserChip>(() => chipFrom(params.tag));
-  const [creators, setCreators] = useState<ExploreCreator[]>([]);
+  const [creators, setCreators] = useState<ExploreCreator[] | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [more, setMore] = useState(0);
   const [usersKey, setUsersKey] = useState(0);
@@ -55,17 +65,41 @@ export default function ExploreScreen() {
     // 신호가 바뀔 때만 맞춘다.
   }, [signal]);
 
-  useFocusEffect(
+  // 탐색을 보는 중에 하단 「탐색」 을 다시 누르면(top) 맨 위로 간다. 다른 탭에서 돌아올 때는 보던 자리 그대로다.
+  const scroll = useRef<ScrollViewInstance>(null);
+  useEffect(() => {
+    if (params.top !== undefined) scroll.current?.scrollTo({ y: 0, animated: true });
+  }, [params.top]);
+
+  // 다른 화면에서 돌아오면 다시 읽는다. 처음 보일 때는 아래 줄과 칸이 스스로 읽으므로 더 부르지 않는다.
+  const shownBefore = useRef(false);
+  useShownEffect(
     useCallback(() => {
-      setRefresh((value) => value + 1);
+      if (shownBefore.current) setRefresh((value) => value + 1);
+      shownBefore.current = true;
     }, []),
   );
+
+  // 당겨서 새로 읽기. 지금 칸이 다시 읽고 onRead 로 알리면 끝난다.
+  const pulled = useRef<((done: boolean) => void) | null>(null);
+  const refreshControl = usePullRefresh(
+    () =>
+      new Promise((resolve) => {
+        pulled.current = resolve;
+        setRefresh((value) => value + 1);
+      }),
+  );
+  const onRead = (done: boolean) => {
+    pulled.current?.(done);
+    pulled.current = null;
+  };
 
   useEffect(() => {
     if (feedOn !== true) return;
     let live = true;
     void loadCreators().then((rows) => {
-      if (live && rows) setCreators(rows);
+      // 읽지 못했으면 보던 줄을 두고, 아직 없었으면 빈 자리를 치운다.
+      if (live) setCreators((now) => rows ?? now ?? []);
     });
     return () => {
       live = false;
@@ -108,34 +142,41 @@ export default function ExploreScreen() {
         </Pressable>
       </View>
       <ScrollView
+        ref={scroll}
+        refreshControl={refreshControl}
         stickyHeaderIndices={[1]}
         onScroll={onScroll}
         scrollEventThrottle={100}
-        keyboardShouldPersistTaps="handled"
+        {...KEYBOARD_SCROLL}
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.body}
       >
         <ExploreCreatorsRow creators={creators} onOpen={(userId) => openUser(userId)} />
-        <View role="tablist" aria-label="탐색 칸" style={styles.tabs}>
-          {EXPLORE_TABS.map(({ key, label }) => {
-            const on = key === tab;
-            return (
-              <Pressable
-                key={key}
-                role="tab"
-                aria-selected={on}
-                onPress={() => setTab(key)}
-                style={[styles.tab, on && styles.tabOn]}
-              >
-                <Text style={[styles.tabLabel, on && styles.tabLabelOn]}>{label}</Text>
-              </Pressable>
-            );
-          })}
+        {/* 위에 붙는 줄은 아이폰에서 스타일이 바깥 상자로 옮겨진다. 한 겹 감싸야 칸이 가로로 놓인다. */}
+        <View>
+          <View role="tablist" aria-label="탐색 칸" style={styles.tabs}>
+            {EXPLORE_TABS.map(({ key, label }) => {
+              const on = key === tab;
+              return (
+                <Pressable
+                  key={key}
+                  role="tab"
+                  aria-selected={on}
+                  onPress={() => setTab(key)}
+                  style={[styles.tab, on && styles.tabOn]}
+                >
+                  <Text style={[styles.tabLabel, on && styles.tabLabelOn]}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
         <View>
           {tab === "recommended" ? (
             <ExploreRecommended
               width={width}
               refresh={refresh}
+              onRead={onRead}
               more={more}
               onPost={(post) => openPost(post.postId)}
               onLook={(look) =>
@@ -150,6 +191,7 @@ export default function ExploreScreen() {
             <ExploreCoordi
               width={width}
               refresh={refresh}
+              onRead={onRead}
               more={more}
               onPost={(post) => openPost(post.postId)}
               onAuthor={openUser}
@@ -158,6 +200,7 @@ export default function ExploreScreen() {
             <ExploreUsers
               key={usersKey}
               refresh={refresh}
+              onRead={onRead}
               chip={chip}
               onChip={setChip}
               myTags={profile.styleTags}

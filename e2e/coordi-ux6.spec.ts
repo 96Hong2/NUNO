@@ -166,6 +166,36 @@ test.describe("터치 화면", () => {
     await expect(pieces(page)).toHaveCount(worn);
   });
 
+  test("UX56: 옷 목록을 내린 큰 무대를 끝까지 키우면 트윈의 옆 끝을 무대 폭의 4분의 1까지 안쪽으로 가져올 수 있다", async ({
+    page,
+  }) => {
+    await openCoordi(page);
+    const stageBox = await box(stage(page));
+    const mid = { x: stageBox.x + stageBox.width / 2, y: stageBox.y + 260 };
+    const cdp = await page.context().newCDPSession(page);
+    await pinch(cdp, mid, 20, 70);
+    await pinch(cdp, mid, 20, 70);
+    // 앞의 벌리기로 시험 브라우저가 키운 페이지 배율을 되돌린다.
+    await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+    expect((await box(layer(page))).width).toBeGreaterThan(stageBox.width * 2.8);
+
+    /** 트윈 옆 끝이 무대 옆선에서 안쪽으로 들어온 거리. 위아래로는 트윈이 그림 칸을 다 덮는다 */
+    const sides = async () => {
+      const view = await box(stage(page));
+      const person = await box(page.getByTestId("coordi-stage-person"));
+      expect(person.y).toBeLessThanOrEqual(view.y + 1);
+      expect(person.y + person.height).toBeGreaterThanOrEqual(view.y + view.height - 76 - 1);
+      return { left: person.x - view.x, right: view.x + view.width - person.x - person.width };
+    };
+    const quarter = stageBox.width / 4;
+    for (let round = 0; round < 4; round += 1) await drag(cdp, mid, 150, 0);
+    await page.screenshot({ path: "docs/plans/evidence/UX56/P1-right-end.png" });
+    expect(Math.abs((await sides()).left - quarter)).toBeLessThanOrEqual(2);
+    for (let round = 0; round < 6; round += 1) await drag(cdp, mid, -150, 0);
+    await page.screenshot({ path: "docs/plans/evidence/UX56/P1-left-end.png" });
+    expect(Math.abs((await sides()).right - quarter)).toBeLessThanOrEqual(2);
+  });
+
   test("W2: 확대한 무대에서 입힌 옷을 짧게 누르면 벗겨지고, 옷 위에서 끌다 뗀 손가락은 벗기지 않는다", async ({
     page,
   }) => {

@@ -1,10 +1,11 @@
 import { PRESET_TWINS, presetTwin, type PresetKind, type PresetTwinKey } from "@nuno/twin";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { pickTwin, skipTwinPick } from "../../src/composition/twin";
 import { withRo } from "../../src/ui/korean-particle";
+import { pressedState } from "../../src/ui/pressed-state";
 import { useProfile } from "../../src/ui/profile-gate";
 import { useAppToast } from "../../src/ui/app-toast";
 import {
@@ -18,6 +19,7 @@ import { OnboardingHead } from "../../src/ui/onboarding-head";
 import { TWIN_ASSETS } from "../../src/ui/twin-assets";
 import { TwinCard } from "../../src/ui/twin-card";
 import { TwinPreviewModal } from "../../src/ui/twin-preview-modal";
+import { Text } from "../../src/ui/text";
 
 const INK = FRAME.ink;
 const SUB = FRAME.sub;
@@ -74,9 +76,7 @@ export default function TwinPickScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={[styles.body, { paddingBottom: FOOTER_HEIGHT + insets.bottom + 16 }]}
-      >
+      <View style={styles.top}>
         <OnboardingHead
           step={3}
           onSkip={() =>
@@ -86,6 +86,13 @@ export default function TwinPickScreen() {
             })
           }
         />
+      </View>
+      <ScrollView
+        contentContainerStyle={[
+          styles.body,
+          { paddingBottom: (footerHeight ?? FOOTER_HEIGHT + insets.bottom) + 16 },
+        ]}
+      >
         <Text role="heading" aria-level={1} style={[frameText.title, styles.title]}>
           옷을 입어 볼 트윈을 골라 주세요
         </Text>
@@ -100,7 +107,7 @@ export default function TwinPickScreen() {
               <Pressable
                 key={item.kind}
                 role="button"
-                aria-pressed={kind === item.kind}
+                {...pressedState(kind === item.kind)}
                 onPress={() => setKind(item.kind)}
                 style={StyleSheet.flatten([
                   styles.toggleItem,
@@ -166,6 +173,7 @@ export default function TwinPickScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: FRAME.canvas },
+  top: { paddingHorizontal: FRAME.gutter },
   body: { paddingHorizontal: FRAME.gutter },
   title: { marginTop: 16 },
   lead: { marginTop: 8 },

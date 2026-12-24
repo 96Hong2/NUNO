@@ -27,8 +27,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   useWindowDimensions,
   View,
   type LayoutChangeEvent,
@@ -39,11 +37,16 @@ import { useAppToast } from "../../src/ui/app-toast";
 import { ItemChipRow } from "../../src/ui/item-chip-row";
 import { CompareIcon, UndoIcon } from "../../src/ui/line-icon";
 import { OverlayHeader } from "../../src/ui/overlay-screen";
+import { pressedState } from "../../src/ui/pressed-state";
 import { twinAssetsFor } from "../../src/ui/twin-assets";
 import { twinEditDraftFor } from "../../src/ui/twin-edit-draft";
 import { TwinFigure } from "../../src/ui/twin-figure";
 import { twinFrame } from "../../src/ui/twin-figure-frame";
+import { useLeaveGuard } from "../../src/ui/use-leave-guard";
 import { ValueSlider } from "../../src/ui/value-slider";
+import { Text } from "../../src/ui/text";
+import { TextInput } from "../../src/ui/text-input";
+import { KEYBOARD_SCROLL } from "../../src/ui/keyboard-scroll";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -64,7 +67,6 @@ const DETAIL_STEP = 10;
 
 const HEIGHT_RANGE = TWIN_PARAM_RANGES.heightCm;
 const HEIGHT_GUIDE = `키는 ${HEIGHT_RANGE.min}~${HEIGHT_RANGE.max}cm 사이 숫자로 넣어 주세요`;
-
 
 interface Loaded {
   twinKey: PresetTwinKey;
@@ -129,6 +131,11 @@ export default function TwinBodyScreen() {
   const dirty =
     loaded !== null &&
     !sameTwinParams(loaded.saved, { ...loaded.saved, ...pickTwinItems(draft, BODY_ITEMS) });
+  const { leaveNow, sheet: leaveSheet } = useLeaveGuard({
+    dirty,
+    body: "바꾼 체형은 사라져요",
+    stay: "계속 수정",
+  });
 
   // 바꾸기 전 값을 「되돌리기」 목록에 쌓는다. 막대와 손잡이는 한 번 밀 때 값이 처음 바뀌기 직전에 한 번만 쌓는다.
   const draftRef = useRef(draft);
@@ -190,7 +197,7 @@ export default function TwinBodyScreen() {
       setHistory([]);
       setHeightText(null);
       toast.show("체형을 저장했어요. 옷 핏 미리보기에 바로 써요");
-      back();
+      leaveNow(back);
     } catch {
       toast.show("저장하지 못했어요. 잠시 후 다시 시도해 주세요");
     } finally {
@@ -296,7 +303,7 @@ export default function TwinBodyScreen() {
         {/* 누르고 있는 동안만 처음 모습을 그린다. 손을 떼면 꾸민 모습으로 돌아간다 */}
         <Pressable
           role="button"
-          aria-pressed={comparing}
+          {...pressedState(comparing)}
           onPressIn={() => setComparing(true)}
           onPressOut={() => setComparing(false)}
           style={[styles.compare, comparing && styles.compareOn]}
@@ -309,6 +316,8 @@ export default function TwinBodyScreen() {
       <ScrollView
         style={styles.body}
         contentContainerStyle={[styles.bodyContent, { paddingBottom: 24 + insets.bottom }]}
+        {...KEYBOARD_SCROLL}
+        automaticallyAdjustKeyboardInsets
       >
         <Text style={[styles.section, styles.sectionFirst]}>체형 고르기</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -468,6 +477,7 @@ export default function TwinBodyScreen() {
           체형은 옷 핏을 미리 보는 데만 써요. 다른 사람에게 숫자를 보여 주지 않아요.
         </Text>
       </ScrollView>
+      {leaveSheet}
     </View>
   );
 }
@@ -488,6 +498,7 @@ function StepButton({
       role="button"
       aria-label={label}
       disabled={disabled}
+      hitSlop={6}
       onPress={onPress}
       style={[styles.stepButton, disabled && styles.off]}
     >

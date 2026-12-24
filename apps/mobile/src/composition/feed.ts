@@ -1,13 +1,22 @@
 import {
+  postDateLabel,
   postTryOnMessage,
   type FeedTab,
   type PostVisibility,
 } from "@nuno/feed";
 import { tryOnMessage, type PublicWornItem } from "@nuno/social";
 import { apiRequest } from "../adapters/api-client";
-import { canUseFeed, forgetSession, lastReadFeedOn, loadAccountVisibility, sessionToken } from "./account";
+import { systemClock } from "../adapters/system-clock";
+import {
+  canUseFeed,
+  forgetSession,
+  lastReadFeedOn,
+  loadAccountVisibility,
+  mayReadFeed,
+  sessionToken,
+} from "./account";
 import { leaveChallenge } from "./challenge";
-import { loadShelf } from "./lookbook";
+import { loadLooks } from "./lookbook";
 import { UNNAMED_USER } from "./safety";
 import { tryOnPublicLook, type TryOnOutcome } from "./social";
 
@@ -15,6 +24,11 @@ import { tryOnPublicLook, type TryOnOutcome } from "./social";
 // 모두 2차 출시 범위이고 로그인했고 서버 피드 스위치가 켜졌을 때만 서버를 부른다.
 
 export { canUseFeed, lastReadFeedOn };
+
+/** 게시물 날짜 글자. 올해 올린 것이 아니면 연도를 붙인다 */
+export function postDate(createdAt: string): string {
+  return postDateLabel(new Date(createdAt), systemClock.now());
+}
 
 /** 피드 카드 한 장. T20 탐색, T21 찜, T23 챌린지가 같은 꼴을 쓴다. 그림은 결과 서명 주소다 */
 export interface PostCard {
@@ -57,7 +71,7 @@ const cardOf = (body: CardBody): PostCard => ({
 /** 피드를 부를 수 있으면 세션 토큰, 아니면 null */
 async function feedToken(): Promise<string | null> {
   const token = await sessionToken();
-  if (!token || !(await canUseFeed())) return null;
+  if (!token || !(await mayReadFeed())) return null;
   return token;
 }
 
@@ -83,6 +97,28 @@ export async function loadFeed(tab: FeedTab, cursor: string | null): Promise<Fee
     return null;
   }
   return { posts: result.data.posts.map(cardOf), nextCursor: result.data.nextCursor };
+}
+
+/**
+ * 게시물 목록을 첫 쪽부터 pages 쪽까지 다시 받는다. 상세에서 숨기거나 차단하고 돌아온 화면이 그 카드를 빼면서도
+ * 내려 둔 길이를 지키게 한다. 한 쪽이라도 못 받으면 null 이다. 받은 데까지만 주면 목록이 짧아져 보던 자리를 잃는다.
+ */
+export async function rereadPages<T extends { postId: string }, R extends object>(
+  read: (cursor: string | null) => Promise<(R & { posts: T[]; nextCursor: string | null }) | null>,
+  pages: number,
+): Promise<(R & { posts: T[]; nextCursor: string | null }) | null> {
+  const first = await read(null);
+  if (!first) return null;
+  const posts = [...first.posts];
+  let cursor = first.nextCursor;
+  for (let page = 1; page < pages && cursor; page += 1) {
+    const next = await read(cursor);
+    if (!next) return null;
+    const known = new Set(posts.map((post) => post.postId));
+    posts.push(...next.posts.filter((post) => !known.has(post.postId)));
+    cursor = next.nextCursor;
+  }
+  return { ...first, posts, nextCursor: cursor };
 }
 
 /** 얼굴 줄 한 칸: 팔로우한 사람의 가장 최근 게시물 */
@@ -142,14 +178,16 @@ export interface ComposeLook {
 
 export interface ComposeSource {
   looks: ComposeLook[];
-  /** 계정 공개 범위가 「전체 공개」 다 */
+  /** 서버 룩 목록을 읽었다. 거짓이면 looks 가 비어도 룩이 없는 것이 아니다 */
+  looksRead: boolean;
+  /** 거짓이면 계정 공개 범위 때문에 남에게 보이지 않는다 */
   accountPublic: boolean;
 }
 
 /** 「게시물 올리기」 를 열 때 읽는 값. 피드가 닫혔으면 null */
 export async function loadComposeSource(): Promise<ComposeSource | null> {
   if (!(await feedToken())) return null;
-  const [shelf, visibility] = await Promise.all([loadShelf(), loadAccountVisibility()]);
+  const [shelf, visibility] = await Promise.all([loadLooks(), loadAccountVisibility()]);
   const seen = new Set<string>();
   const looks: ComposeLook[] = [];
   for (const book of shelf.allLooks) {
@@ -162,7 +200,9 @@ export async function loadComposeSource(): Promise<ComposeSource | null> {
       resultPublic: book.look.resultPublic,
     });
   }
-  return { looks, accountPublic: visibility === "public" };
+  // 공개 범위를 읽지 못했으면(undefined) 「나만 보기」 라고 안내하지 않는다.
+  const accountPublic = visibility === undefined || visibility === "public";
+  return { looks, looksRead: shelf.serverRead, accountPublic };
 }
 
 export interface PostDraft {
@@ -251,6 +291,11 @@ export async function loadMarkedPosts(
     return null;
   }
   return { posts: result.data.posts.map(cardOf), total: result.data.total, nextCursor: result.data.nextCursor };
+}
+
+/** 마이 「내 게시물」 한 쪽. 「나만 보기」 로 올린 것도 있다. 닫혔거나 읽지 못하면 null */
+export async function loadMyPosts(cursor: string | null): Promise<UserPostsPage | null> {
+  return userPostsPage("/v1/me/posts", cursor);
 }
 
 /** 마이 「게시물 저장 N개」 의 N. 카드 한 장만 받아 전체 수를 읽는다. 닫혔거나 읽지 못하면 null */
@@ -358,19 +403,28 @@ export interface UserPostThumb {
   title: string;
 }
 
-/** 남의 프로필 「게시물」 수와 「전체」 탭. 피드가 닫혔거나 읽지 못하면 null */
-export async function loadUserPosts(userId: string): Promise<{ count: number; posts: UserPostThumb[] } | null> {
+export interface UserPostsPage {
+  /** 나에게 열린 전체 게시물 수 */
+  count: number;
+  posts: UserPostThumb[];
+  nextCursor: string | null;
+}
+
+async function userPostsPage(path: string, cursor: string | null): Promise<UserPostsPage | null> {
   const token = await feedToken();
   if (!token) return null;
-  const result = await apiRequest<{ count: number; posts: UserPostThumb[] }>(
-    `/v1/users/${encodeURIComponent(userId)}/posts`,
-    { token },
-  );
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+  const result = await apiRequest<UserPostsPage>(`${path}${query}`, { token });
   if (!result.ok) {
     await signedOutOn401(result.status);
     return null;
   }
-  return { count: result.data.count, posts: result.data.posts };
+  return result.data;
+}
+
+/** 남의 프로필 「게시물」 수와 「전체」 탭 한 쪽. 읽지 못하면 null */
+export function loadUserPosts(userId: string, cursor: string | null): Promise<UserPostsPage | null> {
+  return userPostsPage(`/v1/users/${encodeURIComponent(userId)}/posts`, cursor);
 }
 
 /**

@@ -24,7 +24,7 @@ import { reconcileRecentPurchasers } from "../purchase/worker.ts";
 import { escalateOverdueReports } from "../safety/worker.ts";
 import { sweepShareCopies, sweepShareCopyTrash } from "../share/worker.ts";
 import { appleFromEnv } from "./apple.ts";
-import { hasReleaseProvider, openRealProvider, providerAvailability } from "./providers.ts";
+import { hasReleaseProvider, realProviderChoice, providerAvailability } from "./providers.ts";
 import { isRelease, releaseConfigErrors, stopOnReleaseConfigErrors } from "./release-config.ts";
 import { openResultStoreOrExit } from "./result-store.ts";
 
@@ -79,14 +79,14 @@ async function chooseProvider(job: ClaimedJob): Promise<ProviderChoice> {
   const name = job.providerConfig?.provider ?? "fake";
   if (name !== "fake" || release) {
     const model = job.providerConfig?.model ?? name;
-    const provider = openRealProvider(env, name, model);
-    if (!provider) {
+    const choice = realProviderChoice(env, name, model);
+    if (!choice.provider) {
       // 시도 줄이 남지 않으므로 까닭을 로그에만 남긴다. 키 값은 적지 않는다
       const entry = catalogEntry(name, model);
       const why = entry ? providerAvailability(env, entry) : "목록에 없는 모델";
       console.error(`작업 ${job.jobId}: 공급사 ${name}, 모델 ${model} 을 열 수 없다(${why}). 시도 없이 provider_error 로 끝낸다`);
     }
-    return { provider, model, failCheckOnce: false };
+    return choice;
   }
   const mode = devRoutes
     ? await devProviderMode(db, job.userId)

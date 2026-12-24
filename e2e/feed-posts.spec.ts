@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { pinReleaseScope } from "./release-scope";
+import { pinReleaseScope, unpinSwitches } from "./release-scope";
 import { API_URL, keepResult, makeResult, signInWithGold } from "./server-looks";
 import { uniqueNickname } from "./signup";
 
@@ -258,7 +258,7 @@ test("D8: 1차 출시 범위, feed_posts 꺼짐, 로그인 전에는 홈 시트�
   await expect(page.getByRole("button", { name: "홈으로" })).toBeVisible();
   await shot(page, "D8-3-first-scope-compose");
 
-  await page.unroute("**/v1/feature-switches");
+  await unpinSwitches(page);
   await page.route("**/v1/feature-switches", async (route) => {
     const response = await route.fetch();
     const body = (await response.json()) as { switches: { key: string; enabled: boolean }[] };
@@ -274,6 +274,8 @@ test("D8: 1차 출시 범위, feed_posts 꺼짐, 로그인 전에는 홈 시트�
   await page.goto("/post/new");
   await expect(page.getByText("지금은 게시물을 올릴 수 없어요")).toBeVisible();
   await shot(page, "D8-4-switch-off");
+  // 아직 도는 스위치 읽기를 마치고 끝낸다. 남겨 두면 시험이 끝난 뒤 가로챈 요청이 오류로 남는다.
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test("D9, D10: 「추천」 큰 판, 얼굴 줄, 카드, 「+」, 「팔로잉」 과 다음 쪽", async ({ page }) => {

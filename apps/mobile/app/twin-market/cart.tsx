@@ -17,7 +17,7 @@ import {
 import type { PresetTwinKey, TwinHair, TwinMakeup } from "@nuno/twin";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   isDefaultItem,
   loadMarket,
@@ -29,7 +29,9 @@ import { loadCurrentTwin } from "../../src/composition/twin";
 import { useAppToast } from "../../src/ui/app-toast";
 import { useMarketPurchase } from "../../src/ui/market-sheets";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
+import { Spinner } from "../../src/ui/spinner";
 import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
+import { Text } from "../../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -110,7 +112,7 @@ export default function CartScreen() {
       <OverlayHeader title={CART_TITLE} onBack={back} />
       <ScrollView contentContainerStyle={styles.body}>
         {load.kind === "loading" ? (
-          <ActivityIndicator aria-label="장바구니를 불러오는 중" color={INK} />
+          <Spinner aria-label="장바구니를 불러오는 중" color={INK} />
         ) : null}
         {load.kind === "closed" ? (
           <View style={styles.center}>

@@ -1,11 +1,9 @@
 import { HERO_INTERVAL_MS, HERO_PAUSE_MS, heroNext, heroPageLabel } from "@nuno/feed";
 import { useEffect, useRef, useState } from "react";
 import {
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -13,6 +11,11 @@ import {
 } from "react-native";
 import type { PostCard } from "../composition/feed";
 import { COLOR } from "./theme";
+import { ServerPhoto } from "./server-photo";
+import { Text } from "./text";
+
+/** 큰 판 높이. 읽는 동안 같은 자리를 비워 두는 데도 쓴다 */
+export const feedHeroHeight = (width: number) => Math.round((width * 4) / 5);
 
 /**
  * 홈 피드 큰 판: 화면 너비 사진, 오른쪽 위 「2/5」, 왼쪽 아래 제목과 작성자 이름.
@@ -31,7 +34,7 @@ export function FeedHero({
   const scroll = useRef<ScrollViewInstance>(null);
   const pausedUntil = useRef(0);
   const count = posts.length;
-  const height = Math.round((width * 4) / 5);
+  const height = feedHeroHeight(width);
 
   // 목록이 바뀌어 장 수가 줄면 처음으로 돌아간다.
   useEffect(() => {
@@ -80,7 +83,7 @@ export function FeedHero({
             onPress={() => onOpen(post)}
             style={{ width, height }}
           >
-            <Image source={{ uri: post.imageUrl }} resizeMode="cover" style={styles.fill} />
+            <ServerPhoto uri={post.imageUrl} resizeMode="cover" style={styles.fill} />
           </Pressable>
         ))}
       </ScrollView>

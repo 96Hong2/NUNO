@@ -5,7 +5,6 @@ import { useMemo } from "react";
 import {
   Image,
   StyleSheet,
-  Text,
   View,
   type ImageSourcePropType,
   type StyleProp,
@@ -18,6 +17,8 @@ import { CHERRY } from "./garment-card";
 import { HomeIcon } from "./line-icon";
 import { PhotoEdgeFill } from "./photo-edge-fill";
 import { ONBOARDING_LOOK_PHOTOS } from "./sample-assets";
+import { ServerPhoto } from "./server-photo";
+import { Text } from "./text";
 
 /**
  * 홈 화면 룩 그림. 오린 그림이 있으면 그것을 흰 바탕에, 없으면 원본(서명 주소 사진, 착장 사진)을 그린다.
@@ -47,8 +48,8 @@ export function HomeLookPicture({
   } else if (look?.kind === "server") {
     backdrop = { uri: look.look.imageUrl };
     picture = (
-      <Image
-        source={{ uri: look.look.imageUrl }}
+      <ServerPhoto
+        uri={look.look.imageUrl}
         resizeMode={fit}
         style={styles.fill}
         onError={onError}

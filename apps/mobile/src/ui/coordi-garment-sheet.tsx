@@ -17,12 +17,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   type LayoutChangeEvent,
 } from "react-native";
 import { lookPhotoOf, type CatalogItem } from "./coordi-catalog";
+import { pressedState } from "./pressed-state";
 import { STAGE_PINK } from "./stage-config";
+import { Text } from "./text";
 
 export type StripTab = "recent" | "reco";
 /** 코디 무대 시트 높이 단계: 기본(분류 칩과 옷 한 줄), 옷 고르기(본문 절반), 목록 전체 */
@@ -117,7 +118,7 @@ function GarmentCell({
     <View style={size}>
       <Pressable
         role="button"
-        aria-pressed={worn}
+        {...pressedState(worn)}
         aria-label={item.name}
         onPress={onWear}
         style={styles.photo}
@@ -166,7 +167,7 @@ function StripCard({
   return (
     <Pressable
       role="button"
-      aria-pressed={wearing}
+      {...pressedState(wearing)}
       aria-label={`${title} 코디`}
       onPress={onPress}
       style={styles.stripCard}
@@ -263,7 +264,7 @@ export function CoordiGarmentSheet(props: GarmentSheetProps) {
               <Pressable
                 key={chip.key}
                 role="button"
-                aria-pressed={on}
+                {...pressedState(on)}
                 aria-label={worn ? `${chip.label}, 입은 옷 있음` : chip.label}
                 onPress={() => props.onCategory(chip.key)}
                 style={[styles.chip, on && styles.chipOn]}
@@ -298,7 +299,7 @@ export function CoordiGarmentSheet(props: GarmentSheetProps) {
               <Pressable
                 key={filter.label}
                 role="button"
-                aria-pressed={filter.on}
+                {...pressedState(filter.on)}
                 onPress={() => props.onFavoriteOnly(filter.value)}
                 style={styles.toggle}
               >
@@ -335,14 +336,14 @@ export function CoordiGarmentSheet(props: GarmentSheetProps) {
                 <View style={styles.tabs}>
                   <Pressable
                     role="button"
-                    aria-pressed={tab === "reco"}
+                    {...pressedState(tab === "reco")}
                     onPress={() => props.onTab("reco")}
                   >
                     <Text style={[styles.tab, tab === "reco" && styles.tabOn]}>추천 코디</Text>
                   </Pressable>
                   <Pressable
                     role="button"
-                    aria-pressed={tab === "recent"}
+                    {...pressedState(tab === "recent")}
                     onPress={() => props.onTab("recent")}
                   >
                     <Text style={[styles.tab, tab === "recent" && styles.tabOn]}>

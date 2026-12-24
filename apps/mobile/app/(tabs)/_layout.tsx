@@ -1,7 +1,7 @@
 import type { PresetTwinKey, TwinHair } from "@nuno/twin";
 import { Tabs, usePathname, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   loadCurrentTwin,
@@ -15,6 +15,7 @@ import { CompassIcon, HeartIcon, HomeIcon, PersonIcon } from "../../src/ui/line-
 import { TwinFace } from "../../src/ui/twin-face";
 import { useFeedOn } from "../../src/ui/use-feed-on";
 import { useWishlistAccess } from "../../src/ui/use-wishlist-access";
+import { Text } from "../../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -110,7 +111,10 @@ export default function TabsLayout() {
         screenOptions={{
           tabBarActiveTintColor: INK,
           tabBarInactiveTintColor: SUB,
-          tabBarStyle: styles.bar,
+          tabBarStyle: StyleSheet.flatten([
+            styles.bar,
+            Platform.OS === "ios" && insets.bottom === 0 && styles.barHomeButton,
+          ]),
           tabBarLabel: ({ focused, children }) => (
             <Text style={[styles.label, focused && styles.labelOn]}>{children}</Text>
           ),
@@ -125,13 +129,16 @@ export default function TabsLayout() {
         />
         <Tabs.Screen
           name="explore"
-          listeners={{
+          listeners={({ navigation }: { navigation: { isFocused: () => boolean } }) => ({
             // 하단 「탐색」 을 누르면 늘 「추천」 칸부터다. 탭 화면은 마운트된 채 남아 새 reset 값으로 처음 칸을 알린다.
+            // 탐색을 보는 중에 다시 눌렀으면 top 도 함께 보내 맨 위로 올린다.
             tabPress: (event) => {
               event.preventDefault();
-              router.navigate({ pathname: "/explore", params: { reset: String(Date.now()) } });
+              const reset = String(Date.now());
+              const top = navigation.isFocused() ? { top: reset } : {};
+              router.navigate({ pathname: "/explore", params: { reset, ...top } });
             },
-          }}
+          })}
           options={{
             title: "탐색",
             // 와이어프레임처럼 머리 줄 없이 검색창이 맨 위다. 화면 이름은 탐색 화면의 숨은 제목이 맡는다.
@@ -218,6 +225,8 @@ export default function TabsLayout() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   bar: { backgroundColor: "#fff", borderTopColor: LINE, overflow: "visible" },
+  // 홈 버튼이 있는 아이폰은 아래 안전 영역이 0 이라 탭 이름이 화면 끝에 붙는다. 막대 기본 높이 49 아래에 6 을 더 둔다.
+  barHomeButton: { height: 55, paddingBottom: 6 },
   label: { marginTop: 2, fontSize: 11, lineHeight: 14, fontWeight: "500", color: SUB },
   labelOn: { fontWeight: "600", color: INK },
   // 흰 2px 한 겹과 바깥 line 1px 테두리. 원 윗변이 탭 막대 위로 RISE 만큼 나온다.

@@ -22,9 +22,16 @@ import {
   type WishItem,
   type WishKind,
 } from "@nuno/wishlist";
-import { Tabs, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Tabs, useLocalSearchParams, useRouter, useScrollToTop } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ScrollViewInstance,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   addToCart,
@@ -43,8 +50,11 @@ import {
 import { useAppToast } from "../../src/ui/app-toast";
 import { HeartIcon } from "../../src/ui/line-icon";
 import { SAMPLE_GARMENT_IMAGES } from "../../src/ui/sample-assets";
+import { Spinner } from "../../src/ui/spinner";
 import { COLOR, SIZE, SPACE, TEXT } from "../../src/ui/theme";
 import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
+import { Text } from "../../src/ui/text";
+import { useShownEffect } from "../../src/ui/use-shown-effect";
 
 const CHERRY = "#B8233F";
 const KIND_LABEL = { hair: "헤어", makeup: "메이크업" } as const;
@@ -58,6 +68,27 @@ type Load =
   | { kind: "loading" }
   | { kind: "failed" }
   | { kind: "ready"; samples: WishItem[]; styles: StyleCard[] | null; twin: PresetTwinKey };
+
+type Ready = Extract<Load, { kind: "ready" }>;
+
+const wishId = (kind: WishKind, key: string) => `${kind}:${key}`;
+
+/** 해제를 보내는 중인 것을 뺀 목록 */
+function without(load: Ready, removing: ReadonlySet<string>): Ready {
+  return {
+    ...load,
+    samples: load.samples.filter((item) => !removing.has(wishId("sample", item.key))),
+    styles: load.styles?.filter((card) => !removing.has(wishId("market", card.item.id))) ?? null,
+  };
+}
+
+/** before 에 있던 하나를 now 의 같은 자리에 되돌린다 */
+function putBack<T>(now: T[], before: T[], isIt: (row: T) => boolean): T[] {
+  const index = before.findIndex(isIt);
+  const row = before[index];
+  if (row === undefined || now.some(isIt)) return now;
+  return [...now.slice(0, index), row, ...now.slice(index)];
+}
 
 /** 이 앱 실행 동안 마지막으로 본 칸 */
 let lastTab: WishKind = "sample";
@@ -74,6 +105,9 @@ export default function WishTabScreen() {
   const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<WishKind>(lastTab);
   const [load, setLoad] = useState<Load>({ kind: "loading" });
+  // 찜을 보는 중에 하단 「찜」 을 다시 누르면 보던 칸의 맨 위로 간다.
+  const scroll = useRef<ScrollViewInstance>(null);
+  useScrollToTop(scroll);
 
   useEffect(() => {
     if (tabParam === "market" || tabParam === "sample") setTab(tabParam);
@@ -82,7 +116,11 @@ export default function WishTabScreen() {
     lastTab = tab;
   }, [tab]);
 
+  // 해제를 보내는 중인 찜. 그 사이 다시 읽어도 목록에 되살리지 않는다.
+  const removing = useRef(new Set<string>());
+  const reads = useRef(0);
   const reload = useCallback(async () => {
+    const turn = ++reads.current;
     const access = await loadWishlistAccess();
     if (!access.on) {
       router.replace("/home");
@@ -93,8 +131,11 @@ export default function WishTabScreen() {
       access.styles ? loadMarket() : Promise.resolve(null),
       loadCurrentTwin(),
     ]);
+    // 겹쳐 읽으면 마지막에 시작한 읽기만 쓴다.
+    if (turn !== reads.current) return;
     if (!items) {
-      setLoad({ kind: "failed" });
+      // 다시 읽기가 실패하면 보던 목록을 그대로 둔다.
+      setLoad((now) => (now.kind === "ready" ? now : { kind: "failed" }));
       return;
     }
     const samples = items.filter((item) => item.kind === "sample" && isSampleWishKey(item.key) && isSampleGarmentKey(item.key));
@@ -106,46 +147,48 @@ export default function WishTabScreen() {
         return item ? [{ item, inCart: market.cart.includes(item.id) }] : [];
       });
     }
-    setLoad({ kind: "ready", samples, styles, twin });
+    setLoad(without({ kind: "ready", samples, styles, twin }, removing.current));
   }, [router]);
 
-  useFocusEffect(
+  useShownEffect(
     useCallback(() => {
       void reload();
       return onWishlistChange(() => void reload());
     }, [reload]),
   );
 
-  const removeSample = async (key: string) => {
+  /** 목록에서 바로 빼고 서버에 보낸다. 받지 않으면 그 하나만 있던 자리에 되돌린다 */
+  const remove = async (kind: WishKind, key: string) => {
     if (load.kind !== "ready") return;
-    const before = load;
-    setLoad({ ...before, samples: before.samples.filter((item) => item.key !== key) });
-    if (await setWished("sample", key, false)) toast.show(UNWISHED);
-    else {
-      setLoad(before);
-      toast.show(UNWISH_FAILED);
+    const id = wishId(kind, key);
+    const at = { samples: load.samples, styles: load.styles ?? [] };
+    removing.current.add(id);
+    setLoad((now) => (now.kind === "ready" ? without(now, removing.current) : now));
+    const ok = await setWished(kind, key, false);
+    removing.current.delete(id);
+    if (!ok) {
+      setLoad((now) => {
+        if (now.kind !== "ready") return now;
+        return kind === "sample"
+          ? { ...now, samples: putBack(now.samples, at.samples, (item) => item.key === key) }
+          : { ...now, styles: now.styles && putBack(now.styles, at.styles, (card) => card.item.id === key) };
+      });
     }
-  };
-
-  const removeStyle = async (id: string) => {
-    if (load.kind !== "ready" || !load.styles) return;
-    const before = load;
-    setLoad({ ...before, styles: (before.styles ?? []).filter((card) => card.item.id !== id) });
-    if (await setWished("market", id, false)) toast.show(UNWISHED);
-    else {
-      setLoad(before);
-      toast.show(UNWISH_FAILED);
-    }
+    toast.show(ok ? UNWISHED : UNWISH_FAILED);
   };
 
   const toggleCart = async (card: StyleCard) => {
     if (load.kind !== "ready" || !load.styles) return;
     if (card.inCart) await removeFromCart([card.item.id]);
     else await addToCart(card.item.id);
-    setLoad({
-      ...load,
-      styles: load.styles.map((row) => (row.item.id === card.item.id ? { ...row, inCart: !card.inCart } : row)),
-    });
+    setLoad((now) =>
+      now.kind === "ready" && now.styles
+        ? {
+            ...now,
+            styles: now.styles.map((row) => (row.item.id === card.item.id ? { ...row, inCart: !card.inCart } : row)),
+          }
+        : now,
+    );
     toast.show(card.inCart ? CART_REMOVED : CART_ADDED);
   };
 
@@ -166,8 +209,9 @@ export default function WishTabScreen() {
           </Text>
         </View>
         <View role="tablist" aria-label="찜 칸" style={styles.tabs}>
+          {/* 읽기 전에는 칸을 그리지 않는다. 「옷 0」 이 먼저 보였다가 두 칸으로 바뀌면 누르려던 칸이 어긋난다 */}
           {(["sample", "market"] as const)
-            .filter((kind) => kind === "sample" || styles_ !== null)
+            .filter((kind) => load.kind === "ready" && (kind === "sample" || styles_ !== null))
             .map((kind) => {
               const on = kind === shownTab;
               const count = kind === "sample" ? samples.length : (styles_ ?? []).length;
@@ -187,7 +231,7 @@ export default function WishTabScreen() {
       </View>
       {load.kind === "loading" ? (
         <View style={styles.center}>
-          <ActivityIndicator aria-label="찜 목록을 불러오는 중" color={COLOR.ink} />
+          <Spinner aria-label="찜 목록을 불러오는 중" color={COLOR.ink} />
         </View>
       ) : null}
       {load.kind === "failed" ? (
@@ -205,7 +249,7 @@ export default function WishTabScreen() {
             <Text style={styles.emptyNote}>{WISH_EMPTY_ITEMS_NOTE}</Text>
           </View>
         ) : (
-          <ScrollView testID="wish-items" contentContainerStyle={styles.body}>
+          <ScrollView ref={scroll} testID="wish-items" contentContainerStyle={styles.body}>
             <View style={styles.group}>
               <View style={styles.groupMark}>
                 <Text style={styles.groupMarkText}>옷</Text>
@@ -229,7 +273,8 @@ export default function WishTabScreen() {
                     <Pressable
                       role="button"
                       aria-label={`${name} 찜 해제`}
-                      onPress={() => void removeSample(wish.key)}
+                      hitSlop={6}
+                      onPress={() => void remove("sample", wish.key)}
                       style={styles.heart}
                     >
                       <HeartIcon color={CHERRY} filled size={20} />
@@ -254,7 +299,7 @@ export default function WishTabScreen() {
             </Pressable>
           </View>
         ) : (
-          <ScrollView testID="wish-styles" contentContainerStyle={styles.body}>
+          <ScrollView ref={scroll} testID="wish-styles" contentContainerStyle={styles.body}>
             <View style={styles.grid2}>
               {styles_.map((card) => {
                 const { item } = card;
@@ -282,7 +327,8 @@ export default function WishTabScreen() {
                     <Pressable
                       role="button"
                       aria-label={`${name} 찜 해제`}
-                      onPress={() => void removeStyle(item.id)}
+                      hitSlop={6}
+                      onPress={() => void remove("market", item.id)}
                       style={styles.heart}
                     >
                       <HeartIcon color={CHERRY} filled size={20} />
@@ -324,7 +370,13 @@ const styles = StyleSheet.create({
   header: { backgroundColor: COLOR.canvas },
   headerRow: { height: SIZE.header, flexDirection: "row", alignItems: "center", paddingHorizontal: SPACE.gutter },
   title: { ...TEXT.screen, color: COLOR.ink },
-  tabs: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: COLOR.line, paddingHorizontal: 4 },
+  tabs: {
+    flexDirection: "row",
+    minHeight: 46,
+    borderBottomWidth: 1,
+    borderBottomColor: COLOR.line,
+    paddingHorizontal: 4,
+  },
   tab: { flex: 1, alignItems: "center", paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: "transparent" },
   tabOn: { borderBottomColor: COLOR.ink },
   tabLabel: { fontSize: 15, fontWeight: "600", color: COLOR.sub },

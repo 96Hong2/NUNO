@@ -1,6 +1,6 @@
-import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { canUseFeed, lastReadFeedOn, onAccountChange } from "../composition/account";
+import { useShownEffect } from "./use-shown-effect";
 
 /** 스위치를 읽지 못했을 때 다시 읽는 간격과 횟수 */
 const FEED_RECHECK_MS = 2_000;
@@ -46,7 +46,7 @@ export function useFeedOn(recheck?: unknown): boolean | null {
     stopRef.current = stop;
     return stop;
   }, []);
-  useFocusEffect(read);
+  useShownEffect(read);
   useEffect(() => onAccountChange(() => void read()), [read]);
   useEffect(() => read(), [read, recheck]);
   useEffect(() => () => stopRef.current?.(), []);

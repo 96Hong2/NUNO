@@ -1,6 +1,6 @@
-import { EMPTY_RECOMMENDED, EXPLORE_LOAD_FAILED, placeInColumns } from "@nuno/feed";
+import { EMPTY_RECOMMENDED, EXPLORE_LOAD_FAILED, MORE_POSTS_FAILED, placeInColumns } from "@nuno/feed";
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   loadRecommended,
   recommendedKey,
@@ -11,7 +11,9 @@ import {
 import type { PostCard } from "../composition/feed";
 import { EXPLORE_CARD_TEXT, ExploreLookCard } from "./explore-look-card";
 import { FeedCard } from "./feed-card";
+import { LIST_LOADING, LoadFailed, LoadingMark, MoreLoadFailed } from "./load-failed";
 import { COLOR } from "./theme";
+import { Text } from "./text";
 
 const GAP = 12;
 const SIDE = 16;
@@ -27,6 +29,7 @@ const LOOK_RATIO = 3 / 4;
 export function ExploreRecommended({
   width,
   refresh,
+  onRead,
   more,
   onPost,
   onLook,
@@ -34,6 +37,8 @@ export function ExploreRecommended({
 }: {
   width: number;
   refresh: number;
+  /** 다시 읽기가 끝나면 부른다. 읽지 못했으면 false 다 */
+  onRead: (done: boolean) => void;
   more: number;
   onPost: (post: PostCard) => void;
   onLook: (look: ExploreLook) => void;
@@ -41,6 +46,8 @@ export function ExploreRecommended({
 }) {
   const [items, setItems] = useState<RecommendedItem[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [moreFailed, setMoreFailed] = useState(false);
   const cursor = useRef<string | null>(null);
   const loading = useRef(false);
   const ticket = useRef(0);
@@ -53,30 +60,47 @@ export function ExploreRecommended({
       if (mine !== ticket.current) return;
       loading.current = false;
       setFailed(page === null);
-      setItems(page?.items ?? []);
-      cursor.current = page?.nextCursor ?? null;
+      onRead(page !== null);
+      // 다시 읽기가 실패하면 보던 카드와 이어 받을 자리를 그대로 둔다.
+      if (!page) {
+        setItems((now) => now ?? []);
+        return;
+      }
+      setItems(page.items);
+      setMoreFailed(false);
+      cursor.current = page.nextCursor;
     });
-  }, [refresh]);
+  }, [refresh, attempt]);
 
-  useEffect(() => {
-    if (more === 0 || loading.current || !cursor.current || items === null) return;
+  const loadMore = () => {
+    if (loading.current || !cursor.current || items === null) return;
     const mine = ticket.current;
     loading.current = true;
     void loadRecommended(cursor.current, new Set(items.map(recommendedKey))).then((page) => {
       if (mine !== ticket.current) return;
       loading.current = false;
-      cursor.current = page?.nextCursor ?? null;
+      setMoreFailed(page === null);
       if (!page) return;
+      cursor.current = page.nextCursor;
       pages.current += 1;
       setItems((now) => [...(now ?? []), ...page.items]);
     });
+  };
+
+  useEffect(() => {
+    if (more > 0 && !moreFailed) loadMore();
     // 다음 쪽은 more 신호에만 붙인다.
   }, [more]);
 
-  if (items === null) return null;
-  if (items.length === 0) {
-    return <Text style={styles.empty}>{failed ? EXPLORE_LOAD_FAILED : EMPTY_RECOMMENDED}</Text>;
+  if (items === null) return <LoadingMark label={LIST_LOADING} />;
+  if (items.length === 0 && failed) {
+    const retry = () => {
+      setItems(null);
+      setAttempt((now) => now + 1);
+    };
+    return <LoadFailed message={EXPLORE_LOAD_FAILED} onRetry={retry} />;
   }
+  if (items.length === 0) return <Text style={styles.empty}>{EMPTY_RECOMMENDED}</Text>;
 
   const cardWidth = (width - SIDE * 2 - GAP) / 2;
   const heights = items.map(
@@ -92,29 +116,32 @@ export function ExploreRecommended({
   });
 
   return (
-    <View testID="explore-recommended" style={[styles.board, { height: Math.max(...tops) + 8 }]}>
-      {placed.map(({ item, left, top }) => (
-        <View key={recommendedKey(item)} style={[styles.slot, { left, top }]}>
-          {item.kind === "post" ? (
-            <FeedCard
-              post={item.post}
-              width={cardWidth}
-              aspectRatio={POST_RATIO}
-              titleFirst
-              onOpen={() => onPost(item.post)}
-              onAuthor={() => onAuthor(item.post.author.userId, item.post.author.isMe)}
-            />
-          ) : (
-            <ExploreLookCard
-              look={item.look}
-              width={cardWidth}
-              onOpen={() => onLook(item.look)}
-              onAuthor={() => onAuthor(item.look.ownerId, false)}
-            />
-          )}
-        </View>
-      ))}
-    </View>
+    <>
+      <View testID="explore-recommended" style={[styles.board, { height: Math.max(...tops) + 8 }]}>
+        {placed.map(({ item, left, top }) => (
+          <View key={recommendedKey(item)} style={[styles.slot, { left, top }]}>
+            {item.kind === "post" ? (
+              <FeedCard
+                post={item.post}
+                width={cardWidth}
+                aspectRatio={POST_RATIO}
+                titleFirst
+                onOpen={() => onPost(item.post)}
+                onAuthor={() => onAuthor(item.post.author.userId, item.post.author.isMe)}
+              />
+            ) : (
+              <ExploreLookCard
+                look={item.look}
+                width={cardWidth}
+                onOpen={() => onLook(item.look)}
+                onAuthor={() => onAuthor(item.look.ownerId, false)}
+              />
+            )}
+          </View>
+        ))}
+      </View>
+      {moreFailed ? <MoreLoadFailed message={MORE_POSTS_FAILED} onRetry={loadMore} /> : null}
+    </>
   );
 }
 

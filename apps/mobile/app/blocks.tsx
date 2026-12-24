@@ -1,9 +1,11 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { loadBlocks, UNNAMED_USER, unblockUser, type BlockedUser } from "../src/composition/safety";
 import { useAppToast } from "../src/ui/app-toast";
 import { OverlayHeader } from "../src/ui/overlay-screen";
+import { Spinner } from "../src/ui/spinner";
+import { Text } from "../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -49,7 +51,7 @@ export default function BlocksScreen() {
       <OverlayHeader title="차단 목록" onBack={back} />
       <ScrollView contentContainerStyle={styles.body}>
         {load.kind === "loading" ? (
-          <ActivityIndicator aria-label="차단 목록을 불러오는 중" color={INK} />
+          <Spinner aria-label="차단 목록을 불러오는 중" color={INK} />
         ) : null}
         {load.kind === "failed" ? (
           <View style={styles.missing}>

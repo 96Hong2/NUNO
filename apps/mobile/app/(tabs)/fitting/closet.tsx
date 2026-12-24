@@ -15,7 +15,7 @@ import {
 } from "@nuno/wardrobe";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { loadGarmentLookCounts } from "../../../src/composition/lookbook";
 import {
   discardStoredDraft,
@@ -34,8 +34,10 @@ import { AddGarmentSheet } from "../../../src/ui/add-garment-sheet";
 import { useAppToast } from "../../../src/ui/app-toast";
 import { ClosetFilterButton, ClosetFilterSheet } from "../../../src/ui/closet-filter-sheet";
 import { GarmentCard } from "../../../src/ui/garment-card";
+import { pressedState } from "../../../src/ui/pressed-state";
 import { useReleaseScope } from "../../../src/ui/use-release-scope";
 import { useStartGarment } from "../../../src/ui/use-start-garment";
+import { Text } from "../../../src/ui/text";
 
 const INK = "#151314";
 const INK_2 = "#5F5C56";
@@ -276,7 +278,7 @@ export default function ClosetScreen() {
               <Pressable
                 key={key}
                 role="button"
-                aria-pressed={on}
+                {...pressedState(on)}
                 aria-label={`${CLOSET_LABELS[key]} ${view?.counts[key] ?? 0}`}
                 onPress={() => switchCloset(key)}
                 style={StyleSheet.flatten([styles.segmentItem, on && styles.segmentOn])}
@@ -315,7 +317,7 @@ export default function ClosetScreen() {
                     <Pressable
                       key={item.key}
                       role="button"
-                      aria-pressed={on}
+                      {...pressedState(on)}
                       onPress={() => pickChip(item.filter)}
                       style={StyleSheet.flatten([styles.chip, on && styles.chipOn])}
                     >
@@ -370,8 +372,11 @@ export default function ClosetScreen() {
                       name={garment.name}
                       thumbUri={garment.thumbUri}
                       subline={
-                        closet === "mine" && lookCounts
-                          ? lookUseLabel(lookCounts[garment.id] ?? 0)
+                        // 룩 수를 읽는 동안 한 줄을 비워 둔다. 늦게 끼어들면 아래 줄 카드가 밀린다.
+                        closet === "mine"
+                          ? lookCounts
+                            ? lookUseLabel(lookCounts[garment.id] ?? 0)
+                            : "\u00A0"
                           : null
                       }
                       priceKrw={closet === "wanted" ? garment.priceKrw : null}

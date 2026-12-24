@@ -8,34 +8,35 @@ import {
   POST_BODY_MAX,
   POST_BODY_PLACEHOLDER,
   POST_COMPOSE_CLOSED,
+  POST_LEAVE_NOTE,
+  POST_LEAVE_TITLE,
   POST_TAGS_PLACEHOLDER,
   POST_TOO_MANY,
   POST_UPLOAD_FAILED,
   POST_UPLOADED,
+  POST_UPLOADING,
   POST_VISIBILITIES,
   type PostVisibility,
 } from "@nuno/feed";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { LOOKBOOK_LOAD_FAILED } from "@nuno/lookbook";
+import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { joinedChallenge, loadCurrentChallenge, type JoinedChallenge } from "../../src/composition/challenge";
 import { createPost, loadComposeSource, type ComposeSource } from "../../src/composition/feed";
 import { toastAboveFooter, useAppToast } from "../../src/ui/app-toast";
 import { CHERRY } from "../../src/ui/garment-card";
+import { ConfirmSheet } from "../../src/ui/generate-sheets";
+import { LoadFailed } from "../../src/ui/load-failed";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
+import { Spinner } from "../../src/ui/spinner";
+import { Switch } from "../../src/ui/switch";
 import { COLOR, SPACE } from "../../src/ui/theme";
+import { Text } from "../../src/ui/text";
+import { ServerPhoto } from "../../src/ui/server-photo";
+import { TextInput } from "../../src/ui/text-input";
+import { KEYBOARD_SCROLL } from "../../src/ui/keyboard-scroll";
 
 const GAP = 4;
 
@@ -63,18 +64,49 @@ export default function PostComposeScreen() {
   const [challenge, setChallenge] = useState<JoinedChallenge | null>(null);
   const [challengeOn, setChallengeOn] = useState(true);
   const requestId = useRef(newRequestId());
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const pendingLeave = useRef<(() => void) | null>(null);
+  const shown = useRef(true);
   const toastOffset = { bottom: toastAboveFooter(insets.bottom) };
 
+  const loadSource = useCallback(
+    () => void loadComposeSource().then(setSource, () => setSource(null)),
+    [],
+  );
   useEffect(() => {
-    void loadComposeSource().then(setSource, () => setSource(null));
+    loadSource();
     void Promise.all([joinedChallenge(), loadCurrentChallenge()]).then(
       ([joined, current]) =>
         setChallenge(joined && current && joined.challengeId === current.challengeId ? joined : null),
       () => setChallenge(null),
     );
+  }, [loadSource]);
+
+  // 화면 왼쪽 끝을 밀어도 머리줄 「뒤로」 와 같다. 「글 쓰기」 에서는 앞 단계로 가고, 쓴 글이 있으면 나가기 전에 묻는다.
+  const written = body.trim() !== "" || tags.trim() !== "";
+  const allowLeave = usePreventRemove(Boolean(source) && (step === 2 || written), ({ repeat }) => {
+    if (step === 2) {
+      setStep(1);
+      return;
+    }
+    pendingLeave.current = repeat;
+    setLeaveOpen(true);
+  });
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
   }, []);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/home"));
+  const leave = () => {
+    const go = pendingLeave.current ?? close;
+    pendingLeave.current = null;
+    setLeaveOpen(false);
+    allowLeave();
+    go();
+  };
   const back = () => (step === 2 ? setStep(1) : close());
   const look = source?.looks.find((item) => item.lookId === picked) ?? null;
   const cell = Math.floor((width - SPACE.gutter * 2 - GAP * 2) / 3);
@@ -107,6 +139,9 @@ export default function PostComposeScreen() {
     setSending(false);
     if (outcome === "created") {
       toast.show(POST_UPLOADED);
+      // 올리는 동안 이 화면을 나갔으면 보고 있는 화면을 바꾸지 않는다.
+      if (!shown.current) return;
+      allowLeave();
       if (router.canDismiss()) router.dismissAll();
       router.navigate({ pathname: "/home", params: { feedTop: String(Date.now()) } });
       return;
@@ -133,7 +168,7 @@ export default function PostComposeScreen() {
       <View style={styles.screen}>
         <OverlayHeader title="게시물 올리기" onBack={close} />
         <View style={styles.center}>
-          <ActivityIndicator aria-label="룩을 불러오는 중" color={COLOR.ink} />
+          <Spinner aria-label="룩을 불러오는 중" color={COLOR.ink} />
         </View>
       </View>
     );
@@ -171,7 +206,15 @@ export default function PostComposeScreen() {
             사진 고르기
           </Text>
           <Text style={styles.sub}>룩북에 저장한 완성 룩에서 골라요</Text>
-          {source.looks.length === 0 ? (
+          {source.looks.length === 0 && !source.looksRead ? (
+            <LoadFailed
+              message={LOOKBOOK_LOAD_FAILED}
+              onRetry={() => {
+                setSource(undefined);
+                loadSource();
+              }}
+            />
+          ) : source.looks.length === 0 ? (
             <View style={styles.emptyBox}>
               <Text style={styles.empty}>{NO_SERVER_LOOKS}</Text>
               <Pressable
@@ -198,7 +241,7 @@ export default function PostComposeScreen() {
                     onPress={() => setPicked(on ? null : item.lookId)}
                     style={[styles.cell, { width: cell, height: Math.round((cell * 4) / 3) }, on && styles.cellOn]}
                   >
-                    <Image source={{ uri: item.imageUrl }} resizeMode="cover" style={styles.fill} />
+                    <ServerPhoto uri={item.imageUrl} resizeMode="cover" style={styles.fill} />
                     {on ? (
                       <View style={styles.order}>
                         <Text style={styles.orderLabel}>1</Text>
@@ -211,14 +254,19 @@ export default function PostComposeScreen() {
           )}
         </ScrollView>
       ) : (
-        <ScrollView testID="compose-write" contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          testID="compose-write"
+          contentContainerStyle={styles.body}
+          {...KEYBOARD_SCROLL}
+          automaticallyAdjustKeyboardInsets
+        >
           <Text role="heading" aria-level={2} style={styles.stepTitle}>
             글 쓰기
           </Text>
           {look ? (
-            <Image
+            <ServerPhoto
               testID="compose-thumb"
-              source={{ uri: look.imageUrl }}
+              uri={look.imageUrl}
               resizeMode="cover"
               style={styles.thumb}
             />
@@ -249,6 +297,7 @@ export default function PostComposeScreen() {
               onValueChange={setSponsored}
               aria-label="협찬이에요"
               trackColor={{ true: COLOR.ink, false: COLOR.neutral }}
+              style={styles.switch}
             />
           </View>
           <View role="radiogroup" aria-label="공개 범위" style={styles.chips}>
@@ -292,15 +341,26 @@ export default function PostComposeScreen() {
           <Pressable
             role="button"
             disabled={sending}
+            aria-busy={sending}
             onPress={step === 1 ? next : () => void upload()}
             style={[styles.primary, step === 1 && !look && styles.primaryIdle]}
           >
             <Text style={[styles.primaryLabel, step === 1 && !look && styles.primaryIdleLabel]}>
-              {step === 1 ? "다음" : "올리기"}
+              {step === 1 ? "다음" : sending ? POST_UPLOADING : "올리기"}
             </Text>
+            {sending ? <Spinner size="small" color="#fff" /> : null}
           </Pressable>
         </OverlayFooter>
       )}
+      <ConfirmSheet
+        visible={leaveOpen}
+        title={POST_LEAVE_TITLE}
+        body={POST_LEAVE_NOTE}
+        action="나가기"
+        busy={false}
+        onConfirm={leave}
+        onClose={() => setLeaveOpen(false)}
+      />
     </View>
   );
 }
@@ -357,6 +417,8 @@ const styles = StyleSheet.create({
   bodyField: { minHeight: 96, textAlignVertical: "top" },
   switchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44 },
   switchLabel: { fontSize: 15, color: COLOR.ink },
+  // 아이폰 스위치는 줄 위쪽에 붙는 것이 기본값이다.
+  switch: { alignSelf: "center" },
   chips: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
   chip: { paddingHorizontal: 16, height: 38, borderRadius: 19, justifyContent: "center", backgroundColor: COLOR.neutral },
   chipOn: { backgroundColor: COLOR.ink },
@@ -386,7 +448,15 @@ const styles = StyleSheet.create({
   challengeLabel: { flexShrink: 1, fontSize: 14, color: COLOR.ink },
   note: { fontSize: 13, lineHeight: 19, color: COLOR.sub },
   footer: { backgroundColor: COLOR.canvas },
-  primary: { height: 52, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: COLOR.ink },
+  primary: {
+    flexDirection: "row",
+    gap: 8,
+    height: 52,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: COLOR.ink,
+  },
   primaryIdle: { backgroundColor: "#E7E6E3" },
   primaryLabel: { color: "#fff", fontSize: 16, fontWeight: "700" },
   primaryIdleLabel: { color: COLOR.sub },

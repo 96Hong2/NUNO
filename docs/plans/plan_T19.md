@@ -295,7 +295,7 @@
 - [ ] D18 [웹화면] 19세 미만 생년월일로 가입한 계정 E(나만 보기)의 「글 쓰기」 칩 아래에 「계정 공개 범위가 「나만 보기」라 이 게시물은 나만 볼 수 있어요」 가 보인다. E 가 올린 게시물은 A 의 두 피드에 없고 A 가 `/post/<ID>` 를 열면 「볼 수 없는 게시물이에요」 다. E 의 댓글 시트에는 입력 칸 대신 「댓글은 계정 공개 범위가 「전체 공개」일 때 남길 수 있어요」 가 보인다. B 의 「팔로워만」 게시물은 B 를 팔로우하지 않은 C 에게 없고, C 가 팔로우하면 보인다.
 - [ ] D19 [웹화면] B 프로필 수 칸에 「게시물」, 「팔로워」, 「팔로잉」 이 보이고, 탭 줄 맨 앞 「전체」 가 켜져 B 의 게시물이 3열로 보인다. 누르면 그 게시물 상세다. 게시물이 없는 C 의 「전체」 는 「아직 올린 게시물이 없어요」 다. `docs/plans/evidence/T18/wf/wf-01-profile-c2.png` 와 비교한다.
 - [ ] D20 [명령] `packages/feed` 단위 시험: 태그 나누기(`#` 붙이기, 빈칸 여러 개, 5개와 20자 경계), 제목 만들기(마침표, 줄바꿈, 40자, 빈 글), 날짜 글자(한국 날짜 자정 경계), 얼굴 줄 순서, 큰 판 넘기기, 입혀 보기 알림. API `post-input.test.ts` 가 `@nuno/feed` 와 같은 판정을 내는지 본다. `pnpm verify:fast` 통과.
-- [ ] D21 [iOS] 아이폰 시뮬레이터에서 큰 판을 손가락으로 밀면 다음 게시물로 넘어가고, 댓글 시트 입력 칸을 누르면 자판이 입력 칸을 가리지 않는다.
+- [x] D21 [iOS] 아이폰 시뮬레이터에서 큰 판을 손가락으로 밀면 다음 게시물로 넘어가고, 댓글 시트 입력 칸을 누르면 자판이 입력 칸을 가리지 않는다.
 - [ ] D22 [명령] 새 `e2e/feed-posts.spec.ts` 와 이웃 e2e(`home-recent-looks`, `home-reco`, `tabs`, `profile-follow`, `lookbook-visibility`, `lookbook-worn`, `reports`, `blocks`, `account-deletion`, `release-flow`, `release-attacks`, `closet-slots`, `coordi*`, `notifications`, `release-scope` 를 쓰는 시험) 로컬 통과, `pnpm test:db` 전체 통과, PR CI `verify` 통과. `feed-posts.spec.ts` 는 19세 미만 보호와 신고를 다루어 `e2e/ci-specs.txt` 의 개인정보와 안전 묶음에 넣는다.
 
 ## 바꿀 파일과 새 파일
@@ -443,5 +443,5 @@
 | D18 | 통과 | `feed-posts` D18, `D18-1-minor-compose.png`, `D18-2-minor-comment.png`, `D18-3-minor-closed.png`, `D18-4-followers-open.png` |
 | D19 | 통과 | `feed-posts` D19, `D19-1-profile-posts.png` 를 `evidence/T18/wf/wf-01-profile-c2.png` 와 비교, `D19-2-empty.png` |
 | D20 | 통과 | `packages/feed/src/domain/feed.test.ts` 열넷, `apps/api/src/feed/post-input.test.ts` 여섯, `pnpm verify:fast` 통과(main 을 합친 뒤 시험 파일 84, 532건) |
-| D21 | 확인 못 함 | 아이폰 시뮬레이터 빌드를 돌리지 않았다. 큰 판 밀기와 댓글 입력 칸 자판은 웹에서만 봤다 |
-| D22 | 일부 통과 | 로컬 e2e: 새 `feed-posts` 9건과 이웃, 나머지 시험 파일 전부를 묶음으로 돌려 모두 통과. main(T24 머지) 을 합친 뒤 홈과 피드 관련 19파일 87건을 다시 돌려 통과(`home-look` 은 피드 스위치만 끈 응답으로 고침). `pnpm test:db` 전체 통과(41 파일 386건, 복원본도 같음). PR CI `verify` 결과는 PR 에서 본다 |
+| D21 | 통과(시뮬레이터, 2026-12-23) | 홈 큰 판을 손가락으로 밀면 2/5 에서 1/5, 다시 2/5 로 넘어간다(`T19/D21-1-swipe.png`). 댓글 입력 칸은 키보드 바로 위에 보인다(`T19/D21-2-comment-keyboard.png`) |
+| D22 | 통과 | 로컬 e2e: 새 `feed-posts` 9건과 이웃, 나머지 시험 파일 전부를 묶음으로 돌려 모두 통과. main(T24 머지) 을 합친 뒤 홈과 피드 관련 19파일 87건을 다시 돌려 통과(`home-look` 은 피드 스위치만 끈 응답으로 고침). `pnpm test:db` 전체 통과(41 파일 386건, 복원본도 같음). PR 150 CI `verify` 통과 뒤 머지 |

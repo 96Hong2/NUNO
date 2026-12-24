@@ -6,6 +6,8 @@ import {
   HOME_LOOK_LABEL,
   HOME_LOOK_SET,
   HOME_LOOK_SET_MESSAGE,
+  LOOKBOOK_LOAD_FAILED,
+  LOOKBOOK_LOADING,
   lookbookRenamedMessage,
   lookPublicMessage,
   moveFollowsMessage,
@@ -26,13 +28,15 @@ import { AI_IMAGE_NOTE } from "@nuno/generation";
 import { SAMPLE_GARMENTS, type SampleGarmentKey } from "@nuno/outfit";
 import { DEFAULT_PRESET_TWIN, presetTwin, type PresetTwinKey } from "@nuno/twin";
 import { categoryLabel } from "@nuno/wardrobe";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   copyLook,
   countSamplesToKeep,
   createLookbook,
   keepSamplesInCloset,
+  isBookOf,
   loadBook,
+  loadFeaturedIds,
   loadWornRows,
   moveLook,
   publishLook,
@@ -53,15 +57,19 @@ import { useClosetSlotGuard } from "../../src/ui/closet-slot-sheets";
 import { BookLookImage } from "../../src/ui/book-look-image";
 import { CHERRY } from "../../src/ui/garment-card";
 import { HomeLookBadge } from "../../src/ui/home-look-picture";
+import { LoadFailed, LoadingMark } from "../../src/ui/load-failed";
 import { withRo } from "../../src/ui/korean-particle";
 import { LookbookEditSheet, NewLookbookSheet, PutLookSheet } from "../../src/ui/lookbook-sheets";
 import { useVisibilitySheet, VisibilityPill } from "../../src/ui/lookbook-visibility-sheet";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
+import { pressedState } from "../../src/ui/pressed-state";
 import { COLOR, SIZE } from "../../src/ui/theme";
 import { ONBOARDING_LOOK_PHOTOS, SAMPLE_GARMENT_IMAGES } from "../../src/ui/sample-assets";
 import { ShareLinkButton } from "../../src/ui/share-link-button";
 import { WearTwinSheet } from "../../src/ui/wear-twin-sheet";
 import { WornItemsSheet, type WornSheetRow } from "../../src/ui/worn-items-sheet";
+import { Text } from "../../src/ui/text";
+import { useShownEffect } from "../../src/ui/use-shown-effect";
 /** 끝 쪽에서 더 넘기면 쪽 알약 글자가 바뀌어 있는 시간 */
 const EDGE_MS = 1200;
 
@@ -106,7 +114,7 @@ export default function LookbookBookScreen() {
   const slots = useClosetSlotGuard();
   // 「옷장에 담기」 를 빠르게 두 번 눌러도 칸 검사와 담기를 한 번만 한다.
   const keeping = useRef(false);
-  const [view, setView] = useState<BookView | null | "missing">(null);
+  const [view, setView] = useState<BookView | null | "missing" | "unread">(null);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [currentKey, setCurrentKey] = useState<string | null>(startKey ?? null);
   const [edge, setEdge] = useState<string | null>(null);
@@ -124,7 +132,13 @@ export default function LookbookBookScreen() {
 
   const reload = useCallback(async () => {
     const loaded = await loadBook(id);
-    setView(loaded ?? "missing");
+    // 보던 룩북이 있으면 다시 읽지 못해도 그대로 둔다
+    setView((now) => {
+      if (!isBookOf(now, id)) return loaded ?? "missing";
+      if (loaded === "unread") return now;
+      // 대표 룩만 읽지 못했으면 앞서 읽은 것을 쓴다
+      return loaded ? { ...loaded, featured: loaded.featured ?? now.featured } : "missing";
+    });
     return loaded;
   }, [id]);
   const visibility = useVisibilitySheet({
@@ -136,7 +150,7 @@ export default function LookbookBookScreen() {
   // 입은 옷 시트를 연 채 옷 상세에 다녀오면 「옷장에 있음」 이 바뀌었을 수 있어 시트 줄도 다시 읽는다.
   // 고른 줄은 남기되, 옷 상세에서 지워 고를 수 없게 된 줄은 뺀다.
   const wornLook = useRef<BookLook | null>(null);
-  useFocusEffect(
+  useShownEffect(
     useCallback(() => {
       void reload();
       if (!wornLook.current) return;
@@ -148,7 +162,7 @@ export default function LookbookBookScreen() {
   );
 
   useEffect(() => {
-    if (openWornOnLoad !== "1" || wornOpened.current || view === null || view === "missing") return;
+    if (openWornOnLoad !== "1" || wornOpened.current || !isBookOf(view, id)) return;
     const look = view.looks.find((item) => item.key === startKey);
     if (!look) return;
     wornOpened.current = true;
@@ -163,7 +177,7 @@ export default function LookbookBookScreen() {
   // 「게시물 보기」: 지금 보는 서버 룩의 결과로 올린 내 게시물. 룩을 넘기거나 화면에 돌아올 때 다시 묻는다.
   // 늦게 온 앞 룩의 답이 지금 룩에 붙지 않게 결과 ID 와 함께 둔다.
   const viewResultId = (() => {
-    if (view === null || view === "missing") return null;
+    if (!isBookOf(view, id)) return null;
     const list = bookPages(view.looks, favoritesOnly);
     const at = list.findIndex((item) => item.key === currentKey);
     const look = list[at < 0 ? 0 : at];
@@ -184,7 +198,28 @@ export default function LookbookBookScreen() {
   );
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/fitting/lookbook"));
-  if (view === null) return <View style={styles.screen} />;
+  if (view === null) {
+    return (
+      <View style={[styles.screen, styles.center]}>
+        <LoadingMark label={LOOKBOOK_LOADING} />
+      </View>
+    );
+  }
+  if (view === "unread") {
+    const retry = () => {
+      setView(null);
+      void reload();
+    };
+    return (
+      <View style={[styles.screen, styles.center]}>
+        <LoadFailed message={LOOKBOOK_LOAD_FAILED} onRetry={retry}>
+          <Pressable role="button" onPress={back}>
+            <Text style={styles.link}>룩북으로 돌아가기</Text>
+          </Pressable>
+        </LoadFailed>
+      </View>
+    );
+  }
   if (view === "missing") {
     return (
       <View style={[styles.screen, styles.center]}>
@@ -203,6 +238,7 @@ export default function LookbookBookScreen() {
   const current: BookLook | undefined = pages[index];
   const favoriteCount = book.looks.filter((item) => item.isFavorite).length;
   const server = current?.kind === "server" ? current : null;
+  const isFeatured = server !== null && (book.featured?.includes(server.look.resultId) ?? false);
   const rows = server ? putSheetRows(book.books, book.id, server.look.inLookbooks) : [];
   const pickedRow = rows.find((row) => row.id === picked) ?? null;
   const sheetState = putSheetState(book.id === null ? null : book.title, pickedRow !== null);
@@ -370,13 +406,13 @@ export default function LookbookBookScreen() {
   };
 
   /** 「대표 룩에 추가」 를 저장한다. 공개 룩만 받는다 */
-  const addFeatured = async (resultId: string, publishedTitle: string | null) => {
-    if (book.featured.length >= FEATURED_LOOKS_MAX) {
-      notify(featuredLimitMessage(FEATURED_LOOKS_MAX));
-      return;
-    }
+  const addFeatured = async (
+    featured: readonly string[],
+    resultId: string,
+    publishedTitle: string | null,
+  ) => {
     setBusy(true);
-    const ok = await saveFeaturedLooks([...book.featured, resultId]);
+    const ok = await saveFeaturedLooks([...featured, resultId]);
     setBusy(false);
     if (!ok) {
       notify(SAVE_FAILED_MESSAGE);
@@ -387,15 +423,29 @@ export default function LookbookBookScreen() {
   };
 
   const featureLook = async () => {
-    if (!server || busy) return;
-    if (book.featured.includes(server.look.resultId)) return;
+    if (!server || busy || isFeatured) return;
+    let featured = book.featured;
+    if (featured === null) {
+      setBusy(true);
+      featured = await loadFeaturedIds();
+      setBusy(false);
+      if (featured === null) {
+        notify(SAVE_FAILED_MESSAGE);
+        return;
+      }
+      if (featured.includes(server.look.resultId)) {
+        setView({ ...book, featured });
+        return;
+      }
+    }
+    const before = featured;
     // 상한은 「공개하기」 전에 본다. 공개만 되고 대표 룩에는 못 드는 일을 막는다
-    if (book.featured.length >= FEATURED_LOOKS_MAX) {
+    if (before.length >= FEATURED_LOOKS_MAX) {
       notify(featuredLimitMessage(FEATURED_LOOKS_MAX));
       return;
     }
     if (server.look.resultPublic) {
-      await addFeatured(server.look.resultId, null);
+      await addFeatured(before, server.look.resultId, null);
       return;
     }
     if (server.look.inLookbooks.length === 0) {
@@ -412,7 +462,7 @@ export default function LookbookBookScreen() {
               notify(SAVE_FAILED_MESSAGE);
               return;
             }
-            await addFeatured(target.look.resultId, result.lookbookTitle);
+            await addFeatured(before, target.look.resultId, result.lookbookTitle);
           }),
       },
     ]);
@@ -589,7 +639,7 @@ export default function LookbookBookScreen() {
       <View style={styles.chips}>
         <Pressable
           role="button"
-          aria-pressed={!favoritesOnly}
+          {...pressedState(!favoritesOnly)}
           onPress={() => switchFavorites(false)}
           style={[styles.chip, !favoritesOnly && styles.chipOn]}
         >
@@ -599,7 +649,7 @@ export default function LookbookBookScreen() {
         </Pressable>
         <Pressable
           role="button"
-          aria-pressed={favoritesOnly}
+          {...pressedState(favoritesOnly)}
           onPress={() => switchFavorites(true)}
           style={[styles.chip, favoritesOnly && styles.chipOn]}
         >
@@ -755,20 +805,20 @@ export default function LookbookBookScreen() {
                 {book.visibilityOn ? (
                   <Pressable
                     role="button"
-                    aria-disabled={book.featured.includes(server.look.resultId)}
+                    aria-disabled={isFeatured}
                     onPress={() => void featureLook()}
                     style={[
                       styles.action,
-                      book.featured.includes(server.look.resultId) && styles.actionOn,
+                      isFeatured && styles.actionOn,
                     ]}
                   >
                     <Text
                       style={[
                         styles.actionLabel,
-                        book.featured.includes(server.look.resultId) && styles.actionLabelOn,
+                        isFeatured && styles.actionLabelOn,
                       ]}
                     >
-                      {book.featured.includes(server.look.resultId)
+                      {isFeatured
                         ? "대표 룩이에요"
                         : "대표 룩에 추가"}
                     </Text>
@@ -779,7 +829,7 @@ export default function LookbookBookScreen() {
                 server.look.lookbookId === book.id ? (
                   <Pressable
                     role="button"
-                    aria-pressed={server.look.isPublic}
+                    {...pressedState(server.look.isPublic)}
                     onPress={() => void toggleLookPublic()}
                     style={[styles.action, server.look.isPublic && styles.actionOn]}
                   >

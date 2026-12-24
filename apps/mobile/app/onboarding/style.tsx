@@ -1,7 +1,7 @@
 import { STYLE_TAGS_MAX, toggleStyleTag } from "@nuno/profile";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { finishStyleStep, saveStyleChoice } from "../../src/composition/profile";
 import { useProfile } from "../../src/ui/profile-gate";
@@ -15,6 +15,7 @@ import {
   onboardingFooterHeight,
 } from "../../src/ui/onboarding-frame";
 import { StyleTagChips } from "../../src/ui/style-tag-chips";
+import { Text } from "../../src/ui/text";
 
 // 온보딩 4단계. 「다음」 은 고른 태그를 저장하고 5단계로, 「나중에 고를게요」 는 저장 없이 5단계로 간다.
 // 「건너뛰기」 는 온보딩을 끝내며, 프로필을 다시 읽으면 루트의 Stack.Protected 가 홈으로 보낸다.
@@ -67,8 +68,10 @@ export default function StyleScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.body}>
+      <View style={styles.top}>
         <OnboardingHead step={4} previous="/onboarding/twin" onSkip={() => void finish()} />
+      </View>
+      <ScrollView contentContainerStyle={styles.body}>
         <Text role="heading" aria-level={1} style={[frameText.title, styles.title]}>
           좋아하는 스타일을 골라 주세요
         </Text>
@@ -95,8 +98,9 @@ export default function StyleScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: FRAME.canvas },
+  top: { paddingHorizontal: FRAME.gutter },
   body: { paddingHorizontal: FRAME.gutter, paddingBottom: 24, gap: 12 },
-  title: { marginTop: 4 },
+  title: { marginTop: 16 },
   count: { fontSize: 13, lineHeight: 18, fontWeight: "500", color: FRAME.sub },
   later: { alignSelf: "center", minHeight: 44, justifyContent: "center" },
   laterLabel: { fontSize: 14, color: FRAME.sub, textDecorationLine: "underline" },

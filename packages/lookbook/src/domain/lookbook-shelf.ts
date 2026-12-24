@@ -2,6 +2,13 @@
 // 「모든 룩」 은 서버 룩북 행이 아니라 저장한 룩을 모두 모은 기본 룩북이다. 여기서는 null 로 가리킨다.
 
 /** 룩북 이름 글자 수 상한. 서버 판 0003 의 lookbooks.title CHECK 와 같다 */
+/** 룩북을 읽는 동안 진행 표시가 읽히는 이름 */
+export const LOOKBOOK_LOADING = "룩북을 불러오는 중";
+/** 서버 룩을 읽지 못해 보일 룩이 없을 때. 빈 룩북으로 보이지 않게 한다 */
+export const LOOKBOOK_LOAD_FAILED = "룩북을 불러오지 못했어요";
+/** 서버 룩은 읽지 못했지만 기기에 저장한 룩은 보일 때 */
+export const SOME_LOOKS_LOAD_FAILED = "일부 룩을 불러오지 못했어요";
+
 export const LOOKBOOK_TITLE_MAX = 12;
 
 /** 서버 룩북 한 권. 책장 표지와 「룩북에 추가」 줄이 쓴다 */

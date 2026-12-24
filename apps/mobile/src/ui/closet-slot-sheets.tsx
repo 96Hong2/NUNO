@@ -7,7 +7,7 @@ import {
   CLOSET_SLOT_PRICE_GOLD,
 } from "@nuno/wardrobe";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
 import { isSignedIn, signInNotice } from "@nuno/safety";
 import { canDevSignIn, loadAccount, signInWithTestAccount } from "../composition/account";
 import {
@@ -22,6 +22,7 @@ import { useAppToast } from "./app-toast";
 import { GENERATE_CHERRY, JoinSheet } from "./generate-sheets";
 import { useGoldCharge } from "./gold-charge";
 import { OverlaySheet } from "./overlay-sheet";
+import { Text } from "./text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

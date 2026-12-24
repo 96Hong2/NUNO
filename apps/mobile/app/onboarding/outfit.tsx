@@ -3,7 +3,7 @@ import type { PresetTwinKey } from "@nuno/twin";
 import { categoryLabel } from "@nuno/wardrobe";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { finishOnboardingOutfit } from "../../src/composition/outfit";
 import { loadCurrentTwin } from "../../src/composition/twin";
@@ -21,6 +21,7 @@ import {
   onboardingFooterHeight,
 } from "../../src/ui/onboarding-frame";
 import { OnboardingHead } from "../../src/ui/onboarding-head";
+import { Text } from "../../src/ui/text";
 
 const ROWS = [
   { key: "outer", label: categoryLabel("outer"), items: ONBOARDING_SAMPLES.outer },
@@ -76,8 +77,10 @@ export default function OnboardingOutfitScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.body}>
+      <View style={styles.top}>
         <OnboardingHead step={5} previous="/onboarding/style" onSkip={() => void skip()} />
+      </View>
+      <ScrollView contentContainerStyle={styles.body}>
         <Text role="heading" aria-level={1} style={[frameText.title, styles.title]}>
           입고 싶은 옷을 골라 보세요
         </Text>
@@ -127,8 +130,9 @@ export default function OnboardingOutfitScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: FRAME.canvas },
+  top: { paddingHorizontal: FRAME.gutter },
   body: { paddingHorizontal: FRAME.gutter, paddingBottom: 24, gap: 12 },
-  title: { marginTop: 4 },
+  title: { marginTop: 16 },
   stage: { height: 300, overflow: "hidden", borderRadius: 14 },
   fill: { width: "100%", height: "100%" },
   row: { gap: 8 },
@@ -145,6 +149,12 @@ const styles = StyleSheet.create({
     backgroundColor: FRAME.neutral,
   },
   photoOn: { borderColor: CHERRY },
-  cardLabel: { fontSize: 13, lineHeight: 18, fontWeight: "500", color: FRAME.ink },
+  cardLabel: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "500",
+    color: FRAME.ink,
+    textAlign: "center",
+  },
   cardLabelOn: { fontWeight: "700" },
 });

@@ -2,11 +2,12 @@ import { useMemo, useRef, useState } from "react";
 import {
   PanResponder,
   StyleSheet,
-  Text,
   View,
   type GestureResponderEvent,
   type LayoutChangeEvent,
 } from "react-native";
+import { FIXED_BOX_FONT_SCALE } from "./font-scale";
+import { Text } from "./text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -182,7 +183,9 @@ export function ValueSlider({
           pointerEvents="none"
           style={[styles.bubble, { left: thumbLeft + THUMB / 2 - BUBBLE / 2 }]}
         >
-          <Text style={styles.bubbleText}>{bubbleLabel(value, showZero)}</Text>
+          <Text maxFontSizeMultiplier={FIXED_BOX_FONT_SCALE} style={styles.bubbleText}>
+            {bubbleLabel(value, showZero)}
+          </Text>
         </View>
         <View pointerEvents="none" style={[styles.thumb, { left: thumbLeft }]} />
       </View>

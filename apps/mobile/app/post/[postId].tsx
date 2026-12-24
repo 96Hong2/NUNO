@@ -1,9 +1,8 @@
 import {
   commentCountLabel,
-  hashtagLine,
   POST_DELETED,
   POST_HIDDEN,
-  postDateLabel,
+  postBodyBelowTitle,
   postWornSectionTitle,
   postWornSheetTitle,
   UNVIEWABLE_POST,
@@ -12,23 +11,15 @@ import {
 import { AI_IMAGE_NOTE } from "@nuno/generation";
 import { EMPTY_REPORT_DRAFT, reportOutcomeMessage, type ReportDraft } from "@nuno/safety";
 import { FOLLOW_FAILED, TRY_ON_DIRECT_ONLY } from "@nuno/social";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   deletePost,
   hidePost,
   loadPost,
+  postDate,
   setPostLiked,
   setPostSaved,
   tryOnPost,
@@ -44,13 +35,19 @@ import { ConfirmSheet } from "../../src/ui/generate-sheets";
 import { InitialAvatar } from "../../src/ui/initial-avatar";
 import { LikeButton } from "../../src/ui/like-button";
 import { CommentIcon, HeartIcon } from "../../src/ui/line-icon";
+import { HashtagText } from "../../src/ui/hashtag-text";
+import { LoadFailed } from "../../src/ui/load-failed";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { OverlaySheet } from "../../src/ui/overlay-sheet";
 import { usePublicWornSheet } from "../../src/ui/public-worn-sheet";
 import { ReportSheet } from "../../src/ui/report-sheet";
+import { Spinner } from "../../src/ui/spinner";
 import { COLOR, SPACE } from "../../src/ui/theme";
 import { useDoubleTap, useLike } from "../../src/ui/use-post-like";
 import { useSave } from "../../src/ui/use-post-save";
+import { ServerPhoto } from "../../src/ui/server-photo";
+import { Text } from "../../src/ui/text";
+import { useShownEffect } from "../../src/ui/use-shown-effect";
 
 const BODY_CLAMP_LINES = 2;
 /** 사진을 두 번 눌렀을 때 가운데 하트를 보이는 시간 */
@@ -108,7 +105,8 @@ export default function PostDetailScreen() {
     [],
   );
 
-  useFocusEffect(
+  const [attempt, setAttempt] = useState(0);
+  useShownEffect(
     useCallback(() => {
       let live = true;
       void loadPost(postId).then((next) => {
@@ -117,13 +115,20 @@ export default function PostDetailScreen() {
           setPost(next.post);
           setFollowingState(next.post.author.following);
           setState({ kind: "ready" });
-        } else setState(next);
+        } else {
+          // 돌아올 때의 다시 읽기가 실패하면 보던 게시물을 그대로 둔다.
+          setState((now) => (next.kind === "failed" && now.kind === "ready" ? now : next));
+        }
       });
       return () => {
         live = false;
       };
-    }, [postId]),
+    }, [postId, attempt]),
   );
+  const retry = () => {
+    setState({ kind: "loading" });
+    setAttempt((now) => now + 1);
+  };
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/home"));
   const goHome = () => {
@@ -233,6 +238,7 @@ export default function PostDetailScreen() {
   };
 
   const photoHeight = Math.round((width * 4) / 3);
+  const body = post ? postBodyBelowTitle(post.title, post.body) : null;
   const longBody = bodyLines > BODY_CLAMP_LINES;
 
   return (
@@ -250,12 +256,12 @@ export default function PostDetailScreen() {
       />
       {state.kind === "loading" ? (
         <View style={styles.center}>
-          <ActivityIndicator aria-label="게시물을 불러오는 중" color={COLOR.ink} />
+          <Spinner aria-label="게시물을 불러오는 중" color={COLOR.ink} />
         </View>
       ) : null}
       {state.kind === "failed" ? (
         <View style={styles.center}>
-          <Text style={styles.deadTitle}>게시물을 불러오지 못했어요</Text>
+          <LoadFailed message="게시물을 불러오지 못했어요" onRetry={retry} />
         </View>
       ) : null}
       {state.kind === "closed" ? (
@@ -282,7 +288,7 @@ export default function PostDetailScreen() {
                 <View>
                   <Text style={styles.authorName}>{post.author.name}</Text>
                   <Text style={styles.date}>
-                    {postDateLabel(new Date(post.createdAt))}
+                    {postDate(post.createdAt)}
                     {post.sponsored ? <Text style={styles.sponsored}> 협찬</Text> : null}
                   </Text>
                 </View>
@@ -298,7 +304,7 @@ export default function PostDetailScreen() {
             </View>
             <View style={{ width, height: photoHeight }}>
               <Pressable role="button" aria-label="이 사진의 옷 보기" onPress={pressPhoto} style={styles.fill}>
-                <Image source={{ uri: post.imageUrl }} resizeMode="cover" style={styles.fill} />
+                <ServerPhoto uri={post.imageUrl} resizeMode="cover" style={styles.fill} />
               </Pressable>
               {burst ? (
                 <View testID="like-burst" style={styles.burst} pointerEvents="none">
@@ -357,11 +363,11 @@ export default function PostDetailScreen() {
             <Text role="heading" aria-level={2} style={styles.title}>
               {post.title}
             </Text>
-            {post.body ? (
+            {body ? (
               <View style={styles.bodyRow}>
                 <View>
                   <Text style={styles.bodyText} numberOfLines={expanded ? undefined : BODY_CLAMP_LINES}>
-                    {post.body}
+                    {body}
                   </Text>
                   <Text
                     aria-hidden
@@ -371,7 +377,7 @@ export default function PostDetailScreen() {
                       setBodyLines(Math.round(event.nativeEvent.layout.height / BODY_LINE_HEIGHT))
                     }
                   >
-                    {post.body}
+                    {body}
                   </Text>
                 </View>
                 {longBody ? (
@@ -381,7 +387,7 @@ export default function PostDetailScreen() {
                 ) : null}
               </View>
             ) : null}
-            {post.tags.length > 0 ? <Text style={styles.tags}>{hashtagLine(post.tags)}</Text> : null}
+            {post.tags.length > 0 ? <HashtagText tags={post.tags} style={styles.tags} /> : null}
             <Pressable role="button" onPress={() => setCommentsOpen(true)} style={styles.commentLink}>
               <Text style={styles.commentLinkLabel}>{commentCountLabel(post.commentCount)}</Text>
             </Pressable>

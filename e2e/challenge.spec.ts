@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { pinReleaseScope } from "./release-scope";
+import { pinReleaseScope, unpinSwitches } from "./release-scope";
 import { API_URL, keepResult, makeResult, signInWithGold } from "./server-looks";
 import { uniqueNickname } from "./signup";
 
@@ -233,7 +233,7 @@ test("D8: 1차 출시 범위, feed_posts 꺼짐, 이번 주 챌린지 없음에�
   await expect(challengeCard(page)).toHaveCount(0);
   await shot(page, "D8-1-first-scope");
 
-  await page.unroute("**/v1/feature-switches");
+  await unpinSwitches(page);
   await page.route("**/v1/feature-switches", async (route) => {
     const response = await route.fetch();
     const body = (await response.json()) as { switches: { key: string; enabled: boolean }[] };
@@ -248,7 +248,7 @@ test("D8: 1차 출시 범위, feed_posts 꺼짐, 이번 주 챌린지 없음에�
   await shot(page, "D8-2-switch-off");
 
   // 2차 범위에서 실제 챌린지로 참여한 뒤, 이번 주 챌린지가 없다는 응답으로 바꾼다.
-  await page.unroute("**/v1/feature-switches");
+  await unpinSwitches(page);
   await pinReleaseScope(page, "second");
   await openHome(page);
   await joinFromStage(page);

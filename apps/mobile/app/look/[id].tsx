@@ -4,7 +4,7 @@ import { isPresetTwinKey, presetTwin, type PresetTwinKey } from "@nuno/twin";
 import { categoryLabel, type GarmentCategory } from "@nuno/wardrobe";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   countSamplesToKeep,
   keepSamplesInCloset,
@@ -18,6 +18,7 @@ import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { SAMPLE_GARMENT_IMAGES } from "../../src/ui/sample-assets";
 import { WearTwinSheet } from "../../src/ui/wear-twin-sheet";
 import { WornItemsSheet } from "../../src/ui/worn-items-sheet";
+import { Text } from "../../src/ui/text";
 
 const imageOf = (key: string) => SAMPLE_GARMENT_IMAGES[key as SampleGarmentKey];
 

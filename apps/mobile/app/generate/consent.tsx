@@ -1,9 +1,10 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { agreeConsent, loadConsentProvider } from "../../src/composition/account";
 import { useAppToast } from "../../src/ui/app-toast";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
+import { Text } from "../../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

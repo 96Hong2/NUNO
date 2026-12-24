@@ -4,7 +4,7 @@ import { UNWISH_FAILED, UNWISHED, WISH_FAILED, WISHED } from "@nuno/wishlist";
 import { categoryLabel, type ClosetKey, type GarmentCategory } from "@nuno/wardrobe";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { findSampleInCloset, keepSamplesInCloset } from "../../../src/composition/lookbook";
 import { wearSamples } from "../../../src/composition/outfit";
 import { moveToCloset, onClosetChange } from "../../../src/composition/wardrobe";
@@ -14,7 +14,10 @@ import { useClosetSlotGuard } from "../../../src/ui/closet-slot-sheets";
 import { withObject } from "../../../src/ui/korean-particle";
 import { HeartIcon } from "../../../src/ui/line-icon";
 import { OverlayFooter, OverlayHeader } from "../../../src/ui/overlay-screen";
+import { pressedState } from "../../../src/ui/pressed-state";
 import { SAMPLE_GARMENT_IMAGES } from "../../../src/ui/sample-assets";
+import { Text } from "../../../src/ui/text";
+import { useLatestSend } from "../../../src/ui/use-latest-send";
 
 /** 아래 단추 묶음을 재기 전에 쓰는 알림 높이 */
 const FOOTER_FALLBACK = 90;
@@ -37,7 +40,7 @@ export default function SampleGarmentScreen() {
   const [footerHeight, setFooterHeight] = useState(FOOTER_FALLBACK);
   // 찜이 닫혔으면(1차 출시, 로그아웃, 스위치 꺼짐) null 이고 하트를 그리지 않는다.
   const [wish, setWish] = useState<WishState | null>(null);
-  const wishing = useRef(false);
+  const wishReads = useRef(0);
   const overFooter = { bottom: footerHeight + 8 };
 
   const reload = useCallback(async () => {
@@ -52,27 +55,27 @@ export default function SampleGarmentScreen() {
   useFocusEffect(
     useCallback(() => {
       if (!isSampleGarmentKey(key)) return undefined;
-      const read = () => void loadWishState("sample", key).then(setWish, () => setWish(null));
+      // 겹쳐 읽으면 마지막에 시작한 읽기만 쓴다.
+      const read = () => {
+        const turn = ++wishReads.current;
+        const show = (next: WishState | null) => {
+          if (turn === wishReads.current) setWish(next);
+        };
+        void loadWishState("sample", key).then(show, () => show(null));
+      };
       read();
       return onWishlistChange(read);
     }, [key]),
   );
 
-  // 누른 직후 하트와 수를 바꾸고, 서버가 받지 않으면 되돌린다.
-  const toggleWish = async () => {
-    if (!wish || wishing.current) return;
-    wishing.current = true;
-    const before = wish;
-    const next = { wished: !before.wished, count: Math.max(0, before.count + (before.wished ? -1 : 1)) };
-    setWish(next);
-    const ok = await setWished("sample", key, next.wished);
-    wishing.current = false;
-    if (ok) toast.show(next.wished ? WISHED : UNWISHED, [], overFooter);
-    else {
-      setWish(before);
-      toast.show(next.wished ? WISH_FAILED : UNWISH_FAILED, [], overFooter);
-    }
-  };
+  const heart = useLatestSend<WishState>(wish ?? { wished: false, count: 0 }, wish, {
+    isOn: (value) => value.wished,
+    send: (on) => setWished("sample", key, on),
+    onSent: (value) => toast.show(value.wished ? WISHED : UNWISHED, [], overFooter),
+    onFailed: (value) => toast.show(value.wished ? WISH_FAILED : UNWISH_FAILED, [], overFooter),
+  });
+  const toggleWish = () =>
+    heart.change((now) => ({ wished: !now.wished, count: Math.max(0, now.count + (now.wished ? -1 : 1)) }));
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/fitting/closet"));
 
@@ -172,14 +175,14 @@ export default function SampleGarmentScreen() {
             {wish ? (
               <Pressable
                 role="button"
-                aria-label={wish.wished ? "찜 해제" : "찜하기"}
-                aria-pressed={wish.wished}
-                onPress={() => void toggleWish()}
+                aria-label={heart.state.wished ? "찜 해제" : "찜하기"}
+                {...pressedState(heart.state.wished)}
+                onPress={toggleWish}
                 style={styles.wish}
               >
-                <HeartIcon color="#B8233F" filled={wish.wished} size={22} hole="#FCFBFA" />
+                <HeartIcon color="#B8233F" filled={heart.state.wished} size={22} hole="#FCFBFA" />
                 <Text testID="wish-count" style={styles.wishCount}>
-                  {formatFollowCount(wish.count)}
+                  {formatFollowCount(heart.state.count)}
                 </Text>
               </Pressable>
             ) : null}

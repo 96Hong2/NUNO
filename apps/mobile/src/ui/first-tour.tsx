@@ -4,21 +4,21 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
   type ImageSourcePropType,
   type ViewInstance,
 } from "react-native";
 import { useToastOverSheet } from "./app-toast";
+import { Text } from "./text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
 const DIM = "rgba(21,19,20,0.4)";
 
-/** 「코디」 단추 원 48 을 밝히는 구멍 지름과, 구멍 둘레를 덮는 테두리 굵기(화면 밖까지 닿게) */
+/** 「코디」 단추 원 48 을 밝히는 구멍 지름과, 구멍을 감싼 정사각형의 네 모서리까지 닿는 테두리 굵기 */
 const HOLE = 56;
-const RING = 2400;
+const RING = 12;
 /** 상자 좌우 여백, 2 / 3 과 3 / 3 카드 상자의 위 자리(작은 화면은 아래에서 320 위) */
 const SIDE = 16;
 const CARD_TOP = 345;
@@ -123,29 +123,27 @@ export function FirstTour({
   } else if (page === "coordi") {
     if (anchor) {
       // 밝힌 원의 가운데는 단추 원 48 의 가운데다. 말풍선은 단추(원과 이름) 아래 14 에 둔다.
-      const cx = anchor.x + anchor.width / 2;
-      const cy = anchor.y + 24;
+      // 어두운 층은 정사각형 둘레 네 조각과 모서리를 덮는 둥근 테두리다. 화면보다 큰 테두리 하나는 아이폰이 그리지 못한다.
+      // 조각끼리 맞닿은 자리에 줄이 비치지 않게 정수 자리에 둔다.
+      const cx = Math.round(anchor.x + anchor.width / 2);
+      const cy = Math.round(anchor.y + 24);
+      const left = cx - HOLE / 2;
+      const top = cy - HOLE / 2;
       const arrow = Math.max(12, Math.min(boxWidth - 28, cx - SIDE - 8));
       body = (
         <View style={styles.fill}>
-          <View
-            pointerEvents="none"
-            style={[
-              styles.ring,
-              {
-                left: cx - HOLE / 2 - RING,
-                top: cy - HOLE / 2 - RING,
-                width: HOLE + RING * 2,
-                height: HOLE + RING * 2,
-                borderRadius: HOLE / 2 + RING,
-              },
-            ]}
-          />
+          <View style={[styles.shade, { left: 0, right: 0, top: 0, height: top }]} />
+          <View style={[styles.shade, { left: 0, right: 0, top: top + HOLE, bottom: 0 }]} />
+          <View style={[styles.shade, { left: 0, width: left, top, height: HOLE }]} />
+          <View style={[styles.shade, { left: left + HOLE, right: 0, top, height: HOLE }]} />
+          <View style={[styles.corners, { left, top }]}>
+            <View style={styles.ring} />
+          </View>
           <Pressable
             role="button"
             aria-label="코디"
             onPress={next}
-            style={[styles.hole, { left: cx - HOLE / 2, top: cy - HOLE / 2 }]}
+            style={[styles.hole, { left, top }]}
           />
           <View
             style={[
@@ -158,7 +156,9 @@ export function FirstTour({
               <Text style={styles.count}>{tipCount("coordi")}</Text>
               {skip}
             </View>
-            <Text style={styles.body}>{`「코디」${WJ}를 누르면 옷을 골라 트윈에 입힐 수 있어요`}</Text>
+            <Text
+              style={styles.body}
+            >{`「코디」${WJ}를 누르면 옷을 골라 트윈에 입힐 수 있어요`}</Text>
             <Text style={styles.bodyNext}>겹쳐 입혀 보기는 언제나 무료예요</Text>
             <View style={styles.actions}>
               <Pressable role="button" onPress={next} style={styles.next}>
@@ -261,7 +261,24 @@ const styles = StyleSheet.create({
   fill: { ...StyleSheet.absoluteFill, overflow: "hidden" },
   dim: { backgroundColor: DIM },
   middle: { justifyContent: "center", paddingHorizontal: SIDE },
-  ring: { position: "absolute", borderWidth: RING, borderColor: DIM },
+  shade: { position: "absolute", backgroundColor: DIM, pointerEvents: "none" },
+  corners: {
+    position: "absolute",
+    width: HOLE,
+    height: HOLE,
+    overflow: "hidden",
+    pointerEvents: "none",
+  },
+  ring: {
+    position: "absolute",
+    left: -RING,
+    top: -RING,
+    width: HOLE + RING * 2,
+    height: HOLE + RING * 2,
+    borderRadius: HOLE / 2 + RING,
+    borderWidth: RING,
+    borderColor: DIM,
+  },
   hole: { position: "absolute", width: HOLE, height: HOLE, borderRadius: HOLE / 2 },
   box: { position: "absolute", padding: 16, borderRadius: 12, backgroundColor: "#fff" },
   static: { position: "relative" },

@@ -12,7 +12,7 @@ import { layered, refKey, type Outfit } from "@nuno/outfit";
 import { isSignedIn, signInNotice } from "@nuno/safety";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from "react-native";
+import { AppState, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import {
   canDevSignIn,
   loadAccount,
@@ -31,7 +31,11 @@ import { useAppToast } from "./app-toast";
 import type { CatalogItem } from "./coordi-catalog";
 import { GENERATE_CHERRY, JoinSheet, MakeLookSheet } from "./generate-sheets";
 import { useGoldCharge } from "./gold-charge";
+import { SERVER_UNREACHED } from "./load-failed";
+import { Spinner } from "./spinner";
 import { drawnOnStage } from "./stage-config";
+import { FIXED_BOX_FONT_SCALE } from "./font-scale";
+import { Text } from "./text";
 
 const INK = "#151314";
 
@@ -42,8 +46,6 @@ const freeLooksOf = (state: AccountState): number =>
 const GOLD_UNREAD_MESSAGE = "골드를 불러오지 못했어요. 잠시 후 다시 시도해 주세요";
 
 const PERSON_PHOTO_MESSAGE = "사람이 함께 찍힌 옷 사진은 완성 룩으로 만들 수 없어요";
-
-const SERVER_UNREACHED_MESSAGE = "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요";
 
 type FlowSheet = "join" | "make" | null;
 
@@ -146,6 +148,12 @@ export function useGenerateFlow(
   });
 
   const proceed = (state: AccountState) => {
+    // 스위치나 동의를 읽지 못했다. 꺼졌거나 동의하지 않은 것이 아니므로 연결 실패로 알린다.
+    if (state.switchesUnread || (state.signedIn && state.consent === null)) {
+      setSheet(null);
+      notify(SERVER_UNREACHED);
+      return;
+    }
     // 띄워 둔 사이 「이대로 입히기」 스위치가 꺼졌다. 다시 읽은 계정 값으로 단추가 사라진다.
     if (!state.generateOn) {
       setSheet(null);
@@ -179,6 +187,10 @@ export function useGenerateFlow(
     router.setParams({ make: undefined });
     if (!hasItems) return;
     void reload().then((state) => {
+      if (state.signedIn && state.consent === null) {
+        toast.show(SERVER_UNREACHED);
+        return;
+      }
       if (!state.signedIn || consentNeeded(state.consent)) return;
       if (state.gold === null) toast.show(GOLD_UNREAD_MESSAGE);
       else setSheet("make");
@@ -280,7 +292,7 @@ export function useGenerateFlow(
   const retry = () =>
     void run(async () => {
       const state = await reload();
-      if (state.switchesUnread) notify(SERVER_UNREACHED_MESSAGE);
+      if (state.switchesUnread) notify(SERVER_UNREACHED);
     });
 
   const freeLooks = account ? freeLooksOf(account) : 0;
@@ -352,6 +364,8 @@ function StageGenerateButton({
   onOpen: (jobId: string) => void;
 }) {
   const frame = [styles.base, styles.full];
+  // 글자를 키운 아이폰에서는 한 줄에 두면 좁은 화면 밖으로 나가, 남은 장 글자를 단추 글자 아래에 둔다.
+  const stacked = useWindowDimensions().fontScale > 1;
 
   if (state.kind === "done") {
     return (
@@ -375,7 +389,7 @@ function StageGenerateButton({
         onPress={() => onOpen(state.jobId)}
         style={[...frame, styles.running]}
       >
-        <ActivityIndicator size="small" color={INK} />
+        <Spinner size="small" color={INK} />
         <Text style={styles.statusLabel}>완성 룩 만드는 중</Text>
       </Pressable>
     );
@@ -390,20 +404,29 @@ function StageGenerateButton({
       style={({ pressed }) => [
         ...frame,
         styles.make,
+        stacked && styles.stacked,
         state.empty && styles.dim,
         !state.empty && (pressed || busy) && styles.pressed,
       ]}
     >
       {/* 확인 중 표시는 남은 장 글자(없으면 단추 글자) 자리에 겹쳐 그려 단추 폭이 바뀌지 않게 한다. */}
       <View>
-        <Text style={[styles.label, busy && state.note === null && styles.hidden]}>
+        <Text
+          maxFontSizeMultiplier={FIXED_BOX_FONT_SCALE}
+          style={[styles.label, busy && state.note === null && styles.hidden]}
+        >
           이대로 입히기
         </Text>
         {busy && state.note === null ? <BusyMark /> : null}
       </View>
       {state.note === null ? null : (
         <View>
-          <Text style={[styles.note, busy && styles.hidden]}>{state.note}</Text>
+          <Text
+            maxFontSizeMultiplier={FIXED_BOX_FONT_SCALE}
+            style={[styles.note, busy && styles.hidden]}
+          >
+            {state.note}
+          </Text>
           {busy ? <BusyMark /> : null}
         </View>
       )}
@@ -426,7 +449,7 @@ function ServerRetryButton({ busy, onPress }: { busy: boolean; onPress: () => vo
         (pressed || busy) && styles.pressed,
       ]}
     >
-      {busy ? <ActivityIndicator size="small" color={INK} /> : null}
+      {busy ? <Spinner size="small" color={INK} /> : null}
       <View>
         <Text style={styles.statusLabel}>서버 연결 확인</Text>
         <Text style={styles.retryNote}>연결되면 입힐 수 있어요</Text>
@@ -439,7 +462,7 @@ function ServerRetryButton({ busy, onPress }: { busy: boolean; onPress: () => vo
 function BusyMark() {
   return (
     <View style={styles.busyMark}>
-      <ActivityIndicator size="small" color="#fff" />
+      <Spinner size="small" color="#fff" />
     </View>
   );
 }
@@ -454,6 +477,7 @@ const styles = StyleSheet.create({
   // 무대 바닥 도구 줄 오른쪽: 높이 48, 모서리 24, 좌우 안쪽 20
   full: { height: 48, paddingHorizontal: 20, borderRadius: 24 },
   make: { backgroundColor: GENERATE_CHERRY },
+  stacked: { flexDirection: "column", gap: 0 },
   running: {
     borderWidth: 1,
     borderColor: "#E7E6E3",

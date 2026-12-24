@@ -10,9 +10,15 @@ import {
   socialNotificationTarget,
   type SocialNotificationKind,
 } from "@nuno/social";
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import { useCallback, useState, type ReactElement } from "react";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type RefreshControlProps,
+} from "react-native";
 import {
   filterNotificationEntries,
   loadNotificationScreen,
@@ -21,9 +27,14 @@ import {
   type NotificationEntry,
   type NotificationScreenLoad,
 } from "../src/composition/notifications";
+import { lastReadFeedOn } from "../src/composition/feed";
 import { useAppToast } from "../src/ui/app-toast";
 import { NotificationChipRow, NotificationRowV2 } from "../src/ui/notification-list-v2";
 import { OverlayHeader } from "../src/ui/overlay-screen";
+import { Spinner } from "../src/ui/spinner";
+import { Text } from "../src/ui/text";
+import { usePullRefresh } from "../src/ui/use-pull-refresh";
+import { useShownEffect } from "../src/ui/use-shown-effect";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -42,11 +53,19 @@ export default function NotificationsScreen() {
   const [chip, setChip] = useState<SocialNotificationKind | null>(null);
 
   const reload = useCallback(() => {
-    void loadNotificationScreen().then(setScreen, () =>
-      setScreen({ version: "first", load: { kind: "failed" } }),
-    );
+    const failed: NotificationScreenLoad = { version: "first", load: { kind: "failed" } };
+    return loadNotificationScreen()
+      .catch(() => failed)
+      .then((next) => {
+        // 다시 읽기가 실패하면 보던 목록을 그대로 둔다.
+        setScreen((now) =>
+          next.load.kind === "failed" && now.version !== "loading" && now.load.kind === "ready" ? now : next,
+        );
+        return next.load.kind !== "failed";
+      });
   }, []);
-  useFocusEffect(reload);
+  useShownEffect(useCallback(() => void reload(), [reload]));
+  const refreshControl = usePullRefresh(reload);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/home"));
 
@@ -60,14 +79,16 @@ export default function NotificationsScreen() {
         : current,
     );
 
-  if (screen.version === "second") {
+  // 읽는 동안에도 피드가 열렸으면 2차 머리줄과 칩 줄을 먼저 그린다. 제목이 가운데에서 왼쪽으로 옮겨 가지 않게 한다.
+  if (screen.version === "second" || (screen.version === "loading" && lastReadFeedOn() === true)) {
     return (
       <SecondNotifications
-        load={screen.load}
+        load={screen.version === "loading" ? { kind: "loading" } : screen.load}
         chip={chip}
         onChip={setChip}
         onBack={back}
-        onRetry={reload}
+        onRetry={() => void reload()}
+        refreshControl={refreshControl}
         readLocally={readLocally}
       />
     );
@@ -114,14 +135,12 @@ export default function NotificationsScreen() {
           ) : null
         }
       />
-      <ScrollView contentContainerStyle={styles.body}>
-        {load.kind === "loading" ? (
-          <ActivityIndicator aria-label="알림을 불러오는 중" color={INK} />
-        ) : null}
+      <ScrollView refreshControl={refreshControl} contentContainerStyle={styles.body}>
+        {load.kind === "loading" ? <Spinner aria-label="알림을 불러오는 중" color={INK} /> : null}
         {load.kind === "failed" ? (
           <View style={styles.missing}>
             <Text style={styles.missingText}>알림을 불러오지 못했어요</Text>
-            <Pressable role="button" onPress={reload} style={styles.retry}>
+            <Pressable role="button" onPress={() => void reload()} style={styles.retry}>
               <Text style={styles.retryLabel}>다시 불러오기</Text>
             </Pressable>
           </View>
@@ -161,7 +180,8 @@ export default function NotificationsScreen() {
   );
 }
 
-type SecondLoad = Extract<NotificationScreenLoad, { version: "second" }>["load"];
+type SecondLoad =
+  { kind: "loading" } | Extract<NotificationScreenLoad, { version: "second" }>["load"];
 
 /** 2차 알림 목록. 칩 줄과 「모두 읽음」 은 「알림 목록」 영역 밖, 줄은 얼굴 원과 오른쪽 안 읽음 점이다 */
 function SecondNotifications(props: {
@@ -170,6 +190,7 @@ function SecondNotifications(props: {
   onChip: (chip: SocialNotificationKind | null) => void;
   onBack: () => void;
   onRetry: () => void;
+  refreshControl: ReactElement<RefreshControlProps>;
   readLocally: (ids: readonly string[]) => void;
 }) {
   const router = useRouter();
@@ -216,7 +237,10 @@ function SecondNotifications(props: {
         canReadAll={unread}
         onReadAll={() => void readAll()}
       />
-      <ScrollView contentContainerStyle={styles.bodyV2}>
+      <ScrollView refreshControl={props.refreshControl} contentContainerStyle={styles.bodyV2}>
+        {load.kind === "loading" ? (
+          <Spinner aria-label="알림을 불러오는 중" color={INK} style={styles.loadingV2} />
+        ) : null}
         {load.kind === "ready" && load.partial ? (
           <View role="alert" style={styles.partial}>
             <Text style={styles.partialText}>일부 알림을 불러오지 못했어요</Text>
@@ -263,6 +287,7 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 40, gap: 10 },
   bodyV2: { paddingBottom: 28 },
   emptyV2: { marginVertical: 48, marginHorizontal: 16, fontSize: 14, color: SUB, textAlign: "center" },
+  loadingV2: { marginVertical: 48 },
   missingV2: { marginHorizontal: 16, marginTop: 12 },
   partial: {
     flexDirection: "row",

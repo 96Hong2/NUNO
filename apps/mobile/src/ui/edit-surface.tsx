@@ -346,9 +346,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     borderWidth: 2,
     borderColor: "#fff",
-    shadowColor: "#000",
-    shadowOpacity: 0.5,
-    shadowRadius: 0,
     boxShadow: "0 0 0 2000px rgba(0,0,0,0.38)",
   },
   handle: {

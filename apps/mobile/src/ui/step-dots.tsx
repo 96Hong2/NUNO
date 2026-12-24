@@ -1,5 +1,6 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { FRAME } from "./onboarding-frame";
+import { Text } from "./text";
 
 /** 닉네임, 생년월일, 트윈, 스타일, 옷, 룩. 간편 가입 화면은 단계에 세지 않는다. */
 export const ONBOARDING_STEPS = 6;

@@ -49,15 +49,18 @@ function contain(
 }
 
 /**
- * 「코디」 무대에서 입힌 모습을 화면 밖에서 그려 JPEG 바이트로 낸다. 개발 서버 가짜 공급사가 결과로 돌려준다.
- * 트윈은 꾸민 정면 사진(drawTwinFront)과 같은 캔버스에 그리고, 옷은 무대와 같은 자리 계산(garmentFrame)과
+ * 「코디」 무대에서 입힌 모습을 화면 밖에서 그려 JPEG 바이트로 낸다. 개발 서버 가짜 공급사가 결과로 돌려주고,
+ * 「무대 그림 함께」 공급사 줄은 옷의 크기와 자리를 알리는 그림으로 보낸다.
+ * 서버가 공급사에 보내는 트윈 사진과 같은 틀에 그린다. 꾸민 트윈은 꾸민 정면 사진, 처음 값이면 기본 사진이다. 옷은 무대와 같은 자리 계산(garmentFrame)과
  * 「옷 조정」 값(옮기기, 크기, 각도, 좌우 반전)으로 아래부터 겹친다. 추천 코디와 같은 조합이면 착장 사진을 그린다.
+ * cutouts 면 추천 코디도 옷 그림을 겹쳐 그린다.
  */
 export async function drawStagePreview(
   twinKey: PresetTwinKey,
   params: TwinParams,
   outfit: Outfit,
   catalog: ReadonlyMap<string, CatalogItem>,
+  { cutouts = false }: { cutouts?: boolean } = {},
 ): Promise<Uint8Array> {
   const held: Disposable[] = [];
   const hold = <T extends Disposable>(object: T): T => {
@@ -66,7 +69,7 @@ export async function drawStagePreview(
   };
   try {
     const custom = !isDefaultTwinParams(params);
-    const lookPhoto = custom ? undefined : lookPhotoOf(twinKey, outfit);
+    const lookPhoto = custom || cutouts ? undefined : lookPhotoOf(twinKey, outfit);
     if (lookPhoto) {
       const photo = hold(await loadImage(skiaDataSource(lookPhoto)));
       const height = Math.round((photo.height() / photo.width()) * TWIN_FRONT_WIDTH);
@@ -99,7 +102,7 @@ export async function drawStagePreview(
     // 다리를 맞춘 옷은 무대처럼 트윈 그물로 휘어 그린다.
     const warpPoints = (points: readonly TwinPoint[]) =>
       pointsOnMesh(twinMeshOf(twinLandmarks, params), points);
-    const layout = twinFrontLayout(landmarks.image);
+    const layout = custom ? twinFrontLayout(landmarks.image) : twinFrontLayout(landmarks.image, 0);
     const { rect } = layout;
     const surface = Skia.Surface.Make(layout.width, layout.height);
     if (surface === null) throw new Error("무대 그림을 그리지 못했어요");

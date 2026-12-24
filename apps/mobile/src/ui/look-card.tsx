@@ -1,7 +1,8 @@
 import { savedAgoLabel } from "@nuno/lookbook";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import type { BookLook } from "../composition/lookbook";
 import { BookLookImage } from "./book-look-image";
+import { Text } from "./text";
 
 /** 홈 「최근 저장한 룩」 카드: 그림, 「옷 N벌」, 제목, 저장 시점 글 */
 export function LookCard({ look, onPress }: { look: BookLook; onPress: () => void }) {

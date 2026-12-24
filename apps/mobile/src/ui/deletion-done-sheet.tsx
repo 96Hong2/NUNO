@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet } from "react-native";
 import {
   deleteDeviceRecords,
   deletionFinishedOnDevice,
@@ -8,6 +8,7 @@ import {
 import { useAppToast } from "./app-toast";
 import { OverlaySheet } from "./overlay-sheet";
 import { useProfile } from "./profile-gate";
+import { Text } from "./text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";

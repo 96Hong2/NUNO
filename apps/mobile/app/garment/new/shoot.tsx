@@ -1,8 +1,10 @@
 import { isClosetKey } from "@nuno/wardrobe";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { FlowScreen } from "../../../src/ui/flow-screen";
+import { Spinner } from "../../../src/ui/spinner";
 import { useStartGarment } from "../../../src/ui/use-start-garment";
+import { Text } from "../../../src/ui/text";
 
 // 「사진 찍기」 1 / 4: 찍기 전 안내. 셔터를 누르면 기기 카메라가 열린다(웹은 파일 고르기 창).
 // 닫기(✕)는 옷장으로 돌아가 「옷을 어떻게 추가할까요?」 시트를 다시 연다.
@@ -50,7 +52,7 @@ export default function ShootScreen() {
       <View style={styles.viewfinder}>
         {busy ? (
           <View style={styles.busy}>
-            <ActivityIndicator color="#fff" />
+            <Spinner color="#fff" />
             <Text style={styles.busyTitle}>배경을 지우고 있어요</Text>
             <Text style={styles.frameHint}>옷만 남기고 배경을 자동으로 지워요</Text>
           </View>

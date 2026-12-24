@@ -1,5 +1,7 @@
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { TagIcon } from "./line-icon";
+import { pressedState } from "./pressed-state";
+import { Text } from "./text";
 
 export const CHERRY = "#B8233F";
 
@@ -82,7 +84,7 @@ export function GarmentCard(props: GarmentCardProps) {
         <Pressable
           role="button"
           aria-label={favorite ? "즐겨찾기 해제" : "즐겨찾기"}
-          aria-pressed={favorite}
+          {...pressedState(favorite)}
           onPress={props.onToggleFavorite}
           style={styles.star}
         >

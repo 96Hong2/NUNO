@@ -1,11 +1,12 @@
 import { wornSheetState } from "@nuno/lookbook";
 import { planWishPicked, WISH_FAILED, wishPickedLabel, wishPickedMessage, wornRowStatus } from "@nuno/wishlist";
 import { useEffect, useRef, useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
+import { Image, Pressable, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { canUseWishlist, loadWishedSampleKeys, onWishlistChange, wishSamples } from "../composition/wishlist";
 import { CHERRY } from "./garment-card";
 import { HeartIcon } from "./line-icon";
 import { OverlaySheet } from "./overlay-sheet";
+import { Text } from "./text";
 
 /** 입은 옷 시트의 한 줄 */
 export interface WornSheetRow {
@@ -120,6 +121,7 @@ export function WornItemsSheet(props: WornItemsSheetProps) {
       headerAction={
         <Pressable
           role="button"
+          hitSlop={10}
           onPress={() => onPick(allPicked ? [] : choosable)}
           style={styles.pickAll}
         >

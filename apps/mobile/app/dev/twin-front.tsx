@@ -7,13 +7,14 @@ import {
 } from "@nuno/twin";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, ScrollView, StyleSheet, View } from "react-native";
 import { STAGE_PINK } from "../../src/ui/stage-config";
 import { twinAssetsFor } from "../../src/ui/twin-assets";
 import { TwinFigure } from "../../src/ui/twin-figure";
 import { twinFrame } from "../../src/ui/twin-figure-frame";
 import { renderTwinFront } from "../../src/ui/twin-front-render";
 import { TWIN_FRONT_TOP_PAD } from "../../src/ui/twin-front-layout";
+import { Text } from "../../src/ui/text";
 
 // 무대 상자 크기. 「트윈 꾸미기」 무대와 비슷한 크기로 그린다.
 const BOX = { width: 360, height: 520 } as const;

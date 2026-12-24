@@ -1,7 +1,8 @@
 import { closetFilterCount, NO_CLOSET_FILTER, SEASONS, type ClosetFilter } from "@nuno/wardrobe";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { OverlaySheet } from "./overlay-sheet";
+import { Text } from "./text";
 
 const INK = "#151314";
 const INK_2 = "#5F5C56";

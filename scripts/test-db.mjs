@@ -180,8 +180,11 @@ const SOCIAL_DENIED = [
   "SELECT nuno_social_open(gen_random_uuid(), gen_random_uuid())",
   "SELECT nuno_social_row_visible(gen_random_uuid(), gen_random_uuid())",
 ];
-/** 출시용 DB 에서 nuno_api 가 결과의 트윈 키에 닿는 길. 함수는 부르고, 작업 입력 목록은 직접 읽지 못한다. */
-const TWIN_PRESET_ALLOWED = ["SELECT nuno_result_twin_preset(gen_random_uuid(), gen_random_uuid())"];
+/** 출시용 DB 에서 nuno_api 가 결과의 트윈 키와 작업의 입은 옷에 닿는 길. 함수는 부르고, 작업 입력 목록은 직접 읽지 못한다. */
+const TWIN_PRESET_ALLOWED = [
+  "SELECT nuno_result_twin_preset(gen_random_uuid(), gen_random_uuid())",
+  "SELECT * FROM nuno_job_worn(gen_random_uuid(), gen_random_uuid())",
+];
 const TWIN_PRESET_DENIED = ["SELECT input_manifest FROM generation_jobs LIMIT 1"];
 
 /** 출시용 DB 에서 nuno_api 가 피드와 게시물에 닿는 길. 함수는 부르고, 세 표와 열림 판정은 권한 오류다. */
@@ -193,6 +196,7 @@ const FEED_ALLOWED = [
   "SELECT * FROM nuno_feed_stories(gen_random_uuid(), 30)",
   "SELECT * FROM nuno_post_detail(gen_random_uuid(), gen_random_uuid())",
   "SELECT * FROM nuno_user_posts(gen_random_uuid(), gen_random_uuid(), 30)",
+  "SELECT * FROM nuno_user_posts(gen_random_uuid(), gen_random_uuid(), NULL, NULL, 30)",
   "SELECT nuno_delete_post(gen_random_uuid(), gen_random_uuid())",
   "SELECT nuno_hide_post(gen_random_uuid(), gen_random_uuid(), now())",
   "SELECT * FROM nuno_post_comments(gen_random_uuid(), gen_random_uuid(), NULL, NULL, 100)",

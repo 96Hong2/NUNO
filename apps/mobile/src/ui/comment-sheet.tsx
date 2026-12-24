@@ -9,6 +9,7 @@ import {
   COMMENT_SENT,
   commentCountLabel,
   replyPrefix,
+  MORE_COMMENTS_FAILED,
 } from "@nuno/feed";
 import { EMPTY_REPORT_DRAFT, reportOutcomeMessage, type ReportDraft } from "@nuno/safety";
 import { useEffect, useRef, useState } from "react";
@@ -16,8 +17,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -40,10 +39,14 @@ import { ConfirmSheet } from "./generate-sheets";
 import { InitialAvatar } from "./initial-avatar";
 import { LikeButton } from "./like-button";
 import { HeartIcon } from "./line-icon";
+import { LoadFailed, LoadingMark, MoreLoadFailed } from "./load-failed";
 import { OverlaySheet } from "./overlay-sheet";
 import { ReportSheet } from "./report-sheet";
 import { COLOR } from "./theme";
 import { useLike } from "./use-post-like";
+import { Text } from "./text";
+import { TextInput } from "./text-input";
+import { KEYBOARD_SCROLL } from "./keyboard-scroll";
 
 /** 댓글 줄 하트와 수. 누르면 켜고 끈다 */
 function CommentLike({ comment }: { comment: PostComment }) {
@@ -61,6 +64,9 @@ function CommentLike({ comment }: { comment: PostComment }) {
     />
   );
 }
+
+/** 댓글 아래 작은 글자 단추를 누르는 범위. 이웃 단추와 겹치지 않게 옆은 간격의 절반이다 */
+const ACTION_SLOP = { top: 11, bottom: 11, left: 8, right: 8 };
 
 /**
  * 댓글 시트(화면 70% 높이). 제목 「댓글 N」, 최근 순 줄, 아래 입력 칸 「댓글 달기」 와 「보내기」.
@@ -97,6 +103,7 @@ export function CommentSheet({
   const [loadFailed, setLoadFailed] = useState(false);
   const nextCursor = useRef<string | null>(null);
   const loadingMore = useRef(false);
+  const [moreFailed, setMoreFailed] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [canWrite, setCanWrite] = useState(true);
@@ -116,6 +123,7 @@ export function CommentSheet({
     }
     nextCursor.current = page.nextCursor;
     setLoadFailed(false);
+    setMoreFailed(false);
     setRows(page.comments);
     setTotal(page.total);
     onCount(page.total);
@@ -127,7 +135,9 @@ export function CommentSheet({
     loadingMore.current = true;
     const page = await loadComments(postId, cursor);
     loadingMore.current = false;
-    if (!page || nextCursor.current !== cursor) return;
+    if (nextCursor.current !== cursor) return;
+    setMoreFailed(page === null);
+    if (!page) return;
     nextCursor.current = page.nextCursor;
     setRows((current) => {
       const known = new Set((current ?? []).map((row) => row.commentId));
@@ -138,7 +148,7 @@ export function CommentSheet({
 
   const onScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
-    if (contentOffset.y + layoutMeasurement.height >= contentSize.height - 200) void loadMore();
+    if (contentOffset.y + layoutMeasurement.height >= contentSize.height - 200 && !moreFailed) void loadMore();
   };
 
   useEffect(() => {
@@ -146,8 +156,9 @@ export function CommentSheet({
     setRows(null);
     setTotal(null);
     setLoadFailed(false);
+    setMoreFailed(false);
     nextCursor.current = null;
-    setText("");
+    // 쓰던 댓글은 지우지 않는다. 시트 바깥을 잘못 눌러 닫아도 다시 열면 이어서 쓴다.
     void reload();
     void canCommentOnOthers().then(setCanWrite);
     // 기기 프로필을 못 읽으면 원은 「?」 로 둔다.
@@ -228,11 +239,20 @@ export function CommentSheet({
         <ScrollView
           style={styles.list}
           contentContainerStyle={styles.listBody}
-          keyboardShouldPersistTaps="handled"
+          {...KEYBOARD_SCROLL}
           onScroll={onScroll}
           scrollEventThrottle={100}
         >
-          {rows === null && loadFailed ? <Text style={styles.empty}>{COMMENT_LOAD_FAILED}</Text> : null}
+          {rows === null && loadFailed ? (
+            <LoadFailed
+              message={COMMENT_LOAD_FAILED}
+              onRetry={() => {
+                setLoadFailed(false);
+                void reload();
+              }}
+            />
+          ) : null}
+          {rows === null && !loadFailed ? <LoadingMark label="댓글을 불러오는 중" /> : null}
           {rows !== null && rows.length === 0 ? <Text style={styles.empty}>{COMMENT_EMPTY}</Text> : null}
           {(rows ?? []).map((comment) => (
             <View key={comment.commentId} testID="comment-row" style={styles.row}>
@@ -266,18 +286,19 @@ export function CommentSheet({
                 <View style={styles.actions}>
                   <CommentLike comment={comment} />
                   {!comment.isMine ? (
-                    <Pressable role="button" aria-label={`${comment.author.name}에게 답글`} onPress={() => reply(comment)}>
+                    <Pressable role="button" aria-label={`${comment.author.name}에게 답글`} hitSlop={ACTION_SLOP} onPress={() => reply(comment)}>
                       <Text style={styles.action}>답글</Text>
                     </Pressable>
                   ) : null}
                   {comment.isMine ? (
-                    <Pressable role="button" aria-label="내 댓글 삭제" onPress={() => setRemoving(comment)}>
+                    <Pressable role="button" aria-label="내 댓글 삭제" hitSlop={ACTION_SLOP} onPress={() => setRemoving(comment)}>
                       <Text style={styles.action}>삭제</Text>
                     </Pressable>
                   ) : (
                     <Pressable
                       role="button"
                       aria-label={`${comment.author.name}의 댓글 신고`}
+                      hitSlop={ACTION_SLOP}
                       onPress={() => {
                         setDraft(EMPTY_REPORT_DRAFT);
                         setReporting(comment);
@@ -290,6 +311,7 @@ export function CommentSheet({
                     <Pressable
                       role="button"
                       aria-label={`${comment.author.name}의 댓글 숨기기`}
+                      hitSlop={ACTION_SLOP}
                       onPress={() => void hide(comment)}
                     >
                       <Text style={styles.action}>숨기기</Text>
@@ -299,6 +321,7 @@ export function CommentSheet({
               </View>
             </View>
           ))}
+          {moreFailed ? <MoreLoadFailed message={MORE_COMMENTS_FAILED} onRetry={() => void loadMore()} /> : null}
         </ScrollView>
         {writable ? (
           <View style={styles.inputRow}>

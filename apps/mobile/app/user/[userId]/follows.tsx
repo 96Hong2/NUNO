@@ -5,16 +5,22 @@ import {
   toggleFollow,
   type FollowListKind,
 } from "@nuno/social";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { loadFollowList, setFollowing, type FollowRow } from "../../../src/composition/social";
 import { useAppToast } from "../../../src/ui/app-toast";
 import { FollowButton } from "../../../src/ui/follow-button";
 import { InitialAvatar } from "../../../src/ui/initial-avatar";
 import { SearchIcon } from "../../../src/ui/line-icon";
+import { LoadFailed } from "../../../src/ui/load-failed";
 import { OverlayHeader } from "../../../src/ui/overlay-screen";
+import { Spinner } from "../../../src/ui/spinner";
 import { COLOR, SPACE } from "../../../src/ui/theme";
+import { Text } from "../../../src/ui/text";
+import { TextInput } from "../../../src/ui/text-input";
+import { useShownEffect } from "../../../src/ui/use-shown-effect";
+import { KEYBOARD_SCROLL } from "../../../src/ui/keyboard-scroll";
 
 const SEARCH_DELAY_MS = 300;
 
@@ -33,12 +39,18 @@ export default function FollowListScreen() {
   const [failed, setFailed] = useState(false);
   const busy = useRef(new Set<string>());
   const asked = useRef(0);
+  /** 지금 보이는 줄의 탭과 검색 글자. 아직 받은 줄이 없으면 null */
+  const shownKey = useRef<string | null>(null);
 
   const fetchRows = useCallback(
     async (nextKind: FollowListKind, text: string) => {
       const ticket = ++asked.current;
       const loaded = await loadFollowList(params.userId, nextKind, text);
       if (ticket !== asked.current) return;
+      const key = `${nextKind} ${text}`;
+      // 같은 목록의 다시 읽기가 실패하면 보던 줄을 그대로 둔다.
+      if (!loaded && shownKey.current === key) return;
+      shownKey.current = loaded ? key : null;
       setFailed(loaded === null);
       setRows(loaded ?? []);
     },
@@ -48,7 +60,7 @@ export default function FollowListScreen() {
   // 검색 글자는 아래 effect 가 묻는다. 화면에 다시 들어오면 지금 글자로 다시 읽는다.
   const typed = useRef(query);
   typed.current = query;
-  useFocusEffect(
+  useShownEffect(
     useCallback(() => {
       void fetchRows(kind, typed.current);
     }, [fetchRows, kind]),
@@ -58,6 +70,11 @@ export default function FollowListScreen() {
     const timer = setTimeout(() => void fetchRows(kind, query), SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
   }, [query, kind, fetchRows]);
+
+  const retry = () => {
+    setRows(null);
+    void fetchRows(kind, query);
+  };
 
   const pickTab = (next: FollowListKind) => {
     if (next === kind) return;
@@ -128,13 +145,18 @@ export default function FollowListScreen() {
         />
       </View>
       {rows === null ? (
-        <ActivityIndicator aria-label="목록을 불러오는 중" color={COLOR.ink} style={styles.loading} />
+        <Spinner aria-label="목록을 불러오는 중" color={COLOR.ink} style={styles.loading} />
       ) : failed ? (
-        <Text style={styles.empty}>목록을 불러오지 못했어요</Text>
+        <LoadFailed message="목록을 불러오지 못했어요" onRetry={retry} />
       ) : rows.length === 0 ? (
         <Text style={styles.empty}>{emptyFollowText(kind, query.trim() !== "")}</Text>
       ) : (
-        <ScrollView role="list" aria-label={kind === "followers" ? "팔로워" : "팔로잉"}>
+        <ScrollView
+          role="list"
+          aria-label={kind === "followers" ? "팔로워" : "팔로잉"}
+          {...KEYBOARD_SCROLL}
+          automaticallyAdjustKeyboardInsets
+        >
           {rows.map((row) => (
             <View key={row.userId} role="listitem" style={styles.row}>
               <Pressable

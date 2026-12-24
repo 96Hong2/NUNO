@@ -19,20 +19,13 @@ import {
   type TwinParams,
   type TwinPickItem,
 } from "@nuno/twin";
-import {
-  Stack,
-  useFocusEffect,
-  useLocalSearchParams,
-  usePreventRemove,
-  useRouter,
-} from "expo-router";
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   type GestureResponderEvent,
   type LayoutChangeEvent,
@@ -43,7 +36,7 @@ import { useAppToast, useToastFloor } from "../../src/ui/app-toast";
 import { ItemChipRow } from "../../src/ui/item-chip-row";
 import { CompareIcon, UndoIcon, ZoomInIcon, ZoomOutIcon } from "../../src/ui/line-icon";
 import { OverlayHeader } from "../../src/ui/overlay-screen";
-import { OverlaySheet } from "../../src/ui/overlay-sheet";
+import { pressedState } from "../../src/ui/pressed-state";
 import { hasTwinHair, twinAssetsFor } from "../../src/ui/twin-assets";
 import { holdTwinEditDraft, releaseTwinEditDraft } from "../../src/ui/twin-edit-draft";
 import { TwinFigure } from "../../src/ui/twin-figure";
@@ -60,8 +53,10 @@ import {
   type StageView,
 } from "../../src/ui/twin-stage-zoom";
 import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
+import { useLeaveGuard } from "../../src/ui/use-leave-guard";
 import { ValueSlider } from "../../src/ui/value-slider";
 import { TwinFace } from "../../src/ui/twin-face";
+import { Text } from "../../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -113,12 +108,9 @@ export default function TwinEditScreen() {
   const [history, setHistory] = useState<TwinParams[]>([]);
   const [comparing, setComparing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [leaveOpen, setLeaveOpen] = useState(false);
-  const [leaving, setLeaving] = useState(false);
   // 알림 띠는 아래 썸네일 목록과 탭 위로 띄운다. 높이는 그려진 뒤에 잰다.
   const [panelHeight, setPanelHeight] = useState(TOAST_BOTTOM);
   useToastFloor(panelHeight + 12);
-  const pendingLeave = useRef<(() => void) | null>(null);
   // 무대 확대 배율과 옮김. 그림 층에만 걸고 무대 단추는 그대로 둔다.
   const [view, setView] = useState<StageView>(WHOLE_BODY);
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
@@ -160,20 +152,13 @@ export default function TwinEditScreen() {
   useEffect(() => (twinKey ? () => releaseTwinEditDraft(twinKey) : undefined), [twinKey]);
 
   const dirty = loaded !== null && !sameTwinParams(loaded.saved, draft);
-  const allowLeave = usePreventRemove(dirty && !leaving, ({ repeat }) => {
-    pendingLeave.current = repeat;
-    setLeaveOpen(true);
+  const { sheet: leaveSheet } = useLeaveGuard({
+    dirty,
+    body: "바꾼 모습은 사라져요",
+    stay: "계속 꾸미기",
   });
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/fitting/twin"));
-  const leave = () => {
-    const go = pendingLeave.current ?? back;
-    pendingLeave.current = null;
-    setLeaveOpen(false);
-    setLeaving(true);
-    allowLeave();
-    go();
-  };
 
   // 바꾸기 전 값을 「되돌리기」 목록에 쌓는다. 막대는 한 번 밀 때 값이 처음 바뀌기 직전에 한 번만 쌓는다.
   const remember = () => setHistory((items) => [...items, draft]);
@@ -477,7 +462,7 @@ export default function TwinEditScreen() {
         {/* 누르고 있는 동안만 모든 항목을 처음 값으로 그린다. 손을 떼면 꾸민 모습으로 돌아간다 */}
         <Pressable
           role="button"
-          aria-pressed={comparing}
+          {...pressedState(comparing)}
           onPressIn={() => setComparing(true)}
           onPressOut={() => setComparing(false)}
           style={[styles.compare, comparing && styles.compareOn]}
@@ -584,25 +569,7 @@ export default function TwinEditScreen() {
         </ScrollView>
       </View>
 
-      <OverlaySheet
-        visible={leaveOpen}
-        title="저장하지 않고 나갈까요?"
-        onClose={() => setLeaveOpen(false)}
-      >
-        <Text style={styles.sheetBody}>바꾼 모습은 사라져요</Text>
-        <View style={styles.sheetButtons}>
-          <Pressable role="button" onPress={leave} style={[styles.sheetButton, styles.sheetLeave]}>
-            <Text style={styles.sheetLeaveLabel}>나가기</Text>
-          </Pressable>
-          <Pressable
-            role="button"
-            onPress={() => setLeaveOpen(false)}
-            style={[styles.sheetButton, styles.sheetStay]}
-          >
-            <Text style={styles.sheetStayLabel}>계속 꾸미기</Text>
-          </Pressable>
-        </View>
-      </OverlaySheet>
+      {leaveSheet}
     </View>
   );
 }
@@ -801,17 +768,4 @@ const styles = StyleSheet.create({
   tabBarOn: { backgroundColor: INK },
   tabLabel: { fontSize: 14, fontWeight: "500", color: SUB },
   tabLabelOn: { fontWeight: "700", color: INK },
-  sheetBody: { fontSize: 15, lineHeight: 22, color: SUB },
-  sheetButtons: { flexDirection: "row", gap: 8 },
-  sheetButton: {
-    flex: 1,
-    height: 48,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sheetLeave: { backgroundColor: CARD },
-  sheetLeaveLabel: { fontSize: 15, fontWeight: "700", color: INK },
-  sheetStay: { backgroundColor: INK },
-  sheetStayLabel: { fontSize: 15, fontWeight: "700", color: "#fff" },
 });

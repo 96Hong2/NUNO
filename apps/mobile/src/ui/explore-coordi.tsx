@@ -1,11 +1,15 @@
-import { BIG_VIEW, coordiCountLabel, EMPTY_COORDI, EXPLORE_LOAD_FAILED, GRID_VIEW } from "@nuno/feed";
+import { BIG_VIEW, coordiCountLabel, EMPTY_COORDI, EXPLORE_LOAD_FAILED, GRID_VIEW, MORE_POSTS_FAILED } from "@nuno/feed";
 import { useEffect, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { EXPLORE_STYLE_TAGS, findPosts, rereadPosts } from "../composition/explore";
 import type { PostCard } from "../composition/feed";
 import { FeedCard } from "./feed-card";
 import { BigViewIcon, GridViewIcon } from "./line-icon";
+import { LIST_LOADING, LoadFailed, LoadingMark, MoreLoadFailed } from "./load-failed";
+import { pressedState } from "./pressed-state";
 import { COLOR } from "./theme";
+import { ServerPhoto } from "./server-photo";
+import { Text } from "./text";
 
 const GRID_GAP = 2;
 const SIDE = 16;
@@ -19,12 +23,15 @@ const BIG_GAP = 12;
 export function ExploreCoordi({
   width,
   refresh,
+  onRead,
   more,
   onPost,
   onAuthor,
 }: {
   width: number;
   refresh: number;
+  /** 다시 읽기가 끝나면 부른다. 읽지 못했으면 false 다 */
+  onRead: (done: boolean) => void;
   more: number;
   onPost: (post: PostCard) => void;
   onAuthor: (userId: string, isMe: boolean) => void;
@@ -39,6 +46,10 @@ export function ExploreCoordi({
   const ticket = useRef(0);
   const pages = useRef(1);
   const chipsKey = useRef("");
+  /** 지금 보이는 목록을 받을 때 켜져 있던 칩. 아직 받은 목록이 없으면 null */
+  const shownKey = useRef<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [moreFailed, setMoreFailed] = useState(false);
 
   useEffect(() => {
     const mine = ++ticket.current;
@@ -50,29 +61,45 @@ export function ExploreCoordi({
       if (mine !== ticket.current) return;
       loading.current = false;
       setFailed(page === null);
+      onRead(page !== null);
+      // 같은 칩으로 다시 읽기가 실패하면 보던 목록을 그대로 둔다. 칩을 바꾼 뒤의 실패는 다른 목록이라 비운다.
+      if (!page && shownKey.current === key) return;
+      shownKey.current = page ? key : null;
+      setMoreFailed(false);
       setPosts(page?.posts ?? []);
       setTotal(page?.total ?? 0);
       cursor.current = page?.nextCursor ?? null;
     });
-  }, [refresh, chips]);
+  }, [refresh, chips, attempt]);
 
-  useEffect(() => {
-    if (more === 0 || loading.current || !cursor.current) return;
+  const loadMore = () => {
+    if (loading.current || !cursor.current) return;
     const mine = ticket.current;
     loading.current = true;
     void findPosts({ tags: chips, cursor: cursor.current }).then((page) => {
       if (mine !== ticket.current) return;
       loading.current = false;
-      cursor.current = page?.nextCursor ?? null;
+      setMoreFailed(page === null);
       if (!page) return;
+      cursor.current = page.nextCursor;
       pages.current += 1;
       setPosts((now) => {
         const known = new Set((now ?? []).map((post) => post.postId));
         return [...(now ?? []), ...page.posts.filter((post) => !known.has(post.postId))];
       });
     });
+  };
+
+  useEffect(() => {
+    if (more > 0 && !moreFailed) loadMore();
     // 다음 쪽은 more 신호에만 붙인다.
   }, [more]);
+
+  const retry = () => {
+    shownKey.current = null;
+    setPosts(null);
+    setAttempt((now) => now + 1);
+  };
 
   const toggle = (tag: string) =>
     setChips((now) => (now.includes(tag) ? now.filter((item) => item !== tag) : [...now, tag]));
@@ -115,7 +142,8 @@ export function ExploreCoordi({
                 key={key}
                 role="button"
                 aria-label={label}
-                aria-pressed={on}
+                {...pressedState(on)}
+                hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
                 onPress={() => setView(key)}
                 style={[styles.viewButton, on && styles.viewButtonOn]}
               >
@@ -125,8 +153,12 @@ export function ExploreCoordi({
           })}
         </View>
       </View>
-      {posts === null ? null : posts.length === 0 ? (
-        <Text style={styles.empty}>{failed ? EXPLORE_LOAD_FAILED : EMPTY_COORDI}</Text>
+      {posts === null ? (
+        <LoadingMark label={LIST_LOADING} />
+      ) : posts.length === 0 && failed ? (
+        <LoadFailed message={EXPLORE_LOAD_FAILED} onRetry={retry} />
+      ) : posts.length === 0 ? (
+        <Text style={styles.empty}>{EMPTY_COORDI}</Text>
       ) : view === "grid" ? (
         <View style={styles.grid}>
           {posts.map((post) => (
@@ -137,7 +169,7 @@ export function ExploreCoordi({
               onPress={() => onPost(post)}
               style={{ width: cell, height: (cell * 4) / 3 }}
             >
-              <Image source={{ uri: post.imageUrl }} resizeMode="cover" style={styles.fill} />
+              <ServerPhoto uri={post.imageUrl} resizeMode="cover" style={styles.fill} />
             </Pressable>
           ))}
         </View>
@@ -156,6 +188,7 @@ export function ExploreCoordi({
           ))}
         </View>
       )}
+      {moreFailed ? <MoreLoadFailed message={MORE_POSTS_FAILED} onRetry={loadMore} /> : null}
     </View>
   );
 }

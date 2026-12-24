@@ -193,7 +193,7 @@ export function makingCopy(status: string): MakingCopy {
   return {
     percent,
     title: "완성 룩을 만들고 있어요",
-    note: "화면을 닫아도 계속 만들어요. 다 되면 알림을 보내 드려요",
+    note: "화면을 닫아도 계속 만들어요. 다 되면 홈의 「알림」에서 볼 수 있어요",
   };
 }
 
@@ -386,8 +386,11 @@ export interface GenerationManifest {
   twin: { preset: string; version: number };
   items: ManifestGarment[];
   promptVersion: number;
-  /** 시험 빌드만 올리는 무대 그림(입힌 모습). 개발 서버 가짜 공급사가 결과로 돌려준다 */
-  stagePreview?: { uploadId: string; imageHash: string };
+  /**
+   * 시험 빌드만 올리는 무대 그림(입힌 모습). 개발 서버 가짜 공급사가 결과로 돌려주고, 「무대 그림 함께」 공급사 줄은
+   * 옷의 크기와 자리를 알리는 그림으로 보낸다. 그림이 착장 사진이면 옷 그림을 겹친 그림을 `layoutUploadId` 로 함께 올린다
+   */
+  stagePreview?: { uploadId: string; imageHash: string; layoutUploadId?: string };
 }
 
 /** twinVersion 은 서버 트윈 판 번호다. 꾸미지 않았거나 올리지 않은 트윈은 프리셋 기본 사진 판 1 이다 */

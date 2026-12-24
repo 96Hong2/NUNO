@@ -122,7 +122,7 @@
 - [x] D8 [웹화면] 홈 「트윈 바꾸기」 에서 다른 트윈을 고르면 무대가 그 트윈의 기본 코디이고, 「룩북」 칸 카드가 「기본 코디」 로 돌아간다. 같은 트윈을 고르면 홈 화면 룩이 남는다. 「트윈」 칸 「대표로 설정」 으로 바꿔도 풀린다.
 - [x] D9 [웹화면] 홈 화면 룩으로 고른 서버 룩을 「모든 룩」 에서 볼 수 없게 되면(e2e 가 관리자로 그 결과를 숨김) 홈은 기본 코디이고 카드는 「기본 코디」 다. 다른 계정으로 바꾸면 홈은 대표 트윈의 기본 코디다. 로그아웃 직후 서버에 닿지 못하는 상태에서도 앞 계정의 홈 화면 룩 그림이 없다. 서버에 닿지 못하는 동안(e2e 가 `/v1/looks` 를 끊음) 홈 화면 룩 행이 지워지지 않아, 다시 닿으면 그 룩이 홈 무대에 돌아온다.
 - [x] D10 [웹화면] 「앱 초기화」 뒤 다시 시작하면 홈 화면 룩이 없다(기본 코디).
-- [ ] D11 [iOS] 아이폰 시뮬레이터 빌드에서 완성 룩을 홈 화면 룩으로 고르면 홈 무대에 그 룩 그림이 흰 무대 위에 비율 그대로 보인다(시뮬레이터에서 Vision 이 못 지우면 `cutoutSource: "none"` 이라 원본). 다른 룩으로 바꾸면 이전 `home-look/<결과 ID>/` 폴더가 없고, 「앱 초기화」 뒤 `home-look` 폴더가 없다.
+- [x] D11 [iOS] 아이폰 시뮬레이터 빌드에서 완성 룩을 홈 화면 룩으로 고르면 홈 무대에 그 룩 그림이 흰 무대 위에 비율 그대로 보인다(시뮬레이터에서 Vision 이 못 지우면 `cutoutSource: "none"` 이라 원본). 다른 룩으로 바꾸면 이전 `home-look/<결과 ID>/` 폴더가 없고, 「앱 초기화」 뒤 `home-look` 폴더가 없다.
 - [ ] D11b [실기기] 분홍 배경 완성 룩을 홈 화면 룩으로 고르면 잠시 뒤 홈 무대와 카드 사진이 배경을 지운 트윈만 흰 바탕에 보이고, 앱을 다시 켜도 남는다.
 - [ ] D12 [명령] 바꾼 화면과 이웃 화면 e2e(새 `home-look.spec.ts`, `lookbook*.spec.ts`, `home-reco`, `home-recent-looks`, `tabs`, `shell-v27`, `ux1`, `ux3-frame`, `account-switch`, `app-reset`, `twin-style`, `twin-body`, `fitting-menu`, `share-links`, `share-list`, `worn-garment-detail`, `garment-look-count`, `closet-slots`, `release-scope`, 홈 무대 이름 「<트윈> 기본 코디」 를 쓰는 `twin-reference`, `onboarding`, `release-flow`) 로컬 통과, `pnpm test:db` 통과, PR CI verify 통과.
 
@@ -227,7 +227,7 @@ GLOSSARY 에 먼저 더할 이름: 「홈 화면 룩」 `homeLook`, `home_look`,
 | D8 | 통과 | `D8-home-after-switch.png`, `D8-home-after-twin-cell.png`. 같은 트윈은 남음 |
 | D9 | 통과 | `D9-hidden-released.png`, `D9-offline-default.png`, `D9-online-back.png`, `D9-signed-out-offline.png` |
 | D10 | 통과 | `D10-after-reset.png` |
-| D11 | 확인 못 함 | 이 Mac 시뮬레이터의 NUNO 빌드는 JS 를 넣어 구운 빌드라 이 갈래 코드를 실을 수 없다. 새 시뮬레이터 빌드를 굽지 않았다 |
+| D11 | 통과(12/23 시뮬레이터) | 시뮬레이터는 배경을 못 지워 원본이 비율 그대로 보인다. 무대 빈 양옆은 PR 151 결정대로 사진 배경으로 채운다. 앱을 다시 켜도 그대로다. 시뮬레이터에는 오린 그림이 생기지 않아 `home-look/<결과 ID>` 에 시험 파일을 넣고 봤다. 다른 룩으로 바꾸면 그 폴더가, 「앱 초기화」 뒤에는 `home-look` 폴더가 없다. `evidence/T24/D11-ios-home-look.png`, `D11-ios-app-reset.png` |
 | D11b | 확인 못 함 | 실기기 확인 항목. 기획자 확인이 필요하다 |
-| D12 | 미충족 | `D12-e2e.txt`: 새 `home-look` 4건과 관련 e2e 27파일 105건, `pnpm test:db` 는 로컬 통과. PR CI verify 는 실패한다. main 에 판 0032 가 없어 0031 다음 0033 에서 판 적용이 멈춘다. 판 0032 를 쓰는 T18 이 먼저 머지되고 리베이스한 뒤 CI 를 다시 돌려야 한다. 그 전에는 머지하지 않는다 |
+| D12 | 통과 | `D12-e2e.txt`: 새 `home-look` 4건과 관련 e2e 27파일 105건, `pnpm test:db` 로컬 통과. T18(판 0032)이 먼저 머지된 뒤 PR 147 CI `verify` 통과, 머지 |
 

@@ -180,7 +180,7 @@ async function openExplore(page: Page) {
   await expect(bottomTab(page, "탐색")).toBeVisible();
   await bottomTab(page, "탐색").click();
   await expect(exploreTab(page, "추천")).toHaveAttribute("aria-selected", "true");
-  // 「이번 주 주목받는 유저」 줄은 늦게 받아 탭 줄을 아래로 민다. 줄이 선 뒤에 탭 줄을 눌러야 엉뚱한 자리를 누르지 않는다.
+  // 「이번 주 주목받는 유저」 줄이 있는 화면에서 시작한다.
   await expect(page.getByRole("heading", { name: "이번 주 주목받는 유저" })).toBeVisible();
 }
 
@@ -521,6 +521,9 @@ test("W4F D11: 새로 연 프로필 문서에서 피드 첫 판정의 기능 스
   await signInAsA(page);
   await page.goto("/home");
   await expect(page.getByRole("button", { name: "탐색 검색 열기" })).toBeVisible();
+  // 지난 실행에서 피드가 열려 있던 기록을 지워, 열렸는지 아직 모르는 채로 프로필을 연다.
+  // 홈이 뒤늦게 다시 적을 수 있어, 새 문서가 앱을 읽기 직전에 지운다.
+  await page.addInitScript(() => localStorage.removeItem("nuno.open-screens"));
   // 프로필 문서의 스위치 읽기 앞 2건을 끊는다. 지금 순서에서는 피드 첫 판정이 그 안에 든다.
   // 프로필을 읽는 쪽은 끊긴 뒤의 읽기로 열린다(앞 3건을 끊으면 「볼 수 없는 프로필이에요」 가 된다).
   let aborted = 0;

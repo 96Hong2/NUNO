@@ -1,19 +1,30 @@
-import { challengeSlot, emptyFeedText, FOLLOWING_EMPTY_ACTION, HERO_SIZE, type FeedTab } from "@nuno/feed";
+import {
+  challengeSlot,
+  emptyFeedText,
+  EXPLORE_LOAD_FAILED,
+  FOLLOWING_EMPTY_ACTION,
+  HERO_SIZE,
+  type FeedTab,
+  MORE_POSTS_FAILED,
+} from "@nuno/feed";
 import { marketNewItems, type MarketItem } from "@nuno/market";
 import type { PresetTwinKey, TwinParams } from "@nuno/twin";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import type { WeeklyChallenge } from "../composition/challenge";
-import { loadFeed, loadStories, type FeedStory, type PostCard } from "../composition/feed";
+import { loadFeed, loadStories, rereadPages, type FeedStory, type PostCard } from "../composition/feed";
 import { isDefaultItem, loadMarket } from "../composition/market";
 import { ChallengeCard } from "./challenge-card";
 import { FeedCard } from "./feed-card";
-import { FeedHero } from "./feed-hero";
+import { FeedHero, feedHeroHeight } from "./feed-hero";
 import { FeedStoryRow } from "./feed-story-row";
 import { HomeMarketRow } from "./home-market-row";
+import { LIST_LOADING, LoadFailed, LoadingMark, MoreLoadFailed } from "./load-failed";
 import { OverlaySheet } from "./overlay-sheet";
 import { COLOR } from "./theme";
+import { Text } from "./text";
+import { useShownEffect } from "./use-shown-effect";
 
 const SIDE = 16;
 const GAP = 12;
@@ -23,9 +34,11 @@ interface TabState {
   nextCursor: string | null;
   loaded: boolean;
   failed: boolean;
+  /** 다음 쪽을 받지 못했다. 안내 줄이 떠 있는 동안 스크롤로는 다시 부르지 않는다 */
+  moreFailed: boolean;
 }
 
-const EMPTY: TabState = { posts: [], nextCursor: null, loaded: false, failed: false };
+const EMPTY: TabState = { posts: [], nextCursor: null, loaded: false, failed: false, moreFailed: false };
 
 /**
  * 2차 출시 홈 시트의 「추천」, 「팔로잉」 내용. 큰 판, 얼굴 줄, 2열 카드 차례다.
@@ -63,6 +76,10 @@ export function HomeFeedSheet({
   const [tabs, setTabs] = useState<Record<FeedTab, TabState>>({ recommended: EMPTY, following: EMPTY });
   const [stories, setStories] = useState<FeedStory[]>([]);
   const loadingMore = useRef(false);
+  const shown = useRef(tabs);
+  shown.current = tabs;
+  /** 칸마다 받은 쪽 수. 게시물을 보고 돌아올 때 그만큼 다시 받아 보던 자리를 지킨다 */
+  const pages = useRef<Record<FeedTab, number>>({ recommended: 1, following: 1 });
   // 마켓 상품 목록. 받지 못했거나 마켓이 닫혔으면 null 이고 줄을 그리지 않는다.
   const [marketItems, setMarketItems] = useState<MarketItem[] | null>(null);
 
@@ -77,24 +94,39 @@ export function HomeFeedSheet({
     );
   }, [marketOn]);
 
-  const loadFirst = useCallback((which: FeedTab) => {
-    void loadFeed(which, null).then((page) =>
-      setTabs((current) => ({
-        ...current,
-        [which]: page
-          ? { posts: page.posts, nextCursor: page.nextCursor, loaded: true, failed: false }
-          : { ...current[which], loaded: true, failed: true },
-      })),
-    );
+  const reread = useCallback(async (which: FeedTab): Promise<void> => {
+    const wanted = pages.current[which];
+    const page = await rereadPages((cursor) => loadFeed(which, cursor), wanted);
+    // 다시 받는 사이 아래로 내려 다음 쪽이 붙었거나 맨 위로 되돌렸다. 바뀐 길이로 다시 받는다.
+    if (page && pages.current[which] !== wanted) return reread(which);
+    setTabs((current) => ({
+      ...current,
+      [which]: page
+        ? { posts: page.posts, nextCursor: page.nextCursor, loaded: true, failed: false, moreFailed: false }
+        : { ...current[which], loaded: true, failed: true },
+    }));
   }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      loadFirst(tab);
-      void loadStories().then(setStories);
-    }, [tab, loadFirst]),
+  const loadFirst = useCallback(
+    (which: FeedTab) => {
+      pages.current[which] = 1;
+      void reread(which);
+    },
+    [reread],
   );
-  useFocusEffect(loadMarketRow);
+
+  useShownEffect(
+    useCallback(() => {
+      void reread(tab);
+      void loadStories().then(setStories);
+    }, [tab, reread]),
+  );
+  useShownEffect(loadMarketRow);
+
+  const retry = () => {
+    setTabs((current) => ({ ...current, [tab]: EMPTY }));
+    loadFirst(tab);
+    void loadStories().then(setStories);
+  };
 
   useEffect(() => {
     if (reloadSignal > 0) {
@@ -104,18 +136,22 @@ export function HomeFeedSheet({
     // 탭이 바뀔 때는 위 화면 보임 효과가 읽는다.
   }, [reloadSignal]);
 
-  useEffect(() => {
+  const loadMore = () => {
     const state = tabs[tab];
-    if (endSignal === 0 || !state.nextCursor || loadingMore.current) return;
+    if (!state.nextCursor || loadingMore.current) return;
     loadingMore.current = true;
     const cursor = state.nextCursor;
     void loadFeed(tab, cursor)
       .then((page) => {
-        if (!page) return;
+        // 그사이 목록을 다시 읽었으면 붙이지 않는다.
+        if (shown.current[tab].nextCursor !== cursor) return;
+        if (!page) {
+          setTabs((current) => ({ ...current, [tab]: { ...current[tab], moreFailed: true } }));
+          return;
+        }
+        pages.current[tab] += 1;
         setTabs((current) => {
           const now = current[tab];
-          // 그사이 첫 쪽을 다시 읽었으면 붙이지 않는다.
-          if (now.nextCursor !== cursor) return current;
           const known = new Set(now.posts.map((post) => post.postId));
           return {
             ...current,
@@ -123,6 +159,7 @@ export function HomeFeedSheet({
               ...now,
               posts: [...now.posts, ...page.posts.filter((post) => !known.has(post.postId))],
               nextCursor: page.nextCursor,
+              moreFailed: false,
             },
           };
         });
@@ -130,6 +167,10 @@ export function HomeFeedSheet({
       .finally(() => {
         loadingMore.current = false;
       });
+  };
+
+  useEffect(() => {
+    if (endSignal > 0 && !tabs[tab].moreFailed) loadMore();
     // 끝에 닿은 신호에만 반응한다.
   }, [endSignal]);
 
@@ -159,7 +200,14 @@ export function HomeFeedSheet({
 
   return (
     <View testID={`home-feed-${tab}`}>
-      <FeedHero posts={state.posts.slice(0, HERO_SIZE)} width={width} onOpen={(post) => open(post.postId)} />
+      {state.loaded ? (
+        <FeedHero posts={state.posts.slice(0, HERO_SIZE)} width={width} onOpen={(post) => open(post.postId)} />
+      ) : (
+        // 큰 판이 올 자리를 비워 둔다. 비워 두지 않으면 피드가 도착할 때 아래 줄이 밀려 누르던 것이 빗나간다.
+        <View style={[styles.heroSpace, { height: feedHeroHeight(width) }]}>
+          <LoadingMark label={LIST_LOADING} />
+        </View>
+      )}
       <FeedStoryRow
         twinKey={twinKey}
         hair={hair}
@@ -168,7 +216,7 @@ export function HomeFeedSheet({
         onOpen={(story) => open(story.postId)}
       />
       {state.loaded && state.failed && state.posts.length === 0 ? (
-        <Text style={styles.empty}>목록을 불러오지 못했어요</Text>
+        <LoadFailed message={EXPLORE_LOAD_FAILED} onRetry={retry} />
       ) : null}
       {state.loaded && state.posts.length === 0 && promoBlock ? (
         <View style={styles.wide}>{promoBlock}</View>
@@ -209,6 +257,7 @@ export function HomeFeedSheet({
             : [card];
         })}
       </View>
+      {state.moreFailed ? <MoreLoadFailed message={MORE_POSTS_FAILED} onRetry={loadMore} /> : null}
     </View>
   );
 }
@@ -234,6 +283,7 @@ export function FeedMineMenu({ visible, onClose }: { visible: boolean; onClose: 
 }
 
 const styles = StyleSheet.create({
+  heroSpace: { justifyContent: "center", backgroundColor: COLOR.stage },
   grid: { paddingHorizontal: SIDE, flexDirection: "row", flexWrap: "wrap", columnGap: GAP, rowGap: 20 },
   wide: { paddingHorizontal: SIDE, paddingTop: 8 },
   wideCell: { width: "100%" },

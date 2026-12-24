@@ -1,8 +1,10 @@
 import type { PresetTwinKey, TwinParams } from "@nuno/twin";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { FeedStory } from "../composition/feed";
 import { COLOR } from "./theme";
 import { TwinFace } from "./twin-face";
+import { ServerPhoto } from "./server-photo";
+import { Text } from "./text";
 
 /**
  * 홈 피드 얼굴 줄. 맨 앞 「내 룩북」 은 대표 트윈 얼굴에 「+」 를 붙인 원이고, 누르면 「게시물 올리기」 와
@@ -48,7 +50,7 @@ export function FeedStoryRow({
           style={styles.item}
         >
           <View style={styles.ring}>
-            <Image source={{ uri: story.imageUrl }} resizeMode="cover" style={styles.photo} />
+            <ServerPhoto uri={story.imageUrl} resizeMode="cover" style={styles.photo} />
           </View>
           <Text style={styles.name} numberOfLines={1}>
             {story.author.name}

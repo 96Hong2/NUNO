@@ -32,6 +32,9 @@ export const POST_COMPOSE_CLOSED = "지금은 게시물을 올릴 수 없어요"
 export const PICK_LOOK_FIRST = "룩을 하나 골라 주세요";
 export const NO_SERVER_LOOKS = "룩북에 저장한 완성 룩이 없어요";
 export const POST_UPLOADED = "올렸어요";
+export const POST_UPLOADING = "올리는 중";
+export const POST_LEAVE_TITLE = "올리지 않고 나갈까요?";
+export const POST_LEAVE_NOTE = "쓰던 글은 사라져요";
 export const POST_UPLOAD_FAILED = "게시물을 올리지 못했어요. 다시 시도해 주세요";
 export const POST_TOO_MANY = "오늘은 게시물을 더 올릴 수 없어요";
 export const POST_DELETED = "게시물을 삭제했어요";
@@ -42,12 +45,19 @@ export const COMMENT_HIDDEN = "댓글을 숨겼어요";
 export const COMMENT_FAILED = "댓글을 남기지 못했어요. 다시 시도해 주세요";
 export const COMMENT_EMPTY = "첫 댓글을 남겨 보세요";
 export const COMMENT_LOAD_FAILED = "댓글을 불러오지 못했어요";
+/** 목록을 내리다 다음 쪽을 받지 못했을 때 목록 끝의 안내 줄 */
+export const MORE_COMMENTS_FAILED = "댓글을 더 불러오지 못했어요";
+export const MORE_POSTS_FAILED = "게시물을 더 불러오지 못했어요";
 export const COMMENT_PRIVATE_NOTE = "댓글은 계정 공개 범위가 「전체 공개」일 때 남길 수 있어요";
 export const ACCOUNT_PRIVATE_POST_NOTE = "계정 공개 범위가 「나만 보기」라 이 게시물은 나만 볼 수 있어요";
 export const PRIVATE_LOOK_POST_NOTE = "게시물로 올리면 룩북 공개 범위와 상관없이 이 룩이 보여요";
 export const POST_BODY_PLACEHOLDER = "오늘 코디 이야기를 적어 주세요";
 export const POST_TAGS_PLACEHOLDER = "#태그 (띄어쓰기로 구분)";
 export const USER_POSTS_EMPTY = "아직 올린 게시물이 없어요";
+/** 마이 메뉴 행과 그 화면의 제목 */
+export const MY_POSTS_LABEL = "내 게시물";
+export const MY_POSTS_CLOSED = "지금은 내 게시물을 볼 수 없어요";
+export const USER_POSTS_LOAD_FAILED = "게시물을 불러오지 못했어요";
 
 /** 피드 빈 상태 글. 「팔로잉」 은 와이어프레임 「S02 홈」 빈 상태 글이다 */
 export function emptyFeedText(tab: FeedTab): string {
@@ -64,6 +74,15 @@ export function postTitleFrom(body: string): string {
   const first = (body.split(/[.\n]/)[0] ?? "").trim();
   if (first.length === 0) return DEFAULT_POST_TITLE;
   return Array.from(first).slice(0, POST_TITLE_MAX).join("").trim();
+}
+
+/**
+ * 게시물 상세의 본문 칸에 보일 글. 글이 한 문장뿐이라 제목과 같으면(끝의 마침표만 다르면) null 이다.
+ * 제목 바로 아래 같은 문장이 두 번 보이지 않게 한다.
+ */
+export function postBodyBelowTitle(title: string, body: string): string | null {
+  const plain = body.trim().replace(/\.+$/, "").trim();
+  return plain.length === 0 || plain === title.trim() ? null : body;
 }
 
 export type PostTagsParse = { ok: true; tags: string[] } | { ok: false; message: string };
@@ -93,10 +112,11 @@ export function hashtagLine(tags: readonly string[]): string {
   return tags.map((tag) => `#${tag}`).join(" ");
 }
 
-/** 게시물 날짜 글자. 한국 날짜로 「10월 8일」 */
-export function postDateLabel(instant: Date): string {
-  const [, month, day] = toKstDateString(instant).split("-");
-  return `${Number(month)}월 ${Number(day)}일`;
+/** 게시물 날짜 글자. 한국 날짜로 「10월 8일」 이고, 올해 올린 것이 아니면 「2045년 10월 8일」 이다 */
+export function postDateLabel(instant: Date, now: Date): string {
+  const [year, month, day] = toKstDateString(instant).split("-");
+  const label = `${Number(month)}월 ${Number(day)}일`;
+  return year === toKstDateString(now).slice(0, 4) ? label : `${year}년 ${label}`;
 }
 
 export function commentCountLabel(count: number): string {

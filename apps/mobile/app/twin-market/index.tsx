@@ -28,7 +28,7 @@ import {
 import { UNWISH_FAILED, UNWISHED, WISH_FAILED, WISHED_MARKET } from "@nuno/wishlist";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   addToCart,
   isDefaultItem,
@@ -48,9 +48,14 @@ import { useAppToast } from "../../src/ui/app-toast";
 import { CartButton } from "../../src/ui/cart-button";
 import { HeartIcon } from "../../src/ui/line-icon";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
+import { pressedState } from "../../src/ui/pressed-state";
+import { Spinner } from "../../src/ui/spinner";
 import { TwinFigure } from "../../src/ui/twin-figure";
 import { TwinStyleThumb } from "../../src/ui/twin-style-thumb";
 import { TwinSwitchSheet } from "../../src/ui/twin-switch-sheet";
+import { Text } from "../../src/ui/text";
+import { useLatestSend } from "../../src/ui/use-latest-send";
+import { useShownEffect } from "../../src/ui/use-shown-effect";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -86,7 +91,7 @@ export default function TwinMarketScreen() {
   const [tab, setTab] = useState<MarketItemKind>(kindParam === "makeup" ? "makeup" : "hair");
   // 찜한 상품 ID. 찜이 닫혔으면 null 이고 하트를 그리지 않는다.
   const [wishes, setWishes] = useState<Set<string> | null>(null);
-  const wishing = useRef(false);
+  const wishReads = useRef(0);
   const [trying, setTrying] = useState<Trying>({});
   // 「전후 비교」 를 눌러 입어 보기 전 모습을 보는 중인지
   const [comparing, setComparing] = useState(false);
@@ -95,25 +100,31 @@ export default function TwinMarketScreen() {
 
   const reload = useCallback(() => {
     void loadMarket().then((market) =>
-      setLoad(
+      setLoad((now) =>
         market === "closed"
           ? { kind: "closed" }
           : market
             ? { kind: "ready", market }
-            : { kind: "failed" },
+            : // 다시 읽기가 실패하면 보던 상품을 그대로 둔다.
+              now.kind === "ready"
+              ? now
+              : { kind: "failed" },
       ),
     );
   }, []);
   // 장바구니에서 사고 돌아오면 보유와 장바구니를 다시 읽는다.
-  useFocusEffect(reload);
+  useShownEffect(reload);
   useEffect(() => {
     if (kindParam === "hair" || kindParam === "makeup") setTab(kindParam);
   }, [kindParam]);
   useFocusEffect(
     useCallback(() => {
+      // 겹쳐 읽으면 마지막에 시작한 읽기만 쓴다.
       const read = async () => {
+        const turn = ++wishReads.current;
         const access = await loadWishlistAccess();
         const items = access.styles ? await loadWishlist() : null;
+        if (turn !== wishReads.current) return;
         setWishes(
           items
             ? new Set(items.filter((item) => item.kind === "market").map((item) => item.key))
@@ -125,24 +136,6 @@ export default function TwinMarketScreen() {
     }, []),
   );
 
-  // 누른 직후 하트를 바꾸고, 서버가 받지 않으면 되돌린다.
-  const toggleWish = async (item: MarketItem) => {
-    if (!wishes || wishing.current) return;
-    wishing.current = true;
-    const on = !wishes.has(item.id);
-    const before = wishes;
-    const next = new Set(before);
-    if (on) next.add(item.id);
-    else next.delete(item.id);
-    setWishes(next);
-    const ok = await setWished("market", item.id, on);
-    wishing.current = false;
-    if (ok) toast.show(on ? WISHED_MARKET : UNWISHED);
-    else {
-      setWishes(before);
-      toast.show(on ? WISH_FAILED : UNWISH_FAILED);
-    }
-  };
   const openWishes = () => {
     if (router.canDismiss()) router.dismissAll();
     router.navigate({ pathname: "/wish", params: { tab: "market" } });
@@ -281,6 +274,7 @@ export default function TwinMarketScreen() {
             <Pressable
               role="button"
               aria-label={`트윈 고르기, 지금 ${presetTwin(viewing.twinKey).name}`}
+              hitSlop={7}
               onPress={() => setPicking(true)}
               style={styles.twinChip}
             >
@@ -291,7 +285,8 @@ export default function TwinMarketScreen() {
             <View style={styles.stageActions}>
               <Pressable
                 role="button"
-                aria-pressed={comparing}
+                {...pressedState(comparing)}
+                hitSlop={{ top: 7, bottom: 7 }}
                 onPress={() => setComparing((on) => !on)}
                 style={styles.stagePill}
               >
@@ -299,7 +294,7 @@ export default function TwinMarketScreen() {
                   {comparing ? MARKET_COMPARE_OFF : MARKET_COMPARE}
                 </Text>
               </Pressable>
-              <Pressable role="button" onPress={resetTry} style={styles.stagePill}>
+              <Pressable role="button" hitSlop={{ top: 7, bottom: 7 }} onPress={resetTry} style={styles.stagePill}>
                 <Text style={styles.stagePillLabel}>{MARKET_TRY_RESET}</Text>
               </Pressable>
             </View>
@@ -322,7 +317,7 @@ export default function TwinMarketScreen() {
           })}
         </View>
         {load.kind === "loading" ? (
-          <ActivityIndicator aria-label="트윈 마켓을 불러오는 중" color={INK} />
+          <Spinner aria-label="트윈 마켓을 불러오는 중" color={INK} />
         ) : null}
         {load.kind === "closed" ? (
           <View style={styles.missing}>
@@ -357,7 +352,7 @@ export default function TwinMarketScreen() {
                     <Pressable
                       role="button"
                       aria-label={on ? `${name}, ${MARKET_TRYING}` : `${name} 입어 보기`}
-                      aria-pressed={on}
+                      {...pressedState(on)}
                       onPress={() => toggleTry(item)}
                       style={[styles.thumbRing, on && styles.thumbOn]}
                     >
@@ -380,17 +375,7 @@ export default function TwinMarketScreen() {
                         </View>
                       ) : null}
                     </Pressable>
-                    {wishes ? (
-                      <Pressable
-                        role="button"
-                        aria-label={wishes.has(item.id) ? `${name} 찜 해제` : `${name} 찜하기`}
-                        aria-pressed={wishes.has(item.id)}
-                        onPress={() => void toggleWish(item)}
-                        style={styles.cardHeart}
-                      >
-                        <HeartIcon color={CHERRY} filled={wishes.has(item.id)} size={16} />
-                      </Pressable>
-                    ) : null}
+                    {wishes ? <CardHeart id={item.id} name={name} wishes={wishes} /> : null}
                   </View>
                   <Text numberOfLines={1} style={styles.cardName}>
                     {name}
@@ -403,6 +388,7 @@ export default function TwinMarketScreen() {
                       role="button"
                       aria-label={`${name} ${button}`}
                       disabled={busy === item.id}
+                      hitSlop={6}
                       onPress={() => void toggleCart(item, inCart)}
                       style={[styles.cardButton, inCart && styles.cardButtonOn]}
                     >
@@ -424,7 +410,8 @@ export default function TwinMarketScreen() {
           </View>
         ) : null}
       </ScrollView>
-      {load.kind === "closed" ? null : (
+      {/* 담은 것을 아직 모르면 「비어 있어요」 라고 하지 않는다 */}
+      {market === null ? null : (
         <OverlayFooter row style={styles.footer}>
           <Text style={styles.footerLine}>{cartLine(sum.count, sum.total)}</Text>
           {sum.count > 0 ? (
@@ -448,6 +435,29 @@ export default function TwinMarketScreen() {
 }
 
 const THUMB = 76;
+
+/** 상품 카드의 찜 하트. 카드마다 따로 보내 여러 개를 이어 눌러도 모두 찜한다 */
+function CardHeart({ id, name, wishes }: { id: string; name: string; wishes: ReadonlySet<string> }) {
+  const toast = useAppToast();
+  const { state: on, change } = useLatestSend(wishes.has(id), wishes, {
+    isOn: (value) => value,
+    send: (value) => setWished("market", id, value),
+    onSent: (value) => toast.show(value ? WISHED_MARKET : UNWISHED),
+    onFailed: (value) => toast.show(value ? WISH_FAILED : UNWISH_FAILED),
+  });
+  return (
+    <Pressable
+      role="button"
+      aria-label={on ? `${name} 찜 해제` : `${name} 찜하기`}
+      {...pressedState(on)}
+      hitSlop={8}
+      onPress={() => change((now) => !now)}
+      style={styles.cardHeart}
+    >
+      <HeartIcon color={CHERRY} filled={on} size={16} />
+    </Pressable>
+  );
+}
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#fff" },

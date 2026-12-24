@@ -8,32 +8,33 @@ import { shareLinksRowSub } from "@nuno/share";
 import type { PresetTwinKey } from "@nuno/twin";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  lastReadAccount,
   loadAccount,
   loadAccountVisibility,
   loadPhotoRetention,
   onAccountChange,
   saveAccountVisibility,
-  sendInitialAccountVisibility,
   signOut,
   withdrawConsent,
   type AccountState,
   type AccountVisibility,
 } from "../src/composition/account";
-import { todayKst } from "../src/composition/profile";
 import { canResetApp, resetApp } from "../src/composition/app-reset";
 import { businessRows, legalInfo, openLink, openMail } from "../src/composition/legal";
 import { loadBlocks } from "../src/composition/safety";
-import { loadMyShareLinks, openLinkCount } from "../src/composition/share";
+import { loadOpenShareLinkCount } from "../src/composition/share";
 import { replayTour } from "../src/composition/profile";
 import { loadCurrentTwin } from "../src/composition/twin";
 import { useAppToast } from "../src/ui/app-toast";
 import { ConfirmSheet } from "../src/ui/generate-sheets";
 import { useRestorePurchases } from "../src/ui/gold-charge";
+import { LoadingMark, SERVER_UNREACHED } from "../src/ui/load-failed";
 import { OverlaySheet } from "../src/ui/overlay-sheet";
 import { OverlayHeader } from "../src/ui/overlay-screen";
+import { Spinner } from "../src/ui/spinner";
 import { COLOR, RADIUS, SIZE, SPACE, TEXT } from "../src/ui/theme";
 import { useProfile } from "../src/ui/profile-gate";
 import { useProfileEditor } from "../src/ui/use-profile-editor";
@@ -42,6 +43,7 @@ import { TwinFace } from "../src/ui/twin-face";
 import { useTestProviderChoice } from "../src/ui/test-provider-sheet";
 import { canChooseTestProvider } from "../src/composition/test-provider";
 import { useReleaseScope } from "../src/ui/use-release-scope";
+import { Text } from "../src/ui/text";
 
 const SUB = "#5F5C56";
 
@@ -60,7 +62,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useAppToast();
-  const [account, setAccount] = useState<AccountState | null>(null);
+  const [account, setAccount] = useState<AccountState | null>(lastReadAccount);
   const [sheet, setSheet] = useState<
     "withdraw" | "signOut" | "retention" | "business" | "reset" | "visibility" | null
   >(
@@ -78,24 +80,17 @@ export default function SettingsScreen() {
   const providerChoice = useTestProviderChoice();
   const reloadProviders = providerChoice.reload;
   const [blockCount, setBlockCount] = useState<number | null>(null);
-  const [openLinks, setOpenLinks] = useState<number | null>(null);
+  // undefined 는 아직 읽는 중, null 은 읽지 못한 것이다
+  const [openLinks, setOpenLinks] = useState<number | null | undefined>(undefined);
   const [visibility, setVisibility] = useState<AccountVisibility | undefined>(undefined);
-  const birthDate = profile?.birthDate ?? null;
   const reload = useCallback(() => {
     void loadAccount().then(setAccount);
-    // 계정 공개 범위가 아직 빈 값이고 기기에 생년월일이 있으면 첫 값을 보낸다(이 기기에서 로그인한 경우).
-    void loadAccountVisibility().then(async (value) => {
-      if (value === null && birthDate !== null) {
-        setVisibility((await sendInitialAccountVisibility(birthDate, todayKst())) ?? value);
-        return;
-      }
-      setVisibility(value);
-    });
+    void loadAccountVisibility().then(setVisibility);
     loadCurrentTwin().then(setTwin, () => setTwin(null));
     void loadBlocks().then((blocks) => setBlockCount(blocks ? blocks.length : null));
-    void loadMyShareLinks().then((links) => setOpenLinks(links ? openLinkCount(links) : null));
+    void loadOpenShareLinkCount().then(setOpenLinks);
     if (canChooseTestProvider()) reloadProviders();
-  }, [birthDate, reloadProviders]);
+  }, [reloadProviders]);
   useFocusEffect(reload);
   useEffect(() => onAccountChange(reload), [reload]);
 
@@ -112,7 +107,18 @@ export default function SettingsScreen() {
     setSheet("retention");
   };
 
-  const agreed = account?.signedIn ? !consentNeeded(account.consent) : false;
+  // 동의를 읽지 못했으면 값 자리를 비운다. 동의한 사람에게 「동의하지 않음」 으로 보이지 않게 한다.
+  const consentLabel =
+    account?.consent == null ? "" : consentNeeded(account.consent) ? "동의하지 않음" : "동의함";
+  const openConsent = async () => {
+    const current = account?.signedIn && account.consent === null ? await loadAccount() : account;
+    if (current !== account) setAccount(current);
+    if (!current?.signedIn) return;
+    if (current.consent === null) toast.show(SERVER_UNREACHED);
+    else if (consentNeeded(current.consent)) {
+      router.push({ pathname: "/generate/consent", params: { from: "settings" } });
+    } else setSheet("withdraw");
+  };
   const showVisibility = account?.lookbookVisibilityOn === true;
   const { scope } = useReleaseScope();
   const showBeta = PRIVATE_BETA && scope === "first";
@@ -257,15 +263,11 @@ export default function SettingsScreen() {
             ) : null}
             <Pressable
               role="button"
-              onPress={() =>
-                agreed
-                  ? setSheet("withdraw")
-                  : router.push({ pathname: "/generate/consent", params: { from: "settings" } })
-              }
+              onPress={() => void openConsent()}
               style={StyleSheet.flatten([styles.row, showVisibility && styles.divider])}
             >
               <Text style={[styles.rowTitle, styles.rowText]}>완성 룩 만들기 동의</Text>
-              <Text style={styles.rowValue}>{agreed ? "동의함" : "동의하지 않음"}</Text>
+              <Text style={styles.rowValue}>{consentLabel}</Text>
               <Text style={styles.chevron}>›</Text>
             </Pressable>
             <Pressable role="button" onPress={openRetention} style={[styles.row, styles.divider]}>
@@ -281,7 +283,10 @@ export default function SettingsScreen() {
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>내 공유 링크</Text>
                 {openLinks === null ? null : (
-                  <Text style={styles.rowSub}>{shareLinksRowSub(openLinks)}</Text>
+                  <Text style={styles.rowSub}>
+                    {/* 읽는 동안 한 줄을 비워 둔다. 늦게 끼어들면 아래 「로그아웃」, 「계정 삭제」 가 밀린다 */}
+                    {openLinks === undefined ? " " : shareLinksRowSub(openLinks)}
+                  </Text>
                 )}
               </View>
               <Text style={styles.chevron}>›</Text>
@@ -323,11 +328,7 @@ export default function SettingsScreen() {
                 <Text style={styles.rowTitle}>구매 내역 복원</Text>
                 <Text style={styles.rowSub}>휴대폰을 바꿨거나 충전한 골드가 안 보일 때 눌러요</Text>
               </View>
-              {restoring ? (
-                <ActivityIndicator color={COLOR.ink} />
-              ) : (
-                <Text style={styles.chevron}>›</Text>
-              )}
+              {restoring ? <Spinner color={COLOR.ink} /> : <Text style={styles.chevron}>›</Text>}
             </Pressable>
             <Pressable
               role="button"
@@ -353,6 +354,7 @@ export default function SettingsScreen() {
           {resetSection}
         </ScrollView>
       ) : null}
+      {account ? null : <LoadingMark label="설정을 불러오는 중" />}
       {account && !account.signedIn ? (
         <ScrollView
           contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + SPACE.s16 }]}
@@ -414,7 +416,7 @@ export default function SettingsScreen() {
           </Text>
         ) : null}
         {retention.kind === "loading" ? (
-          <ActivityIndicator aria-label="보관 기간을 불러오는 중" color={COLOR.ink} />
+          <Spinner aria-label="보관 기간을 불러오는 중" color={COLOR.ink} />
         ) : null}
         {retention.kind === "failed" ? (
           <View style={styles.missing}>

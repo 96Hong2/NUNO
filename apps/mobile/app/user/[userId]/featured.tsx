@@ -10,18 +10,9 @@ import {
   UNVIEWABLE_PROFILE,
   type FollowState,
 } from "@nuno/social";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { sendResultReport } from "../../../src/composition/safety";
 import {
   loadUserProfile,
@@ -33,13 +24,18 @@ import {
 import { toastAboveFooter, useAppToast } from "../../../src/ui/app-toast";
 import { FollowButton } from "../../../src/ui/follow-button";
 import { InitialAvatar } from "../../../src/ui/initial-avatar";
+import { LoadFailed } from "../../../src/ui/load-failed";
 import { OverlayFooter, OverlayHeader } from "../../../src/ui/overlay-screen";
 import { OverlaySheet } from "../../../src/ui/overlay-sheet";
 import { PhotoPager } from "../../../src/ui/photo-pager";
 import { usePublicWornSheet } from "../../../src/ui/public-worn-sheet";
 import { ReportSheet } from "../../../src/ui/report-sheet";
+import { Spinner } from "../../../src/ui/spinner";
 import { COLOR, SPACE } from "../../../src/ui/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ServerPhoto } from "../../../src/ui/server-photo";
+import { Text } from "../../../src/ui/text";
+import { useShownEffect } from "../../../src/ui/use-shown-effect";
 
 // 남의 대표 룩만 넘겨 보는 화면(2차 출시). 머리 줄 「<이름>의 대표 룩」, 작성자 줄(「대표 룩 n / N」, 「팔로우」),
 // 사진(「n / N」, 점 표시, 「이전 대표 룩」, 「다음 대표 룩」, 「입은 옷 N」), 사진 아래 「AI로 만든 이미지」, 룩 제목, 작은 사진 줄,
@@ -66,7 +62,8 @@ export default function FeaturedLookViewer() {
   const [trying, setTrying] = useState(false);
   const toastOffset = { bottom: toastAboveFooter(insets.bottom) };
 
-  useFocusEffect(
+  const [attempt, setAttempt] = useState(0);
+  useShownEffect(
     useCallback(() => {
       let live = true;
       void loadUserProfile(params.userId).then((next) => {
@@ -76,15 +73,22 @@ export default function FeaturedLookViewer() {
           setFollow({ following: next.profile.following, followerCount: next.profile.followerCount });
           setIndex((current) => Math.min(current, viewLooks(next.profile, one).length - 1));
           setState("ready");
-        } else if (next.kind === "failed") setState("failed");
+        } else if (next.kind === "failed") {
+          // 돌아올 때의 다시 읽기가 실패하면 보던 룩을 그대로 둔다.
+          setState((now) => (now === "ready" ? now : "failed"));
+        }
         else if (next.kind === "me") router.replace("/my");
         else setState("closed");
       });
       return () => {
         live = false;
       };
-    }, [params.userId, router, one]),
+    }, [params.userId, router, one, attempt]),
   );
+  const retry = () => {
+    setState("loading");
+    setAttempt((now) => now + 1);
+  };
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/home"));
   const looks = profile ? viewLooks(profile, one) : [];
@@ -158,14 +162,17 @@ export default function FeaturedLookViewer() {
       />
       {state === "loading" ? (
         <View style={styles.center}>
-          <ActivityIndicator aria-label="대표 룩을 불러오는 중" color={COLOR.ink} />
+          <Spinner aria-label="대표 룩을 불러오는 중" color={COLOR.ink} />
         </View>
       ) : null}
-      {state === "closed" || state === "failed" ? (
+      {state === "failed" ? (
         <View style={styles.center}>
-          <Text style={styles.deadTitle}>
-            {state === "closed" ? UNVIEWABLE_PROFILE : "대표 룩을 불러오지 못했어요"}
-          </Text>
+          <LoadFailed message="대표 룩을 불러오지 못했어요" onRetry={retry} />
+        </View>
+      ) : null}
+      {state === "closed" ? (
+        <View style={styles.center}>
+          <Text style={styles.deadTitle}>{UNVIEWABLE_PROFILE}</Text>
         </View>
       ) : null}
       {profile && look && follow ? (
@@ -213,7 +220,7 @@ export default function FeaturedLookViewer() {
                     onPress={() => worn.open(item.wornItems)}
                     style={styles.fill}
                   >
-                    <Image source={{ uri: item.imageUrl }} resizeMode="cover" style={styles.fill} />
+                    <ServerPhoto uri={item.imageUrl} resizeMode="cover" style={styles.fill} />
                   </Pressable>
                 );
               }}
@@ -253,7 +260,7 @@ export default function FeaturedLookViewer() {
                     onPress={() => setIndex(page)}
                     style={[styles.thumb, page === index && styles.thumbOn]}
                   >
-                    <Image source={{ uri: item.imageUrl }} resizeMode="cover" style={styles.fill} />
+                    <ServerPhoto uri={item.imageUrl} resizeMode="cover" style={styles.fill} />
                   </Pressable>
                 ))}
               </View>

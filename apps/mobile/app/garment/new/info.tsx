@@ -15,7 +15,7 @@ import {
 } from "@nuno/wardrobe";
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   currentDraft,
   markDraftStep,
@@ -24,7 +24,10 @@ import {
 } from "../../../src/composition/wardrobe";
 import { useAppToast } from "../../../src/ui/app-toast";
 import { FlowScreen, PrimaryButton } from "../../../src/ui/flow-screen";
+import { pressedState } from "../../../src/ui/pressed-state";
 import { useReleaseScope } from "../../../src/ui/use-release-scope";
+import { Text } from "../../../src/ui/text";
+import { TextInput } from "../../../src/ui/text-input";
 
 const OWNERSHIP = [
   { closet: "wanted", label: "사고 싶은 옷", hint: "옷장의 담은 옷에 추가해요" },
@@ -365,7 +368,7 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
   return (
     <Pressable
       role="button"
-      aria-pressed={on}
+      {...pressedState(on)}
       hitSlop={{ top: 4, bottom: 4 }}
       onPress={onPress}
       style={StyleSheet.flatten([styles.chip, on && styles.chipOn])}

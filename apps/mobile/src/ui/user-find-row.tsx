@@ -1,10 +1,12 @@
 import { RECENT_POST_THUMB } from "@nuno/feed";
 import { userFindMeta, visibleTags } from "@nuno/social";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import type { UserFindRow as Row } from "../composition/explore";
 import { FollowButton } from "./follow-button";
 import { InitialAvatar } from "./initial-avatar";
 import { COLOR } from "./theme";
+import { ServerPhoto } from "./server-photo";
+import { Text } from "./text";
 
 /**
  * 유저 찾기 줄: 이름 첫 글자 원, 이름, 「팔로워 N명」 또는 「겹치는 해시태그 N개」, 해시태그 셋(맞은 것은 굵게, 넘치면 「+N」),
@@ -56,7 +58,7 @@ export function UserFindRow({
           onPress={() => row.latestPost && onPost(row.latestPost.postId)}
           style={styles.thumb}
         >
-          <Image source={{ uri: row.latestPost.imageUrl }} resizeMode="cover" style={styles.fill} />
+          <ServerPhoto uri={row.latestPost.imageUrl} resizeMode="cover" style={styles.fill} />
         </Pressable>
       ) : null}
       <FollowButton following={row.following} variant="outline" busy={busy} name={row.name} onPress={onFollow} />

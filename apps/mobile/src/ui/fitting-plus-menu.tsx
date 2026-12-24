@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./text";
 
 const INK = "#151314";
 const CARD = "#F4F3F1";
@@ -29,7 +30,7 @@ export function FittingPlusMenu({
 }: FittingPlusMenuProps) {
   if (!visible) return null;
   return (
-    <View style={styles.layer}>
+    <View style={styles.layer} accessibilityViewIsModal onAccessibilityEscape={onClose}>
       <Pressable role="button" aria-label="닫기" style={styles.backdrop} onPress={onClose} />
       <View role="dialog" aria-label="피팅룸 + 메뉴" style={[styles.card, { bottom }]}>
         <Pressable role="button" aria-label="옷 추가" onPress={onAddGarment} style={styles.add}>

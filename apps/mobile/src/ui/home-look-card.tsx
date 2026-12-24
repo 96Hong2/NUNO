@@ -1,12 +1,13 @@
 import { HOME_LOOK_CHANGE, HOME_LOOK_DEFAULT_TITLE, HOME_LOOK_LABEL } from "@nuno/lookbook";
 import { isPresetTwinKey, presetTwin } from "@nuno/twin";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import type { HomeLookView } from "../composition/lookbook";
 import { CHERRY } from "./garment-card";
 import { HomeLookPicture } from "./home-look-picture";
 import { HomeIcon } from "./line-icon";
 import { COLOR, SPACE } from "./theme";
 import { TwinOutfitPhoto } from "./twin-outfit-photo";
+import { Text } from "./text";
 
 /** 카드와 시트에 보일 홈 화면 룩 제목. 서버에 닿지 못해 룩을 모르면 「홈 화면 룩」 이다 */
 export function homeLookTitle(home: HomeLookView): string {

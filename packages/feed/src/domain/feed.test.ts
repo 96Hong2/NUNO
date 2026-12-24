@@ -1,3 +1,4 @@
+import { fixedClock } from "@nuno/clock/testing";
 import { describe, expect, it } from "vitest";
 import {
   composeNotes,
@@ -7,6 +8,7 @@ import {
   heroPageLabel,
   parsePostTags,
   postDateLabel,
+  postBodyBelowTitle,
   postTitleFrom,
   postTryOnMessage,
   replyPrefix,
@@ -32,6 +34,23 @@ describe("parsePostTags", () => {
   });
 });
 
+describe("postBodyBelowTitle", () => {
+  const shown = (body: string) => postBodyBelowTitle(postTitleFrom(body), body);
+  it("한 문장이면 제목과 같아 본문을 두지 않는다", () => {
+    expect(shown("크림 니트로 출근했어요")).toBeNull();
+    expect(shown("크림 니트로 출근했어요.")).toBeNull();
+    expect(shown("벌써 겨울이네요...")).toBeNull();
+    expect(shown("")).toBeNull();
+  });
+  it("두 문장 이상이거나 줄이 나뉘면 글을 그대로 둔다", () => {
+    expect(shown("주말 출근룩. 니트로 따뜻하게")).toBe("주말 출근룩. 니트로 따뜻하게");
+    expect(shown("첫 줄\n둘째 줄")).toBe("첫 줄\n둘째 줄");
+  });
+  it("40자에서 잘린 한 문장은 글을 그대로 둔다", () => {
+    expect(shown("가".repeat(45))).toBe("가".repeat(45));
+  });
+});
+
 describe("postTitleFrom", () => {
   it("마침표 앞 첫 문장이다", () => {
     expect(postTitleFrom("주말 출근룩. 니트로 따뜻하게")).toBe("주말 출근룩");
@@ -50,12 +69,17 @@ describe("postTitleFrom", () => {
 });
 
 describe("postDateLabel", () => {
+  const now = fixedClock("2046-12-01T00:00:00Z").now();
   it("한국 날짜로 「10월 8일」 이다", () => {
-    expect(postDateLabel(new Date("2046-10-08T03:00:00Z"))).toBe("10월 8일");
+    expect(postDateLabel(new Date("2046-10-08T03:00:00Z"), now)).toBe("10월 8일");
   });
   it("UTC 15:00 은 한국 다음 날 자정이다", () => {
-    expect(postDateLabel(new Date("2046-10-08T14:59:59Z"))).toBe("10월 8일");
-    expect(postDateLabel(new Date("2046-10-08T15:00:00Z"))).toBe("10월 9일");
+    expect(postDateLabel(new Date("2046-10-08T14:59:59Z"), now)).toBe("10월 8일");
+    expect(postDateLabel(new Date("2046-10-08T15:00:00Z"), now)).toBe("10월 9일");
+  });
+  it("한국 날짜로 올해가 아니면 연도를 붙인다", () => {
+    expect(postDateLabel(new Date("2045-12-31T14:59:59Z"), now)).toBe("2045년 12월 31일");
+    expect(postDateLabel(new Date("2045-12-31T15:00:00Z"), now)).toBe("1월 1일");
   });
 });
 

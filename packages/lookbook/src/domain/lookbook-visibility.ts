@@ -30,6 +30,8 @@ export const PRIVATE_LOOK_MESSAGE = "비공개 룩이에요. 공개하면 대표
 export const NOT_IN_LOOKBOOK_MESSAGE = "룩북에 담은 룩만 공개할 수 있어요";
 export const UNDO_RESET_NOTICE = "공개와 대표 룩은 다시 설정해 주세요";
 export const FEATURED_STAGE_EMPTY = "아직 대표 룩이 없어요";
+/** 대표 룩만 읽지 못했을 때 무대 자리의 안내 줄 */
+export const FEATURED_LOAD_FAILED = "대표 룩을 불러오지 못했어요";
 export const FEATURED_STAGE_GUIDE = "내 프로필에 먼저 보이는 룩이에요";
 
 /** 끝 글자에 받침이 있는지. 끝의 기호는 건너뛰고 숫자는 읽는 소리로 본다. 한글과 숫자가 아니면 받침 없음이다 */

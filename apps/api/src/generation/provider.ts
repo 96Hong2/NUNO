@@ -8,6 +8,11 @@ export interface GenerationRequest {
    * 실제 공급사는 이 값을 보내지 않는다. worker 는 공급사가 원할 때(`ProviderChoice.wantsStagePreview`)만 읽는다.
    */
   stagePreview?: { image: Uint8Array; mimeType: string };
+  /**
+   * 무대 그림을 자리와 크기의 기준으로 읽는 지시문(`try-on-layout-prompt.ts`)일 때만 있다.
+   * 공급사는 이 그림을 옷 그림 뒤 마지막 그림으로 보낸다.
+   */
+  layoutImage?: Uint8Array;
 }
 
 /** 공급사가 직접 돌려주는 답: 그림을 주거나, 안전 검사로 거절한다. */

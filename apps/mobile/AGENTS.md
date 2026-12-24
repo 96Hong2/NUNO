@@ -10,6 +10,8 @@ Expo SDK 58 과 Expo Router 앱이다. 워크스페이스 필터 이름은 `mobi
 - 화면 글자와 단추 이름은 `GLOSSARY.md` 화면 이름을 그대로 쓴다. 새 이름은 그 표에 먼저 더한다.
 - 개발용 화면은 `app/dev/` 에 두고 `__DEV__` 가 아니면 열지 않는다. 「마이」 의 「저장소 보기」 줄도 같다.
 - 여러 화면이 쓰는 화면 부품은 `src/ui/` 에 둔다. 업무 규칙은 두지 않는다.
+- 화면 글자는 `src/ui/text.tsx` 의 `Text` 로 그린다. 아이폰에서 어절 단위로 줄을 바꾼다. 린트가 RN `Text` 를 막는다.
+- 입력 칸은 `src/ui/text-input.tsx` 의 `TextInput` 으로 그린다. 아이폰에서 키운 글자의 한도는 `src/ui/font-scale.ts` 한 곳이다.
 - `Link asChild` 의 자식에 스타일 배열을 넘기면 Expo Router 가 던진다. `StyleSheet.flatten` 으로 넘긴다.
 
 ## 어댑터와 composition

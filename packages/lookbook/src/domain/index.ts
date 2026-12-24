@@ -4,12 +4,15 @@ export { searchLooks } from "./look-search";
 export { closetSavedMessage, wornSheetState, type WornSheetState } from "./worn-sheet";
 export {
   bookPages,
+  LOOKBOOK_LOAD_FAILED,
+  LOOKBOOK_LOADING,
   LOOKBOOK_TITLE_MAX,
   lookbookRenamedMessage,
   lookTitleFromNames,
   putBlockedMessage,
   putSheetRows,
   putSheetState,
+  SOME_LOOKS_LOAD_FAILED,
   stepPage,
   type LookbookSummary,
   type PutSheetRow,
@@ -30,6 +33,7 @@ export {
 export {
   ACCOUNT_ONLY_ME_NOTICE,
   FEATURED_LOOKS_MAX,
+  FEATURED_LOAD_FAILED,
   FEATURED_STAGE_EMPTY,
   FEATURED_STAGE_GUIDE,
   featuredCountLabel,

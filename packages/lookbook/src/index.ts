@@ -2,12 +2,15 @@
 export { closetSavedMessage, savedAgoLabel, searchLooks, wornSheetState } from "./domain";
 export {
   bookPages,
+  LOOKBOOK_LOAD_FAILED,
+  LOOKBOOK_LOADING,
   LOOKBOOK_TITLE_MAX,
   lookbookRenamedMessage,
   lookTitleFromNames,
   putBlockedMessage,
   putSheetRows,
   putSheetState,
+  SOME_LOOKS_LOAD_FAILED,
   stepPage,
 } from "./domain";
 export {
@@ -33,6 +36,7 @@ export type {
 export {
   ACCOUNT_ONLY_ME_NOTICE,
   FEATURED_LOOKS_MAX,
+  FEATURED_LOAD_FAILED,
   FEATURED_STAGE_EMPTY,
   FEATURED_STAGE_GUIDE,
   featuredCountLabel,

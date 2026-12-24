@@ -6,8 +6,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,6 +25,9 @@ import {
 } from "../../src/ui/onboarding-frame";
 import { OnboardingHead } from "../../src/ui/onboarding-head";
 import { useProfile } from "../../src/ui/profile-gate";
+import { Spinner } from "../../src/ui/spinner";
+import { Text } from "../../src/ui/text";
+import { TextInput } from "../../src/ui/text-input";
 
 type CheckState = { kind: "idle" } | { kind: "checking" } | NicknameCheck;
 
@@ -106,6 +107,9 @@ export default function NicknameScreen() {
       keyboardVerticalOffset={-insets.bottom}
       style={styles.screen}
     >
+      <View style={styles.top}>
+        <OnboardingHead step={1} onBack={back} />
+      </View>
       {/* 자판이 떠 있어도 「중복 확인」 첫 누름이 자판 내리기에 쓰이지 않게 handled 로 받는다. */}
       <ScrollView
         style={styles.scroll}
@@ -113,7 +117,6 @@ export default function NicknameScreen() {
         keyboardShouldPersistTaps="handled"
         bounces={false}
       >
-        <OnboardingHead step={1} onBack={back} />
         <Text role="heading" aria-level={1} style={[frameText.title, styles.title]}>
           {"앱에서 쓸 닉네임을\n정해 주세요"}
         </Text>
@@ -136,10 +139,16 @@ export default function NicknameScreen() {
           <Pressable
             role="button"
             aria-disabled={check.kind === "checking"}
+            aria-busy={check.kind === "checking"}
             onPress={() => void runCheck()}
             style={styles.checkButton}
           >
-            <Text style={styles.checkLabel}>중복 확인</Text>
+            <Text style={[styles.checkLabel, check.kind === "checking" && styles.checkLabelWaiting]}>
+              중복 확인
+            </Text>
+            {check.kind === "checking" ? (
+              <Spinner size="small" color={FRAME.ink} style={styles.checkMark} />
+            ) : null}
           </Pressable>
         </View>
         {message !== null ? (
@@ -151,7 +160,8 @@ export default function NicknameScreen() {
       <OnboardingFooter>
         <OnboardingButton
           label="다음"
-          disabled={!confirmed || saving}
+          disabled={!confirmed}
+          busy={saving}
           onPress={() => void next()}
         />
       </OnboardingFooter>
@@ -162,6 +172,7 @@ export default function NicknameScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: FRAME.canvas },
   scroll: { flex: 1 },
+  top: { paddingHorizontal: FRAME.gutter },
   body: { paddingHorizontal: FRAME.gutter, paddingBottom: 16 },
   title: { marginTop: 16 },
   subtitle: { marginTop: 8 },
@@ -188,6 +199,9 @@ const styles = StyleSheet.create({
     backgroundColor: FRAME.neutral,
   },
   checkLabel: { fontSize: 15, lineHeight: 22, fontWeight: "600", color: FRAME.ink },
+  // 글자 자리를 남겨 버튼 폭이 바뀌지 않게 한다.
+  checkLabelWaiting: { opacity: 0 },
+  checkMark: { position: "absolute" },
   message: { marginTop: 8, fontSize: 13, lineHeight: 18 },
   error: { color: FRAME.danger },
   ok: { color: FRAME.success },

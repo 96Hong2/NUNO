@@ -1,4 +1,4 @@
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { setPostLiked, setPostSaved, type PostCard } from "../composition/feed";
 import { BookmarkButton } from "./bookmark-button";
 import { InitialAvatar } from "./initial-avatar";
@@ -6,6 +6,8 @@ import { LikeButton } from "./like-button";
 import { COLOR } from "./theme";
 import { useDoubleTap, useLike } from "./use-post-like";
 import { useSave } from "./use-post-save";
+import { ServerPhoto } from "./server-photo";
+import { Text } from "./text";
 
 /**
  * 피드 카드: 사진(기본 3:4), 아래 작성자 이름 첫 글자 원과 이름, 오른쪽 하트와 좋아요 수, 그 오른쪽 북마크(수 없음), 제목.
@@ -48,13 +50,14 @@ export function FeedCard({
         onPress={pressPhoto}
         style={[styles.photo, { aspectRatio }]}
       >
-        <Image source={{ uri: post.imageUrl }} resizeMode="cover" style={styles.fill} />
+        <ServerPhoto uri={post.imageUrl} resizeMode="cover" style={styles.fill} />
       </Pressable>
       {titleFirst ? title : null}
       <View style={[styles.meta, titleFirst && styles.metaAfterTitle]}>
         <Pressable
           role="button"
           aria-label={`${post.author.name} 프로필 보기`}
+          hitSlop={{ top: 6, bottom: 6 }}
           onPress={onAuthor}
           style={styles.author}
         >

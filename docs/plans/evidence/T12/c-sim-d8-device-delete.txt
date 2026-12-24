@@ -1,0 +1,11 @@
+2026-12-23, iPhone 시뮬레이터, Release 빌드(임시 서명)
+삭제 기한은 시험용 중계 서버로 신청 20초 뒤로 바꿨다. 앱 코드는 바꾸지 않았다.
+
+계정 삭제를 신청한 뒤(앨범 사진으로 만든 초안 하나가 남아 있다)
+/garment-drafts/d9f8fa1f-6a33-48b7-b645-23e06fd15665/original.png
+garment_drafts 행 수: 1
+
+「이 휴대폰에서도 삭제」 뒤 앱 문서 폴더
+SQLite
+/SQLite/nuno.db
+garment_drafts 행 수: 0

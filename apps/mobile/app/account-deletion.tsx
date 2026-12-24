@@ -7,17 +7,19 @@ import {
 } from "@nuno/safety";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   loadDeletionPreview,
   loadPhotoRetention,
   requestAccountDeletion,
 } from "../src/composition/account";
 import { legalInfo, openMail } from "../src/composition/legal";
-import { loadMyShareLinks, openLinkCount } from "../src/composition/share";
+import { loadOpenShareLinkCount } from "../src/composition/share";
 import { useAppToast } from "../src/ui/app-toast";
 import { ConfirmSheet } from "../src/ui/generate-sheets";
 import { OverlayFooter, OverlayHeader } from "../src/ui/overlay-screen";
+import { Spinner } from "../src/ui/spinner";
+import { Text } from "../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -39,9 +41,7 @@ export default function AccountDeletionScreen() {
     void Promise.all([
       loadDeletionPreview().catch(() => null),
       loadPhotoRetention().catch(() => null),
-      loadMyShareLinks()
-        .then((links) => (links ? openLinkCount(links) : null))
-        .catch(() => null),
+      loadOpenShareLinkCount().catch(() => null),
     ]).then(([paidBalance, retentionDays, openLinks]) => {
       if (alive) setRows(deletionNoticeRows(paidBalance, retentionDays, openLinks));
     });
@@ -82,7 +82,7 @@ export default function AccountDeletionScreen() {
           {"계정을 삭제하면\n되돌릴 수 없어요"}
         </Text>
         {rows === null ? (
-          <ActivityIndicator aria-label="삭제되는 자료를 불러오는 중" color={INK} />
+          <Spinner aria-label="삭제되는 자료를 불러오는 중" color={INK} />
         ) : (
           <View style={styles.card}>
             {rows.map((row, index) => {

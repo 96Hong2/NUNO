@@ -9,9 +9,9 @@ import { lookTitleFromNames } from "@nuno/lookbook";
 import { STYLE_TAGS } from "@nuno/profile";
 import { apiRequest } from "../adapters/api-client";
 import { systemClock } from "../adapters/system-clock";
-import { canUseFeed, forgetSession, sessionToken } from "./account";
+import { forgetSession, mayReadFeed, sessionToken } from "./account";
 import { getDeviceDb } from "./device-db";
-import type { PostCard } from "./feed";
+import { rereadPages, type PostCard } from "./feed";
 import { UNNAMED_USER } from "./safety";
 
 // 하단 탭 「탐색」 과 탐색 검색. 2차 출시 범위이고 로그인했고 피드 스위치가 켜졌을 때만 서버를 부른다.
@@ -59,7 +59,7 @@ const cardOf = (body: CardBody): PostCard => ({
 /** 탐색을 부를 수 있으면 세션 토큰, 아니면 null */
 async function exploreToken(): Promise<string | null> {
   const token = await sessionToken();
-  if (!token || !(await canUseFeed())) return null;
+  if (!token || !(await mayReadFeed())) return null;
   return token;
 }
 
@@ -110,7 +110,7 @@ export async function loadRecommended(cursor: string | null, seen: ReadonlySet<s
 
 /**
  * 「추천」 을 첫 쪽부터 pages 쪽까지 다시 받는다. 상세에서 숨기거나 차단하고 돌아온 화면이 그 카드를 빼면서도
- * 내려 둔 길이를 지키게 한다. 첫 쪽을 못 받으면 null, 뒤 쪽에서 실패하면 거기까지 받은 것과 그 쪽 커서를 준다.
+ * 내려 둔 길이를 지키게 한다. 한 쪽이라도 못 받으면 null 이고, 화면은 보던 카드를 그대로 둔다.
  */
 export async function rereadRecommended(pages: number): Promise<RecommendedPage | null> {
   const first = await loadRecommended(null, new Set());
@@ -119,7 +119,7 @@ export async function rereadRecommended(pages: number): Promise<RecommendedPage 
   let cursor = first.nextCursor;
   for (let page = 1; page < pages && cursor; page += 1) {
     const next = await loadRecommended(cursor, new Set(items.map(recommendedKey)));
-    if (!next) break;
+    if (!next) return null;
     items.push(...next.items);
     cursor = next.nextCursor;
   }
@@ -154,18 +154,7 @@ export async function rereadPosts(
   input: { query?: string; tags?: readonly string[] },
   pages: number,
 ): Promise<PostSearchPage | null> {
-  const first = await findPosts(input);
-  if (!first) return null;
-  const posts = [...first.posts];
-  let cursor = first.nextCursor;
-  for (let page = 1; page < pages && cursor; page += 1) {
-    const next = await findPosts({ ...input, cursor });
-    if (!next) break;
-    const known = new Set(posts.map((post) => post.postId));
-    posts.push(...next.posts.filter((post) => !known.has(post.postId)));
-    cursor = next.nextCursor;
-  }
-  return { total: first.total, posts, nextCursor: cursor };
+  return rereadPages((cursor) => findPosts({ ...input, cursor }), pages);
 }
 
 export interface UserSearch {

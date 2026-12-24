@@ -9,7 +9,7 @@ import {
   useRouter,
 } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import {
   clearDraft,
   currentDraft,
@@ -25,6 +25,8 @@ import { useAppToast } from "../../../src/ui/app-toast";
 import { EditSurface, type EditMode } from "../../../src/ui/edit-surface";
 import { FlowScreen, PrimaryButton } from "../../../src/ui/flow-screen";
 import { OverlaySheet } from "../../../src/ui/overlay-sheet";
+import { pressedState } from "../../../src/ui/pressed-state";
+import { Text } from "../../../src/ui/text";
 
 type Tool = "erase" | "restore" | "crop" | "rotate";
 
@@ -282,7 +284,7 @@ export default function CutoutScreen() {
             <Pressable
               key={key}
               role="button"
-              aria-pressed={view === key}
+              {...pressedState(view === key)}
               onPress={() => {
                 setView(key);
                 if (key === "original") setTool(null);
@@ -303,7 +305,7 @@ export default function CutoutScreen() {
                   key={item.key}
                   role="button"
                   aria-label={item.label}
-                  aria-pressed={on}
+                  {...pressedState(on)}
                   onPress={() => pickTool(item.key)}
                   style={StyleSheet.flatten([styles.tool, on && styles.toolOn])}
                 >
@@ -328,7 +330,7 @@ export default function CutoutScreen() {
                 <Pressable
                   key={item.key}
                   role="button"
-                  aria-pressed={brush === item.key}
+                  {...pressedState(brush === item.key)}
                   onPress={() => setBrush(item.key)}
                   style={StyleSheet.flatten([
                     styles.brushChip,

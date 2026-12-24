@@ -26,6 +26,7 @@
 | 트윈 그림(Skia 그물 그리기), 웹 `canvaskit.wasm` 복사 | `apps/mobile/src/ui/twin-figure*.tsx`, `apps/mobile/scripts/copy-canvaskit.mjs` |
 | 레깅스 같은 옷을 트윈 다리 폭에 맞추기 | 규칙 `packages/wardrobe` 의 `leg-fit.ts`, 다리 윤곽을 뽑는 도구 `assets-source/tools/leg-outline`(트윈 사진이나 헤어 칸을 더하면 다시 돌린다) |
 | 얼굴 확대 화면의 얼굴 둘레 초해상도 그림(얼굴 확대용 그림)과 만드는 도구 | 도구 `assets-source/tools/face-detail`, 자른 자리 `apps/mobile/assets/twins/face-detail.json`, 그리기 `twin-figure-canvas.tsx` |
+| 홈 무대의 기본 코디 그림(`outfit.webp`)과 만드는 도구 | 원본 누끼 `assets-source/twins/**/home-outfit.png`, 도구 `assets-source/tools/home-outfit` |
 | 헤어, 메이크업 샘플 목록과 트윈 기본 머리 / 헤어 칸 그림 켜기 | `packages/twin` 의 `twin-style.ts` / `apps/mobile/src/ui/twin-assets.ts` 의 `TWIN_HAIR_ASSETS` |
 | 앱 아이콘, 안드로이드 적응형 아이콘, 웹 파비콘. SVG 원본을 고친 뒤 PNG 를 다시 굽는다 | `assets-source/brand/*.svg`, `apps/mobile/assets/brand/`, `apps/mobile/app.json` |
 | 생년월일, 좋아하는 스타일, 온보딩과 처음 둘러보기 상태 | `packages/profile`: T2 에서 new:context 로 만든다 |
@@ -44,7 +45,7 @@
 | 「검색」 맞춤 규칙, 「유사 상품」 점수 | 규칙은 `packages/wardrobe`, `packages/outfit`, `packages/lookbook` 도메인, 잇기는 `apps/mobile/src/composition/search.ts` |
 | 옷장 칸 상한과 「옷장 칸 추가」 | 문구와 자리 검사 `packages/wardrobe`, 주소 `apps/api/src/gold`, 시트 `apps/mobile/src/ui/closet-slot-sheets.tsx` |
 | 실제 생성 공급사 목록과 어댑터, 모델 바꿔 끼우기와 기본 모델(같은 공급사 첫 줄), 설정 「생성 공급사」 | 목록 `apps/api/src/generation/provider-catalog.ts`, 어댑터 `apps/api/src/adapters/*-provider.ts`, 열기 `composition/providers.ts`, 시트 `apps/mobile/src/ui/test-provider-sheet.tsx` |
-| 「이대로 입히기」 겹침 지시문과 서버에 옮긴 견본 옷 값 | `apps/api/src/generation/try-on-prompt.ts`, `try-on-samples.ts`. 입력 목록 자리와 순위는 `apps/mobile/src/ui/use-generate-flow.tsx` |
+| 「이대로 입히기」 겹침 지시문, 무대 그림을 함께 보내는 지시문, 서버에 옮긴 견본 옷 값 | `apps/api/src/generation/try-on-prompt.ts`, `try-on-layout-prompt.ts`, `try-on-samples.ts`. 입력 목록 자리와 순위는 `apps/mobile/src/ui/use-generate-flow.tsx` |
 | 「옷 조정」 「착용 방식」 칩과 서버 착용 방식 문장 | 칩과 읽기 규칙 `packages/outfit` 의 `wear-style.ts`, 칩 줄 `apps/mobile/app/outfit-adjust.tsx`, 문장 `try-on-prompt.ts` 의 `WEAR_STYLE_LINES` |
 | 충전, 구매 대조, 웹훅 | `apps/api/src/purchase`. RevenueCat 은 `adapters/revenuecat.ts`, 개발 가짜는 `adapters/fake-purchase-source.ts` |
 | 가입, 동의, 계정 삭제 | `apps/api/src/account`(서버 업무 코드 자리, ADR 0002) |

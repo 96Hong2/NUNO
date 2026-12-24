@@ -1,20 +1,23 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { legalInfo, openLink } from "../../src/composition/legal";
 import { startSocialSignup, type SocialProvider } from "../../src/composition/profile";
 import { useAppToast } from "../../src/ui/app-toast";
 import { FRAME } from "../../src/ui/onboarding-frame";
+import { Spinner } from "../../src/ui/spinner";
 import { COLOR } from "../../src/ui/theme";
 import { useProfile } from "../../src/ui/profile-gate";
+import { SERVER_UNREACHED } from "../../src/ui/load-failed";
 import { SignupHero } from "../../src/ui/signup-hero";
+import { Text } from "../../src/ui/text";
 
 const KAKAO_YELLOW = "#FEE500";
 const KAKAO_LABEL = "rgba(0, 0, 0, 0.85)";
 const BUTTON_HEIGHT = 52;
 
 const SIGNUP_FAILED = {
-  unreachable: "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요",
+  unreachable: SERVER_UNREACHED,
   accountDeleted: "삭제된 계정이에요",
   failed: "가입하지 못했어요. 다시 시도해 주세요",
 } as const;
@@ -26,14 +29,15 @@ export default function SignupScreen() {
   const toast = useAppToast();
   const insets = useSafeAreaInsets();
   const legal = legalInfo();
-  const [busy, setBusy] = useState(false);
+  // 답을 기다리는 버튼. 그 버튼은 기호 자리에 진행 표시를 보이고 다른 버튼은 흐려진다.
+  const [busy, setBusy] = useState<SocialProvider | null>(null);
 
   const toastAboveButtons = (message: string) =>
     toast.show(message, [], { bottom: insets.bottom + 16 + BUTTON_HEIGHT * 2 + 12 + 40 });
 
   const start = async (provider: SocialProvider) => {
     if (busy) return;
-    setBusy(true);
+    setBusy(provider);
     try {
       const outcome = await startSocialSignup(provider);
       if (outcome === "signedIn" || outcome === "deletionCancelled") {
@@ -45,7 +49,7 @@ export default function SignupScreen() {
     } catch {
       toastAboveButtons(SIGNUP_FAILED.failed);
     }
-    setBusy(false);
+    setBusy(null);
   };
 
   return (
@@ -63,20 +67,22 @@ export default function SignupScreen() {
       <View style={styles.buttons}>
         <Pressable
           role="button"
-          aria-disabled={busy}
+          aria-disabled={busy !== null}
+          aria-busy={busy === "kakao"}
           onPress={() => void start("kakao")}
-          style={StyleSheet.flatten([styles.button, styles.kakao])}
+          style={StyleSheet.flatten([styles.button, styles.kakao, busy === "google" && styles.waiting])}
         >
-          <KakaoSymbol />
+          {busy === "kakao" ? <WaitingMark color={KAKAO_LABEL} /> : <KakaoSymbol />}
           <Text style={[styles.label, { color: KAKAO_LABEL }]}>카카오로 시작하기</Text>
         </Pressable>
         <Pressable
           role="button"
-          aria-disabled={busy}
+          aria-disabled={busy !== null}
+          aria-busy={busy === "google"}
           onPress={() => void start("google")}
-          style={StyleSheet.flatten([styles.button, styles.google])}
+          style={StyleSheet.flatten([styles.button, styles.google, busy === "kakao" && styles.waiting])}
         >
-          <GoogleMark />
+          {busy === "google" ? <WaitingMark color={FRAME.ink} /> : <GoogleMark />}
           <Text style={[styles.label, { color: FRAME.ink }]}>Google로 시작하기</Text>
         </Pressable>
       </View>
@@ -94,6 +100,15 @@ function LegalLink({ label, url }: { label: string; url: string | null }) {
     <Text role="link" onPress={() => void openLink(url)} style={styles.termsStrong}>
       {label}
     </Text>
+  );
+}
+
+/** 기호와 같은 자리에 놓는 진행 표시. 크기가 같아 버튼 글자가 움직이지 않는다 */
+function WaitingMark({ color }: { color: string }) {
+  return (
+    <View style={styles.icon}>
+      <Spinner size="small" color={color} />
+    </View>
   );
 }
 
@@ -149,6 +164,7 @@ const styles = StyleSheet.create({
   },
   kakao: { backgroundColor: KAKAO_YELLOW },
   google: { backgroundColor: FRAME.surface, borderWidth: 1, borderColor: "#DADCE0" },
+  waiting: { opacity: 0.5 },
   label: { fontSize: 16, lineHeight: 22, fontWeight: "600" },
   terms: {
     marginTop: 16,

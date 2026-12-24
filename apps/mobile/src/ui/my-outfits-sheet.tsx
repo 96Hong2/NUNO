@@ -1,7 +1,7 @@
 import { SAVED_SLOTS, type Outfit, type SavedOutfit } from "@nuno/outfit";
 import { PRESET_TWINS, type PresetTwinKey } from "@nuno/twin";
 import { useEffect, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { lookPhotoOf, type CatalogItem } from "./coordi-catalog";
 import { CoordiStage, STAGE_PINK } from "./coordi-stage";
 import { CHERRY } from "./garment-card";
@@ -9,6 +9,8 @@ import { OverlaySheet } from "./overlay-sheet";
 import { twinAssetsFor } from "./twin-assets";
 import { useTwinHairs } from "./use-twin-hairs";
 import { TwinFace } from "./twin-face";
+import { Text } from "./text";
+import { TextInput } from "./text-input";
 
 interface Common {
   saved: readonly SavedOutfit[];

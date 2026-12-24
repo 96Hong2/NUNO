@@ -154,7 +154,7 @@ B 와 C 는 A 의 초안 폴더 꼴에 기대 차례로 한다.
 | D5 | 통과 | `b-sim-d5-brown.png` |
 | D6 | 통과 | `a-sim-d6-files.txt`(1회차, 2회차), `a-sim-cutout-failed-upright.png`, `a-sim-added-upright.png`, `a-sim-retry-keeps-original.png` |
 | D7 | 통과 | `c-sim-d7-*.png`, `c-sim-d7-discard.txt`, `c-sim-review-*.png` |
-| D8 | 일부 통과, 마지막 문장 환경 없음 | 담기 뒤 0행, 앱 시작 정리, 담기 직후 끄기는 `c-sim-d8-sweep.txt`, `c-sim-d8-after-add-kill.txt`. 「이 휴대폰에서도 삭제」 는 신청 7일 뒤에만 뜨고 기한 기록이 키체인에 있어 시뮬레이터에서 띄우지 못했다. 지우는 순서는 `account.ts` 의 `deleteDeviceRecords` 와 `garment-media.ts` 의 `removeAll` 로 확인했다 |
+| D8 | 통과 | 담기 뒤 0행, 앱 시작 정리, 담기 직후 끄기는 `c-sim-d8-sweep.txt`, `c-sim-d8-after-add-kill.txt`. 초안이 남은 채 「이 휴대폰에서도 삭제」 를 누르면 초안 폴더와 초안 행이 함께 지워진다(2026-12-23, `c-sim-d8-draft-before-delete.png`, `c-sim-d8-device-delete.png`, `c-sim-d8-device-delete.txt`). 삭제 기한 7일은 시험용 중계 서버로 20초로 줄였다 |
 | D9 | 통과 | PR 91, 92, 93 의 CI 필수 검사 `verify`(`pnpm verify` 전체) 통과. 새 e2e `garment-brush.spec.ts` 는 붓 좌표를 20px 어긋나게 바꾸면 실패한다 |
 
 머지: PR 91 `043d1b7`, PR 92 `7496e03`, PR 93 `d893a1f`.

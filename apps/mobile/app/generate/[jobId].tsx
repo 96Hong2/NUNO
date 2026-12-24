@@ -8,7 +8,6 @@ import {
   RESULT_FEEDBACK_BUTTON,
   RESULT_FEEDBACK_FAILED,
   RESULT_FEEDBACK_SENT,
-  type ManifestGarment,
   type ResultFeedbackChoice,
 } from "@nuno/generation";
 import {
@@ -24,9 +23,9 @@ import { CHALLENGE_POST_ACTION } from "@nuno/feed";
 import { isPresetTwinKey, type PresetTwinKey, type TwinParams } from "@nuno/twin";
 import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
-  dropUnviewableJob,
+  dropSettledJob,
   keepJob,
   leaveJob,
   loadJob,
@@ -35,6 +34,7 @@ import {
   sendResultFeedback,
   submittedStageOf,
   type JobView,
+  type WornGarment,
 } from "../../src/composition/generation";
 import { joinedChallenge } from "../../src/composition/challenge";
 import { canChooseTestProvider } from "../../src/composition/test-provider";
@@ -46,9 +46,12 @@ import { buildCatalog, type CatalogItem } from "../../src/ui/coordi-catalog";
 import { CoordiStage, STAGE_PINK } from "../../src/ui/coordi-stage";
 import { LeaveResultSheet } from "../../src/ui/generate-sheets";
 import { BackIcon, CloseIcon } from "../../src/ui/line-icon";
+import { LoadFailed, LoadingMark } from "../../src/ui/load-failed";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { ResultFeedbackSheet } from "../../src/ui/result-feedback-sheet";
 import { ShareLinkButton } from "../../src/ui/share-link-button";
+import { ServerPhoto } from "../../src/ui/server-photo";
+import { Text } from "../../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -65,10 +68,7 @@ const TOAST_OVER_PHOTO = 336;
  * 입력 목록의 옷 키(`g:<ID>`, `s:<견본 키>`)로 무대 옷을 다시 만든다. 옷장 옷의 자리(착용 위치)는
  * 입력 목록에 없어 지금 옷장에서 읽은 옷 목록에서 가져온다. 옷장에서 지운 옷은 옷 목록에 없어 무대에 그리지 않는다.
  */
-function pieceOf(
-  item: ManifestGarment,
-  catalog: ReadonlyMap<string, CatalogItem>,
-): OutfitPiece | null {
+function pieceOf(item: WornGarment, catalog: ReadonlyMap<string, CatalogItem>): OutfitPiece | null {
   const piece = plainPieceOf(item, catalog);
   if (!piece) return null;
   // 입력 목록에 실은 착용 방식으로 무대의 아이웨어 자리를 잡는다.
@@ -77,7 +77,7 @@ function pieceOf(
 }
 
 function plainPieceOf(
-  item: ManifestGarment,
+  item: WornGarment,
   catalog: ReadonlyMap<string, CatalogItem>,
 ): OutfitPiece | null {
   if (item.id.startsWith("s:")) return samplePiece(item.id.slice(2) as SampleGarmentKey);
@@ -89,8 +89,8 @@ function plainPieceOf(
   return null;
 }
 
-/** 저장 단추 상태. 실패하면 「다시 저장」 으로 다시 누르게 한다 */
-type SaveState = "idle" | "saved" | "failed";
+/** 저장 단추 상태. 실패하면 「다시 저장」 으로 다시 누르게 한다. 저장했는지는 저장한 룩 ID 로 안다 */
+type SaveState = "idle" | "failed";
 
 // 완성 룩 작업 한 화면: 만드는 중, 결과, 실패를 작업 상태(2초마다 물음)로 바꿔 보인다.
 // 「무료로 만들기」, 「4골드 사용」, 무대 「완성 룩 만드는 중」, 작업 감시 알림 「보기」 가 모두 이 주소로 연다.
@@ -100,13 +100,16 @@ export default function GenerateJobScreen() {
   const toast = useAppToast();
   const [job, setJob] = useState<JobView | null>(null);
   const [missing, setMissing] = useState(false);
-  const [items, setItems] = useState<ManifestGarment[]>([]);
-  const [twinKey, setTwinKey] = useState<string | null>(null);
+  /** 한 번도 읽지 못한 채 서버에 닿지 않았다. 묻기는 이어 가고, 읽으면 풀린다 */
+  const [unread, setUnread] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  /** 기기 요청 줄의 입은 옷과 트윈. 저장했거나 로그아웃한 뒤에는 줄이 없어 서버가 준 것을 쓴다 */
+  const [ownItems, setOwnItems] = useState<WornGarment[]>([]);
+  const [ownTwinKey, setOwnTwinKey] = useState<string | null>(null);
   const [twinParams, setTwinParams] = useState<TwinParams | undefined>(undefined);
   const [catalog, setCatalog] = useState<ReadonlyMap<string, CatalogItem>>(new Map());
   const [saveState, setSaveState] = useState<SaveState>("idle");
-  /** 저장한 룩 ID. 없을 때 「공유하기」 를 누르면 먼저 저장한다 */
-  const [savedLookId, setSavedLookId] = useState<string | null>(null);
+  const [keptLookId, setKeptLookId] = useState<string | null>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -114,18 +117,28 @@ export default function GenerateJobScreen() {
   const [feedbackNote, setFeedbackNote] = useState("");
   const [feedbackSending, setFeedbackSending] = useState(false);
   const pendingLeave = useRef<(() => void) | null>(null);
-  const saved = saveState === "saved";
+  /** 저장한 룩 ID. 없을 때 「공유하기」 를 누르면 먼저 저장한다 */
+  const savedLookId = keptLookId ?? job?.savedLookId ?? null;
+  const saved = savedLookId !== null;
+  const items = useMemo(
+    () => (ownItems.length > 0 ? ownItems : (job?.wornItems ?? [])),
+    [ownItems, job?.wornItems],
+  );
+  const twinKey = ownTwinKey ?? job?.twinPreset ?? null;
+
+  // 만드는 중 그림도 꾸민 트윈으로 그린다. 이 실행에서 접수했으면 접수 때 꾸밈 값을 쓰고,
+  // 아니면 지금 꾸밈 값을 쓴다. 기본 사진으로 그리면 결과와 다른 트윈처럼 보인다.
+  useEffect(() => {
+    const submittedParams = submittedStageOf(jobId)?.params;
+    if (submittedParams) setTwinParams(submittedParams);
+    else if (isPresetTwinKey(twinKey))
+      void loadTwinParams(twinKey).then(setTwinParams, () => undefined);
+  }, [jobId, twinKey]);
 
   useEffect(() => {
     void loadJobItems(jobId).then((loaded) => {
-      setItems(loaded.items);
-      setTwinKey(loaded.twinKey);
-      // 만드는 중 그림도 꾸민 트윈으로 그린다. 이 실행에서 접수했으면 접수 때 꾸밈 값을 쓰고,
-      // 아니면 지금 꾸밈 값을 쓴다. 기본 사진으로 그리면 결과와 다른 트윈처럼 보인다.
-      const submittedParams = submittedStageOf(jobId)?.params;
-      if (submittedParams) setTwinParams(submittedParams);
-      else if (isPresetTwinKey(loaded.twinKey))
-        void loadTwinParams(loaded.twinKey).then(setTwinParams, () => undefined);
+      setOwnItems(loaded.items);
+      setOwnTwinKey(loaded.twinKey);
     });
     void loadClosetImages("mine").then((garments) =>
       setCatalog(new Map(buildCatalog(garments).map((item) => [item.key, item]))),
@@ -142,6 +155,7 @@ export default function GenerateJobScreen() {
       if (!alive) return;
       if (loaded.kind === "ok") setJob(loaded.job);
       else if (loaded.kind === "missing") setMissing(true);
+      else setUnread(true);
     };
     void tick();
     const timer = setInterval(() => void tick(), POLL_MS);
@@ -149,18 +163,19 @@ export default function GenerateJobScreen() {
       alive = false;
       clearInterval(timer);
     };
-  }, [jobId, finished, missing]);
+  }, [jobId, finished, missing, attempt]);
 
   useEffect(() => {
     if (finished) void markJobSeen(jobId);
   }, [finished, jobId]);
 
-  // 서버가 작업을 찾지 못했거나 결과 주소가 사라졌으면 기기 요청 줄을 지운다.
+  // 서버가 작업을 찾지 못했거나, 결과 주소가 사라졌거나, 이미 저장한 결과면 기기 요청 줄을 지운다.
   // 남겨 두면 무대 단추가 늘 「완성된 룩 보기」 로 이 화면만 열어 새 완성 룩을 만들 수 없다.
-  const unviewable = missing || (job?.status === "succeeded" && job.result === null);
+  const settled =
+    missing || Boolean(job?.savedLookId) || (job?.status === "succeeded" && job.result === null);
   useEffect(() => {
-    if (unviewable) void dropUnviewableJob(jobId);
-  }, [unviewable, jobId]);
+    if (settled) void dropSettledJob(jobId);
+  }, [settled, jobId]);
 
   const unsaved = !missing && job?.status === "succeeded" && job.result !== null && !saved;
   usePreventRemove(unsaved, ({ repeat }) => {
@@ -183,9 +198,11 @@ export default function GenerateJobScreen() {
     else router.navigate("/fitting/coordi");
   };
   // 「같은 코디로 다시 만들기」: 그 트윈과 코디를 무대에 다시 입히고 「완성 룩 만들기」 시트를 연다.
-  // 입은 옷을 읽지 못했거나 무대가 그 코디와 다르면 시트를 열지 않고 무대만 연다(다른 코디로 골드를 쓰지 않게).
+  // 입은 옷을 읽지 못했거나, 이 기기 옷장에 없는 옷이 있거나, 무대가 그 코디와 다르면 시트를 열지 않고
+  // 무대만 연다(다른 코디로 골드를 쓰지 않게). 옷장에 없는 옷은 접수할 때 입력 목록에서 빠진다.
   const retry = async () => {
-    if (pieces.length === 0 || !twinKey || !isPresetTwinKey(twinKey)) {
+    const inCloset = items.every((item) => !item.id.startsWith("g:") || catalog.has(item.id));
+    if (pieces.length === 0 || !inCloset || !twinKey || !isPresetTwinKey(twinKey)) {
       toStage();
       return;
     }
@@ -201,15 +218,15 @@ export default function GenerateJobScreen() {
   const save = async (from: "button" | "share" | "leave"): Promise<string | null> => {
     if (busy) return null;
     setBusy(true);
-    const lookId = await keepJob(jobId);
+    const lookId = await keepJob(jobId, items);
     setBusy(false);
     if (!lookId) {
       setSaveState("failed");
       toast.show("룩북에 저장하지 못했어요", undefined, { bottom: TOAST_OVER_PHOTO });
       return null;
     }
-    setSaveState("saved");
-    setSavedLookId(lookId);
+    setSaveState("idle");
+    setKeptLookId(lookId);
     setLeaveOpen(false);
     const challenge = from === "button" ? await joinedChallenge() : null;
     toast.show(
@@ -303,7 +320,24 @@ export default function GenerateJobScreen() {
       </View>
     );
   }
-  if (!job) return <View style={styles.screen} />;
+  if (!job) {
+    return (
+      <View style={styles.screen}>
+        <Header left={<BackButton onPress={back} />} />
+        {unread ? (
+          <LoadFailed
+            message="완성 룩을 불러오지 못했어요"
+            onRetry={() => {
+              setUnread(false);
+              setAttempt((now) => now + 1);
+            }}
+          />
+        ) : (
+          <LoadingMark label="완성 룩을 불러오는 중" />
+        )}
+      </View>
+    );
+  }
   // 시험 빌드에서만 어느 공급사로 만들었는지 사진 아래에 작게 적는다.
   const providerNote = canChooseTestProvider()
     ? generatedByNote(job.provider ?? null, job.providerLabel ?? null)
@@ -394,10 +428,10 @@ export default function GenerateJobScreen() {
       <ScrollView contentContainerStyle={styles.resultBody}>
         <View style={styles.photo}>
           {job.result ? (
-            <Image
+            <ServerPhoto
               role="img"
               aria-label="완성 룩 사진"
-              source={{ uri: job.result.url }}
+              uri={job.result.url}
               resizeMode="contain"
               style={styles.fill}
             />

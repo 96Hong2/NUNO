@@ -8,15 +8,7 @@ import {
 import { GARMENT_CATEGORIES } from "@nuno/wardrobe";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   blockShareLinkOwner,
   sendShareLinkReport,
@@ -29,6 +21,9 @@ import { ConfirmSheet } from "../../src/ui/generate-sheets";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { InitialAvatar } from "../../src/ui/initial-avatar";
 import { ReportSheet } from "../../src/ui/report-sheet";
+import { Spinner } from "../../src/ui/spinner";
+import { ServerPhoto } from "../../src/ui/server-photo";
+import { Text } from "../../src/ui/text";
 
 const INK = "#151314";
 const SUB = "#5F5C56";
@@ -131,7 +126,7 @@ export default function SharedLookScreen() {
       <OverlayHeader onBack={close} backKind="close" />
       {load.kind === "loading" ? (
         <View style={styles.center}>
-          <ActivityIndicator aria-label="룩을 불러오는 중" color={INK} />
+          <Spinner aria-label="룩을 불러오는 중" color={INK} />
         </View>
       ) : null}
       {load.kind === "failed" ? (
@@ -170,10 +165,10 @@ export default function SharedLookScreen() {
         <>
           <ScrollView contentContainerStyle={styles.body}>
             <View style={styles.photo}>
-              <Image
+              <ServerPhoto
                 role="img"
                 aria-label="완성 룩 사진"
-                source={{ uri: load.look.imageUrl }}
+                uri={load.look.imageUrl}
                 resizeMode="contain"
                 style={styles.fill}
               />

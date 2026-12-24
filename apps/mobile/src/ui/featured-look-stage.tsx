@@ -7,11 +7,9 @@ import {
 import { AI_IMAGE_NOTE } from "@nuno/generation";
 import { useState } from "react";
 import {
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
   type NativeScrollEvent,
@@ -20,6 +18,8 @@ import {
 import type { FeaturedLook } from "../composition/lookbook";
 import { CHERRY } from "./garment-card";
 import { COLOR, RADIUS, SPACE, TEXT } from "./theme";
+import { ServerPhoto } from "./server-photo";
+import { Text } from "./text";
 
 /** 대표 룩 제목. 입은 옷 이름으로 만든다 */
 export const featuredTitle = (look: FeaturedLook) =>
@@ -59,7 +59,7 @@ export function FeaturedLookStage({
       <View style={styles.head}>
         <Text style={styles.count}>{featuredCountLabel(looks.length, max)}</Text>
         {looks.length > 0 ? (
-          <Pressable role="button" onPress={onPick} style={styles.pickLink}>
+          <Pressable role="button" hitSlop={8} onPress={onPick} style={styles.pickLink}>
             <Text style={styles.pickLinkLabel}>대표 룩 고르기</Text>
           </Pressable>
         ) : null}
@@ -87,13 +87,14 @@ export function FeaturedLookStage({
               const title = featuredTitle(look);
               return (
                 <View key={look.resultId} style={[styles.photo, { width }]}>
-                  <Image source={{ uri: look.imageUrl }} resizeMode="contain" style={styles.fill} />
+                  <ServerPhoto uri={look.imageUrl} resizeMode="contain" style={styles.fill} />
                   <Text style={styles.lookTitle} numberOfLines={1}>
                     {title}
                   </Text>
                   <Pressable
                     role="button"
                     aria-label={`${title}, 입은 옷 ${look.wornItems.length}벌 보기`}
+                    hitSlop={7}
                     onPress={() => onWorn(look)}
                     style={styles.wornPill}
                   >
@@ -116,7 +117,7 @@ export function FeaturedLookStage({
           <Text style={styles.guide}>{FEATURED_STAGE_GUIDE}</Text>
         </>
       )}
-      <Pressable role="button" onPress={onAll} style={styles.allLink}>
+      <Pressable role="button" hitSlop={10} onPress={onAll} style={styles.allLink}>
         <Text style={styles.allLinkLabel}>내 룩북 전체 보기 {">"}</Text>
       </Pressable>
     </View>

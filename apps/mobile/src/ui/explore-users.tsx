@@ -9,13 +9,16 @@ import {
 } from "@nuno/feed";
 import { FOLLOW_FAILED, isMatchedTag, orderStyleChips, toggleFollow } from "@nuno/social";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { EXPLORE_STYLE_TAGS, findUsers, type UserFindRow as Row } from "../composition/explore";
 import { setFollowing } from "../composition/social";
 import { useAppToast } from "./app-toast";
 import { SearchIcon } from "./line-icon";
+import { LIST_LOADING, LoadFailed, LoadingMark } from "./load-failed";
 import { COLOR } from "./theme";
 import { UserFindRow } from "./user-find-row";
+import { Text } from "./text";
+import { TextInput } from "./text-input";
 
 /** 켠 칩: 「내 해시태그와 비슷한 사람」 이나 해시태그 하나. 칩은 하나만 켜진다 */
 export type UserChip = { kind: "similar" } | { kind: "tag"; tag: string } | null;
@@ -28,6 +31,7 @@ const DEBOUNCE_MS = 300;
  */
 export function ExploreUsers({
   refresh,
+  onRead,
   chip,
   onChip,
   myTags,
@@ -36,6 +40,8 @@ export function ExploreUsers({
   onPost,
 }: {
   refresh: number;
+  /** 다시 읽기가 끝나면 부른다. 읽지 못했으면 false 다 */
+  onRead: (done: boolean) => void;
   chip: UserChip;
   onChip: (chip: UserChip) => void;
   myTags: readonly string[];
@@ -48,8 +54,11 @@ export function ExploreUsers({
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const ticket = useRef(0);
+  /** 지금 보이는 줄을 받을 때의 검색 글과 칩. 아직 받은 줄이 없으면 null */
+  const shownKey = useRef<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const needsTags = chip?.kind === "similar" && myTags.length === 0;
 
   useEffect(() => {
@@ -61,9 +70,12 @@ export function ExploreUsers({
   useEffect(() => {
     const mine = ++ticket.current;
     if (needsTags) {
+      shownKey.current = null;
       setRows([]);
+      onRead(true);
       return;
     }
+    const key = JSON.stringify([query, chip, tagsKey]);
     void findUsers({
       query,
       tag: chip?.kind === "tag" ? chip.tag : null,
@@ -71,14 +83,24 @@ export function ExploreUsers({
     }).then((found) => {
       if (mine !== ticket.current) return;
       setFailed(found === null);
+      onRead(found !== null);
+      // 같은 조건으로 다시 읽기가 실패하면 보던 줄을 그대로 둔다.
+      if (!found && shownKey.current === key) return;
+      shownKey.current = found ? key : null;
       setRows(found?.users ?? []);
     });
     // myTags 는 글자 열쇠로 본다.
-  }, [refresh, query, chip, tagsKey, needsTags]);
+  }, [refresh, query, chip, tagsKey, needsTags, attempt]);
+
+  const retry = () => {
+    shownKey.current = null;
+    setRows(null);
+    setAttempt((now) => now + 1);
+  };
 
   const follow = async (row: Row) => {
-    if (busy) return;
-    setBusy(row.userId);
+    if (busy.has(row.userId)) return;
+    setBusy((now) => new Set(now).add(row.userId));
     const next = toggleFollow({ following: row.following, followerCount: row.followerCount });
     const patch = (state: { following: boolean; followerCount: number }) =>
       setRows((now) => now?.map((item) => (item.userId === row.userId ? { ...item, ...state } : item)) ?? null);
@@ -87,7 +109,7 @@ export function ExploreUsers({
       patch({ following: row.following, followerCount: row.followerCount });
       toast.show(FOLLOW_FAILED);
     }
-    setBusy(null);
+    setBusy((now) => new Set([...now].filter((id) => id !== row.userId)));
   };
 
   const matched = (tag: string) =>
@@ -114,7 +136,7 @@ export function ExploreUsers({
           style={styles.input}
         />
         {text.length > 0 ? (
-          <Pressable role="button" aria-label="지우기" onPress={() => setText("")} style={styles.clear}>
+          <Pressable role="button" aria-label="지우기" hitSlop={6} onPress={() => setText("")} style={styles.clear}>
             <Text style={styles.clearLabel}>지우기</Text>
           </Pressable>
         ) : null}
@@ -134,8 +156,12 @@ export function ExploreUsers({
             <Text style={styles.promptButtonLabel}>{PICK_MY_TAGS}</Text>
           </Pressable>
         </View>
-      ) : rows === null ? null : rows.length === 0 ? (
-        <Text style={styles.empty}>{failed ? EXPLORE_LOAD_FAILED : EMPTY_USERS}</Text>
+      ) : rows === null ? (
+        <LoadingMark label={LIST_LOADING} />
+      ) : rows.length === 0 && failed ? (
+        <LoadFailed message={EXPLORE_LOAD_FAILED} onRetry={retry} />
+      ) : rows.length === 0 ? (
+        <Text style={styles.empty}>{EMPTY_USERS}</Text>
       ) : (
         <View style={styles.list}>
           {rows.map((row) => (
@@ -144,7 +170,7 @@ export function ExploreUsers({
               row={row}
               similar={chip?.kind === "similar"}
               matched={matched}
-              busy={busy === row.userId}
+              busy={busy.has(row.userId)}
               onOpen={() => onOpen(row.userId)}
               onPost={onPost}
               onFollow={() => void follow(row)}

@@ -3,13 +3,17 @@ import {
   filterBooksByTag,
   HOME_LOOK_CHANGED_MESSAGE,
   homeLookFirst,
+  FEATURED_LOAD_FAILED,
+  LOOKBOOK_LOAD_FAILED,
+  LOOKBOOK_LOADING,
   publishedAndFeaturedMessage,
   SAVE_FAILED_MESSAGE,
   shelfTagFilters,
+  SOME_LOOKS_LOAD_FAILED,
 } from "@nuno/lookbook";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import {
   bookLookHomeKey,
   clearHomeLookChoice,
@@ -34,15 +38,25 @@ import { HomeLookCard } from "../../../src/ui/home-look-card";
 import { HomeLookPickerSheet } from "../../../src/ui/home-look-picker-sheet";
 import { useVisibilitySheet, VisibilityPill } from "../../../src/ui/lookbook-visibility-sheet";
 import { SearchIcon } from "../../../src/ui/line-icon";
+import { LoadFailed, LoadingMark, PartialLoadFailed } from "../../../src/ui/load-failed";
 import { NewLookbookSheet } from "../../../src/ui/lookbook-sheets";
+import { pressedState } from "../../../src/ui/pressed-state";
 import { ONBOARDING_LOOK_PHOTOS } from "../../../src/ui/sample-assets";
 import { COLOR, SIZE, SPACE, TEXT } from "../../../src/ui/theme";
+import { Text } from "../../../src/ui/text";
+import { useShownEffect } from "../../../src/ui/use-shown-effect";
 
 /** 시트가 열려 있으면 알림을 화면 위쪽에 띄운다. 화면 아래에서 잰 거리는 화면 높이에서 이만큼 뺀 값이다 */
 const TOAST_FROM_TOP = 140;
 
 /** 가입 전에 「룩북 만들기」 를 누르면 코디 칸으로 보내며 띄우는 알림 */
 const MAKE_LOOK_FIRST = "옷을 고르고 「이대로 입히기」를 누르면 룩북이 돼요";
+
+/** 대표 룩만 읽지 못했으면 앞서 읽은 것을 쓴다. 「대표 룩 고르기」 에서 고르던 것이 풀리지 않는다 */
+const keepFeatured = (now: ShelfView | null, next: ShelfView): ShelfView => ({
+  ...next,
+  featured: next.featured ?? now?.featured ?? null,
+});
 
 // 피팅룸 「룩북」: 저장한 룩을 2열 책장으로 보인다. 첫 카드는 「모든 룩」, 그다음 가입한 사용자의 서버 룩북들이다.
 // 머리 줄 돋보기는 「검색」 화면을 연다. 룩북에 태그가 있으면 그 아래 태그 필터 칩 줄(「전체」, 쓰인 태그들)을 둔다.
@@ -66,7 +80,10 @@ export default function LookbookScreen() {
   // 카드 사진의 서명 주소 기한이 지나 열리지 않으면 한 번만 다시 읽는다
   const homeRefetched = useRef(false);
 
-  const reload = useCallback(() => loadShelf().then(setShelf), []);
+  const reload = useCallback(
+    () => loadShelf().then((next) => setShelf((now) => keepFeatured(now, next))),
+    [],
+  );
   useEffect(() => onHomeLookChange(() => void reload()), [reload]);
   const notify = (message: string, actions?: ToastAction[]) =>
     toast.show(message, actions, picking ? overSheet : undefined);
@@ -74,10 +91,11 @@ export default function LookbookScreen() {
     notify: (message, actions) => toast.show(message, actions, overSheet),
     onSaved: () => void reload(),
   });
-  useFocusEffect(
+  useShownEffect(
     useCallback(() => {
-      void reload();
-    }, [reload]),
+      // 서버 룩을 보던 중이면 다시 읽지 못해도 그대로 둔다.
+      void loadShelf().then((next) => setShelf((now) => (now?.serverRead && !next.serverRead ? now : keepFeatured(now, next))));
+    }, []),
   );
 
   // + 메뉴에서 왔으면 책장을 읽은 뒤 시트를 연다. 가입 전이면 서버 룩북을 만들 수 없어 코디 칸으로 보낸다.
@@ -237,7 +255,20 @@ export default function LookbookScreen() {
             <SearchIcon color={COLOR.ink} />
           </Pressable>
         </View>
-        {shelf === null ? null : empty ? (
+        {shelf && !shelf.serverRead && !empty ? (
+          <PartialLoadFailed message={SOME_LOOKS_LOAD_FAILED} onRetry={() => void reload()} />
+        ) : null}
+        {shelf === null ? (
+          <LoadingMark label={LOOKBOOK_LOADING} />
+        ) : empty && !shelf.serverRead ? (
+          <LoadFailed
+            message={LOOKBOOK_LOAD_FAILED}
+            onRetry={() => {
+              setShelf(null);
+              void reload();
+            }}
+          />
+        ) : empty ? (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>아직 저장한 룩이 없어요</Text>
             <Pressable
@@ -267,7 +298,10 @@ export default function LookbookScreen() {
                 }}
               />
             ) : null}
-            {shelf.visibilityOn ? (
+            {shelf.visibilityOn && shelf.serverRead && shelf.featured === null ? (
+              <PartialLoadFailed message={FEATURED_LOAD_FAILED} onRetry={() => void reload()} />
+            ) : null}
+            {shelf.visibilityOn && shelf.serverRead && shelf.featured ? (
               <FeaturedLookStage
                 looks={shelf.featured}
                 max={FEATURED_LOOKS_MAX}
@@ -290,7 +324,7 @@ export default function LookbookScreen() {
                       <Pressable
                         key={item ?? "전체"}
                         role="button"
-                        aria-pressed={on}
+                        {...pressedState(on)}
                         onPress={() => setTag(item)}
                         style={[styles.filter, on && styles.filterOn]}
                       >
@@ -359,7 +393,7 @@ export default function LookbookScreen() {
       <FeaturedLookPickerSheet
         visible={picking}
         candidates={candidates}
-        initial={shelf?.featured.map((look) => look.resultId) ?? []}
+        initial={shelf?.featured?.map((look) => look.resultId) ?? []}
         max={FEATURED_LOOKS_MAX}
         busy={saving}
         onNotice={(message, actions) => toast.show(message, actions, overSheet)}

@@ -6,7 +6,11 @@ import {
   type OutfitPiece,
   type RecommendedLook,
 } from "@nuno/outfit";
-import { HOME_LOOK_LABEL } from "@nuno/lookbook";
+import {
+  HOME_LOOK_LABEL,
+  LOOKBOOK_LOAD_FAILED,
+  SOME_LOOKS_LOAD_FAILED,
+} from "@nuno/lookbook";
 import {
   DEFAULT_PRESET_TWIN,
   PRESET_TWINS,
@@ -15,14 +19,27 @@ import {
   type TwinParams,
 } from "@nuno/twin";
 import { categoryLabel, type GarmentMethod } from "@nuno/wardrobe";
-import { FEED_TABS, HOME_SEARCH_PLACEHOLDER, type FeedTab } from "@nuno/feed";
-import { Tabs, useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import {
+  CHALLENGE_CLOSED,
+  CHALLENGE_LOAD_FAILED,
+  FEED_TABS,
+  HOME_SEARCH_PLACEHOLDER,
+  type FeedTab,
+} from "@nuno/feed";
+import {
+  Tabs,
+  useFocusEffect,
+  useIsFocused,
+  useLocalSearchParams,
+  useRouter,
+  useScrollToTop,
+} from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
+  useWindowDimensions,
   View,
   type ImageSourcePropType,
   type ScrollViewInstance,
@@ -36,7 +53,12 @@ import {
   wearTodayLook,
 } from "../../src/composition/outfit";
 import { onAccountChange } from "../../src/composition/account";
-import { joinChallenge, loadCurrentChallenge, type WeeklyChallenge } from "../../src/composition/challenge";
+import {
+  joinChallenge,
+  lastReadChallengeOn,
+  loadCurrentChallenge,
+  type WeeklyChallenge,
+} from "../../src/composition/challenge";
 import {
   loadHomeView,
   onHomeLookChange,
@@ -68,7 +90,14 @@ import { HomeRecoStrip } from "../../src/ui/home-reco-strip";
 import { FlagIcon } from "../../src/ui/challenge-card";
 import { CartButton } from "../../src/ui/cart-button";
 import { BagIcon, BellIcon, SearchIcon } from "../../src/ui/line-icon";
+import {
+  LIST_LOADING,
+  LoadFailed,
+  LoadingMark,
+  PartialLoadFailed,
+} from "../../src/ui/load-failed";
 import { LookCard } from "../../src/ui/look-card";
+import { pressedState } from "../../src/ui/pressed-state";
 import { LOOK_PHOTOS } from "../../src/ui/sample-assets";
 import { GarmentCard } from "../../src/ui/garment-card";
 import { homeLookTitle } from "../../src/ui/home-look-card";
@@ -80,6 +109,9 @@ import { TwinSwitchSheet } from "../../src/ui/twin-switch-sheet";
 import { useFeedOn } from "../../src/ui/use-feed-on";
 import { useStartGarment } from "../../src/ui/use-start-garment";
 import { TwinFace } from "../../src/ui/twin-face";
+import { FIXED_BOX_FONT_SCALE } from "../../src/ui/font-scale";
+import { Text } from "../../src/ui/text";
+import { useShownEffect } from "../../src/ui/use-shown-effect";
 
 const INK = "#151314";
 const ACCENT = "#B8233F";
@@ -136,7 +168,10 @@ export default function HomeScreen() {
   const [feedReload, setFeedReload] = useState(0);
   const [mineMenu, setMineMenu] = useState(false);
   // 이번 주 챌린지. 피드가 닫혔거나 그 주 챌린지가 없으면 null 이고 무대 「챌린지」 와 카드를 그리지 않는다.
-  const [challenge, setChallenge] = useState<WeeklyChallenge | null>(null);
+  // undefined 는 아직 읽지 못한 것이고 null 은 이번 주 챌린지가 없는 것이다.
+  const [challenge, setChallenge] = useState<WeeklyChallenge | null | undefined>(undefined);
+  // 읽기 전에는 지난번에 있었는지로 버튼 자리를 정한다. 늦게 끼어들면 아래 「룩북」 버튼이 밀린다.
+  const challengeOn = challenge === undefined ? lastReadChallengeOn() : challenge !== null;
   // 트윈 마켓 스위치. 2차 출시 홈(feedOn)에서만 머리글 장바구니, 무대 「마켓」, 「트윈 마켓 새 상품」 줄을 연다.
   const [marketSwitch, setMarketSwitch] = useState(false);
   const marketOn = feedOn === true && marketSwitch;
@@ -146,7 +181,11 @@ export default function HomeScreen() {
   const nearEnd = useRef(false);
   // 두 칸 목록은 읽기 전 null 이다. 다 읽고 0건일 때만 추천 코디 줄을 보인다.
   const [recent, setRecent] = useState<ClosetView | null>(null);
-  const [looks, setLooks] = useState<BookLook[] | null>(null);
+  /** 「최근 저장한 룩」. serverRead 가 거짓이면 서버 룩이 빠져 있다 */
+  const [recentLooks, setRecentLooks] = useState<{ looks: BookLook[]; serverRead: boolean } | null>(
+    null,
+  );
+  const looks = recentLooks?.looks ?? null;
   // 홈 화면 룩. 「최근 저장한 룩」 과 같은 책장 읽기에서 함께 받는다
   const [home, setHome] = useState<HomeLookView | null>(null);
   const homeRefetched = useRef(false);
@@ -160,6 +199,9 @@ export default function HomeScreen() {
   const [unread, setUnread] = useState<boolean | null>(null);
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  // 머리 줄 코디 이름 폭. 왼쪽 얼굴(여백 16, 원 36, 간격 10)과 오른쪽 아이콘(각 44, 여백 6) 사이에서 8 을 띄운다.
+  const headOutfitWidth = Math.min(240, windowWidth - 62 - (marketOn ? 94 : 50) - 8);
   const [sheetWidth, setSheetWidth] = useState(0);
   const { start } = useStartGarment("mine");
   // 처음 둘러보기 1 / 2 가 밝히는 무대 「코디」 단추
@@ -167,6 +209,8 @@ export default function HomeScreen() {
 
   // 시트 탭을 누르면 시트 윗변까지 올린다. 시트가 화면 위에 닿으면 머리글이 트윈 얼굴, 이름, 코디 이름으로 바뀐다.
   const scroll = useRef<ScrollViewInstance>(null);
+  // 홈을 보는 중에 하단 「홈」 을 다시 누르면 맨 위로 간다.
+  useScrollToTop(scroll);
   const [sheetY, setSheetY] = useState<number | null>(null);
   const [viewHeight, setViewHeight] = useState(0);
   const [raised, setRaised] = useState(false);
@@ -179,7 +223,24 @@ export default function HomeScreen() {
     });
   }, []);
 
-  useFocusEffect(
+  // 서버 룩을 보던 중이면 다시 읽지 못해도 그대로 둔다
+  const showLooks = useCallback(
+    ({ recent: looks, serverRead }: Awaited<ReturnType<typeof loadHomeView>>) =>
+      setRecentLooks((now) => (now?.serverRead && !serverRead ? now : { looks, serverRead })),
+    [],
+  );
+  const retryLooks = () => {
+    setRecentLooks(null);
+    loadHomeView().then(
+      (next) => {
+        showLooks(next);
+        setHome(next.home);
+      },
+      () => setFailed((current) => ({ ...current, recentLooks: true })),
+    );
+  };
+
+  useShownEffect(
     useCallback(() => {
       const load = () => {
         const fail = (key: CellKey) => setFailed((current) => ({ ...current, [key]: true }));
@@ -190,7 +251,7 @@ export default function HomeScreen() {
         );
         loadHomeView().then(
           (next) => {
-            setLooks(next.recent);
+            showLooks(next);
             setHome(next.home);
             // 다른 화면(「트윈」 칸 「대표로 설정」, 코디 「내 트윈」)에서 바꾼 대표 트윈도 받는다
             setTwin(next.home.rep);
@@ -213,18 +274,29 @@ export default function HomeScreen() {
         offHome();
         offAccount();
       };
-    }, [loadOutfitName]),
+    }, [loadOutfitName, showLooks]),
   );
 
-  const loadFeedExtras = useCallback(() => {
-    loadCurrentChallenge().then(setChallenge, () => setChallenge(null));
-    canOpenTwinMarket().then(setMarketSwitch, () => setMarketSwitch(false));
+  // 챌린지를 읽지 못하면 보이던 것을 그대로 둔다. 무대 버튼이 사라져 아래 버튼이 옮겨 가지 않게 한다.
+  const loadChallenge = useCallback(() => {
+    loadCurrentChallenge().then(
+      (next) => {
+        if (next !== undefined) setChallenge(next);
+      },
+      () => undefined,
+    );
   }, []);
-  useFocusEffect(loadFeedExtras);
+  const loadFeedExtras = useCallback(() => {
+    loadChallenge();
+    canOpenTwinMarket().then(setMarketSwitch, () => setMarketSwitch(false));
+  }, [loadChallenge]);
+  useShownEffect(loadFeedExtras);
   useEffect(() => onAccountChange(loadFeedExtras), [loadFeedExtras]);
-  // 피드가 늦게 열리면(스위치 다시 읽기) 챌린지와 마켓도 다시 읽는다.
+  // 피드가 늦게 열리면(스위치 다시 읽기) 챌린지와 마켓도 다시 읽는다. 처음부터 열려 있었으면 위에서 이미 읽었다.
+  const feedWasOn = useRef(feedOn === true);
   useEffect(() => {
-    if (feedOn) loadFeedExtras();
+    if (feedOn && !feedWasOn.current) loadFeedExtras();
+    feedWasOn.current = feedOn === true;
   }, [feedOn, loadFeedExtras]);
 
   // 게시물을 올리고 돌아오면 「추천」 을 맨 위부터 다시 읽는다.
@@ -232,16 +304,22 @@ export default function HomeScreen() {
     if (!feedTop) return;
     setFeedTab("recommended");
     setFeedReload((n) => n + 1);
-    loadCurrentChallenge().then(setChallenge, () => setChallenge(null));
+    loadChallenge();
     if (sheetY !== null) scroll.current?.scrollTo({ y: sheetY, animated: false });
     router.setParams({ feedTop: undefined });
     // sheetY 는 이 효과가 처음 돌 때의 값이면 된다.
   }, [feedTop]);
 
   const loadUnread = useCallback(() => {
-    hasUnreadNotifications().then(setUnread, () => setUnread(false));
+    // 읽지 못하면 빨간 점을 보이던 대로 둔다.
+    hasUnreadNotifications().then(
+      (next) => {
+        if (next !== undefined) setUnread(next);
+      },
+      () => undefined,
+    );
   }, []);
-  useFocusEffect(loadUnread);
+  useShownEffect(loadUnread);
   useEffect(() => onAccountChange(loadUnread), [loadUnread]);
 
   useEffect(() => {
@@ -312,8 +390,16 @@ export default function HomeScreen() {
   const openCoordi = () => router.navigate("/fitting/coordi");
   // 「참여하기」 와 무대 「챌린지」: 참여한 상태로 피팅룸 「코디」 로 간다.
   const joinWeeklyChallenge = () => {
-    if (!challenge) return;
-    void joinChallenge(challenge).then(openCoordi);
+    void (async () => {
+      const live = challenge ?? (await loadCurrentChallenge());
+      if (live !== undefined) setChallenge(live);
+      if (!live) {
+        toast.show(live === null ? CHALLENGE_CLOSED : CHALLENGE_LOAD_FAILED);
+        return;
+      }
+      await joinChallenge(live);
+      openCoordi();
+    })();
   };
 
   // 추천 코디 카드는 코디 탭 「추천 코디」 카드와 같이 그 코디를 입힌다.
@@ -353,7 +439,7 @@ export default function HomeScreen() {
 
   let content: ReactNode;
   if (feedOn === null) {
-    content = null;
+    content = <LoadingMark label={LIST_LOADING} />;
   } else if (feedOn) {
     content = (
       <HomeFeedSheet
@@ -364,13 +450,19 @@ export default function HomeScreen() {
         endSignal={feedEnd}
         reloadSignal={feedReload}
         onMine={() => setMineMenu(true)}
-        challenge={challenge}
+        challenge={challenge ?? null}
         onJoinChallenge={joinWeeklyChallenge}
         marketOn={marketOn}
       />
     );
   } else if (!cellLoaded) {
-    content = failed[cell] ? <Text style={styles.loadFailed}>목록을 불러오지 못했어요</Text> : null;
+    content = failed[cell] ? (
+      <Text style={styles.loadFailed}>목록을 불러오지 못했어요</Text>
+    ) : (
+      <LoadingMark key={cell} label={LIST_LOADING} />
+    );
+  } else if (cell === "recentLooks" && looksEmpty && !recentLooks?.serverRead) {
+    content = <LoadFailed message={LOOKBOOK_LOAD_FAILED} onRetry={retryLooks} />;
   } else if (cellEmpty) {
     content = twin ? (
       <HomeRecoStrip
@@ -386,6 +478,9 @@ export default function HomeScreen() {
   } else if (cell === "recentLooks" && looks) {
     content = (
       <View>
+        {recentLooks?.serverRead ? null : (
+          <PartialLoadFailed message={SOME_LOOKS_LOAD_FAILED} onRetry={retryLooks} />
+        )}
         <View style={styles.countRow}>
           <Text style={styles.count}>저장한 룩 {looks.length}개</Text>
           {textButton("내 룩북 전체 보기 ›", () => router.navigate("/fitting/lookbook"))}
@@ -450,7 +545,7 @@ export default function HomeScreen() {
                       <Text role="heading" aria-level={1} style={styles.headName}>
                         {presetTwin(twin).name}
                       </Text>
-                      <Text numberOfLines={1} style={styles.headOutfit}>
+                      <Text numberOfLines={1} style={[styles.headOutfit, { maxWidth: headOutfitWidth }]}>
                         {chosen && home ? homeLookTitle(home) : outfitName}
                       </Text>
                     </View>
@@ -509,7 +604,11 @@ export default function HomeScreen() {
       <ScrollView
         ref={scroll}
         scrollEventThrottle={16}
-        onLayout={(event) => setViewHeight(event.nativeEvent.layout.height)}
+        onLayout={(event) => {
+          // 웹은 다른 화면에 가려진 동안 크기를 0 으로 알린다. 그 값을 쓰면 목록이 짧아져 돌아올 때 보던 자리를 잃는다.
+          const { height } = event.nativeEvent.layout;
+          if (height > 0) setViewHeight(height);
+        }}
         onContentSizeChange={(_, height) => {
           contentHeight.current = height;
         }}
@@ -557,7 +656,7 @@ export default function HomeScreen() {
                 <SunIcon color={INK} />
               </View>
             </StageButton>
-            {feedOn && challenge ? (
+            {feedOn && challengeOn ? (
               <StageButton label="챌린지" onPress={joinWeeklyChallenge}>
                 <View style={styles.circle}>
                   <FlagIcon color={INK} />
@@ -594,8 +693,10 @@ export default function HomeScreen() {
         <View
           style={[styles.sheet, (feedOn || !cellEmpty) && styles.sheetWithList, { minHeight: viewHeight }]}
           onLayout={(event) => {
-            setSheetY(event.nativeEvent.layout.y);
-            setSheetWidth(event.nativeEvent.layout.width);
+            const { y, width } = event.nativeEvent.layout;
+            if (width === 0) return;
+            setSheetY(y);
+            setSheetWidth(width);
           }}
         >
           <View style={styles.grip} />
@@ -605,7 +706,7 @@ export default function HomeScreen() {
                 <Pressable
                   key={item.key}
                   role="button"
-                  aria-pressed={feedTab === item.key}
+                  {...pressedState(feedTab === item.key)}
                   onPress={() => openFeedTab(item.key)}
                   style={StyleSheet.flatten([styles.cell, feedTab === item.key && styles.cellOn])}
                 >
@@ -622,7 +723,7 @@ export default function HomeScreen() {
               <Pressable
                 key={item.key}
                 role="button"
-                aria-pressed={cell === item.key}
+                {...pressedState(cell === item.key)}
                 onPress={() => openCell(item.key)}
                 style={StyleSheet.flatten([styles.cell, cell === item.key && styles.cellOn])}
               >
@@ -715,7 +816,12 @@ function StageButton({ label, strong, buttonRef, onPress, children }: StageButto
       style={styles.stageButton}
     >
       <View style={styles.circleBox}>{children}</View>
-      <Text style={[styles.stageLabel, strong && styles.stageLabelStrong]}>{label}</Text>
+      <Text
+        maxFontSizeMultiplier={FIXED_BOX_FONT_SCALE}
+        style={[styles.stageLabel, strong && styles.stageLabelStrong]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -867,7 +973,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#F2F1EF",
   },
   headName: { fontSize: 16, fontWeight: "700", color: INK },
-  headOutfit: { maxWidth: 240, fontSize: 13, color: SUB },
+  headOutfit: { fontSize: 13, color: SUB },
   // 무대 448, 사진 높이 420 을 위 12 띄워 가운데에 세운다. 시트가 무대 아래 12 를 덮는다.
   stage: { width: "100%", height: 448, backgroundColor: "#fff" },
   stageImage: { position: "absolute", top: 12, left: 0, width: "100%", height: 420 },

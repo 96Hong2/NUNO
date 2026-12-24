@@ -1,9 +1,7 @@
 import {
   SAVED_EMPTY,
-  SAVED_LOAD_FAILED,
   SAVED_POSTS_CLOSED,
   SAVED_POSTS_TITLE,
-  SAVED_RELOAD,
   SAVED_TABS,
   savedTabLabel,
   TRIED_EMPTY,
@@ -11,49 +9,33 @@ import {
   type SavedTab,
 } from "@nuno/feed";
 import { outfitTitle, refKey, type OutfitPiece, type RecentOutfit } from "@nuno/outfit";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { loadMarkedPosts, type PostCard } from "../src/composition/feed";
+import { loadMarkedPosts } from "../src/composition/feed";
 import { loadTriedOutfits, rewearTriedOutfit } from "../src/composition/outfit";
 import { loadClosetImages } from "../src/composition/wardrobe";
 import { buildCatalog, type CatalogItem } from "../src/ui/coordi-catalog";
 import { BackIcon } from "../src/ui/line-icon";
 import { RecentOutfitPicture } from "../src/ui/recent-outfit-picture";
+import { Spinner } from "../src/ui/spinner";
 import { COLOR, SIZE, SPACE } from "../src/ui/theme";
 import { useFeedOn } from "../src/ui/use-feed-on";
+import { GRID_COLUMNS, gridStyles, PostPageGrid, useGridCellWidth } from "../src/ui/post-page-grid";
+import { Text } from "../src/ui/text";
+import { usePostPages } from "../src/ui/use-post-pages";
+import { usePullRefresh } from "../src/ui/use-pull-refresh";
+import { useShownEffect } from "../src/ui/use-shown-effect";
 
-type PostKind = "liked" | "saved";
-
-interface PostList {
-  status: "loading" | "ready" | "failed";
-  posts: PostCard[];
-  total: number | null;
-  nextCursor: string | null;
-  /** 다음 쪽을 읽는 중 */
-  more: boolean;
-}
-
-const EMPTY_LIST: PostList = { status: "loading", posts: [], total: null, nextCursor: null, more: false };
+const readLiked = (cursor: string | null) => loadMarkedPosts("liked", cursor);
+const readSaved = (cursor: string | null) => loadMarkedPosts("saved", cursor);
 
 interface Tried {
   twinKey: string;
   recents: RecentOutfit[];
   catalog: ReadonlyMap<string, CatalogItem>;
 }
-
-const COLUMNS = 3;
-const GAP = 4;
 
 // 「저장」(마이 「게시물 저장」 에서 연다, 2차 출시). 머리 줄 ‹ 와 왼쪽 제목 「저장」, 탭 「좋아요 N」, 「저장 N」, 「입혀 본 코디 N」.
 // 「좋아요」, 「저장」 은 내가 좋아요하거나 저장한 게시물 사진 3열 격자이고 누르면 게시물 상세다.
@@ -62,30 +44,22 @@ const GAP = 4;
 export default function SavedPostsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const width = useWindowDimensions().width;
+  const cell = useGridCellWidth();
   const feedOn = useFeedOn();
   const [tab, setTab] = useState<SavedTab>("liked");
-  const [lists, setLists] = useState<Record<PostKind, PostList>>({ liked: EMPTY_LIST, saved: EMPTY_LIST });
+  const liked = usePostPages(readLiked);
+  const saved = usePostPages(readSaved);
   const [tried, setTried] = useState<Tried | null>(null);
   const wearing = useRef(false);
+  const rereadLiked = liked.reread;
+  const rereadSaved = saved.reread;
+  const refreshControl = usePullRefresh(async () => tab === "tried" || (await (tab === "liked" ? rereadLiked : rereadSaved)()));
 
-  const loadFirst = useCallback((kind: PostKind) => {
-    setLists((current) => ({ ...current, [kind]: { ...current[kind], status: "loading" } }));
-    void loadMarkedPosts(kind, null).then((page) => {
-      setLists((current) => ({
-        ...current,
-        [kind]: page
-          ? { status: "ready", posts: page.posts, total: page.total, nextCursor: page.nextCursor, more: false }
-          : { ...EMPTY_LIST, status: "failed" },
-      }));
-    });
-  }, []);
-
-  useFocusEffect(
+  useShownEffect(
     useCallback(() => {
       let live = true;
-      loadFirst("liked");
-      loadFirst("saved");
+      void rereadLiked();
+      void rereadSaved();
       void Promise.all([loadTriedOutfits(), loadClosetImages("mine")]).then(([state, garments]) => {
         if (!live) return;
         setTried({
@@ -97,39 +71,14 @@ export default function SavedPostsScreen() {
       return () => {
         live = false;
       };
-    }, [loadFirst]),
+    }, [rereadLiked, rereadSaved]),
   );
 
-  const loadMore = (kind: PostKind) => {
-    const list = lists[kind];
-    if (list.status !== "ready" || list.more || !list.nextCursor) return;
-    const cursor = list.nextCursor;
-    setLists((current) => ({ ...current, [kind]: { ...current[kind], more: true } }));
-    void loadMarkedPosts(kind, cursor).then((page) => {
-      setLists((current) => {
-        const before = current[kind];
-        if (before.nextCursor !== cursor) return current;
-        if (!page) return { ...current, [kind]: { ...before, more: false } };
-        const known = new Set(before.posts.map((post) => post.postId));
-        return {
-          ...current,
-          [kind]: {
-            ...before,
-            posts: [...before.posts, ...page.posts.filter((post) => !known.has(post.postId))],
-            nextCursor: page.nextCursor,
-            more: false,
-          },
-        };
-      });
-    });
-  };
-
   const back = () => (router.canGoBack() ? router.back() : router.replace("/my"));
-  const cell = (width - SPACE.gutter * 2 - GAP * (COLUMNS - 1)) / COLUMNS;
 
   const countOf = (kind: SavedTab): number | null => {
     if (kind === "tried") return tried ? tried.recents.length : null;
-    const list = lists[kind];
+    const { list } = kind === "liked" ? liked : saved;
     return list.status === "ready" ? list.total : null;
   };
 
@@ -163,63 +112,25 @@ export default function SavedPostsScreen() {
       <View style={styles.screen}>
         {header}
         {feedOn === false ? (
-          <View style={styles.center}>
-            <Text style={styles.empty}>{SAVED_POSTS_CLOSED}</Text>
+          <View style={gridStyles.center}>
+            <Text style={gridStyles.empty}>{SAVED_POSTS_CLOSED}</Text>
           </View>
         ) : null}
       </View>
     );
   }
 
-  const postGrid = (kind: PostKind) => {
-    const list = lists[kind];
-    if (list.status === "loading" && list.posts.length === 0) {
-      return (
-        <View style={styles.center}>
-          <ActivityIndicator aria-label="목록을 불러오는 중" color={COLOR.ink} />
-        </View>
-      );
-    }
-    if (list.status === "failed") {
-      return (
-        <View style={styles.center}>
-          <Text style={styles.empty}>{SAVED_LOAD_FAILED}</Text>
-          <Pressable role="button" onPress={() => loadFirst(kind)} style={styles.reload}>
-            <Text style={styles.reloadLabel}>{SAVED_RELOAD}</Text>
-          </Pressable>
-        </View>
-      );
-    }
-    if (list.posts.length === 0) {
-      return (
-        <View style={styles.center}>
-          <Text style={styles.empty}>{SAVED_EMPTY}</Text>
-        </View>
-      );
-    }
+  const postGrid = (kind: "liked" | "saved") => {
+    const { list, reread, loadMore } = kind === "liked" ? liked : saved;
     return (
-      <FlatList
+      <PostPageGrid
         key={kind}
-        data={list.posts}
-        keyExtractor={(post) => post.postId}
-        numColumns={COLUMNS}
-        role="list"
-        aria-label={savedTabLabel(kind, null)}
-        contentContainerStyle={styles.grid}
-        columnWrapperStyle={styles.gridRow}
-        onEndReached={() => loadMore(kind)}
-        onEndReachedThreshold={0.5}
-        renderItem={({ item }) => (
-          <Pressable
-            role="button"
-            testID="saved-post-cell"
-            aria-label={`${item.title} 게시물 보기`}
-            onPress={() => router.push({ pathname: "/post/[postId]", params: { postId: item.postId } })}
-            style={[styles.cell, { width: cell }]}
-          >
-            <Image source={{ uri: item.imageUrl }} resizeMode="cover" style={styles.fill} />
-          </Pressable>
-        )}
+        list={list}
+        label={savedTabLabel(kind, null)}
+        emptyText={SAVED_EMPTY}
+        onReload={() => void reread()}
+        onMore={loadMore}
+        refreshControl={refreshControl}
       />
     );
   };
@@ -227,15 +138,15 @@ export default function SavedPostsScreen() {
   const triedGrid = () => {
     if (!tried) {
       return (
-        <View style={styles.center}>
-          <ActivityIndicator aria-label="목록을 불러오는 중" color={COLOR.ink} />
+        <View style={gridStyles.center}>
+          <Spinner aria-label="목록을 불러오는 중" color={COLOR.ink} />
         </View>
       );
     }
     if (tried.recents.length === 0) {
       return (
-        <View style={styles.center}>
-          <Text style={styles.empty}>{TRIED_EMPTY}</Text>
+        <View style={gridStyles.center}>
+          <Text style={gridStyles.empty}>{TRIED_EMPTY}</Text>
         </View>
       );
     }
@@ -245,11 +156,11 @@ export default function SavedPostsScreen() {
         key="tried"
         data={tried.recents}
         keyExtractor={(item) => item.id}
-        numColumns={COLUMNS}
+        numColumns={GRID_COLUMNS}
         role="list"
         aria-label={savedTabLabel("tried", null)}
-        contentContainerStyle={styles.grid}
-        columnWrapperStyle={styles.gridRow}
+        contentContainerStyle={gridStyles.grid}
+        columnWrapperStyle={gridStyles.gridRow}
         renderItem={({ item }) => {
           const title = outfitTitle(item.outfit, nameOf);
           return (
@@ -258,7 +169,7 @@ export default function SavedPostsScreen() {
               testID="tried-outfit-cell"
               aria-label={`${title} 코디 입히기`}
               onPress={() => void wearTried(item)}
-              style={[styles.cell, { width: cell }]}
+              style={[gridStyles.cell, { width: cell }]}
             >
               <RecentOutfitPicture twinKey={tried.twinKey} outfit={item.outfit} catalog={tried.catalog} />
               <Text style={styles.cellTitle} numberOfLines={1}>
@@ -306,13 +217,5 @@ const styles = StyleSheet.create({
   tabOn: { borderBottomColor: COLOR.ink },
   tabLabel: { fontSize: 15, fontWeight: "600", color: COLOR.sub },
   tabLabelOn: { color: COLOR.ink, fontWeight: "700" },
-  grid: { paddingHorizontal: SPACE.gutter, paddingTop: 12, paddingBottom: SPACE.s32, gap: GAP },
-  gridRow: { gap: GAP },
-  cell: { aspectRatio: 3 / 4, borderRadius: 8, overflow: "hidden", backgroundColor: COLOR.stage },
-  fill: { width: "100%", height: "100%" },
   cellTitle: { position: "absolute", left: 6, right: 6, bottom: 6, fontSize: 12, fontWeight: "700", color: COLOR.ink },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: SPACE.gutter },
-  empty: { fontSize: 14, color: COLOR.muted, textAlign: "center" },
-  reload: { height: 40, paddingHorizontal: 16, borderRadius: 10, justifyContent: "center", backgroundColor: COLOR.neutral },
-  reloadLabel: { fontSize: 14, fontWeight: "600", color: COLOR.ink },
 });

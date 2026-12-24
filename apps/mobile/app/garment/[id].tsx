@@ -1,7 +1,7 @@
 import { categoryLabel, colorLabel, linkHost, MEASUREMENT_FIELDS, SEASONS } from "@nuno/wardrobe";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import {
   copyGarmentLink,
   loadGarment,
@@ -19,6 +19,7 @@ import { withObject } from "../../src/ui/korean-particle";
 import { ShareIcon } from "../../src/ui/line-icon";
 import { OverlayFooter, OverlayHeader } from "../../src/ui/overlay-screen";
 import { SimilarGarmentsSheet } from "../../src/ui/similar-garments-sheet";
+import { Text } from "../../src/ui/text";
 
 /** 아래 단추 묶음을 재기 전에 쓰는 알림 높이. 단추 두 줄과 여백을 더한 값이다 */
 const FOOTER_FALLBACK = 150;
@@ -169,6 +170,7 @@ export default function GarmentDetailScreen() {
               <Text style={styles.fitTitle}>입력한 사이즈와 치수</Text>
               <Pressable
                 role="button"
+                hitSlop={9}
                 onPress={() => {
                   if (opening.current) return;
                   opening.current = true;

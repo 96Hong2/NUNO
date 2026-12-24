@@ -12,16 +12,17 @@ import {
   suggestTags,
   TRENDING_TAGS_TITLE,
   type SearchResultTab,
+  EXPLORE_LOAD_FAILED,
+  MORE_POSTS_FAILED,
 } from "@nuno/feed";
 import { FOLLOW_FAILED, isMatchedTag, toggleFollow } from "@nuno/social";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   useWindowDimensions,
   View,
   type NativeScrollEvent,
@@ -44,8 +45,13 @@ import { useAppToast } from "../src/ui/app-toast";
 import { FeedCard } from "../src/ui/feed-card";
 import { BackIcon, ClockIcon, SearchIcon } from "../src/ui/line-icon";
 import { COLOR } from "../src/ui/theme";
+import { LoadFailed, MoreLoadFailed } from "../src/ui/load-failed";
 import { useFeedOn } from "../src/ui/use-feed-on";
 import { UserFindRow } from "../src/ui/user-find-row";
+import { Text } from "../src/ui/text";
+import { TextInput } from "../src/ui/text-input";
+import { useShownEffect } from "../src/ui/use-shown-effect";
+import { KEYBOARD_SCROLL } from "../src/ui/keyboard-scroll";
 
 const DEBOUNCE_MS = 300;
 const SUGGEST_USERS = 3;
@@ -59,6 +65,10 @@ interface Result {
   nextCursor: string | null;
   /** 받은 「코디」 쪽 수. 돌아와 다시 읽을 때 이만큼 받는다 */
   pages: number;
+  /** 다음 쪽을 받지 못했다. 안내 줄이 떠 있는 동안 스크롤로는 다시 부르지 않는다 */
+  moreFailed: boolean;
+  /** 찾기를 받지 못했다 */
+  failed: boolean;
   users: Row[];
   userTotal: number;
 }
@@ -78,7 +88,7 @@ export default function ExploreSearchScreen() {
   const [suggestUsers, setSuggestUsers] = useState<Row[]>([]);
   const [result, setResult] = useState<Result | null>(null);
   const [tab, setTab] = useState<SearchResultTab>("posts");
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const ticket = useRef(0);
   const loadingMore = useRef(false);
   const shown = useRef<Result | null>(null);
@@ -98,12 +108,14 @@ export default function ExploreSearchScreen() {
       postTotal: posts.total ?? 0,
       nextCursor: posts.nextCursor,
       pages: now.pages,
+      moreFailed: false,
+      failed: false,
       users: users.users,
       userTotal: users.total,
     });
   }, []);
 
-  useFocusEffect(
+  useShownEffect(
     useCallback(() => {
       void loadRecentSearches().then(setRecent, () => undefined);
       void loadTrendingTags().then(setTrending, () => undefined);
@@ -132,6 +144,7 @@ export default function ExploreSearchScreen() {
   const run = async (raw: string) => {
     const query = raw.trim();
     if (normalizeExploreQuery(query) === "") return;
+    Keyboard.dismiss();
     setText(query);
     const mine = ++ticket.current;
     loadingMore.current = false;
@@ -144,6 +157,8 @@ export default function ExploreSearchScreen() {
       postTotal: posts?.total ?? 0,
       nextCursor: posts?.nextCursor ?? null,
       pages: 1,
+      moreFailed: false,
+      failed: posts === null || users === null,
       users: users?.users ?? [],
       userTotal: users?.total ?? 0,
     };
@@ -154,26 +169,35 @@ export default function ExploreSearchScreen() {
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
     if (contentOffset.y + layoutMeasurement.height < contentSize.height - 600) return;
+    if (!result?.moreFailed) loadMore();
+  };
+
+  const loadMore = () => {
     if (!result?.nextCursor || loadingMore.current || tab !== "posts") return;
     loadingMore.current = true;
     const mine = ticket.current;
     void findPosts({ query: result.query, cursor: result.nextCursor }).then((page) => {
       if (mine !== ticket.current) return;
       loadingMore.current = false;
-      // 다음 쪽을 못 받으면 더 부르지 않는다. 다시 찾거나 돌아오면 새로 읽는다.
       setResult((now) =>
         now
           ? page
-            ? { ...now, posts: [...now.posts, ...page.posts], nextCursor: page.nextCursor, pages: now.pages + 1 }
-            : { ...now, nextCursor: null }
+            ? {
+                ...now,
+                posts: [...now.posts, ...page.posts],
+                nextCursor: page.nextCursor,
+                pages: now.pages + 1,
+                moreFailed: false,
+              }
+            : { ...now, moreFailed: true }
           : now,
       );
     });
   };
 
   const follow = async (row: Row) => {
-    if (busy || !result) return;
-    setBusy(row.userId);
+    if (busy.has(row.userId) || !result) return;
+    setBusy((now) => new Set(now).add(row.userId));
     const next = toggleFollow({ following: row.following, followerCount: row.followerCount });
     const patch = (state: { following: boolean; followerCount: number }) =>
       setResult((now) =>
@@ -186,7 +210,7 @@ export default function ExploreSearchScreen() {
       patch({ following: row.following, followerCount: row.followerCount });
       toast.show(FOLLOW_FAILED);
     }
-    setBusy(null);
+    setBusy((now) => new Set([...now].filter((id) => id !== row.userId)));
   };
 
   const openPost = (postId: string) => router.push({ pathname: "/post/[postId]", params: { postId } });
@@ -240,7 +264,11 @@ export default function ExploreSearchScreen() {
       </View>
 
       {typing ? (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+        <ScrollView
+          {...KEYBOARD_SCROLL}
+          automaticallyAdjustKeyboardInsets
+          contentContainerStyle={styles.body}
+        >
           {suggestUsers.map((row) => (
             <Pressable
               key={row.userId}
@@ -270,6 +298,8 @@ export default function ExploreSearchScreen() {
             </Pressable>
           ))}
         </ScrollView>
+      ) : result?.failed ? (
+        <LoadFailed message={EXPLORE_LOAD_FAILED} onRetry={() => void run(result.query)} />
       ) : result ? (
         <>
           <View role="tablist" aria-label="검색 결과" style={styles.tabs}>
@@ -288,7 +318,12 @@ export default function ExploreSearchScreen() {
               );
             })}
           </View>
-          <ScrollView onScroll={onScroll} scrollEventThrottle={100} contentContainerStyle={styles.body}>
+          <ScrollView
+            {...KEYBOARD_SCROLL}
+            onScroll={onScroll}
+            scrollEventThrottle={100}
+            contentContainerStyle={styles.body}
+          >
             {counts.posts + counts.users === 0 ? (
               <Text style={styles.none}>{noSearchResultText(result.query)}</Text>
             ) : tab === "posts" ? (
@@ -304,6 +339,7 @@ export default function ExploreSearchScreen() {
                     onAuthor={() => openUser(post.author.userId, post.author.isMe)}
                   />
                 ))}
+                {result.moreFailed ? <MoreLoadFailed message={MORE_POSTS_FAILED} onRetry={loadMore} /> : null}
               </View>
             ) : (
               result.users.map((row) => (
@@ -312,7 +348,7 @@ export default function ExploreSearchScreen() {
                   row={row}
                   similar={false}
                   matched={(tag) => isMatchedTag(tag, { chip: null, query: result.query, similarTo: [] })}
-                  busy={busy === row.userId}
+                  busy={busy.has(row.userId)}
                   onOpen={() => openUser(row.userId)}
                   onPost={openPost}
                   onFollow={() => void follow(row)}
@@ -322,7 +358,11 @@ export default function ExploreSearchScreen() {
           </ScrollView>
         </>
       ) : (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+        <ScrollView
+          {...KEYBOARD_SCROLL}
+          automaticallyAdjustKeyboardInsets
+          contentContainerStyle={styles.body}
+        >
           {recent.length > 0 ? (
             <View style={styles.section}>
               <Text role="heading" aria-level={2} style={styles.sectionTitle}>

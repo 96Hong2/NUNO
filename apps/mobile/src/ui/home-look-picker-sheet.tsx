@@ -1,12 +1,13 @@
 import { HOME_LOOK_DEFAULT_TITLE, HOME_LOOK_LABEL, HOME_LOOK_PICKER_GUIDE } from "@nuno/lookbook";
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { BookLook, HomeLookView } from "../composition/lookbook";
 import { BookLookImage } from "./book-look-image";
 import { CHERRY } from "./garment-card";
 import { OverlaySheet } from "./overlay-sheet";
 import { COLOR } from "./theme";
 import { TwinOutfitPhoto } from "./twin-outfit-photo";
+import { Text } from "./text";
 
 /**
  * 「홈 화면 룩」 시트. 첫 칸 「기본 코디」 뒤에 「모든 룩」 3열 격자(홈 화면 룩이 1번째)다.
@@ -103,11 +104,9 @@ const styles = StyleSheet.create({
   cellOn: { borderColor: CHERRY },
   fill: { flex: 1 },
   defaultCell: { flex: 1, backgroundColor: "#fff" },
+  // 그림 위에 얹으면 어두운 신발과 겹쳐 읽히지 않는다. 그림 아래 자기 줄을 둔다
   defaultLabel: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 6,
+    paddingVertical: 4,
     textAlign: "center",
     fontSize: 12,
     fontWeight: "700",

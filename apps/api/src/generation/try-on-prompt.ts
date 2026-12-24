@@ -9,7 +9,7 @@ import { SAMPLE_TRY_ON, SLOT_LAYER, type TryOnSlot } from "./try-on-samples.ts";
  * 내 옷 이름은 사용자가 자유롭게 적은 글이라 넣지 않는다.
  */
 
-const SLOT_WORD: Record<TryOnSlot, string> = {
+export const SLOT_WORD: Record<TryOnSlot, string> = {
   legwear: "legwear",
   shoes: "shoes",
   bottom: "bottom",
@@ -72,7 +72,7 @@ export type TryOnWear = keyof typeof WEAR_STYLE_LINES;
 const DEFAULT_WEAR: Partial<Record<TryOnSlot, TryOnWear>> = { eyes: "on_eyes" };
 
 /** 착용 방식 문장이 하나라도 있으면 붙인다. 메는 방식을 바꾸다 옷과 소품 모양을 바꾸지 않게 한다 */
-const KEEP_DETAILS =
+export const KEEP_DETAILS =
   "Changing how an item is worn must not change the item itself: keep its shape, size, color, straps, hardware and every detail exactly as in its photo.";
 
 interface PromptItem {
@@ -174,7 +174,7 @@ function hintsFor(under: PromptItem, overs: readonly PromptItem[]): string[] {
 
 const UPLOAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-interface ManifestEntry {
+export interface ManifestEntry {
   slot: TryOnSlot;
   layer: number;
   uploadId: string;
@@ -219,10 +219,10 @@ export interface TryOnPlan {
 }
 
 /**
- * 판 2 입력 목록으로 옷 그림 차례와 겹침 지시문을 정한다. 모든 옷에 자리, 겹침 순위, 올린 그림이 있고
- * 순위와 그림이 서로 겹치지 않을 때만 만든다. 아니면 null 이고 worker 는 적힌 차례의 그림과 고정 지시문을 쓴다.
+ * 판 2 입력 목록의 옷을 겹침 순위 차례(안쪽부터)로 읽는다. 모든 옷에 자리, 겹침 순위, 올린 그림이 있고
+ * 순위와 그림이 서로 겹치지 않을 때만 준다. 아니면 null 이다.
  */
-export function tryOnPlan(manifest: unknown): TryOnPlan | null {
+export function readTryOnEntries(manifest: unknown): ManifestEntry[] | null {
   const { items: raw, promptVersion } = (manifest ?? {}) as {
     items?: unknown;
     promptVersion?: unknown;
@@ -238,7 +238,16 @@ export function tryOnPlan(manifest: unknown): TryOnPlan | null {
   }
   if (new Set(entries.map((entry) => entry.layer)).size !== entries.length) return null;
   if (new Set(entries.map((entry) => entry.uploadId)).size !== entries.length) return null;
-  entries.sort((a, b) => a.layer - b.layer);
+  return entries.sort((a, b) => a.layer - b.layer);
+}
+
+/**
+ * 판 2 입력 목록으로 옷 그림 차례와 겹침 지시문을 정한다. 입력 목록을 읽을 수 없으면 null 이고
+ * worker 는 적힌 차례의 그림과 고정 지시문을 쓴다.
+ */
+export function tryOnPlan(manifest: unknown): TryOnPlan | null {
+  const entries = readTryOnEntries(manifest);
+  if (!entries) return null;
   const items = entries.map(({ slot, name, span, wear }, index): PromptItem => {
     const item: PromptItem = { slot, image: index + 2 };
     if (name !== undefined) item.name = name;

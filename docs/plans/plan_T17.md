@@ -135,7 +135,7 @@
 - [x] D13 [웹화면] 기기 생년월일이 만 19세 이상인 새 계정으로 설정을 열면 「개인정보와 안전」 묶음 맨 앞 「공개 범위」 줄 값이 「전체 공개」 이고, 만 19세 미만이면 「나만 보기」 다. 줄을 누르면 「공개 범위」 시트가 열리고, 다른 값을 고르면 줄 값과 서버 `GET /v1/me/visibility` 의 `visibility` 가 바뀐다. 「나만 보기」 인 동안 룩북 공개 범위 시트에 「계정 공개 범위가 나만 보기라 지금은 아무에게도 보이지 않아요」 가 보인다.
 - [x] D13a [웹화면] 스위치가 켜진 동안 「룩북에 추가」 시트 안내 끝에 「옮긴 룩은 「<룩북>」의 공개 범위를 따라요」 가 보인다. 공개 룩을 옮긴 뒤 「되돌리기」 를 누르면 알림 끝에 「공개와 대표 룩은 다시 설정해 주세요」 가 붙는다.
 - [x] D14 [명령] 단위 시험: 만 나이 경계(오늘이 19번째 생일이면 「전체 공개」, 하루 전이면 「나만 보기」, 2월 29일 생일), 대표 룩 고르기 토글(순서, 빼면 번호 당김, 상한, 비공개 막기), 알림 문구의 을/를. `pnpm verify:fast` 통과.
-- [ ] D15 [iOS] 아이폰 시뮬레이터 빌드에서 무대를 손가락으로 넘기면 점 표시가 따라오고, 공개 범위 시트의 룩 칸만 스크롤되며 고정 버튼이 보인다.
+- [x] D15 [iOS] 아이폰 시뮬레이터 빌드에서 무대를 손가락으로 넘기면 점 표시가 따라오고, 공개 범위 시트의 룩 칸만 스크롤되며 고정 버튼이 보인다.
 - [ ] D16 [명령] 바꾼 화면과 이웃 화면 e2e(새 `lookbook-visibility.spec.ts`, `lookbook*.spec.ts`, `tabs`, `closet-slots`, `share-links`, `share-list`, `worn-garment-detail`, `garment-look-count`, `fitting-menu`, `ux3-frame`, `account-switch`, `home-reco`, `shell-v27`, `ux1`, `ux5-faces-edit`, `twin-reference`, 설정을 여는 시험) 로컬 통과, `pnpm test:db` 통과, PR CI verify 통과.
 
 ## 바꿀 파일과 새 파일
@@ -230,5 +230,5 @@ GLOSSARY 에 먼저 더할 이름: 「공개 범위」(룩북) `lookbooks.visibi
 | D13 | 통과 | `docs/plans/evidence/T17/D13-1-adult-public.png`(묶음 맨 앞), `D13-2-minor-only-me.png`, `D13-3-sheet.png`, `D13-4-only-me-notice.png`. 서버 `GET /v1/me/visibility` 를 시험이 비교 |
 | D13a | 통과 | `docs/plans/evidence/T17/D13a-1-move-note.png`, `D13a-2-undo-notice.png` |
 | D14 | 통과 | `profile-visibility.test.ts`, `lookbook-visibility.test.ts`. `pnpm verify:fast` 69파일 406건 통과 |
-| D15 | 환경 확인 못 함 | 아이폰 시뮬레이터 빌드를 돌리지 않았다. 남은 일 |
-| D16 | 일부 | 관련 e2e 28파일 100건 로컬 통과, `test:db` 통과(로컬 빈 판 0028). PR CI 는 판 0028 이 main 에 들어온 뒤 판정 |
+| D15 | 통과(12/23 시뮬레이터) | 대표 룩 셋 무대를 손가락으로 넘기면 점 표시와 룩 이름이 함께 바뀌고 되돌아온다. 「겨울 출근」 공개 범위 시트에서 「일부 공개」 를 고르면 룩 칸만 스크롤되고 아래 버튼은 그대로 보인다. `evidence/T17/D15-ios-stage-swipe.png`, `D15-ios-partial-sheet.png` |
+| D16 | 통과 | 관련 e2e 28파일 100건 로컬 통과, `test:db` 통과(로컬 빈 판 0028). PR 144 CI `verify` 통과 뒤 머지 |

@@ -2,19 +2,23 @@ import {
   ACCOUNT_ONLY_ME_NOTICE,
   partialPickState,
   SAVE_FAILED_MESSAGE,
+  SOME_LOOKS_LOAD_FAILED,
   VISIBILITY_LABEL,
   VISIBILITY_OPTIONS,
   visibilitySavedMessage,
   type LookbookVisibility,
 } from "@nuno/lookbook";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { loadAccountVisibility } from "../composition/account";
 import { loadVisibilityLooks, saveLookbookVisibility } from "../composition/lookbook";
 import type { ToastAction } from "./app-toast";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { CHERRY } from "./garment-card";
+import { LIST_LOADING, LoadingMark, PartialLoadFailed } from "./load-failed";
 import { OverlaySheet } from "./overlay-sheet";
 import { COLOR, SPACE } from "./theme";
+import { ServerPhoto } from "./server-photo";
+import { Text } from "./text";
 
 /** 공개 범위 시트 룩 칸 한 장 */
 export interface VisibilityLook {
@@ -46,6 +50,7 @@ export function VisibilityPill({
     <Pressable
       role="button"
       aria-label={`${title} 공개 범위, ${label}`}
+      hitSlop={9}
       onPress={onPress}
       style={[styles.pill, visibility === "private" ? styles.pillPrivate : styles.pillOpen]}
     >
@@ -103,16 +108,20 @@ export function LookbookVisibilitySheet({
   accountOnlyMe,
   busy,
   onSave,
+  onRetry,
   onClose,
 }: {
   target: VisibilityTarget | null;
-  /** 그 룩북의 룩. 읽는 중이면 null */
-  looks: readonly VisibilityLook[] | null;
+  /** 그 룩북의 룩. 읽는 중이면 null, 읽지 못했으면 failed */
+  looks: readonly VisibilityLook[] | "failed" | null;
   accountOnlyMe: boolean;
   busy: boolean;
   onSave: (visibility: LookbookVisibility, lookIds: string[]) => void;
+  /** 룩을 읽지 못한 칸의 「다시 시도」 */
+  onRetry: () => void;
   onClose: () => void;
 }) {
+  const read = looks === "failed" ? null : looks;
   const [mode, setMode] = useState<LookbookVisibility>("private");
   const [picked, setPicked] = useState<string[]>([]);
   const openId = target?.id ?? null;
@@ -123,17 +132,17 @@ export function LookbookVisibilitySheet({
     // 룩북을 바꿔 열 때만 처음 상태로 돌린다
   }, [openId]);
   // 룩을 다 읽으면 「일부 공개」 룩북의 고른 칸을 채운다
-  const lookKey = looks?.map((look) => `${look.lookId}:${look.isPublic}`).join(",") ?? "";
+  const lookKey = read?.map((look) => `${look.lookId}:${look.isPublic}`).join(",") ?? "";
   useEffect(() => {
-    if (!target || !looks) return;
+    if (!target || !read) return;
     setPicked(
       target.visibility === "partial"
-        ? looks.filter((look) => look.isPublic).map((look) => look.lookId)
+        ? read.filter((look) => look.isPublic).map((look) => look.lookId)
         : [],
     );
   }, [openId, lookKey]);
 
-  const total = looks?.length ?? 0;
+  const total = read?.length ?? 0;
   const state = partialPickState(picked.length, total);
   const choose = (value: LookbookVisibility) => {
     if (busy) return;
@@ -145,7 +154,7 @@ export function LookbookVisibilitySheet({
       now.includes(lookId) ? now.filter((id) => id !== lookId) : [...now, lookId],
     );
   const toggleAll = () =>
-    setPicked(state.allPicked ? [] : (looks ?? []).map((look) => look.lookId));
+    setPicked(state.allPicked ? [] : (read ?? []).map((look) => look.lookId));
 
   return (
     <OverlaySheet
@@ -171,13 +180,17 @@ export function LookbookVisibilitySheet({
           <View style={styles.pickHead}>
             <Text style={styles.counter}>{state.counter}</Text>
             {total > 0 ? (
-              <Pressable role="button" onPress={toggleAll} style={styles.selectAll}>
+              <Pressable role="button" hitSlop={10} onPress={toggleAll} style={styles.selectAll}>
                 <Text style={styles.selectAllLabel}>{state.selectAll}</Text>
               </Pressable>
             ) : null}
           </View>
+          {looks === null ? <LoadingMark label={LIST_LOADING} /> : null}
+          {looks === "failed" ? (
+            <PartialLoadFailed message={SOME_LOOKS_LOAD_FAILED} onRetry={onRetry} />
+          ) : null}
           <ScrollView style={styles.grid} contentContainerStyle={styles.gridBody}>
-            {(looks ?? []).map((look, index) => {
+            {(read ?? []).map((look, index) => {
               const on = picked.includes(look.lookId);
               return (
                 <Pressable
@@ -188,7 +201,7 @@ export function LookbookVisibilitySheet({
                   onPress={() => toggle(look.lookId)}
                   style={[styles.cell, on && styles.cellOn]}
                 >
-                  <Image source={{ uri: look.imageUrl }} resizeMode="contain" style={styles.fill} />
+                  <ServerPhoto uri={look.imageUrl} resizeMode="contain" style={styles.fill} />
                   <View style={[styles.check, on && styles.checkOn]}>
                     {on ? <Text style={styles.checkMark}>✓</Text> : null}
                   </View>
@@ -225,14 +238,23 @@ export function useVisibilitySheet({
   onSaved: (lookbookId: string, visibility: LookbookVisibility) => void;
 }): { open: (target: VisibilityTarget, looks?: VisibilityLook[]) => void; sheet: ReactNode } {
   const [target, setTarget] = useState<VisibilityTarget | null>(null);
-  const [looks, setLooks] = useState<VisibilityLook[] | null>(null);
+  const [looks, setLooks] = useState<VisibilityLook[] | "failed" | null>(null);
+  // 다른 룩북으로 시트를 다시 열었으면 앞 룩북의 룩을 받지 않는다
+  const openId = useRef<string | null>(null);
+  const readLooks = (lookbookId: string) => {
+    setLooks(null);
+    void loadVisibilityLooks(lookbookId).then((read) => {
+      if (openId.current === lookbookId) setLooks(read ?? "failed");
+    });
+  };
   const [onlyMe, setOnlyMe] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const open = (next: VisibilityTarget, known?: VisibilityLook[]) => {
     setTarget(next);
-    setLooks(known ?? null);
-    if (!known) void loadVisibilityLooks(next.id).then(setLooks);
+    openId.current = next.id;
+    if (known) setLooks(known);
+    else readLooks(next.id);
     void loadAccountVisibility().then((value) =>
       setOnlyMe(value !== undefined && value !== "public"),
     );
@@ -263,6 +285,7 @@ export function useVisibilitySheet({
         accountOnlyMe={onlyMe}
         busy={busy}
         onSave={(visibility, lookIds) => void save(visibility, lookIds)}
+        onRetry={() => target && readLooks(target.id)}
         onClose={() => setTarget(null)}
       />
     ),

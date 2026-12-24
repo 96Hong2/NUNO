@@ -37,6 +37,14 @@ export async function pinReleaseScope(
 }
 
 /**
+ * 앞서 단 응답 바꾸기를 모두 지운다. 응답을 만드는 중인 요청이 있으면 끝날 때까지 기다린다.
+ * page.unroute 는 기다리지 않아, 서버로 이미 넘어간 요청에 답하려다 시험이 오류로 끝난다.
+ */
+export async function unpinSwitches(page: Page): Promise<void> {
+  await page.unrouteAll({ behavior: "wait" });
+}
+
+/**
  * 이 브라우저가 받는 기능 스위치 하나의 값만 바꾼다. 다른 스위치는 서버 값 그대로다.
  * pinReleaseScope 와 같은 까닭으로 서버 스위치는 건드리지 않는다. 앞서 단 응답 바꾸기(출시 범위 포함)는 모두 지운다.
  */

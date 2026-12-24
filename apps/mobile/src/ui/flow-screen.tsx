@@ -1,6 +1,9 @@
+import { Stack } from "expo-router";
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { OverlayFooter, OverlayHeader } from "./overlay-screen";
+import { Text } from "./text";
+import { KEYBOARD_SCROLL } from "./keyboard-scroll";
 
 interface FlowScreenProps {
   /** 오른쪽 위 「2 / 4」. 없으면 비운다. */
@@ -13,6 +16,8 @@ interface FlowScreenProps {
   children: ReactNode;
   /** 화면 아래에 붙는 단추 */
   footer?: ReactNode;
+  /** 화면 전체를 덮는 시트. 본문 스크롤 밖에 그린다 */
+  overlay?: ReactNode;
   dark?: boolean;
   /** 본문 스크롤. 손가락으로 붓이나 자르기 모서리를 끄는 동안 끈다 */
   scrollEnabled?: boolean;
@@ -23,6 +28,8 @@ export function FlowScreen(props: FlowScreenProps) {
   const dark = props.dark === true;
   return (
     <View style={[styles.screen, dark && styles.screenDark]}>
+      {/* 어두운 촬영과 자르기 화면에서도 맨 위 시각과 배터리가 보이게 글자색을 바꾼다 */}
+      <Stack.Screen options={{ statusBarStyle: dark ? "light" : "dark" }} />
       <OverlayHeader
         dark={dark}
         onBack={props.onBack}
@@ -34,7 +41,8 @@ export function FlowScreen(props: FlowScreenProps) {
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.body}
-        keyboardShouldPersistTaps="handled"
+        {...KEYBOARD_SCROLL}
+        automaticallyAdjustKeyboardInsets
         scrollEnabled={props.scrollEnabled !== false}
       >
         <Text role="heading" aria-level={1} style={[styles.title, dark && styles.light]}>
@@ -44,6 +52,7 @@ export function FlowScreen(props: FlowScreenProps) {
         {props.children}
       </ScrollView>
       {props.footer ? <OverlayFooter dark={dark}>{props.footer}</OverlayFooter> : null}
+      {props.overlay}
     </View>
   );
 }
