@@ -865,6 +865,13 @@ describe("남의 프로필 게시물", () => {
     expect(second.nextCursor).toBeNull();
     expect([first.count, second.count]).toEqual([31, 31]);
     expect((await call(`${path}?cursor=xx`, viewer.token)).status).toBe(400);
+
+    // 올린 사람이 보는 마이 「내 게시물」 도 같은 두 쪽이다.
+    const mine = (await (await call("/v1/me/posts", owner.token)).json()) as Page;
+    const rest = (await (await call(`/v1/me/posts?cursor=${mine.nextCursor}`, owner.token)).json()) as Page;
+    expect([mine.posts.length, rest.posts.length]).toEqual([30, 1]);
+    expect([...mine.posts, ...rest.posts].map((post) => post.postId)).toEqual([...made].reverse());
+    expect(rest.nextCursor).toBeNull();
   });
 });
 
