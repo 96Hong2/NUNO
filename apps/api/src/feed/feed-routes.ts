@@ -257,10 +257,9 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
     return c.json({ postId: row?.post_id ?? null });
   });
 
-  routes.get("/v1/users/:userId/posts", auth, switchOn, async (c) => {
-    const owner = c.req.param("userId");
+  /** 한 사람의 게시물 한 쪽. count 는 보는 사람에게 열린 전체 수다 */
+  const userPosts = async (c: Context<AuthEnv>, owner: string) => {
     const viewer = c.get("userId");
-    if (!UUID.test(owner)) return notFound(c);
     const cursor = decodeCursor(c.req.query("cursor"));
     if (cursor === "invalid") return badRequest(c, "invalid_cursor");
     // 남의 프로필이 닫혀 있으면 프로필과 같은 404 다.
@@ -305,7 +304,15 @@ export function feedRoutes({ db, now, store }: FeedDeps): Hono<AuthEnv> {
       ),
       nextCursor: rows.length === USER_POSTS_LIMIT && last ? encodeCursor(last.cursor_at, last.post_id) : null,
     });
+  };
+
+  routes.get("/v1/users/:userId/posts", auth, switchOn, async (c) => {
+    const owner = c.req.param("userId");
+    return UUID.test(owner) ? userPosts(c, owner) : notFound(c);
   });
+
+  // 마이 「내 게시물」. 「나만 보기」 로 올린 것도 준다.
+  routes.get("/v1/me/posts", auth, switchOn, (c) => userPosts(c, c.get("userId")));
 
   return routes;
 }

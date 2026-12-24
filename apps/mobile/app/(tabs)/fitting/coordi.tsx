@@ -75,11 +75,15 @@ const ZOOM = { min: 1, max: 3 } as const;
 /** 그림 층의 크기와, 그 안 트윈 사람 자리(층 안 픽셀). 사람 자리를 아직 모르면 null */
 type PanFrame = { width: number; height: number; person: PersonBox | null };
 
+/** 키운 트윈의 옆 끝이 무대 안쪽으로 들어올 수 있는 몫(무대 폭 대비) */
+const SIDE_ROOM = 0.25;
+
 /**
  * 확대한 그림 층을 옮길 수 있는 범위로 옮김 값을 묶는다. 층은 옮긴 뒤 가운데를 축으로 키운다.
  * 층 가장자리가 무대 안쪽으로 들어오지 않는 범위(키워 넘친 몫의 절반)와, 트윈 사람이 무대에서 벗어나지 않는 범위를 함께 건다.
  * 사람은 사진 가운데 좁은 띠라 층 범위만 걸면 크게 키웠을 때 사람이 무대 밖으로 다 나간다.
- * 키운 사람이 무대보다 크면 무대를 덮은 채로만, 작으면 무대 안에서만 옮긴다.
+ * 위아래로는 키운 사람이 무대보다 크면 무대를 덮은 채로만, 작으면 무대 안에서만 옮긴다.
+ * 옆으로는 사람의 옆 끝이 적어도 SIDE_ROOM 까지 안쪽으로 들어온다. 키운 사람 폭이 무대 폭과 비슷할 때 손에 든 가방을 안쪽에서 보게 한다.
  */
 function clampPan(
   pan: { x: number; y: number },
@@ -87,7 +91,7 @@ function clampPan(
   frame: PanFrame,
 ): { x: number; y: number } {
   if (zoom <= ZOOM.min) return { x: 0, y: 0 };
-  const limit = (value: number, extent: number, start?: number, length?: number) => {
+  const limit = (value: number, extent: number, room: number, start?: number, length?: number) => {
     const edge = Math.max(0, ((zoom - 1) * extent) / 2);
     let lo = -edge;
     let hi = edge;
@@ -95,8 +99,8 @@ function clampPan(
       // 옮김 p 일 때 키운 사람의 무대 안 시작 = extent/2 + p + zoom*(start - extent/2)
       const base = extent / 2 + zoom * (start - extent / 2);
       const scaled = zoom * length;
-      const personLo = scaled >= extent ? extent - base - scaled : -base;
-      const personHi = scaled >= extent ? -base : extent - base - scaled;
+      const personLo = Math.min(0, (1 - room) * extent - scaled) - base;
+      const personHi = Math.max(extent - scaled, room * extent) - base;
       if (Math.max(lo, personLo) <= Math.min(hi, personHi)) {
         lo = Math.max(lo, personLo);
         hi = Math.min(hi, personHi);
@@ -109,8 +113,8 @@ function clampPan(
   };
   const { person } = frame;
   return {
-    x: limit(pan.x, frame.width, person?.left, person?.width),
-    y: limit(pan.y, frame.height, person?.top, person?.height),
+    x: limit(pan.x, frame.width, SIDE_ROOM, person?.left, person?.width),
+    y: limit(pan.y, frame.height, 0, person?.top, person?.height),
   };
 }
 const INK = "#171517";

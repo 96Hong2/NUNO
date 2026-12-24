@@ -107,7 +107,7 @@ test("가입 시트, 무료 상태 시트, 만드는 중, 무대 단추 상태�
   await expect(page.getByRole("progressbar", { name: "만드는 중" })).toBeVisible();
   await expect(page.getByText("완성 룩을 만들고 있어요")).toBeVisible();
   await expect(
-    page.getByText("화면을 닫아도 계속 만들어요. 다 되면 알림을 보내 드려요"),
+    page.getByText("화면을 닫아도 계속 만들어요. 다 되면 홈의 「알림」에서 볼 수 있어요"),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "닫기" })).toBeVisible();
   await expectNone(page.locator("body"), GONE);
@@ -266,4 +266,23 @@ test("옷장에 추가한 내 옷을 입혀 만든 완성 룩은 「입은 옷�
   const worn = page.getByLabel("입은 옷", { exact: true });
   await expect(worn.getByText(knit, { exact: true })).toBeVisible();
   await expect(worn.getByText("내 옷장", { exact: true })).toHaveCount(1);
+});
+
+test("UX57: 만드는 중 화면의 안내가 두 줄 안에 보이고, 닫고 기다리면 홈의 「알림」 에 완성 룩 줄이 있다", async ({ page }) => {
+  await wearCoat(page);
+  await signUpFromStage(page);
+  await dev(page, "provider", { mode: "succeed", delayMs: 3000 });
+  await agree(page);
+  await makeSheet(page).getByRole("button", { name: "무료로 만들기" }).click();
+  const note = page.getByText("화면을 닫아도 계속 만들어요. 다 되면 홈의 「알림」에서 볼 수 있어요");
+  await expect(note).toBeVisible();
+  // 줄 높이 20, 두 줄까지
+  expect((await note.boundingBox())?.height).toBeLessThanOrEqual(41);
+  await page.screenshot({ path: "docs/plans/evidence/UX57/N1-making-note.png" });
+  await page.getByRole("button", { name: "코디로 돌아가기" }).click();
+  await expect(page.getByRole("button", { name: "완성된 룩 보기" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("tab", { name: "홈" }).click();
+  await page.getByRole("button", { name: /^알림/ }).click();
+  await expect(page.getByText("완성 룩을 만들었어요. 눌러서 보기")).toBeVisible();
+  await page.screenshot({ path: "docs/plans/evidence/UX57/N2-notification-row.png" });
 });

@@ -293,6 +293,11 @@ export async function loadMarkedPosts(
   return { posts: result.data.posts.map(cardOf), total: result.data.total, nextCursor: result.data.nextCursor };
 }
 
+/** 마이 「내 게시물」 한 쪽. 「나만 보기」 로 올린 것도 있다. 닫혔거나 읽지 못하면 null */
+export async function loadMyPosts(cursor: string | null): Promise<UserPostsPage | null> {
+  return userPostsPage("/v1/me/posts", cursor);
+}
+
 /** 마이 「게시물 저장 N개」 의 N. 카드 한 장만 받아 전체 수를 읽는다. 닫혔거나 읽지 못하면 null */
 export async function loadSavedPostCount(): Promise<number | null> {
   const page = await loadMarkedPosts("saved", null, 1);
@@ -405,17 +410,21 @@ export interface UserPostsPage {
   nextCursor: string | null;
 }
 
-/** 남의 프로필 「게시물」 수와 「전체」 탭 한 쪽. 읽지 못하면 null */
-export async function loadUserPosts(userId: string, cursor: string | null): Promise<UserPostsPage | null> {
+async function userPostsPage(path: string, cursor: string | null): Promise<UserPostsPage | null> {
   const token = await feedToken();
   if (!token) return null;
   const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
-  const result = await apiRequest<UserPostsPage>(`/v1/users/${encodeURIComponent(userId)}/posts${query}`, { token });
+  const result = await apiRequest<UserPostsPage>(`${path}${query}`, { token });
   if (!result.ok) {
     await signedOutOn401(result.status);
     return null;
   }
   return result.data;
+}
+
+/** 남의 프로필 「게시물」 수와 「전체」 탭 한 쪽. 읽지 못하면 null */
+export function loadUserPosts(userId: string, cursor: string | null): Promise<UserPostsPage | null> {
+  return userPostsPage(`/v1/users/${encodeURIComponent(userId)}/posts`, cursor);
 }
 
 /**

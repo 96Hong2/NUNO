@@ -54,6 +54,9 @@ export const PRIVATE_LOOK_POST_NOTE = "게시물로 올리면 룩북 공개 범�
 export const POST_BODY_PLACEHOLDER = "오늘 코디 이야기를 적어 주세요";
 export const POST_TAGS_PLACEHOLDER = "#태그 (띄어쓰기로 구분)";
 export const USER_POSTS_EMPTY = "아직 올린 게시물이 없어요";
+/** 마이 메뉴 행과 그 화면의 제목 */
+export const MY_POSTS_LABEL = "내 게시물";
+export const MY_POSTS_CLOSED = "지금은 내 게시물을 볼 수 없어요";
 export const USER_POSTS_LOAD_FAILED = "게시물을 불러오지 못했어요";
 
 /** 피드 빈 상태 글. 「팔로잉」 은 와이어프레임 「S02 홈」 빈 상태 글이다 */
@@ -71,6 +74,15 @@ export function postTitleFrom(body: string): string {
   const first = (body.split(/[.\n]/)[0] ?? "").trim();
   if (first.length === 0) return DEFAULT_POST_TITLE;
   return Array.from(first).slice(0, POST_TITLE_MAX).join("").trim();
+}
+
+/**
+ * 게시물 상세의 본문 칸에 보일 글. 글이 한 문장뿐이라 제목과 같으면(끝의 마침표만 다르면) null 이다.
+ * 제목 바로 아래 같은 문장이 두 번 보이지 않게 한다.
+ */
+export function postBodyBelowTitle(title: string, body: string): string | null {
+  const plain = body.trim().replace(/\.+$/, "").trim();
+  return plain.length === 0 || plain === title.trim() ? null : body;
 }
 
 export type PostTagsParse = { ok: true; tags: string[] } | { ok: false; message: string };

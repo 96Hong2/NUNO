@@ -96,7 +96,7 @@ describe("만드는 중 화면 글", () => {
     expect(makingCopy("queued")).toEqual({
       percent: 33,
       title: "완성 룩을 만들고 있어요",
-      note: "화면을 닫아도 계속 만들어요. 다 되면 알림을 보내 드려요",
+      note: "화면을 닫아도 계속 만들어요. 다 되면 홈의 「알림」에서 볼 수 있어요",
     });
     expect(makingCopy("generating").percent).toBe(67);
     expect(makingCopy("checking").percent).toBe(100);
