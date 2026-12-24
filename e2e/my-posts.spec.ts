@@ -29,7 +29,11 @@ test("O1~O3: 마이 「내 게시물」 에서 내가 올린 것을 최근 순�
 
   await page.goto("/my");
   await expect(live(page, "내 게시물 2개")).toBeVisible();
-  await shot(page, "UX58", "O1-my-row");
+  // 메뉴 줄만 찍는다. 위쪽에는 시험 닉네임이 있다.
+  await page.screenshot({
+    path: "docs/plans/evidence/UX58/O1-my-row.png",
+    clip: { x: 0, y: 300, width: 390, height: 300 },
+  });
   await live(page, "내 게시물 2개").click();
   await expect(page.getByRole("heading", { name: "내 게시물" })).toBeVisible();
   await expect(cells(page)).toHaveCount(2);
