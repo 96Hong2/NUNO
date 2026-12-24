@@ -193,7 +193,7 @@ export function makingCopy(status: string): MakingCopy {
   return {
     percent,
     title: "완성 룩을 만들고 있어요",
-    note: "화면을 닫아도 계속 만들어요. 다 되면 알림을 보내 드려요",
+    note: "화면을 닫아도 계속 만들어요. 다 되면 홈의 「알림」에서 볼 수 있어요",
   };
 }
 

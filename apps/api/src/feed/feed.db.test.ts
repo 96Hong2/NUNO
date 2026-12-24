@@ -868,6 +868,29 @@ describe("남의 프로필 게시물", () => {
   });
 });
 
+describe("내 게시물", () => {
+  it("O6: 공개 범위와 상관없이 내 게시물만 최근 순으로 주고, 로그인하지 않으면 401 이다", async () => {
+    const me = await newUser();
+    const other = await newUser();
+    const shown = await newPost(me);
+    clock = new Date(NOW.getTime() + 60_000);
+    const hidden = await newPost(me, { visibility: "only_me" });
+    clock = NOW;
+    await newPost(other);
+    const response = await call("/v1/me/posts", me.token);
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { count: number; posts: { postId: string }[]; nextCursor: string | null };
+    expect(body.count).toBe(2);
+    expect(body.posts.map((post) => post.postId)).toEqual([hidden.postId, shown.postId]);
+    expect(body.nextCursor).toBeNull();
+    // 계정이 「나만 보기」 여도 나에게는 보인다.
+    await admin.query("UPDATE users SET profile_visibility = 'only_me' WHERE id = $1", [me.userId]);
+    expect(((await (await call("/v1/me/posts", me.token)).json()) as { count: number }).count).toBe(2);
+    expect((await call("/v1/me/posts", "wrong-token")).status).toBe(401);
+    expect((await call("/v1/me/posts?cursor=xx", me.token)).status).toBe(400);
+  });
+});
+
 describe("스위치", () => {
   it("D7: feed_posts, profile_follow, lookbook_visibility 가운데 하나라도 꺼지면 피드, 게시물, 댓글, 신고 주소는 503 이고, 내 글 삭제는 받는다", async () => {
     const a = await newUser();
@@ -890,6 +913,7 @@ describe("스위치", () => {
       ["POST", `/v1/posts/${post.postId}/comments`, { body: "x" }],
       ["POST", `/v1/comments/${randomUUID()}/hide`],
       ["GET", `/v1/users/${author.userId}/posts`],
+      ["GET", "/v1/me/posts"],
       ["POST", "/v1/reports", { targetKind: "post", targetId: post.postId, reason: "other" }],
       ["POST", "/v1/reports", { targetKind: "comment", targetId: randomUUID(), reason: "other" }],
     ];

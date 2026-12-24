@@ -160,7 +160,7 @@ const bookmarkOf = (scope: Page | ReturnType<Page["getByTestId"]>, title: string
 /** 지나간 탭 화면은 inert 로 뒤에 남는다. 지금 화면의 것만 고른다 */
 const liveScreen = (page: Page) => page.locator(":not([inert] *)");
 const savedTabs = (page: Page) => page.getByRole("tablist", { name: "저장 칸" });
-const savedCells = (page: Page) => page.getByTestId("saved-post-cell");
+const savedCells = (page: Page) => page.getByTestId("post-cell");
 
 /** 홈 「추천」 에서 그 제목의 카드가 보일 때까지 기다린다 */
 async function recommendedCard(page: Page, title: string) {

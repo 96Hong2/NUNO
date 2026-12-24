@@ -2,6 +2,7 @@ import {
   commentCountLabel,
   POST_DELETED,
   POST_HIDDEN,
+  postBodyBelowTitle,
   postWornSectionTitle,
   postWornSheetTitle,
   UNVIEWABLE_POST,
@@ -237,6 +238,7 @@ export default function PostDetailScreen() {
   };
 
   const photoHeight = Math.round((width * 4) / 3);
+  const body = post ? postBodyBelowTitle(post.title, post.body) : null;
   const longBody = bodyLines > BODY_CLAMP_LINES;
 
   return (
@@ -361,11 +363,11 @@ export default function PostDetailScreen() {
             <Text role="heading" aria-level={2} style={styles.title}>
               {post.title}
             </Text>
-            {post.body ? (
+            {body ? (
               <View style={styles.bodyRow}>
                 <View>
                   <Text style={styles.bodyText} numberOfLines={expanded ? undefined : BODY_CLAMP_LINES}>
-                    {post.body}
+                    {body}
                   </Text>
                   <Text
                     aria-hidden
@@ -375,7 +377,7 @@ export default function PostDetailScreen() {
                       setBodyLines(Math.round(event.nativeEvent.layout.height / BODY_LINE_HEIGHT))
                     }
                   >
-                    {post.body}
+                    {body}
                   </Text>
                 </View>
                 {longBody ? (

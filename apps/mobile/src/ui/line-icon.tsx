@@ -222,6 +222,17 @@ export function SettingsIcon({ color, testID }: LineIconProps) {
   );
 }
 
+/** 마이 메뉴 「내 게시물」 의 사진 격자: 선으로 그린 네 칸 */
+export function PostsIcon({ color, testID }: LineIconProps) {
+  return (
+    <View testID={testID} style={[styles.box, styles.postsIcon]} aria-hidden>
+      {[0, 1, 2, 3].map((cell) => (
+        <View key={cell} style={[styles.postCell, { borderColor: color }]} />
+      ))}
+    </View>
+  );
+}
+
 /** 마이 메뉴 「내 룩북」 의 책: 세운 표지와 아래 책장 띠 */
 export function BookIcon({ color, testID }: LineIconProps) {
   return (
@@ -631,6 +642,8 @@ const styles = StyleSheet.create({
   },
   clockHour: { position: "absolute", left: 11.1, top: 7, width: STROKE, height: 6, borderRadius: 1 },
   clockMinute: { position: "absolute", left: 11.5, top: 11.6, width: 4.5, height: STROKE, borderRadius: 1 },
+  postsIcon: { flexDirection: "row", flexWrap: "wrap", padding: 3, gap: 2 },
+  postCell: { width: 8, height: 8, borderWidth: STROKE, borderRadius: 2 },
   viewIcon: { flexDirection: "row", flexWrap: "wrap", alignContent: "center", justifyContent: "center", gap: 2, padding: 4 },
   viewCell: { width: 7, height: 7, borderRadius: 1 },
   viewColumn: { width: 6.5, height: 15, borderRadius: 1 },

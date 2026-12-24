@@ -144,7 +144,7 @@ test("E3: 「홈」, 「탐색」, 탐색 검색, 「저장」 은 다음 쪽을
 
   await page.goto("/saved-posts");
   await page.getByRole("tab", { name: `저장 ${TOTAL}` }).click();
-  await expect(page.getByTestId("saved-post-cell").first()).toBeVisible();
+  await expect(page.getByTestId("post-cell").first()).toBeVisible();
   await expectRetryAtEnd(page, next, "저장");
 });
 

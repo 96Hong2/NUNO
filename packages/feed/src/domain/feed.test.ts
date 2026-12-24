@@ -8,6 +8,7 @@ import {
   heroPageLabel,
   parsePostTags,
   postDateLabel,
+  postBodyBelowTitle,
   postTitleFrom,
   postTryOnMessage,
   replyPrefix,
@@ -30,6 +31,23 @@ describe("parsePostTags", () => {
   it("한 개 20자까지 받고 21자면 알림 글이다. 글자 수는 # 을 뺀 길이다", () => {
     expect(parsePostTags(`#${"가".repeat(20)}`)).toEqual({ ok: true, tags: ["가".repeat(20)] });
     expect(parsePostTags("가".repeat(21))).toEqual({ ok: false, message: "태그는 20자까지 쓸 수 있어요" });
+  });
+});
+
+describe("postBodyBelowTitle", () => {
+  const shown = (body: string) => postBodyBelowTitle(postTitleFrom(body), body);
+  it("한 문장이면 제목과 같아 본문을 두지 않는다", () => {
+    expect(shown("크림 니트로 출근했어요")).toBeNull();
+    expect(shown("크림 니트로 출근했어요.")).toBeNull();
+    expect(shown("벌써 겨울이네요...")).toBeNull();
+    expect(shown("")).toBeNull();
+  });
+  it("두 문장 이상이거나 줄이 나뉘면 글을 그대로 둔다", () => {
+    expect(shown("주말 출근룩. 니트로 따뜻하게")).toBe("주말 출근룩. 니트로 따뜻하게");
+    expect(shown("첫 줄\n둘째 줄")).toBe("첫 줄\n둘째 줄");
+  });
+  it("40자에서 잘린 한 문장은 글을 그대로 둔다", () => {
+    expect(shown("가".repeat(45))).toBe("가".repeat(45));
   });
 });
 

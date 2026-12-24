@@ -96,7 +96,7 @@ test("W4, W5: 「게시물 저장」 둘째 쪽의 게시물을 보고 돌아와
 
   await page.goto("/saved-posts");
   const opened = card(page, OPENED);
-  await expect(page.getByTestId("saved-post-cell").first()).toBeVisible();
+  await expect(page.getByTestId("post-cell").first()).toBeVisible();
   await scrollTo(page, opened);
   const before = await opened.boundingBox();
   await opened.click();
